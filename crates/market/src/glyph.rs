@@ -164,8 +164,9 @@ fn read_inner(img: &RgbaImage, x0: u32, x1: u32, y0: u32, y1: u32) -> String {
             s.push(if w > h * 2 { '-' } else { '.' });
             continue;
         }
-        if height < 6 && w > h {
-            s.push('-');
+        // too small to draw a digit against
+        if height < 6 {
+            s.push(if w > h { '-' } else { '?' });
             continue;
         }
         let size0 = height as f32 / digit_ratio();

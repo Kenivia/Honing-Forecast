@@ -1,11 +1,11 @@
 // A pass of one region and a round of every region, shared by market_scan and market_agent. A pass that is
 // stopped (F10, pause) or breaks still stores and uploads what it read; the panic then carries on.
 use crate::{
-    auction, db, exchange,
+    auction, db,
     game::{Game, panic_text},
     market,
     region::{self, Region},
-    report, strips,
+    report, shop, strips,
     ui::{self, log},
     upload,
 };
@@ -15,8 +15,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 // What a pass reads, shared by market_scan and market_agent (flattened into their arguments).
 #[derive(clap::Args)]
 pub struct Args {
-    /// Sections: materials, gems, accessories (paused), exchange
-    #[arg(long, default_value = "materials,gems,exchange")]
+    /// Sections: materials, gems, accessories (paused), mari, shop, exchange
+    #[arg(long, default_value = "materials,gems,mari,shop,exchange")]
     pub only: String,
     /// Regions, scanned in this order
     #[arg(long, default_value = "NAE,EUC")]
@@ -41,18 +41,25 @@ impl Args {
 }
 
 pub struct Opts {
-    /// materials,gems,accessories,exchange
+    /// materials,gems,accessories,mari,shop,exchange
     pub only: String,
     pub strips: bool,
     pub regions: Vec<&'static Region>,
 }
 
-/// How many things it read (materials, searches, the exchange).
-pub fn pass(g: &mut Game, conn: &Connection, region: &str, o: &Opts) -> usize {
+/// How many things it read (materials, searches, the shop's sections). `mari_read`: see `shop::scan`.
+pub fn pass(
+    g: &mut Game,
+    conn: &Connection,
+    region: &str,
+    o: &Opts,
+    mari_read: &mut bool,
+) -> usize {
     let scan = db::start(conn, region);
     *market::REGION.lock().unwrap() = region.to_string();
     let started = chrono::Utc::now();
-    let (mut mats, mut found, mut ex) = (vec![], vec![], None);
+    let (mut mats, mut found) = (vec![], vec![]);
+    let mut shop = shop::Reads::default();
     if o.strips {
         strips::start();
     }
@@ -75,32 +82,22 @@ pub fn pass(g: &mut Game, conn: &Connection, region: &str, o: &Opts) -> usize {
                 log(&format!("{} {kind} searches", found.len() - n));
             }
         }
-        if o.only.contains("exchange") {
-            ex = exchange::scan(g);
-            log(&format!("currency exchange: {ex:?}"));
-        }
+        shop::scan(g, &o.only, mari_read, &mut shop);
         ui::reset(g);
     }));
     db::materials(conn, scan, &mats);
     db::searches(conn, scan, &found);
     db::finish(conn, scan);
-    if !mats.is_empty() || !found.is_empty() || ex.is_some() {
-        let p = upload::payload(
-            region,
-            started,
-            chrono::Utc::now(),
-            &mats,
-            &found,
-            ex.as_ref(),
-        );
+    if !mats.is_empty() || !found.is_empty() || shop.count() > 0 {
+        let p = upload::payload(region, started, chrono::Utc::now(), &mats, &found, &shop);
         db::set_payload(conn, scan, &p);
     }
     upload::send_pending(conn);
     let mut text = format!(
-        "{region}: {} materials, {} searches, exchange {}",
+        "{region}: {} materials, {} searches, {}",
         mats.len(),
         found.len(),
-        if ex.is_some() { "read" } else { "not read" }
+        shop.summary(&o.only, *mari_read)
     );
     if let Err(e) = &r {
         text += &format!(" ({} part way)", panic_text(e.as_ref()));
@@ -110,7 +107,7 @@ pub fn pass(g: &mut Game, conn: &Connection, region: &str, o: &Opts) -> usize {
     if let Err(e) = r {
         resume_unwind(e);
     }
-    mats.len() + found.len() + ex.is_some() as usize
+    mats.len() + found.len() + shop.count()
 }
 
 /// Every region in turn, switching character when another one is logged in (`current`; None when unknown).
@@ -122,6 +119,7 @@ pub fn round(
     current: &mut Option<&'static str>,
 ) -> usize {
     let mut n = 0;
+    let mut mari_read = false;
     for r in &o.regions {
         if *current != Some(r.name) {
             *current = None;
@@ -133,7 +131,7 @@ pub fn round(
                 panic!("switch to {} failed", r.name);
             }
         }
-        n += pass(g, conn, r.name, o);
+        n += pass(g, conn, r.name, o, &mut mari_read);
     }
     n
 }

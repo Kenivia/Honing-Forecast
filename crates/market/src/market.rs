@@ -316,22 +316,33 @@ fn purchase_open(img: &RgbaImage) -> bool {
     looks(img, "purchase_title")
 }
 
-/// Row `i` of the current page, through its purchase window. None if it would not open.
-fn read_row(g: &mut Game, i: usize, place: &str) -> Option<Material> {
+/// Row `i`'s purchase window, still open once its contents drew in. A list that redraws late (seen just
+/// after a page change) closes it again, so it is opened up to three times.
+fn open_row(g: &mut Game, i: usize) -> Option<RgbaImage> {
     // the Market's Buy only opens the purchase window; never press it anywhere else
     let listed = |img: &RgbaImage| looks(img, "market_header") && looks(img, "buy_button");
-    if !act(g, 2, 0.0, 3.0, |g| g.click(820, row_y(i)), listed) {
-        log("not on the Market list, or Buy is not there");
-        return None;
+    for _ in 0..3 {
+        if !act(g, 2, 0.0, 3.0, |g| g.click(820, row_y(i)), listed) {
+            log("not on the Market list, or Buy is not there");
+            return None;
+        }
+        g.click(1580, 926);
+        if wait(g, 10.0, purchase_open).is_some() {
+            // the window's contents draw in after its title
+            ms(800);
+            let img = g.shot(None);
+            if purchase_open(&img) {
+                return Some(img);
+            }
+        }
+        log("the purchase window did not stay open");
     }
-    g.click(1580, 926);
-    if wait(g, 10.0, purchase_open).is_none() {
-        log("purchase window did not open");
-        return None;
-    }
-    // the window's contents draw in after its title
-    ms(800);
-    let img = g.shot(None);
+    None
+}
+
+/// Row `i` of the current page, through its purchase window. None if it would not open or stay open.
+fn read_row(g: &mut Game, i: usize, place: &str) -> Option<Material> {
+    let img = open_row(g, i)?;
     // the name's lines, then perhaps "[Sold in bundles of N units]"
     let texts: Vec<String> = lines(&img, 855, 1090, 205, 255)
         .iter()
@@ -360,6 +371,10 @@ fn read_row(g: &mut Game, i: usize, place: &str) -> Option<Material> {
     };
     crate::strips::context(&m.name);
     read_window(g, &mut m);
+    if !purchase_open(&g.shot(None)) {
+        log("the purchase window closed while it was read");
+        return None;
+    }
     if !act(
         g,
         3,

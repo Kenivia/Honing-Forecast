@@ -59,6 +59,22 @@ CREATE TABLE IF NOT EXISTS market_latest (
   body TEXT
 );
 
+-- Mari's Secret Shop as the market scanner read it, one row per 12 h period (UTC start; the shop is the
+-- same in every region): [{name, quantity, crystals}]
+CREATE TABLE IF NOT EXISTS mari (
+  start TEXT PRIMARY KEY,
+  body TEXT
+);
+
+-- the newest currency exchange and shop products per region (kind "exchange" or "shop"), as uploaded
+CREATE TABLE IF NOT EXISTS shop_latest (
+  region TEXT,
+  kind TEXT,
+  at TEXT,
+  body TEXT,
+  PRIMARY KEY (region, kind)
+);
+
 -- the passes' points per region and month: {key: {day: value}}
 CREATE TABLE IF NOT EXISTS market_history (
   region TEXT,

@@ -154,12 +154,21 @@ fn results(
     what: &str,
 ) -> Option<(Vec<Listing>, RgbaImage)> {
     let mut empty = 0;
+    let searching = |img: &RgbaImage| looks(img, "searching");
     for attempt in 0..6 {
         ms(2500);
+        // a search still out shows "Searching..." over an empty table, and takes no typing
+        if searching(&g.shot(None)) {
+            if wait(g, 60.0, |img| !searching(img)).is_none() {
+                log(&format!("{what}: the search did not come back"));
+                return None;
+            }
+            ms(1000);
+        }
         let img = g.shot(None);
         match read_rows(&img, accessory) {
             Ok(rows) => {
-                // nothing may only mean the search has not come back yet (seen after 5 s on a slow PC)
+                // nothing may only mean the search has not started yet
                 if rows.is_empty() {
                     empty += 1;
                     if empty < 4 {

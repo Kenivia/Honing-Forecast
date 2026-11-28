@@ -1,6 +1,7 @@
 // The Lost Ark Shop's Currency Exchange (F9, Currency Exchange, its Information page): the Royal Crystal
 // sale offers, the Crystal purchase offers and the recent trades. Only Currency Exchange and Leave are pressed;
 // the buying panel (bottom right) is neither read nor touched.
+use super::{close, open, park, press};
 use crate::{
     game::{Game, ms},
     ui::*,
@@ -125,38 +126,28 @@ pub fn scan(g: &mut Game) -> Option<Exchange> {
 }
 
 fn read_page(g: &mut Game) -> Option<Exchange> {
-    close_market(g);
-    g.key("f9");
-    // the shop can take a while to load the first time
-    if wait(g, 60.0, |img| looks(img, "shop_title")).is_none() {
-        log("the shop did not open");
+    if !open(g) {
         return None;
     }
     // the button can ignore a click while the shop still loads
     let to_exchange = |g: &mut Game| {
         g.click(1636, 1036);
         ms(500);
-        // off the panels: the bottom bar's currencies have tooltips that reach the tables
-        g.move_to(1900, 600);
+        park(g);
     };
-    if !act(g, 3, 0.0, 7.0, to_exchange, |img| {
+    let opened = act(g, 3, 0.0, 7.0, to_exchange, |img| {
         looks(img, "exchange_title")
-    }) {
-        log("the currency exchange did not open");
-        return None;
-    }
+    });
+    require(g, opened, "the currency exchange did not open")?;
     let info = |img: &RgbaImage| looks(img, "exchange_info");
     if !info(&g.shot(None)) {
-        g.click(882, 40);
-        g.move_to(1900, 600);
-        if wait(g, 10.0, info).is_none() {
-            log("the Information page did not open");
-            return None;
-        }
+        press(g, 882, 40);
+        let shown = wait(g, 10.0, info).is_some();
+        require(g, shown, "the Information page did not open")?;
     }
     // the tables draw in for a moment after the title (a "500" read as "-...??0")
     ms(1500);
     let ex = steady(g, "currency exchange", read)?;
-    close_shop(g);
+    close(g);
     Some(ex)
 }

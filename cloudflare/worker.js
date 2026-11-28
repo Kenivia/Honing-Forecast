@@ -19,13 +19,16 @@ const HOUR_MS = 3600 * 1000;
 const WEEK_MS = 7 * 24 * HOUR_MS;
 // an exported character is looked up again this long after its last export
 const FOLLOWUP_MS = 24 * HOUR_MS;
+// Royal Crystals the currency exchange takes for 100 Crystals' worth of gold
+const ROYAL_PER_100_CRYSTALS = 238;
+const MARI_PERIOD_MS = 12 * 3600 * 1000;
 // a weekly reset, Thursday 10:00 UTC
 const RESET = Date.UTC(2026, 0, 1, 10);
 
 // per-IP limits: [method, path pattern, binding]; the numbers are the [[ratelimits]] in wrangler.toml
 const ROUTE_LIMITS = [
   ["GET", /^\/(character|bible)\//, "LIMIT_BIBLE"],
-  ["GET", /^\/(market|prices)\//, "LIMIT_MARKET"],
+  ["GET", /^\/(market|prices|shop)\/|^\/mari$/, "LIMIT_MARKET"],
   ["POST", /^\/snapshots$/, "LIMIT_SNAPSHOTS"],
   ["POST", /^\/moves$/, "LIMIT_MOVES"],
 ];
@@ -52,7 +55,8 @@ export default {
       // the loopback calls (uploads, follow-ups) carry no client IP and are not limited
       const ip = request.headers.get("CF-Connecting-IP");
       const limit = ROUTE_LIMITS.find(
-        ([method, path]) => request.method === method && path.test(url.pathname),
+        ([method, path]) =>
+          request.method === method && path.test(url.pathname),
       );
       if (ip && limit && !(await env[limit[2]].limit({ key: ip })).success) {
         return reply("Too many requests", 429);
@@ -96,6 +100,9 @@ export default {
           if (id) return await handleScanGet("id = ?", Number(id), env);
           return await handleHistory(region, month, env);
         }
+        if (url.pathname === "/mari") return await handleMari(env);
+        const shop = url.pathname.match(/^\/shop\/([a-z]+)$/);
+        if (shop) return await handleShop(shop[1], env);
         const bible = url.pathname.match(/^\/bible\/([^/]+)\/([^/]+)$/);
         if (bible) {
           return await handleBible(bible[1], decodeURIComponent(bible[2]), env);
@@ -349,7 +356,8 @@ async function handleScan(request, env) {
        ON CONFLICT (region) DO UPDATE SET body = excluded.body`,
     ).bind(region, JSON.stringify(latest)),
   );
-  // one transaction: the pass, its history and the latest prices together
+  writes.push(...shopWrites(region, scan.sections, env));
+  // one transaction: the pass, its history, the latest prices and the shop's reads together
   const [inserted] = await env.DB.batch(writes);
   return reply(
     `stored as ${inserted.meta.last_row_id}`,
@@ -394,6 +402,98 @@ async function handleHistory(region, month, env) {
     .bind(region, month)
     .first();
   return reply(row?.body ?? "{}", 200, "application/json", false);
+}
+
+// What a pass read in the Lost Ark Shop: Mari's periods, the latest read of each, and the region's latest
+// exchange and products, a newer read winning.
+function shopWrites(region, sections, env) {
+  const writes = (sections?.mari?.periods ?? []).map(({ start, deals }) =>
+    env.DB.prepare(
+      `INSERT INTO mari (start, body) VALUES (?, ?)
+       ON CONFLICT (start) DO UPDATE SET body = excluded.body`,
+    ).bind(start, JSON.stringify(deals)),
+  );
+  for (const kind of ["exchange", "shop"]) {
+    const read = sections?.[kind];
+    if (!read?.at) continue;
+    writes.push(
+      env.DB.prepare(
+        `INSERT INTO shop_latest (region, kind, at, body) VALUES (?, ?, ?, ?)
+         ON CONFLICT (region, kind) DO UPDATE SET at = excluded.at, body = excluded.body
+         WHERE excluded.at > shop_latest.at`,
+      ).bind(region, kind, read.at, JSON.stringify(read)),
+    );
+  }
+  return writes;
+}
+
+// Every period of Mari's shop seen: {start: [{name, quantity, crystals}]}, oldest first.
+async function handleMari(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT start, body FROM mari ORDER BY start`,
+  ).all();
+  const periods = results.map((r) => `${JSON.stringify(r.start)}:${r.body}`);
+  return reply(`{${periods.join(",")}}`, 200, "application/json");
+}
+
+// What can be bought for crystals now, one row each: Mari's current deals and the shop's products, with
+// the gold 100 Crystals sell for at once (the exchange's highest purchase offer).
+// {gold_per_100_crystals, royal_per_100_crystals, at: {exchange, shop, mari}, offers: [{source, name,
+// price, currency: "blue" | "royal", left, limit, contents: [{name, count, contents?, partial?}], tab?, until?}]}
+// Names are as the scanner read them, without spaces.
+async function handleShop(region, env) {
+  // the region's exchange; the products are the same everywhere, so the newest read of any region
+  const [latest, mari] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT kind, body FROM shop_latest WHERE region = ? OR kind = 'shop' ORDER BY at`,
+    ).bind(region),
+    env.DB.prepare(`SELECT start, body FROM mari ORDER BY start DESC LIMIT 1`),
+  ]);
+  const read = Object.fromEntries(
+    latest.results.map((r) => [r.kind, JSON.parse(r.body)]),
+  );
+  const offers = [];
+  const period = mari.results[0];
+  const until = period && Date.parse(period.start) + MARI_PERIOD_MS;
+  if (period && until > Date.now()) {
+    for (const deal of JSON.parse(period.body)) {
+      offers.push({
+        source: "mari",
+        name: deal.name,
+        price: deal.crystals,
+        currency: "blue",
+        left: 1,
+        limit: 1,
+        until: new Date(until).toISOString(),
+        contents: [{ name: deal.name, count: deal.quantity }],
+      });
+    }
+  }
+  // a product listed on two tabs is one offer
+  const seen = new Set();
+  for (const product of read.shop?.products ?? []) {
+    const key = `${product.name}|${product.price}|${product.currency}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    offers.push({ source: "shop", ...product });
+  }
+  const bids =
+    read.exchange?.crystal_purchase.map((offer) => offer.price) ?? [];
+  return reply(
+    JSON.stringify({
+      gold_per_100_crystals: bids.length ? Math.max(...bids) : null,
+      royal_per_100_crystals: ROYAL_PER_100_CRYSTALS,
+      at: {
+        exchange: read.exchange?.at ?? null,
+        shop: read.shop?.at ?? null,
+        mari: period?.start ?? null,
+      },
+      offers,
+    }),
+    200,
+    "application/json",
+    PRICES_CACHE,
+  );
 }
 
 async function handleSnapshots(request, env, ctx) {

@@ -1,6 +1,6 @@
 // A small command language for driving the game by hand, shared by market_ctl and market_mcp.
 // Commands are separated by ';', coordinates are 1080p client pixels:
-//   focus | click x y | rclick x y | dclick x y | move x y | drag x0 y0 x1 y1 | scroll x y notches (down +)
+//   focus | click x y | rclick x y | crclick x y (with ctrl) | dclick x y | move x y | drag x0 y0 x1 y1 | scroll x y notches (down +)
 //   key chord (esc, enter, alt+y, ctrl+a) | type text | wait ms
 //   shot path [x y w h] [scale] | ocr x0 x1 y0 y1 | num x0 x1 y0 y1 | ref name x y w h | looks name [dy]
 use crate::{
@@ -23,6 +23,7 @@ pub fn run(g: &mut Game, script: &str) -> String {
             "focus" => g.focus(),
             "click" => g.click(n[0], n[1]),
             "rclick" => g.right_click(n[0], n[1]),
+            "crclick" => g.ctrl_right_click(n[0], n[1]),
             "dclick" => g.double_click(n[0], n[1]),
             "move" => g.move_to(n[0], n[1]),
             "drag" => g.drag(n[0], n[1], n[2], n[3]),

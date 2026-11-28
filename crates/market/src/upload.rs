@@ -1,8 +1,8 @@
 // A pass as one JSON for the site's Worker (cloudflare/worker.js, POST /scans), and sending it.
-use crate::{auction::Search, db, exchange::Exchange, market::Material, ui::log};
+use crate::{auction::Search, db, market::Material, shop, ui::log};
 use chrono::{DateTime, Days, SecondsFormat, Utc};
 use rusqlite::Connection;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 /// When an item was read (UTC, to the second): each material, search and exchange read carries one.
 pub fn stamp() -> String {
@@ -33,7 +33,7 @@ pub fn payload(
     finished: DateTime<Utc>,
     materials: &[Material],
     searches: &[Search],
-    exchange: Option<&Exchange>,
+    shop: &shop::Reads,
 ) -> Value {
     let iso = |t: DateTime<Utc>| t.to_rfc3339_opts(SecondsFormat::Secs, true);
     let day = |ago: usize| (started.date_naive() - Days::new(ago as u64)).to_string();
@@ -51,8 +51,8 @@ pub fn payload(
             points.push(json!([format!("material/{}/recent", m.name), day(0), r]));
         }
     }
-    if let Some(ex) = exchange {
-        let best = |v: &[crate::exchange::Offer], high: bool| {
+    if let Some(ex) = &shop.exchange {
+        let best = |v: &[shop::exchange::Offer], high: bool| {
             v.iter()
                 .map(|o| o.price)
                 .reduce(if high { f64::max } else { f64::min })
@@ -67,11 +67,10 @@ pub fn payload(
             }
         }
     }
-    let mut sections = Map::new();
+    let Value::Object(mut sections) = json!(shop) else {
+        unreachable!()
+    };
     sections.insert("material".into(), json!(materials));
-    if let Some(ex) = exchange {
-        sections.insert("exchange".into(), json!(ex));
-    }
     for s in searches {
         let key = match (s.gem_level, s.level_a, s.level_b) {
             (Some(l), ..) => format!("Lv. {l} {}", s.item),

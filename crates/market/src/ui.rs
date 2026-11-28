@@ -5,6 +5,13 @@ use crate::{
     glyph,
     ocr::{parse_number, read_box, similar},
 };
+use hf_scanner::{
+    image_utils::{
+        common::Rect,
+        template_matching::{DEFAULT_TEMPLATE_MATCHING_CONFIDENCE, template_match},
+    },
+    interface::setup::OneIconConfig,
+};
 use image::RgbaImage;
 use std::time::{Duration, Instant};
 
@@ -131,27 +138,12 @@ pub fn close_market(g: &mut Game) {
     }
 }
 
-fn shop_up(img: &RgbaImage) -> bool {
-    looks(img, "exchange_title") || looks(img, "shop_title")
-}
-
-/// Leave closes the Lost Ark Shop from either page; pressed only while one of them is up.
-pub fn close_shop(g: &mut Game) {
-    if !shop_up(&g.shot(None)) {
-        return;
-    }
-    if !act(g, 3, 0.0, 5.0, |g| g.click(1814, 1036), |img| !shop_up(img)) {
-        g.key("esc");
-    }
-    ms(1000);
-}
-
 /// Back to the bare game screen, where every unit of work can start: the Market and the shop closed.
 // Only the windows the scanner opens are closed. Recovering from a lost connection (the game's reconnect
 // prompt, the log-in or server screens) belongs here too and is not handled yet: to be investigated.
 pub fn reset(g: &mut Game) {
     close_market(g);
-    close_shop(g);
+    crate::shop::close(g);
 }
 
 /// Ends the round (`Closed`) when the game says the region is closed (maintenance).
@@ -170,6 +162,14 @@ pub fn fail(g: &mut Game, why: &str) -> bool {
     log(why);
     *FAIL.lock().unwrap() = Some(g.shot(None));
     false
+}
+
+/// `fail` unless `ok`, for the steps of a unit of work.
+pub fn require(g: &mut Game, ok: bool, why: &str) -> Option<()> {
+    if !ok {
+        fail(g, why);
+    }
+    ok.then_some(())
 }
 
 // seconds waited before each further try of a unit of work
@@ -299,6 +299,23 @@ pub fn ref_distance(img: &RgbaImage, name: &str, dy: i32) -> f64 {
     distance(img, &r, x0, y0 + dy)
 }
 
+/// Where on the screen a reference crop is, for a window that can be dragged, as an offset from the crop's own
+/// place. By the screen scanner's template matcher: unlike `looks` it does not mind what shows through the window.
+pub fn find(img: &RgbaImage, name: &str) -> Option<(i32, i32)> {
+    let (r, x0, y0) = ref_file(name);
+    let one = |data: RgbaImage| OneIconConfig {
+        offset: Rect::screen((0.0, 0.0), data.width() as f64, data.height() as f64, 1080),
+        data,
+        name: String::new(),
+        tag: String::new(),
+        required_confidence: None,
+    };
+    let template = image::DynamicImage::ImageLumaA8(r).to_rgba8();
+    let (at, score, _) = template_match(&one(template), &one(img.clone()))?;
+    let (x, y) = (at.top_left.0.round() as i32, at.top_left.1.round() as i32);
+    (score >= DEFAULT_TEMPLATE_MATCHING_CONFIDENCE).then_some((x - x0, y - y0))
+}
+
 /// Mean difference a pixel between the screen at (x0, y0) and a grey crop's opaque pixels, best over a pixel's shift.
 pub fn distance(img: &RgbaImage, r: &image::GrayAlphaImage, x0: i32, y0: i32) -> f64 {
     let mut best = f64::MAX;
@@ -313,13 +330,21 @@ pub fn distance(img: &RgbaImage, r: &image::GrayAlphaImage, x0: i32, y0: i32) ->
     best
 }
 
+// a distance under this is a match
+const MATCH: f64 = 14.0;
+
 /// Whether the screen shows what a reference crop shows.
 pub fn looks(img: &RgbaImage, name: &str) -> bool {
-    ref_distance(img, name, 0) < 14.0
+    ref_distance(img, name, 0) < MATCH
 }
 
 pub fn looks_at(img: &RgbaImage, name: &str, dy: i32) -> bool {
-    ref_distance(img, name, dy) < 14.0
+    ref_distance(img, name, dy) < MATCH
+}
+
+/// `looks` for what has no fixed place: the crop compared at (x, y).
+pub fn looks_xy(img: &RgbaImage, name: &str, x: i32, y: i32) -> bool {
+    distance(img, &ref_file(name).0, x, y) < MATCH
 }
 
 /// Saves a reference crop as <profile>/refs/<name>@<x>_<y>.png, as max-channel grey.

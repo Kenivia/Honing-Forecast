@@ -4,7 +4,7 @@ What the screen scanner (`Screen scanner/`) and the market scanner (`Market scan
 
 ## Rules
 
-- **Never press Buy, Bid or Confirm** in the Market, the Auction House or the shop. The market scanner opens the purchase window only to read it (`market.rs`) and never touches the exchange's purchase panel (`exchange.rs`).
+- **Never press Buy, Bid or Confirm** in the Market, the Auction House or the shop. The market scanner opens the purchase window only to read it (`market.rs`) and never touches the exchange's purchase panel (`shop/exchange.rs`).
 - **Ask before using the game** when the PC may be in use, and **leave it as found**. The author keeps 16:9 (Force 21:9 off), HUD Size 90% and the inventory open on this PC.
 - The update signing key (`ignored/market/update_signing_key.pem`) is never printed or copied anywhere (`Market scanner/Remote.md`).
 
@@ -24,7 +24,7 @@ What the screen scanner (`Screen scanner/`) and the market scanner (`Market scan
 
 ## Getting around
 
-Positions of everything the market scanner clicks are in its code (`ui.rs`, `market.rs`, `auction.rs`, `exchange.rs`, `region.rs`). Each step is checked by a reference crop. The rest are for driving by hand:
+Positions of everything the market scanner clicks are in its code (`ui.rs`, `market.rs`, `auction.rs`, `shop/`, `region.rs`). Each step is checked by a reference crop. The rest are for driving by hand:
 
 - **Esc** closes the open windows first, then opens the Game Menu. With a popup up (the Event Notice at server select), Esc opens "Exit Game" instead.
 - **Settings** is at (1022, 742) in the Game Menu. Under Video are Resolution, Screen and the **Force 21:9 Aspect Ratio** checkbox (1176, 452, scrolled to the top). Under Gameplay > Display Settings (578, 491) are the **HUD Size** radios 80/90/100/105/110% at x 968, 1053, 1139, 1224, 1309, y 541. The buttons are Apply (1088, 812), OK (1193, 812) and Cancel (1298, 812).

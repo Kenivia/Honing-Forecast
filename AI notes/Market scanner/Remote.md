@@ -62,6 +62,7 @@ The user does it: `wrangler r2 bucket create hf-market-relay`, `wrangler secret 
 - **Adding a machine**: `market_agent.exe` with `data/relay.json` and `data/upload.json` beside it, and a token in `MACHINE_TOKENS`. Machine names go into URLs unencoded, so no spaces.
   - On a new account the crops of this PC (server, tabs, character select) have matched every time except the characters. Take `char_nae` and `char_euc` remotely with `run "ref char_<region> 236 896 216 48"` (which uploads them), and anything else that differs the same way.
   - Set F9 to the shop on each character.
+  - **Turn Windows notifications off**: a toast covers the Market's Buy and lower rows (a 'Notification Suggestions' one cost `borry-laptop` a whole NAE pass). Per user, under `HKCU\Software\Microsoft\Windows\CurrentVersion`: `PushNotifications` `ToastEnabled=0` and `Notifications\Settings\Windows.ActionCenter.SmartOptOut` `Enabled=0` (DWORDs), then restart the `WpnUserService_*` service. Done on `borry-laptop` 2026-11-28.
   - Expect the first-launch narration screen and a Guide window on each character's first Stronghold visit.
   - The agent reads `relay.json` only at start (`upload.json` on every upload). Change them with a signed `exec`, then restart it (a `relay-publish` does).
 

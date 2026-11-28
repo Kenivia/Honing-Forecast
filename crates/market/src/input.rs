@@ -100,6 +100,18 @@ impl Game {
         self.button(x, y, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP);
     }
 
+    pub fn ctrl_right_click(&mut self, x: i32, y: i32) {
+        self.move_to(x, y);
+        send(&[vk_input(VK_CONTROL, false, false)]);
+        ms(jitter(60));
+        send(&[mouse(0, 0, 0, MOUSEEVENTF_RIGHTDOWN)]);
+        ms(jitter(50));
+        send(&[mouse(0, 0, 0, MOUSEEVENTF_RIGHTUP)]);
+        ms(jitter(60));
+        send(&[vk_input(VK_CONTROL, false, true)]);
+        ms(jitter(120));
+    }
+
     pub fn double_click(&mut self, x: i32, y: i32) {
         self.move_to(x, y);
         for _ in 0..2 {
