@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { useRosterStore } from "@/Stores/RosterConfig";
 import { storeToRefs } from "pinia";
 import Sidebar from "@/Components/Common/Sidebar.vue";
@@ -254,7 +255,7 @@ function pick_class(name: string) {
                         v-else
                         class="aspect-square h-full max-h-22 cursor-pointer opacity-30 hover:opacity-60"
                         :aria-label="`Pick the class of ${roster_store.char_label(profile_pair.profile)}`"
-                        title="Pick the class"
+                        v-tip="'Pick the class'"
                         @click="open_picker(profile_pair.profile)"
                       >
                         <ClassIcon
@@ -276,7 +277,7 @@ function pick_class(name: string) {
                           ),
                         }"
                         :aria-label="`Go to character ${roster_store.char_label(profile_pair.profile)}`"
-                        title="Open this character"
+                        v-tip="'Open this character'"
                       >
                         <span
                           class="h-full w-full bg-current"
@@ -291,14 +292,13 @@ function pick_class(name: string) {
                         icon="arrows-up-down-left-right-solid-full.svg"
                         class="drag-handle cursor-grab!"
                         :aria-label="`Drag ${roster_store.char_label(profile_pair.profile)} to reorder`"
-                        title="Drag to reorder"
+                        v-tip="'Drag to reorder'"
                       />
                       <HoverTip
                         :text="
                           copied[profile_pair.profile.id] ??
                           'Duplicate this character'
                         "
-                        :sticky="false"
                         class="flex"
                         @closed="delete copied[profile_pair.profile.id]"
                       >
@@ -312,7 +312,7 @@ function pick_class(name: string) {
                         v-if="roster_config.profiles.length > 1"
                         icon="trash-solid-full.svg"
                         :aria-label="`Delete ${roster_store.char_label(profile_pair.profile)}`"
-                        title="Delete"
+                        v-tip="'Delete'"
                         @click="remove(profile_pair.profile)"
                       />
                     </div>

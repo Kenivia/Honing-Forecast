@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 // The class emblem in the text colour (scripts/class_icons.mjs); the game's helmet for an unknown class.
 // large: the parent sizes it and the "?" scales with it
 import { computed } from "vue";
@@ -15,14 +16,14 @@ const key = computed(() => class_key(props.class_name));
     class="inline-block shrink-0 bg-current"
     :class="{ 'size-5': !large }"
     :style="icon_mask(`Classes/${key}.svg`)"
-    :title="class_name"
+    v-tip="class_name"
     aria-hidden="true"
   />
   <span
     v-else
     class="relative grid shrink-0 place-items-center"
     :class="large ? '@container-size' : 'size-5'"
-    :title="large ? undefined : 'Class not imported'"
+    v-tip="large ? undefined : 'Class not imported'"
     aria-hidden="true"
   >
     <span

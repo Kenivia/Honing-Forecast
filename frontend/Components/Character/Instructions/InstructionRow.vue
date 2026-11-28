@@ -44,7 +44,6 @@ const optimizer_working = computed(get_optimizer_working);
 
 <template>
   <HoverTip
-    :sticky="false"
     placement="right"
     :max-width="400"
     class="flex flex-col items-center"

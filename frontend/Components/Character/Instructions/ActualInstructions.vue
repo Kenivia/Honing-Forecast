@@ -97,7 +97,6 @@ const optimizer_working = computed(
     <HoverTip
       v-for="(s, i) in parsed_streaks"
       :key="i"
-      :sticky="false"
       placement="top"
       class="flex w-16 min-w-16 flex-col items-center justify-end text-center"
     >

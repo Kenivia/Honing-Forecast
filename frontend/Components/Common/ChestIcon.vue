@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed } from "vue";
 import type { Chest } from "@/Utils/Chest";
 import { rarity_bg } from "@/Utils/Helpers";
@@ -24,7 +25,7 @@ const srcs = computed(() =>
   <span
     v-if="srcs?.length && srcs.every(Boolean)"
     class="flex items-center gap-0.5"
-    :title="chest.title"
+    v-tip="chest.title"
   >
     <img
       v-for="(src, i) in srcs"

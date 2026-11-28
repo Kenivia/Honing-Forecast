@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
@@ -288,7 +289,7 @@ watch(
               <button
                 class="generic-button w-28"
                 :disabled="is_empty(row.option)"
-                title="Add what it gives"
+                v-tip="'Add what it gives'"
                 @click="emit('take', row.name, row.choice, row.option)"
               >
                 {{ taken === row.name ? "Added ✓" : "Add to budget" }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
@@ -193,7 +194,7 @@ watch(
                   :style="get_icon_bg(label as string)"
                   class="piece-icon generic-icon h-5 w-5"
                   :alt="label as string"
-                  :title="label as string"
+                  v-tip="label as string"
                 />
                 <input
                   type="number"
@@ -250,7 +251,7 @@ watch(
                   is_empty(row.option) ||
                   !affordable(choice, row.option, columns)
                 "
-                :title="
+                v-tip="
                   affordable(choice, row.option, columns)
                     ? 'Add what it gives and take what it costs'
                     : 'Not enough to pay for it'

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useNow } from "@vueuse/core";
@@ -479,7 +480,7 @@ const KIND_COLORS = {
               :class="{ 'opacity-40': hidden.has(label) }"
               :aria-pressed="!hidden.has(label)"
               :aria-label="label"
-              :title="label"
+              v-tip="label"
               @click="toggle(label)"
             >
               <img

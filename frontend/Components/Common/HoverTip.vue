@@ -17,9 +17,10 @@ import {
 } from "@floating-ui/vue";
 
 // Hover card around the default slot. Content is `text` or the #tip slot.
-// Sticky cards stay open while the cursor is on them, so they can hold buttons.
+// Not sticky by default; sticky cards stay open while the cursor is on them, for links and buttons.
 // `anchor` pins the card to a viewport point (a graph's hovered dot) instead of the wrapper.
-type Side = "top" | "bottom" | "left" | "right";
+// `target` puts it on another element instead (the shared v-tip layer, Utils/Tip.ts).
+import type { Side } from "@/Utils/Tip";
 
 const props = withDefaults(
   defineProps<{
@@ -28,13 +29,15 @@ const props = withDefaults(
     sticky?: boolean;
     maxWidth?: number;
     anchor?: (() => { x: number; y: number }) | null;
+    target?: HTMLElement | null;
   }>(),
   {
     text: null,
     placement: "bottom",
-    sticky: true,
+    sticky: false,
     maxWidth: 300,
     anchor: null,
+    target: null,
   },
 );
 
@@ -54,7 +57,7 @@ const open = ref(false);
 
 const reference = computed(() => {
   const anchor = props.anchor;
-  if (!anchor) return wrapper.value;
+  if (!anchor) return props.target ?? wrapper.value;
   return {
     getBoundingClientRect: () => {
       const { x, y } = anchor();
@@ -113,7 +116,7 @@ function enter() {
   if (has_tip.value) set_open(true, 50);
 }
 function leave() {
-  if (props.sticky) return set_open(false, 50);
+  if (props.sticky) return set_open(false, 500);
   clearTimeout(timer);
   open.value = false;
 }
@@ -129,8 +132,8 @@ function tap(event: PointerEvent) {
 }
 function outside(event: PointerEvent) {
   const target = event.target as Node;
-  if (wrapper.value?.contains(target) || floating.value?.contains(target))
-    return;
+  const owner = props.target ?? wrapper.value;
+  if (owner?.contains(target) || floating.value?.contains(target)) return;
   clearTimeout(timer);
   open.value = false;
 }
@@ -144,6 +147,7 @@ onBeforeUnmount(() => {
   stay();
   document.removeEventListener("pointerdown", outside);
 });
+defineExpose({ enter, leave, tap });
 </script>
 
 <template>

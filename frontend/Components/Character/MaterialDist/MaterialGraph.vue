@@ -383,7 +383,6 @@ onBeforeUnmount(() => {
     <HoverTip
       class="block"
       placement="left"
-      :sticky="false"
       :anchor="hoveredPoint && (() => dotPosition(hoveredPoint!))"
     >
       <svg

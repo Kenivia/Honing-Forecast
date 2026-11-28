@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { useMediaQuery } from "@vueuse/core";
 import { ref } from "vue";
 import Footer from "./Footer.vue";
@@ -10,9 +11,7 @@ const props = withDefaults(defineProps<{ header?: string; width: number }>(), {
 
 // extra sidebar width for a longer header; keep in sync with .side-bar's --extra
 const EXTRA = 20;
-const isNarrow = useMediaQuery(
-  () => `(max-width: ${props.width + EXTRA}px)`,
-);
+const isNarrow = useMediaQuery(() => `(max-width: ${props.width + EXTRA}px)`);
 
 const sidebarOpen = ref(false);
 const open = () => (sidebarOpen.value = true);
@@ -33,7 +32,7 @@ const close = () => (sidebarOpen.value = false);
           'side-bar--open': isNarrow && sidebarOpen,
         }"
       >
-        <span class="side-bar-header" :title="props.header">{{
+        <span class="side-bar-header" v-tip.truncated="props.header">{{
           props.header
         }}</span>
         <div class="side-bar-body">

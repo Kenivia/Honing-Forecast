@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
@@ -258,7 +259,7 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
                         difficulty.item_level > item_level,
                     }"
                     :aria-pressed="group.shown === difficulty.name"
-                    :title="`Item level ${difficulty.item_level}`"
+                    v-tip="`Item level ${difficulty.item_level}`"
                     @click="pick(group.name, difficulty.name)"
                   >
                     {{ difficulty.name }}
@@ -282,7 +283,7 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
                 </span>
                 <span
                   class="flex flex-wrap items-center gap-x-3"
-                  :title="choice.others?.join('\n')"
+                  v-tip="choice.others?.join('\n')"
                 >
                   <span
                     v-for="(amount, label) in option"
@@ -322,7 +323,7 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
                   <button
                     class="generic-button w-28"
                     :disabled="!affordable(choice, option, columns)"
-                    :title="
+                    v-tip="
                       affordable(choice, option, columns)
                         ? 'Add what it gives and take its gold'
                         : 'Not enough gold'

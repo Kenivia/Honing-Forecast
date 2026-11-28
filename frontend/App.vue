@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tip, vTip } from "@/Utils/Tip";
+import HoverTip from "@/Components/Common/HoverTip.vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import { get_icon_path } from "@/Utils/Helpers";
 import { useRosterStore } from "@/Stores/RosterConfig";
@@ -192,7 +194,7 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
             v-if="bible_auth.avatar"
             :src="bible_auth.avatar"
             :alt="bible_auth.name"
-            :title="bible_auth.name"
+            v-tip="bible_auth.name"
             class="h-8 w-8 rounded-full"
           />
           <span v-else>{{ bible_auth.name }}</span>
@@ -203,7 +205,7 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
         <button
           v-else
           class="ml-auto flex cursor-pointer flex-row items-center gap-2 px-3 text-sm text-(--text-muted) hover:underline"
-          title="Sign in with lostark.bible"
+          v-tip="'Sign in with lostark.bible'"
           @click="sign_in"
         >
           Sign in
@@ -219,5 +221,12 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
     <RouterView />
     <ScanSwitchDialog />
     <BibleSyncPopup />
+    <HoverTip
+      :ref="(c) => (tip.layer = c as any)"
+      class="hidden"
+      :text="tip.text"
+      :placement="tip.side"
+      :target="tip.el"
+    />
   </div>
 </template>

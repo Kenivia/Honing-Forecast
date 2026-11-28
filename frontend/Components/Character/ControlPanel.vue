@@ -5,7 +5,7 @@ import { useRuntimeStore } from "@/Stores/RuntimeState";
 import { grid_change_callback } from "./CharWorkerUtils";
 import { computed, ref } from "vue";
 import Popup from "../Common/Popup.vue";
-import HoverTip from "../Common/HoverTip.vue";
+import { vTip } from "@/Utils/Tip";
 import { linked_now } from "@/Utils/BibleAuth";
 import { market_to_uwuowo_region } from "../Common/Uwuowo/UwuowoUtils";
 
@@ -47,12 +47,10 @@ function resetActive() {
         <input v-model="roster_config.auto_deduct_costs" type="checkbox" />
         <span>Slider auto-deducts costs</span>
       </label>
-      <HoverTip :text="lock_tip" placement="right">
-        <label class="control-panel-checkbox-row">
-          <input v-model="active_profile.lock_fetched_done" type="checkbox" />
-          <span>Lock upgrades fetched from lostark.bible</span>
-        </label>
-      </HoverTip>
+      <label v-tip:right="lock_tip" class="control-panel-checkbox-row">
+        <input v-model="active_profile.lock_fetched_done" type="checkbox" />
+        <span>Lock upgrades fetched from lostark.bible</span>
+      </label>
 
       <label class="control-panel-checkbox-row">
         <input v-model="roster_config.show_suggestions" type="checkbox" />

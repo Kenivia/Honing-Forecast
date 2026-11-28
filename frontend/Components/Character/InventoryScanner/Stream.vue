@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import {
   CAPTURE_FPS,
   file_to_stream,
@@ -581,7 +582,7 @@ watch(scan_wipes, () => (source.stream || replay) && start_scanner());
         class="flex w-fit items-center gap-1 text-(--text-bright) enabled:hover:text-(--text-bright)"
         :aria-expanded="details"
         :disabled="pinned_open"
-        :title="
+        v-tip="
           pinned_open
             ? 'Kept open while a setting is not on its default'
             : undefined

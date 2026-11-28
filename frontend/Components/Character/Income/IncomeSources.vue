@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
@@ -196,7 +197,7 @@ const SIMPLE: {
             :class="{
               'bg-(--gold-muted)!': pick.difficulty === raid.difficulty,
             }"
-            :title="`Item level ${raid.item_level}`"
+            v-tip="`Item level ${raid.item_level}`"
             @click="
               raids()[slot] = {
                 ...pick,
@@ -221,7 +222,7 @@ const SIMPLE: {
             []"
             :key="gate.gate"
             class="flex items-center gap-1.5"
-            :title="
+            v-tip="
               gate.bonus
                 ? `Bonus chest for ${gate.bonus.cost.toLocaleString('en-US')} gold`
                 : ''
@@ -268,7 +269,7 @@ const SIMPLE: {
             v-for="{ label, amount, band } in gives(`raid ${slot}`)"
             :key="label + band"
             class="flex items-center gap-1"
-            :title="`${label}, ${BAND_NAMES[band]}`"
+            v-tip="`${label}, ${BAND_NAMES[band]}`"
           >
             <img
               :src="get_icon_path(label)"
@@ -329,7 +330,7 @@ const SIMPLE: {
             class="selector max-w-64"
             :value="pick.at"
             :aria-label="pick.item.name"
-            :title="pick.item.name"
+            v-tip="pick.item.name"
             @change="
               set_pick(pick.key, +($event.target as HTMLSelectElement).value)
             "
@@ -348,7 +349,7 @@ const SIMPLE: {
             v-for="{ label, amount, band } in gives(row.key)"
             :key="label + band"
             class="flex items-center gap-1"
-            :title="`${label}, ${BAND_NAMES[band]}`"
+            v-tip="`${label}, ${BAND_NAMES[band]}`"
           >
             <img
               :src="get_icon_path(label)"
@@ -405,7 +406,7 @@ const SIMPLE: {
             class="selector max-w-64"
             :value="pick.at"
             :aria-label="pick.item.name"
-            :title="pick.item.name"
+            v-tip="pick.item.name"
             @change="
               set_pick(pick.key, +($event.target as HTMLSelectElement).value)
             "
@@ -432,7 +433,7 @@ const SIMPLE: {
               v-for="{ label, amount, band } in gives(key)"
               :key="label + band"
               class="flex items-center gap-1"
-              :title="`${label}, ${BAND_NAMES[band]}`"
+              v-tip="`${label}, ${BAND_NAMES[band]}`"
             >
               <img
                 :src="get_icon_path(label)"
@@ -481,7 +482,7 @@ const SIMPLE: {
           v-for="{ label, amount, band } in gives('medal')"
           :key="label + band"
           class="flex items-center gap-1"
-          :title="`${label}, ${BAND_NAMES[band]}`"
+          v-tip="`${label}, ${BAND_NAMES[band]}`"
         >
           <img
             :src="get_icon_path(label)"

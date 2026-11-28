@@ -235,7 +235,7 @@ const grids = computed((): GridConfig[] => [
               <HoverTip
                 v-if="freshness(mat)?.tip"
                 :text="null"
-                :sticky="true"
+                sticky
                 placement="right"
               >
                 <span

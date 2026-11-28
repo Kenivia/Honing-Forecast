@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed } from "vue";
 import { get_icon_bg, get_icon_path } from "@/Utils/Helpers";
 import { Currency, CurrencyResult } from "./LoadStorage";
@@ -65,7 +66,7 @@ const shown = computed(() =>
           :style="get_icon_bg(CURRENCY_LABELS[item.currency])"
           class="piece-icon generic-icon h-5 w-5"
           :alt="CURRENCY_LABELS[item.currency]"
-          :title="CURRENCY_LABELS[item.currency]"
+          v-tip="CURRENCY_LABELS[item.currency]"
         />
       </button>
       <span

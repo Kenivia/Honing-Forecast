@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import HoverTip from "@/Components/Common/HoverTip.vue";
+import { vTip } from "@/Utils/Tip";
 
 const props = defineProps<{
   labelText: string;
@@ -31,26 +31,25 @@ function handleClick() {
 </script>
 
 <template>
-  <HoverTip :text="activeTooltip" placement="top" class="flex flex-col">
-    <button
-      :disabled="!eligible"
-      class="generic-button tier-button"
-      :class="compact ? 'py-0 text-sm' : 'text-wrap!'"
-      :style="{
-        color:
-          warning && eligible
-            ? 'var(--warning)'
-            : !eligible
-              ? 'var(--text-very-muted)'
-              : 'inherit',
-        backgroundColor: 'var(--serca-blue)',
-        cursor: !eligible ? 'not-allowed' : 'pointer',
-      }"
-      @click="handleClick"
-    >
-      {{ labelText }}
-    </button>
-  </HoverTip>
+  <button
+    v-tip:top="activeTooltip"
+    :disabled="!eligible"
+    class="generic-button tier-button"
+    :class="compact ? 'py-0 text-sm' : 'text-wrap!'"
+    :style="{
+      color:
+        warning && eligible
+          ? 'var(--warning)'
+          : !eligible
+            ? 'var(--text-very-muted)'
+            : 'inherit',
+      backgroundColor: 'var(--serca-blue)',
+      cursor: !eligible ? 'not-allowed' : 'pointer',
+    }"
+    @click="handleClick"
+  >
+    {{ labelText }}
+  </button>
 </template>
 
 <style scoped>

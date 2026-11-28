@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import Spinner from "../Spinner.vue";
 import IconButton from "../IconButton.vue";
 import { refresh_char, refreshing } from "@/Utils/BibleSync";
@@ -10,7 +11,7 @@ defineProps<{ profile_id: string }>();
   <IconButton
     icon="rotate-right-solid-full.svg"
     aria-label="Refresh from lostark.bible"
-    title="Refresh from lostark.bible"
+    v-tip="'Refresh from lostark.bible'"
     :disabled="refreshing.has(profile_id)"
     @click="refresh_char(profile_id)"
   >

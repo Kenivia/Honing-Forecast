@@ -90,10 +90,10 @@ const row_name = (u: Upgrade) =>
         <span>Upgrade</span>
         <div v-if="is_normal" class="flex w-full flex-row justify-center">
           <div class="ml-3 w-min text-wrap">Upgrade order</div>
-          <QuestionMark position="right">
-            The purpose of this is to do the Free Taps in the specified order.
-            There are many other equivalent orderings.
-          </QuestionMark>
+          <QuestionMark
+            position="right"
+            text="The purpose of this is to do the Free Taps in the specified order. There are many other equivalent orderings."
+          />
         </div>
         <span v-if="is_normal">Special usage</span>
         <div class="title-nowrap">

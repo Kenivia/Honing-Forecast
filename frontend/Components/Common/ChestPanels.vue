@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed } from "vue";
 import { BAND_COLORS, BAND_NAMES } from "@/Utils/Constants";
 import { get_icon_bg, get_icon_path } from "@/Utils/Helpers";
@@ -169,7 +170,7 @@ const panels = computed(() => [
                     :style="get_icon_bg(label)"
                     class="piece-icon generic-icon h-6 w-6"
                     :alt="label"
-                    :title="label"
+                    v-tip="label"
                   />
                   <span :class="{ 'opacity-50': n !== undefined }">
                     x{{ amount_text(amount) }}
@@ -186,7 +187,7 @@ const panels = computed(() => [
                     ? `Allow ${chest.title} on this character`
                     : `Forbid ${chest.title} on this character`
                 "
-                :title="is_forbidden(chest) ? 'Allow' : 'Forbid'"
+                v-tip="is_forbidden(chest) ? 'Allow' : 'Forbid'"
                 @click="emit('forbid', chest.key)"
               >
                 <template v-if="is_forbidden(chest)">✓</template>
@@ -197,7 +198,7 @@ const panels = computed(() => [
                 v-if="editing"
                 icon="trash-solid-full.svg"
                 :aria-label="`Delete ${chest.title}`"
-                title="Delete"
+                v-tip="'Delete'"
                 @click="emit('remove', chest.key)"
               />
             </span>

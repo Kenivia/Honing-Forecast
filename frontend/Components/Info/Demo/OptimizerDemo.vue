@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import Heatmap from "./Heatmap.vue";
 import {
@@ -315,7 +316,7 @@ const gold_tip = (
               :key="t"
               class="can-disable-icon-wrapper cursor-pointer"
               :class="custom[i][j][t - 1] ? 'ticked' : 'disabled'"
-              :title="`Tap ${t}`"
+              v-tip="`Tap ${t}`"
               @click="custom[i][j][t - 1] = !custom[i][j][t - 1]"
             >
               <img

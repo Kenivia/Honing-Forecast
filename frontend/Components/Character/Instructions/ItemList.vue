@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { get_icon_bg, get_icon_path } from "@/Utils/Helpers";
 
 // "A and B", "A, B and C" with inline icons, each optionally with an amount (before the
@@ -22,7 +23,7 @@ defineProps<{
         :src="get_icon_path(item.label)"
         :style="get_icon_bg(item.label)"
         :alt="item.label"
-        :title="item.label"
+        v-tip="item.label"
         class="piece-icon h-4.5 w-4.5" /></span
   ></template>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vTip } from "@/Utils/Tip";
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
@@ -194,7 +195,9 @@ function export_to_calc() {
             <span class="whitespace-nowrap text-(--text-muted)">
               {{ short_place(slot.address!) }}
             </span>
-            <span class="truncate" :title="slot.item">{{ slot.item }}</span>
+            <span class="truncate" v-tip.truncated="slot.item">{{
+              slot.item
+            }}</span>
             <span class="flex items-center gap-1 text-(--text-muted)">
               Why <QuestionMark :text="slot.why" />
             </span>

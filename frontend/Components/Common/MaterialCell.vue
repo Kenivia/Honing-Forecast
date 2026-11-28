@@ -8,6 +8,7 @@ import {
 import { get_modified_cell, InputColumn } from "@/Utils/InputColumn";
 import { linked_labels } from "@/Utils/Constants";
 import HoverTip from "@/Components/Common/HoverTip.vue";
+import { vTip } from "@/Utils/Tip";
 
 import { computed, ref, watch } from "vue";
 
@@ -143,7 +144,7 @@ watch(source_value, (val) => {
       @change="on_change"
       :disabled="!(input_column as InputColumn).enabled[label]"
     />
-    <HoverTip v-else :sticky="false" class="flex">
+    <HoverTip v-else class="flex">
       <label
         class="material-cell-result"
         :class="{
@@ -169,10 +170,9 @@ watch(source_value, (val) => {
     <label class="material-cell-suffix annotation" v-if="suffix">{{
       suffix
     }}</label>
-    <HoverTip
+    <span
       v-if="plus"
-      :text="any_plus ? PLUS_TIP : null"
-      :sticky="false"
+      v-tip="any_plus ? PLUS_TIP : null"
       class="flex shrink-0 flex-col gap-1 text-left"
       :style="{ width: actual_plus_width }"
     >
@@ -185,7 +185,7 @@ watch(source_value, (val) => {
       >
         +{{ Math.floor(line.amount).toLocaleString("en-US") }} {{ line.text }}
       </span>
-    </HoverTip>
+    </span>
   </div>
   <!-- <input v-if="customLeftovers" type="text" :value="matsLeftover[label]" @input="setRecordValue(matsLeftover, label, $event)" /> -->
 </template>
