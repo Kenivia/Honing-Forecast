@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MaterialGraph from "@/Components/Character/MaterialDist/MaterialGraph.vue";
+import { snap_owned } from "@/Components/Character/MaterialDist/GraphData";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { useRosterStore } from "@/Stores/RosterConfig";
@@ -48,30 +49,12 @@ watch(
 
 const dist = computed(() => shown.value?.dist);
 const owned = computed(() => shown.value?.owned ?? 0);
-const owned_in_range = computed(
-  () =>
-    !!dist.value &&
-    owned.value >= dist.value.luckiest[0] &&
-    owned.value <= dist.value.pity[0],
-);
 // The point closest to the owned gold becomes it; an end keeps its place and says it in its tooltip.
-const owned_index = computed(() => {
-  if (!owned_in_range.value) return -1;
-  const cdf = dist.value.cdf;
-  let best = 0;
-  cdf.forEach(([x], i) => {
-    if (Math.abs(x - owned.value) < Math.abs(cdf[best][0] - owned.value))
-      best = i;
-  });
-  return best;
-});
-const graph_data = computed(() => {
-  const cdf = dist.value.cdf.slice();
-  const i = owned_index.value;
-  if (i > 0 && i < cdf.length - 1)
-    cdf[i] = [owned.value, dist.value.within_budget];
-  return cdf;
-});
+const snapped = computed(() =>
+  snap_owned(dist.value?.cdf ?? [], owned.value, dist.value?.within_budget),
+);
+const owned_index = computed(() => snapped.value.index);
+const graph_data = computed(() => snapped.value.data);
 const spread = computed(
   () =>
     !no_upgrades.value &&

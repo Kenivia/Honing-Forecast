@@ -33,6 +33,7 @@ import { useMediaQuery } from "@vueuse/core";
 import Popup from "@/Components/Common/Popup.vue";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 import { chest_gains } from "@/Utils/Chest";
+import { snap_owned } from "./GraphData";
 import {
   annotations_shown,
   owned_lines,
@@ -306,7 +307,35 @@ const special_data = computed(() => {
     : null;
 });
 
-function hover_annotation(x, _y, cy, material_type, color, is_last): string {
+// Each graph's point nearest the shown owned line becomes it, at the chance column's value.
+const shown_owned = (label: string) =>
+  lines.value[label]?.[1 + active_profile.value.chance_band];
+const snapped = computed(() =>
+  Object.fromEntries(
+    ALL_LABELS[tier.value].map((label) => [
+      label,
+      snap_owned(
+        histogram_result.value?.cum_percentiles?.[label] ?? [],
+        shown_owned(label),
+        histogram_chances.value[label],
+      ),
+    ]),
+  ),
+);
+
+// The owned amount is in the band's colour; an end nearest it keeps its place and adds it.
+function hover_annotation(x, _y, cy, label, color, is_last): string {
+  const owned_x = shown_owned(label);
+  const { data, index } = snapped.value[label];
+  if (x === owned_x)
+    return use_text(x, cy, selected_chance_color.value, is_last, label);
+  const text = use_text(x, cy, color, is_last, label);
+  const at = is_last ? data.length - 1 : x === data[0]?.[0] ? 0 : -2;
+  return index === at
+    ? `${text}<br>${use_text(owned_x, histogram_chances.value[label], selected_chance_color.value, false, label)}`
+    : text;
+}
+function use_text(x, cy, color, is_last, material_type): string {
   let place = is_last
     ? 3
     : Math.min(
@@ -540,7 +569,7 @@ const is924Narrow = useMediaQuery("(max-width: 924px)"); // this turns out to be
               :input_color="'--gold'"
             />
             <MaterialGraph
-              :data="histogram_result?.cum_percentiles?.[label] ?? null"
+              :data="snapped[label].data"
               :material-label="label"
               :graph-color="color"
               :cumulative="roster_config.cumulative_graph"

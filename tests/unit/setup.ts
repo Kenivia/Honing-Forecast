@@ -11,4 +11,7 @@ globalThis.Worker = class {
 // jsdom has no layout; HoverTip measures its lines with this
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 
+// jsdom has no canvas; charts skip drawing without a context
+HTMLCanvasElement.prototype.getContext = () => null;
+
 beforeEach(() => localStorage.clear());
