@@ -3,6 +3,8 @@ import { tip, vTip } from "@/Utils/Tip";
 import HoverTip from "@/Components/Common/HoverTip.vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import { get_icon_path } from "@/Utils/Helpers";
+import { TAB_DRAG } from "@/Utils/Constants";
+import { VueDraggable } from "vue-draggable-plus";
 import { useRosterStore } from "@/Stores/RosterConfig";
 import { useElementSize, useMediaQuery } from "@vueuse/core";
 import {
@@ -100,6 +102,11 @@ function roster_target(roster_id: string) {
   return chars.find((p) => p.id === last_opened[roster_id]) ?? chars[0];
 }
 
+// only the roster tabs drag: no link ghost or forbid cursor from the rest of the header
+function block_drag(e: DragEvent) {
+  if (!(e.target as Element).closest?.(".tab-drag")) e.preventDefault();
+}
+
 // the sidebar sticks under the header
 const top_row = useTemplateRef<HTMLElement>("top_row");
 const { height: top_row_h } = useElementSize(top_row, undefined, {
@@ -118,7 +125,7 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
   <div class="flex min-h-lvh max-w-full flex-col">
     <header
       ref="top_row"
-      @dragstart.prevent
+      @dragstart="block_drag"
       class="group sticky top-0 z-50 flex flex-row border-b border-(--border-muted) bg-(--bg-muted)"
     >
       <!-- Sidebar.vue's burger, shown while its page is narrow -->
@@ -170,22 +177,29 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
         </RouterLink>
 
         <div class="header-spacer" />
-        <RouterLink
-          v-for="roster_id in roster_ids"
-          :key="roster_id"
-          :to="{
-            name: 'char',
-            params: roster_store.char_params(roster_target(roster_id)),
-          }"
-          class="nav-tab"
-          :class="{ selected: routed_profile?.roster_id === roster_id }"
+        <VueDraggable
+          class="tab-drag flex shrink-0 self-stretch"
+          v-bind="TAB_DRAG"
+          :model-value="roster_ids"
+          @update="(e) => roster_store.move_roster(e.oldIndex, e.newIndex)"
         >
-          {{
-            roster_ids.length === 1
-              ? "Characters"
-              : roster_store.roster_label(roster_id)
-          }}
-        </RouterLink>
+          <RouterLink
+            v-for="roster_id in roster_ids"
+            :key="roster_id"
+            :to="{
+              name: 'char',
+              params: roster_store.char_params(roster_target(roster_id)),
+            }"
+            class="nav-tab"
+            :class="{ selected: routed_profile?.roster_id === roster_id }"
+          >
+            {{
+              roster_ids.length === 1
+                ? "Characters"
+                : roster_store.roster_label(roster_id)
+            }}
+          </RouterLink>
+        </VueDraggable>
         <div
           v-if="signed_in"
           class="ml-auto flex flex-row items-center gap-2 px-3 text-sm text-(--text-muted)"

@@ -54,7 +54,7 @@ test("Add new roster adds a header tab that survives a reload", async ({
   expect(await bh.roster_names(page)).toEqual([["Newchar"], ["Newchar1"]]);
 });
 
-test("a roster card's name box renames it everywhere, blank goes back to its position", async ({
+test("a roster card's name box renames it everywhere, blank goes back to a default", async ({
   page,
 }) => {
   await open_roster(page, [{ names: ["A"] }, { names: ["B"] }]);
@@ -128,7 +128,7 @@ test("the arrows on a roster card move it, and a name moves with it", async ({
     .click();
   await expect.poll(() => bh.roster_names(page)).toEqual([["B"], ["A"]]);
   await expect(page.locator("header").getByRole("link")).toContainText([
-    "Roster 1",
+    "Roster 2",
     "Main",
   ]);
   await page
@@ -443,7 +443,9 @@ test("Fetch from lostark.bible, Confirm: cells, ilevel and class change", async 
     "FetchedDone",
   );
   expect(await hf.cell_status(page, "normal", "Helmet", 21)).toBe("NotYet");
-  await expect(page.getByTitle("Bard").first()).toBeVisible();
+  await expect(
+    page.locator('[style*="Classes/bard.svg"]').first(),
+  ).toBeVisible();
   const profile = await bh.profile(page, "Bob");
   expect(profile.class_name).toBe("Bard");
   expect(profile.fetched_at).toBeGreaterThan(0);
@@ -590,4 +592,28 @@ test("a name in two regions has two urls, and an old link finds its region", asy
   ]);
   await hf.open_char(roster(page, 2), "Zed");
   await expect(page).toHaveURL(/\/chars\/NA\/Zed-2\/calc$/);
+});
+
+// native HTML5 drag: Playwright's mouse drag only works in Chromium
+test("roster and character tabs drag to reorder", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium");
+  await open_roster(page, [{ names: ["A", "B"] }, { names: ["C"] }]);
+  await header_tab(page, "Roster 2").dragTo(header_tab(page, "Roster 1"));
+  await expect.poll(() => bh.roster_names(page)).toEqual([["C"], ["A", "B"]]);
+  await expect(page).toHaveURL(/roster-setup/);
+
+  await hf.open(page, "/chars/NA/A/calc");
+  const tab = (name: string) =>
+    page
+      .getByRole("navigation", { name: "Characters" })
+      .getByRole("link", { name });
+  await tab("B").dragTo(tab("A"));
+  await expect.poll(() => bh.roster_names(page)).toEqual([["C"], ["B", "A"]]);
+  // the drag neither followed the link nor switched character
+  await expect(page).toHaveURL(/\/chars\/NA\/A\/calc$/);
+  await tab("B").click();
+  await expect(page).toHaveURL(/\/chars\/NA\/B\/calc$/);
 });

@@ -99,27 +99,19 @@ export const name_problem = (name: string): string | null => {
 // a name problem shown as a warning, not just a prompt
 export const name_invalid = (name: string) =>
   name !== "" && name_problem(name) !== null;
-// unnamed characters show as Newchar, Newchar1, ... per region, skipping names in use there
-export function default_char_labels(
-  profiles: CharProfile[],
-  regions: Record<string, string>,
-): Record<string, string> {
-  const taken: Record<string, Set<string>> = {};
-  for (const p of profiles)
-    (taken[regions[p.roster_id]] ??= new Set()).add(p.char_name);
-  const out: Record<string, string> = {};
-  for (const p of profiles) {
-    if (p.char_name) continue;
-    const used = taken[regions[p.roster_id]];
-    let label = "Newchar";
-    for (let n = 1; used.has(label); n++) label = `Newchar${n}`;
-    used.add(label);
-    out[p.id] = label;
-  }
-  return out;
+// the first of label(0), label(1), ... not in `used`, which it then takes
+export function first_free(
+  used: Set<string>,
+  label: (n: number) => string,
+): string {
+  let n = 0;
+  while (used.has(label(n))) n++;
+  used.add(label(n));
+  return label(n);
 }
 
-// a character's url key: the first of a label in a region keeps it, later ones take label-2, label-3, ... unused
+// a character's url key: the first of a label in a region keeps it, later ones take label-2, label-3, ... unused.
+// Unnamed ones go first, so a typed name repeating a default is the one moved (and warned about).
 export function route_labels(
   profiles: CharProfile[],
   regions: Record<string, string>,
@@ -127,7 +119,10 @@ export function route_labels(
 ): Record<string, string> {
   const used: Record<string, Set<string>> = {};
   const out: Record<string, string> = {};
-  for (const p of profiles) {
+  const unnamed_first = [...profiles].sort(
+    (a, b) => +!!a.char_name - +!!b.char_name,
+  );
+  for (const p of unnamed_first) {
     const set = (used[regions[p.roster_id]] ??= new Set());
     if (!set.has(label(p))) set.add((out[p.id] = label(p)));
   }

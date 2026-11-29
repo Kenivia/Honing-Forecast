@@ -17,11 +17,7 @@ import {
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
 import { CharProfile, new_char_profile } from "./CharacterProfile";
-import {
-  clean_char_name,
-  default_char_labels,
-  route_labels,
-} from "@/Utils/Helpers";
+import { clean_char_name, first_free, route_labels } from "@/Utils/Helpers";
 
 import { MarketRegions, start_fetch } from "@/Utils/MarketDataFetcher";
 import { linked_now } from "@/Utils/BibleAuth";
@@ -60,8 +56,9 @@ export interface RosterConfig {
   custom_choices: Record<string, CustomChoice>;
 
   all_regions: Record<string, MarketRegions>;
-  // names given by the user; a roster without one is "Roster N"
+  // names given by the user; a roster without one shows its "Roster N" default
   roster_names: Record<string, string>;
+  roster_default_names: Record<string, string>;
 
   cumulative_graph: boolean;
 
@@ -144,11 +141,37 @@ export function default_prices(region: MarketRegions): InputColumn {
   });
 }
 
+// gives every unnamed character and roster a default name, kept until it is named
+export function fill_default_names(config: RosterConfig) {
+  const { profiles, all_regions } = config;
+  for (const p of profiles) if (p.char_name) p.default_name = "";
+  // Newchar, Newchar1, ... unique among the region's names and defaults
+  const used: Record<string, Set<string>> = {};
+  for (const p of profiles)
+    (used[all_regions[p.roster_id]] ??= new Set()).add(
+      p.char_name || p.default_name,
+    );
+  for (const p of profiles)
+    if (!p.char_name && !p.default_name)
+      p.default_name = first_free(
+        used[all_regions[p.roster_id]],
+        (n) => `Newchar${n || ""}`,
+      );
+
+  const { roster_names: names, roster_default_names: defaults } = config;
+  const ids = [...new Set(profiles.map((p) => p.roster_id))];
+  for (const id of ids) if (names[id]) delete defaults[id];
+  const taken = new Set([...Object.values(names), ...Object.values(defaults)]);
+  for (const id of ids)
+    if (!names[id] && !defaults[id])
+      defaults[id] = first_free(taken, (n) => `Roster ${n + 1}`);
+}
+
 // A function rather than a const so callers always get a fresh tree, and so this module
 // has no load-time dependency on ConfigStorage.
 export function default_roster_config(): RosterConfig {
   const roster_id = crypto.randomUUID();
-  return {
+  const config: RosterConfig = {
     mats_prices: {
       nae: default_prices("nae"),
       euc: default_prices("euc"),
@@ -164,6 +187,7 @@ export function default_roster_config(): RosterConfig {
     custom_choices: {},
     all_regions: { [roster_id]: "nae" },
     roster_names: {},
+    roster_default_names: {},
     cumulative_graph: false,
     selected_bundles: {
       nae: default_selected_bundles(),
@@ -181,6 +205,8 @@ export function default_roster_config(): RosterConfig {
     show_suggestions: true,
     hide_free_tap_hint: false,
   };
+  fill_default_names(config);
+  return config;
 }
 
 // the region segment of character routes
@@ -247,16 +273,9 @@ export const useRosterStore = defineStore("roster", {
     },
 
     all_profiles: (state): CharProfile[] => state.roster_config.profiles,
-    // profile id -> generated label, for unnamed characters only
-    default_char_labels: (state): Record<string, string> =>
-      default_char_labels(
-        state.roster_config.profiles,
-        state.roster_config.all_regions,
-      ),
     // a name is shown as typed, an empty one as its default (also what a char is routed by)
     char_default_label() {
-      return (p: CharProfile): string =>
-        this.default_char_labels[p.id] ?? "Newchar";
+      return (p: CharProfile): string => p.default_name || "Newchar";
     },
     char_label() {
       return (p: CharProfile): string =>
@@ -320,7 +339,7 @@ export const useRosterStore = defineStore("roster", {
     ],
     roster_default_label() {
       return (roster_id: string): string =>
-        `Roster ${this.roster_ids.indexOf(roster_id) + 1}`;
+        this.roster_config.roster_default_names[roster_id] || "Roster";
     },
     roster_label() {
       return (roster_id: string): string =>
@@ -379,6 +398,7 @@ export const useRosterStore = defineStore("roster", {
         (p) => p.roster_id === profile.roster_id,
       );
       profiles.splice(last < 0 ? profiles.length : last + 1, 0, profile);
+      fill_default_names(this.roster_config);
       if (id) this.point_active_at(id);
     },
     // points the active index at the character with `id`, wherever it now is
@@ -412,6 +432,7 @@ export const useRosterStore = defineStore("roster", {
         ...structuredClone(toRaw(profiles[index])),
         id,
         char_name: "",
+        default_name: "",
       });
       return this.roster_config.profiles.find((p) => p.id === id);
     },
@@ -436,11 +457,18 @@ export const useRosterStore = defineStore("roster", {
     rename_char(id: string, name: string) {
       this.roster_config.profiles.find((p) => p.id === id).char_name =
         clean_char_name(name);
+      fill_default_names(this.roster_config);
     },
     rename_roster(roster_id: string, name: string) {
       const trimmed = name.trim();
       if (trimmed) this.roster_config.roster_names[roster_id] = trimmed;
       else delete this.roster_config.roster_names[roster_id];
+      fill_default_names(this.roster_config);
+    },
+    // numbers every roster's default from "Roster 1" again
+    renumber_rosters() {
+      this.roster_config.roster_default_names = {};
+      fill_default_names(this.roster_config);
     },
     // moves the roster at position `from` to position `to`, its characters in one block
     move_roster(from: number, to: number) {
@@ -479,6 +507,7 @@ export const useRosterStore = defineStore("roster", {
       delete config.tradable_mats_owned[roster_id];
       delete config.all_regions[roster_id];
       delete config.roster_names[roster_id];
+      delete config.roster_default_names[roster_id];
       delete config.roster_chests[roster_id];
       delete config.roster_income[roster_id];
       delete config.custom_choices[roster_id];
@@ -491,17 +520,34 @@ export const useRosterStore = defineStore("roster", {
     },
 
     reset_active_profile() {
-      const { id, char_name, roster_id } = this.active_profile;
+      const { id, char_name, default_name, roster_id } = this.active_profile;
       this.roster_config.profiles[this.roster_config.active_profile_index] = {
         ...new_char_profile(),
         id,
         char_name,
+        default_name,
         roster_id,
       };
     },
 
+    // a moved default name already used in the new region is replaced
     set_region(roster_id: string, region: MarketRegions) {
-      this.roster_config.all_regions[roster_id] = region;
+      const config = this.roster_config;
+      if (config.all_regions[roster_id] === region) return;
+      config.all_regions[roster_id] = region;
+      const taken = new Set(
+        config.profiles
+          .filter(
+            (p) =>
+              p.roster_id !== roster_id &&
+              config.all_regions[p.roster_id] === region,
+          )
+          .map((p) => p.char_name || p.default_name),
+      );
+      for (const p of config.profiles)
+        if (p.roster_id === roster_id && taken.has(p.default_name))
+          p.default_name = "";
+      fill_default_names(config);
     },
     active_region_change(event: Event) {
       const new_region = (event.target as HTMLSelectElement)

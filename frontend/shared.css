@@ -103,6 +103,18 @@
   box-shadow: inset 0 -2px 0 var(--gold);
 }
 
+/* the placeholder of a dragged card or tab; the second selector beats a tab's hover and selected */
+.drag-ghost,
+.nav-tab.drag-ghost {
+  opacity: 0.4;
+  background: var(--bg-very-muted);
+}
+
+/* draggable tab rows: no iOS link menu on the long press */
+.tab-drag .nav-tab {
+  -webkit-touch-callout: none;
+}
+
 .selector {
   padding: var(--spacing);
   border-radius: var(--radius-sm);

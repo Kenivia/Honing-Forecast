@@ -35,7 +35,7 @@ for (const fixture of fixtures) {
   check(
     "adds only income_auto, income_sources, forbidden_chests, class_name, fetched_at, sidereal_level, bands_manual, alt leftover values, new scan pages, show_suggestions, hide_free_tap_hint and roster_names",
     added.every((p) =>
-      /^\.profiles\.\d+\.(income_auto|income_sources|forbidden_chests|class_name|fetched_at|sidereal_level|bands_manual|band_values\.\d)$|^\.scan_(pages|currencies)(\.|$)|^\.(show_suggestions|hide_free_tap_hint|roster_names)$/.test(
+      /^\.profiles\.\d+\.(income_auto|income_sources|forbidden_chests|class_name|fetched_at|sidereal_level|default_name|bands_manual|band_values\.\d)$|^\.scan_(pages|currencies)(\.|$)|^\.(show_suggestions|hide_free_tap_hint|roster_names|roster_default_names)(\.|$)/.test(
         p,
       ),
     ),

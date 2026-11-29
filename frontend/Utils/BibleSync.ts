@@ -1,8 +1,7 @@
 // Refresh and roster sync for signed-in users; see AI notes "External services", "Character import".
 import { reactive, ref } from "vue";
-import { useRosterStore } from "@/Stores/RosterConfig";
+import { fresh_profile_id, useRosterStore } from "@/Stores/RosterConfig";
 import { CharProfile } from "@/Stores/CharacterProfile";
-import { fresh_profile_id } from "@/Stores/RosterConfig";
 import { char_name_valid } from "./Helpers";
 import { find_linked, linked_rosters, norm_name, signed_in } from "./BibleAuth";
 import {
@@ -196,8 +195,11 @@ async function sync_inner() {
       to_refresh.push(p.id);
     }
   }
-  if (fresh && config.profiles.length > 1)
+  if (fresh && config.profiles.length > 1) {
     store.delete_profile(config.profiles.findIndex((p) => p.id === fresh));
+    // every roster left is new, so number them from 1
+    store.renumber_rosters();
+  }
 
   for (const id of to_refresh) await refresh_char(id);
 }

@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import FetchRosterButton from "@/Components/Common/Uwuowo/FetchRosterButton.vue";
 import FetchCharButton from "@/Components/Common/Uwuowo/FetchCharButton.vue";
 import Uwuowo from "@/Components/Common/Uwuowo/Uwuowo.vue";
-import { useRosterStore } from "@/Stores/RosterConfig";
+import { fill_default_names, useRosterStore } from "@/Stores/RosterConfig";
 import { new_char_profile } from "@/Stores/CharacterProfile";
 import char_t4 from "./fixtures/char_t4.html?raw";
 import char_mixed from "./fixtures/char_mixed.html?raw";
@@ -35,6 +35,8 @@ function pinia_with(names: string[], rosters: number[] = []) {
     char_name,
     roster_id: String(rosters[i] ?? 0),
   }));
+  cfg.roster_default_names = {};
+  fill_default_names(useRosterStore().roster_config);
   return pinia;
 }
 

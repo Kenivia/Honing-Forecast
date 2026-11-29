@@ -16,7 +16,11 @@ import {
   parse_input,
 } from "@/Utils/InputColumn";
 import { CharProfile, DEFAULT_CHAR_PROFILE } from "./CharacterProfile";
-import { default_roster_config, RosterConfig } from "./RosterConfig";
+import {
+  default_roster_config,
+  fill_default_names,
+  RosterConfig,
+} from "./RosterConfig";
 import { MarketRegions } from "@/Utils/MarketDataFetcher";
 import {
   grids_to_keyed,
@@ -55,6 +59,7 @@ export type SavedUpgrade = Omit<OneUpgradeInput, "used_materials">;
 export interface SavedProfile {
   id: string;
   char_name: string;
+  default_name: string;
   roster_id: string;
   tier: number;
   express_event: boolean;
@@ -102,6 +107,7 @@ export interface SavedConfig {
   custom_choices: Record<string, CustomChoice>;
   all_regions: Record<string, MarketRegions>;
   roster_names: Record<string, string>;
+  roster_default_names: Record<string, string>;
   // material label -> chosen bundle size, only for materials sold in several sizes
   selected_bundles: Partial<Record<MarketRegions, Record<string, number>>>;
   latest_market_data: Partial<Record<MarketRegions, [number, any]>>;
@@ -167,6 +173,7 @@ function profile_to_saved(profile: CharProfile): SavedProfile {
   return {
     id: profile.id,
     char_name: profile.char_name,
+    default_name: profile.default_name,
     roster_id: profile.roster_id,
     tier: profile.tier,
     express_event: profile.express_event,
@@ -239,6 +246,7 @@ function profile_from_saved(
         ? saved.id
         : crypto.randomUUID(),
     char_name: clean_char_name(saved.char_name ?? defaults.char_name),
+    default_name: saved.default_name ?? defaults.default_name,
     roster_id,
     tier,
     express_event: saved.express_event ?? defaults.express_event,
@@ -374,6 +382,7 @@ export function to_saved(config: RosterConfig): Omit<SavedConfig, "version"> {
     custom_choices: config.custom_choices,
     all_regions: { ...config.all_regions },
     roster_names: { ...config.roster_names },
+    roster_default_names: { ...config.roster_default_names },
     selected_bundles,
     latest_market_data: config.latest_market_data,
     cumulative_graph: config.cumulative_graph,
@@ -454,14 +463,18 @@ export function from_saved(saved: Partial<SavedConfig>): RosterConfig {
   out.roster_income = saved.roster_income ?? {};
   out.custom_choices = saved.custom_choices ?? {};
   // names of rosters that no longer exist are dropped
-  out.roster_names = Object.fromEntries(
-    Object.entries(saved.roster_names ?? {}).filter(
-      ([id, name]) => id in out.all_regions && typeof name === "string",
-    ),
-  );
+  const known_rosters = (names: Record<string, string> = {}) =>
+    Object.fromEntries(
+      Object.entries(names).filter(
+        ([id, name]) => id in out.all_regions && typeof name === "string",
+      ),
+    );
+  out.roster_names = known_rosters(saved.roster_names);
+  out.roster_default_names = known_rosters(saved.roster_default_names);
   out.analytics = saved.analytics ?? out.analytics;
   out.show_suggestions = saved.show_suggestions ?? out.show_suggestions;
   out.hide_free_tap_hint = saved.hide_free_tap_hint ?? out.hide_free_tap_hint;
+  fill_default_names(out);
 
   return out;
 }

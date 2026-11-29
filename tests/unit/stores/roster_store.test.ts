@@ -131,7 +131,7 @@ describe("actions", () => {
     expect(store.active_profile.char_name).toBe("Gamma");
   });
 
-  it("reset keeps id, name and roster, clears everything else", () => {
+  it("reset keeps id, name, default name and roster, clears everything else", () => {
     store.switch_profile(0);
     const { id } = store.active_profile;
     store.active_profile.tier = 1;
@@ -146,6 +146,13 @@ describe("actions", () => {
     expect(p.normal_grid).toEqual(DEFAULT_CHAR_PROFILE.normal_grid);
     // other profiles untouched
     expect(store.all_profiles[2].bound_income).toEqual({ Blue: 9 });
+    // Newchar is free again, but the reset character keeps Newchar1
+    const a = store.add_char("0");
+    const b = store.add_char("0");
+    store.delete_profile(store.all_profiles.indexOf(a));
+    store.point_active_at(b.id);
+    store.reset_active_profile();
+    expect(store.char_label(store.active_profile)).toBe("Newchar1");
   });
 
   it("region change sets the active roster's region and fetches it", () => {
@@ -332,7 +339,7 @@ describe("roster CRUD", () => {
     }
   });
 
-  it("a roster is labelled by its name, else its position", () => {
+  it("a roster is labelled by its name, else its default", () => {
     expect(store.roster_label("0")).toBe("Roster 1");
     store.rename_roster("1", "  Alts  ");
     expect(store.roster_config.roster_names).toEqual({ 1: "Alts" });
@@ -363,11 +370,90 @@ describe("roster CRUD", () => {
     expect(names()).toEqual(["Alpha", "Beta", "Gamma"]);
   });
 
-  it("a positional label follows the roster's new place, a name stays", () => {
-    store.rename_roster("0", "Main");
-    store.move_roster(0, 1);
-    expect(store.roster_label("1")).toBe("Roster 1");
-    expect(store.roster_label("0")).toBe("Main");
+  it("a default name stays through moves and deletes, and its gap is reused", () => {
+    store.add_roster();
+    const third = store.roster_ids[2];
+    store.move_roster(0, 2);
+    expect(store.roster_ids.map((id) => store.roster_label(id))).toEqual([
+      "Roster 2",
+      "Roster 3",
+      "Roster 1",
+    ]);
+    store.delete_profile(
+      store.all_profiles.findIndex((p) => p.roster_id === "1"),
+    );
+    expect(store.roster_label(third)).toBe("Roster 3");
+    store.add_roster();
+    expect(store.roster_label(store.roster_ids[2])).toBe("Roster 2");
+  });
+
+  it("unnamed characters keep their default through moves and deletes", () => {
+    const a = store.add_char("1");
+    const b = store.add_char("1");
+    store.reorder_roster("1", [b.id, a.id, store.all_profiles[2].id]);
+    expect([a, b].map((p) => store.char_label(p))).toEqual([
+      "Newchar",
+      "Newchar1",
+    ]);
+    store.delete_profile(store.all_profiles.findIndex((p) => p.id === a.id));
+    expect(store.char_label(b)).toBe("Newchar1");
+    expect(store.char_label(store.duplicate_profile(0))).toBe("Newchar");
+  });
+
+  it("naming releases the default; clearing takes the lowest free one", () => {
+    const a = store.add_char("1");
+    store.rename_char(a.id, "Delta");
+    expect(a.default_name).toBe("");
+    const b = store.add_char("1");
+    expect(store.char_label(b)).toBe("Newchar");
+    store.rename_char(a.id, "");
+    expect(store.char_label(a)).toBe("Newchar1");
+  });
+
+  it("a region change renumbers only the moved defaults that clash", () => {
+    const na = store.add_char("0");
+    const clash = store.add_char("1");
+    const free = store.add_char("1");
+    expect([na, clash, free].map((p) => store.char_label(p))).toEqual([
+      "Newchar",
+      "Newchar",
+      "Newchar1",
+    ]);
+    store.set_region("1", "nae");
+    expect([na, clash, free].map((p) => store.char_label(p))).toEqual([
+      "Newchar",
+      "Newchar2",
+      "Newchar1",
+    ]);
+  });
+
+  it("a moved default clashing with a typed name in the new region is renumbered", () => {
+    const moved = store.add_char("1");
+    store.rename_char(store.all_profiles[0].id, "Newchar");
+    expect(store.char_label(moved)).toBe("Newchar");
+    store.set_region("1", "nae");
+    expect(store.char_label(moved)).toBe("Newchar1");
+  });
+
+  it("a typed name repeating a default is warned about and moved, in either order", () => {
+    // typed before the unnamed one, then after it
+    const a = store.all_profiles[0];
+    const b = store.add_char("0");
+    store.rename_char(a.id, "Newchar");
+    expect([store.name_taken(a), store.name_taken(b)]).toEqual([true, false]);
+    expect(store.char_params(a).characterName).toBe("Newchar-2");
+    expect(store.char_params(b).characterName).toBe("Newchar");
+    store.rename_char(a.id, "Alpha");
+    const c = store.add_char("0");
+    store.rename_char(c.id, "Newchar");
+    expect(store.name_taken(c)).toBe(true);
+    expect(store.char_params(b).characterName).toBe("Newchar");
+  });
+
+  it("a new roster's default skips a typed roster name", () => {
+    store.rename_roster("1", "Roster 2");
+    store.add_roster();
+    expect(store.roster_label(store.roster_ids[2])).toBe("Roster 3");
   });
 
   it("deleting a roster's last character drops its name", () => {

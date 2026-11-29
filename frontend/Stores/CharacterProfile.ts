@@ -38,6 +38,7 @@ export interface CharProfile {
   chance_band: number;
   express_event: boolean;
   char_name: string;
+  default_name: string;
 
   normal_grid: StatusGrid;
   adv_grid: StatusGrid;
@@ -91,7 +92,8 @@ export const DEFAULT_CHAR_PROFILE: CharProfile = {
   bands_manual: false,
   chance_band: 0,
   express_event: false,
-  char_name: "", // unnamed: shown as Newchar... (default_char_labels)
+  char_name: "", // unnamed: shown as default_name
+  default_name: "", // Newchar..., kept while unnamed (fill_default_names)
 
   auto_start_optimizer: true,
 

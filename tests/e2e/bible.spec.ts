@@ -439,7 +439,8 @@ test("class ids map to the names and icons the site shows", async ({
       .poll(async () => (await bh.profile(page, name))?.class_name)
       .toBe(class_name);
     await hf.open_char(page, name);
-    await expect(page.getByTitle(class_name).first()).toBeVisible();
+    const icon = `Classes/${class_name.toLowerCase()}.svg`;
+    await expect(page.locator(`[style*="${icon}"]`).first()).toBeVisible();
     await page.getByRole("link", { name: "Roster setup" }).click();
   }
 });

@@ -13,7 +13,7 @@ import {
 import { parse_locale_int } from "@/Utils/InputColumn";
 import { debounce } from "@/Utils/Helpers";
 import { ilevel } from "@/Utils/HoningUtil";
-import { RosterConfig } from "./RosterConfig";
+import { fill_default_names, RosterConfig } from "./RosterConfig";
 import { from_saved, SavedColumn, SavedConfig, to_saved } from "./SavedConfig";
 
 export const STORAGE_VERSION = 14;
@@ -607,14 +607,22 @@ function migrate_12_to_13(data: any): any {
   return data;
 }
 
-// Rosters can be named; default character names become unnamed.
+// Rosters can be named; default character names become unnamed. Unnamed characters and
+// rosters store the default name they showed.
 function migrate_13_to_14(data: any): any {
   data.roster_names ??= {};
-  for (const p of data.profiles ?? []) {
+  data.roster_default_names = {};
+  const profiles = data.profiles ?? [];
+  for (const p of profiles) {
     if (/^Newchar\d*$/.test(p.char_name)) p.char_name = "";
     p.sidereal_level ??= null;
-
+    p.default_name = "";
   }
+  fill_default_names({
+    ...data,
+    profiles,
+    all_regions: data.all_regions ?? {},
+  });
   data.version = 14;
   return data;
 }

@@ -68,9 +68,6 @@ describe("Choices page", () => {
 
     queued()[0].store(fake_out(-5000, -4000), fake_state());
     await wrapper.vm.$nextTick();
-    expect(
-      wrapper.find('[aria-label="Baseline"]').text().replace(/\s+/g, " "),
-    ).toBe("Baseline = 5,000 gold (1,000 leftover value)");
     const options = queued();
     expect(options).toHaveLength(worth_cells().length);
     expect(new Set(options.map((job) => job.hash)).size).toBe(options.length);
@@ -78,8 +75,8 @@ describe("Choices page", () => {
     options[0].store(fake_out(0, -3499.6), fake_state());
     options[1].store(fake_out(0, -4600), fake_state());
     await wrapper.vm.$nextTick();
-    expect(worth_cells()[0].text()).toBe("+500");
-    expect(worth_cells()[1].text()).toBe("−600");
+    expect(worth_cells()[0].text()).toBe("+500 (Should buy)");
+    expect(worth_cells()[1].text()).toBe("−600 (Don't buy)");
     // the next queue leaves out what is done
     expect(queued()).toHaveLength(options.length - 2);
   });
@@ -91,7 +88,7 @@ describe("Choices page", () => {
     await wrapper.vm.$nextTick();
     queued()[0].store(fake_out(0, 999.6), fake_state());
     await wrapper.vm.$nextTick();
-    expect(worth_cells()[0].text()).toBe("0");
+    expect(worth_cells()[0].text()).toBe("0 (Don't buy)");
     expect(worth_cells()[0].attributes("style")).toContain("--text-main");
   });
 

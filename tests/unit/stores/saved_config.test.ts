@@ -113,6 +113,7 @@ describe("to_saved / from_saved: V8-only fields", () => {
         "roster_mats_owned",
         "tradable_mats_owned",
         "all_regions",
+        "roster_default_names",
       ])
         saved[key] = Object.values(saved[key]);
       return saved;
@@ -135,6 +136,45 @@ describe("roster names", () => {
     expect(reload(saved).roster_names).toEqual({});
     saved.roster_names = { 0: "Main", gone: "Old", 1: 5 };
     expect(reload(saved).roster_names).toEqual({ 0: "Main" });
+  });
+});
+
+describe("default names", () => {
+  // Alpha, Beta in roster 0 (NA), Gamma in roster 1 (EU), all named
+  const unnamed = () => {
+    const config = rich_config();
+    config.profiles[0].char_name = "";
+    config.profiles[2].char_name = "";
+    config.profiles[0].default_name = "Newchar5";
+    config.profiles[2].default_name = "Newchar7";
+    config.roster_default_names = { 0: "Roster 4", 1: "Roster 2" };
+    return to_saved(config);
+  };
+
+  it("are kept through the save, not renumbered", () => {
+    const back = reload(unnamed());
+    expect(back.profiles.map((p) => p.default_name)).toEqual([
+      "Newchar5",
+      "",
+      "Newchar7",
+    ]);
+    expect(back.roster_default_names).toEqual({ 0: "Roster 4", 1: "Roster 2" });
+  });
+
+  it("missing ones are filled on load, a named one's is dropped", () => {
+    const saved: any = unnamed();
+    saved.profiles[0].default_name = "";
+    delete saved.profiles[2].default_name;
+    saved.profiles[1].default_name = "Newchar";
+    saved.roster_default_names = { gone: "Roster 1" };
+    saved.roster_names = { 0: "Main" };
+    const back = reload(saved);
+    expect(back.profiles.map((p) => p.default_name)).toEqual([
+      "Newchar",
+      "",
+      "Newchar",
+    ]);
+    expect(back.roster_default_names).toEqual({ 1: "Roster 1" });
   });
 });
 

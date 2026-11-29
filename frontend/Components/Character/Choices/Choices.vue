@@ -321,7 +321,15 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
                     </span>
                     {{ worth_text(no_upgrades, worth(job.metric)) }}
 
-                    {{ worth(job.metric) ? "(Should buy)" : "(Don't buy)" }}
+                    <template
+                      v-if="!no_upgrades && worth(job.metric) !== undefined"
+                    >
+                      {{
+                        Math.round(worth(job.metric)) > 0
+                          ? "(Should buy)"
+                          : "(Don't buy)"
+                      }}
+                    </template>
                   </span>
                   <button
                     class="generic-button w-28"

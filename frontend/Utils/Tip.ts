@@ -21,6 +21,9 @@ export const tip = shallowReactive({
 
 const bound = new WeakMap<HTMLElement, Bound>();
 
+// a drag closes the card, which would otherwise stay open under it
+document.addEventListener("dragstart", () => tip.layer?.leave(), true);
+
 function read(binding: { value: Text; arg?: string }) {
   return { text: binding.value, side: (binding.arg || "bottom") as Side };
 }

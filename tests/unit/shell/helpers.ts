@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import { new_char_profile } from "@/Stores/CharacterProfile";
 import {
   create_default_owned_input_column,
+  fill_default_names,
   useRosterStore,
 } from "@/Stores/RosterConfig";
 
@@ -28,6 +29,7 @@ export function set_profiles(entries: [string, number][]) {
   config.roster_mats_owned = {};
   config.tradable_mats_owned = {};
   config.all_regions = {};
+  config.roster_default_names = {};
   for (const [, roster_id] of entries) {
     config.roster_mats_owned[roster_id] ??= create_default_owned_input_column();
     config.tradable_mats_owned[roster_id] ??=
@@ -35,6 +37,7 @@ export function set_profiles(entries: [string, number][]) {
     config.all_regions[roster_id] ??= "nae";
   }
   config.active_profile_index = 0;
+  fill_default_names(config);
   return store;
 }
 

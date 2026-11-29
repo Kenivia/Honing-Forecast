@@ -3,9 +3,21 @@
 
 If you'd like to help with any of the below, feel free to get in touch via [Discord](https://discord.gg/KWDpQyvgzc)!
 
-NEXT UPDATE
+- ~~fix streak issue? ~~
+- ~~unify hover tooltip and aria~~
+- ~~sort out the roster setup ui~~
+- ~~bible syncing take in serca~~
+  - ~~per-piece serca icon~~
+  - ~~improve auto tier assignment instead of asking for a tier~~
 
-- migrate to an actual domain name
+- rework market page and maybe even merge roster with market?
+
+- improve choices page UI
+  - add mari to market scanner 
+
+- MEME REVIEW
+
+- set up some kind of secret manager before I do anything funny
 
 ## Forecast mode
 
@@ -37,6 +49,8 @@ NEXT UPDATE
 - mari shop offers?
 - currency exchange
 
+- KR prices
+
 ## CP increase comparison
 
 - shouldn't be that hard, hard part (for me) is the cp formula for other stuff
@@ -54,6 +68,10 @@ NEXT UPDATE
   - ~~custom chests~~
 - Mari page (this will probably come as part of box optimization, it'll just be a type of 'box' available)
 
+- rework how widths work (instead of specifying a different max width for every component )
+  - maybe even make it the same width everywhere? maybe not
+  - idk this is gonan be tough
+  
 ### LOW PRIO
 
 - save where a chest was detected from? (there'll be multiple tho?) and show it with hover?
@@ -67,16 +85,23 @@ NEXT UPDATE
 
 ### Misc
 
-- *add "About" page for various stuff like credits and stuff* this will need like an overhaul of the header layout (which is definitely needed at some point but not now)
-
-- *some hoverable details on juice & whatnot* should probably generalize the tooltip thing instead of relying on v-tooltip (so i can render html in there and look butter), gonna do that at some point that's not now
-- *drag to select* ts is way too hard
-- *make market fetcher fetch yesterday's average price instead of latest price* gonna postpone this until when I do my own price scraping, cant be bothered
-
-- start working on visualizing this stuff
-  - put all possible states on one axis (must be small support like 5? 10? ) and sort by number of juice used, then color/ 3d height?
+- make market fetcher fetch yesterday's average price instead of latest price* gonna postpone this until when I do my own price scraping, cant be bothered
 
 ## Done / cancelled
+
+- ~~start working on visualizing this stuff~~
+  - ~~put all possible states on one axis (must be small support like 5? 10? ) and sort by number of juice used, then color/ 3d height?~~
+- ~~add "About" page for various stuff like credits and stuff* this will need like an overhaul of the header layout (which is definitely needed at some point but not now)~~
+
+-~~ some hoverable details on juice & whatnot* should probably generalize the tooltip thing instead of relying on v-tooltip (so i can render html in there and look butter), gonna do that at some point that's not now~~
+
+- ~~drag to select* ts is way too hard~~
+- ~~let the market scanner sleep~~
+- ~~snap hover point on graph to owned~~
+  - ~~fix the first point~~
+  - ~~maybe switch to using  chart js~~
+
+- ~~migrate to an actual domain name~~
 
 - ~~shift sidebar?~~
 

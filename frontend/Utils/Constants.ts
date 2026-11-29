@@ -511,3 +511,12 @@ export const IconMap: Record<string, string> = {
     Object.values(MATERIALS).map((mat) => [mat.label, mat.icon]),
   ),
 };
+
+// the header and character tab rows; touch drags start on a long press, so swiping still scrolls
+export const TAB_DRAG = {
+  animation: 150,
+  ghostClass: "drag-ghost",
+  delay: 300,
+  delayOnTouchOnly: true,
+  touchStartThreshold: 5,
+};

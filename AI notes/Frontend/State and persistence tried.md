@@ -7,6 +7,9 @@ Traps and ruled-out alternatives. The current state is in `State and persistence
 - Don't splice or swap `profiles` from a component, or keep the active character as an index across a delete or move: it silently switches character. The store actions re-point by id.
 - Don't derive a new roster id from the highest existing one: a deleted roster's id is reused and the new roster inherits its chests, income, scan pages and snapshots. Integer ids also collide across users' saves (every save had a roster 0), which the analytics uploads key by.
 - Don't keep a uuid beside the integer roster id (a second id to sync) or a stored `roster_order` list (a second source of truth for what the order of `profiles` already says).
+- Don't derive default labels from position ("Roster N" by index, Newchar by profile order): reordering renamed things, so a drag looked like nothing moved.
+- Don't key url labels in plain profile order: a typed name repeating a later character's default took the plain key, so neither was warned about.
+- Don't leave the V14 defaults to `from_saved`'s fill alone: the live tests require new saved fields to come from the migration.
 - Don't append a new character to the end of `profiles`: rosters interleave. Insert after the roster's last.
 
 ## Saving and loading

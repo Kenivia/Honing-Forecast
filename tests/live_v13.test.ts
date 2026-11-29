@@ -34,7 +34,8 @@ check(
   added.every(
     (p) =>
       p === ".roster_names" ||
-      /^\.profiles\.\d+\.sidereal_level$/.test(p),
+      p.startsWith(".roster_default_names") ||
+      /^\.profiles\.\d+\.(sidereal_level|default_name)$/.test(p),
   ) && JSON.stringify(migrated.roster_names) === "{}",
   show(added),
 );
@@ -44,14 +45,28 @@ const planted = structuredClone(v13);
 planted.profiles[0].char_name = "Newchar";
 planted.profiles[1].char_name = "Newchar12";
 planted.profiles[2].char_name = "Newcharlie";
-const unnamed = migrate_to_current(planted, 13).profiles.map(
-  (p: any) => p.char_name,
-);
+const planted_out = migrate_to_current(planted, 13);
+const unnamed = planted_out.profiles.map((p: any) => p.char_name);
 check(
   "Newchar names become unnamed, only those",
   JSON.stringify(unnamed.slice(0, 4)) ===
     JSON.stringify(["", "", "Newcharlie", v13.profiles[3].char_name]),
   show(unnamed.slice(0, 4)),
+);
+// the defaults they now show: Newchar, Newchar1, ... per region, and "Roster N" by position
+const region = (p: any) => planted_out.all_regions[p.roster_id];
+const [p0, p1] = planted_out.profiles;
+const roster_order = [
+  ...new Set(planted_out.profiles.map((p: any) => p.roster_id)),
+];
+check(
+  "unnamed characters and rosters store the defaults they showed",
+  p0.default_name === "Newchar" &&
+    p1.default_name === (region(p0) === region(p1) ? "Newchar1" : "Newchar") &&
+    planted_out.profiles.slice(2).every((p: any) => p.default_name === "") &&
+    JSON.stringify(Object.values(planted_out.roster_default_names)) ===
+      JSON.stringify(roster_order.map((_, i) => `Roster ${i + 1}`)),
+  show(planted_out.profiles.slice(0, 3).map((p: any) => p.default_name)),
 );
 
 // an old save's choice_seed is dropped on load

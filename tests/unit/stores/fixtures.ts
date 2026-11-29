@@ -1,6 +1,10 @@
 import type { ManifestChest } from "@/Utils/Chest";
 import type { ScanPage, Snapshot } from "@/Utils/Scans";
-import { default_roster_config, RosterConfig } from "@/Stores/RosterConfig";
+import {
+  default_roster_config,
+  fill_default_names,
+  RosterConfig,
+} from "@/Stores/RosterConfig";
 import { new_char_profile } from "@/Stores/CharacterProfile";
 import { create_default_owned_input_column } from "@/Stores/RosterConfig";
 
@@ -74,6 +78,7 @@ export function rich_config(): RosterConfig {
     1: create_default_owned_input_column(),
   };
   config.all_regions = { 0: "nae", 1: "euc" };
+  config.roster_default_names = {};
   const a = { ...new_char_profile(), char_name: "Alpha", roster_id: "0" };
   const b = {
     ...new_char_profile(),
@@ -99,6 +104,7 @@ export function rich_config(): RosterConfig {
     0: [{ Red: 1000 }, { Blue: 50 }],
     1: [{}, { Leaps: 2 }],
   };
+  fill_default_names(config);
   config.roster_mats_owned[0].values.Red = "1,234";
   config.tradable_mats_owned[1].values.Blue = "77";
   return config;

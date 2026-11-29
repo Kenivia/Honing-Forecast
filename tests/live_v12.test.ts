@@ -35,7 +35,8 @@ check(
     (p) =>
       p === ".hide_free_tap_hint" ||
       p === ".roster_names" ||
-      /^\.profiles\.\d+\.sidereal_level$/.test(p),
+      p.startsWith(".roster_default_names") ||
+      /^\.profiles\.\d+\.(sidereal_level|default_name)$/.test(p),
   ) &&
     migrated.hide_free_tap_hint === false &&
     JSON.stringify(migrated.roster_names) === "{}",

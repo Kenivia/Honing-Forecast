@@ -68,7 +68,7 @@ describe("Sidebar", () => {
 
   it("queries the media at its width", () => {
     mount_sidebar(false);
-    expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 900px)");
+    expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 920px)");
   });
 
   it("wide: no burger, never an open drawer", () => {

@@ -451,11 +451,6 @@ function pick_class(name: string) {
   row-gap: 0.5rem;
 }
 
-.drag-ghost {
-  opacity: 0.4;
-  background: var(--bg-very-muted);
-}
-
 /* underline only, like the artisan input */
 .roster-name {
   border-color: transparent !important;

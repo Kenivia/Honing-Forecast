@@ -11,7 +11,6 @@ import {
   cssVar,
   char_name_valid,
   debounce,
-  default_char_labels,
   clean_char_name,
   name_problem,
   route_labels,
@@ -151,6 +150,13 @@ describe("route_labels", () => {
       route(["a", "Bob", "na"], ["b", "Bob", "na"], ["c", "Bob-2", "na"]),
     ).toEqual({ a: "Bob", b: "Bob-3", c: "Bob-2" });
   });
+
+  it("a typed name repeating an unnamed one's default is the repeat, wherever it sits", () => {
+    expect(route(["a", "Newchar", "na"], ["b", "", "na"])).toEqual({
+      a: "Newchar-2",
+      b: "Newchar",
+    });
+  });
 });
 
 describe("char names in the game and on the site", () => {
@@ -179,21 +185,6 @@ describe("char names in the game and on the site", () => {
       "",
       "",
     ]);
-  });
-
-  it("unnamed characters are Newchar, Newchar1, ... per region, skipping names in use", () => {
-    const all = [
-      { id: "a", char_name: "", roster_id: "na" },
-      { id: "b", char_name: "Newchar", roster_id: "na" },
-      { id: "c", char_name: "", roster_id: "na" },
-      { id: "d", char_name: "", roster_id: "eu" },
-      { id: "e", char_name: "Bob", roster_id: "eu" },
-    ] as any;
-    expect(default_char_labels(all, { na: "nae", eu: "euc" })).toEqual({
-      a: "Newchar1",
-      c: "Newchar2",
-      d: "Newchar",
-    });
   });
 });
 

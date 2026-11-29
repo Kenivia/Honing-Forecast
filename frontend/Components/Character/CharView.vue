@@ -9,6 +9,8 @@ import { scanner_shown } from "@/Components/Character/InventoryScanner/ScannerUI
 import Sidebar from "@/Components/Common/Sidebar.vue";
 import ClassIcon from "@/Components/Common/ClassIcon.vue";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
+import { TAB_DRAG } from "@/Utils/Constants";
+import { VueDraggable } from "vue-draggable-plus";
 const DEV = import.meta.env.DEV;
 const runtime = useRuntimeStore();
 
@@ -64,19 +66,32 @@ onUnmounted(() => {
         aria-label="Characters"
         class="scroll-x flex min-h-11 flex-row items-center border-b border-(--border-muted) bg-(--bg-muted) whitespace-nowrap"
       >
-        <RouterLink
-          v-for="profile in roster_chars"
-          :key="profile.id"
-          :to="{
-            name: route.name,
-            params: roster_store.char_params(profile),
-          }"
-          class="nav-tab"
-          :class="{ selected: profile.id === active_profile.id }"
+        <VueDraggable
+          class="tab-drag flex shrink-0 self-stretch"
+          v-bind="TAB_DRAG"
+          :model-value="roster_chars"
+          @update:model-value="
+            (list) =>
+              roster_store.reorder_roster(
+                active_profile.roster_id,
+                list.map((p) => p.id),
+              )
+          "
         >
-          <ClassIcon :class_name="profile.class_name" />
-          {{ roster_store.char_label(profile) }}
-        </RouterLink>
+          <RouterLink
+            v-for="profile in roster_chars"
+            :key="profile.id"
+            :to="{
+              name: route.name,
+              params: roster_store.char_params(profile),
+            }"
+            class="nav-tab"
+            :class="{ selected: profile.id === active_profile.id }"
+          >
+            <ClassIcon :class_name="profile.class_name" />
+            {{ roster_store.char_label(profile) }}
+          </RouterLink>
+        </VueDraggable>
         <button class="nav-tab" @click="add_char">
           <svg
             class="size-5 shrink-0"
