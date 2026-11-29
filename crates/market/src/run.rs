@@ -15,9 +15,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 // What a pass reads, shared by market_scan and market_agent (flattened into their arguments).
 #[derive(clap::Args)]
 pub struct Args {
-    /// Sections: materials, gems, accessories (paused), mari, shop, exchange
-    #[arg(long, default_value = "materials,gems,mari,shop,exchange")]
-    pub only: String,
+    /// Sections: materials, gems, accessories (paused), mari, shop, exchange [default: materials,gems,mari,shop,exchange;
+    /// market_agent: data/only first]
+    #[arg(long)]
+    pub only: Option<String>,
     /// Regions, scanned in this order
     #[arg(long, default_value = "NAE,EUC")]
     pub regions: String,
@@ -33,7 +34,10 @@ impl Args {
     pub fn opts(&self) -> Opts {
         crate::ui::QUICK.store(self.quick, std::sync::atomic::Ordering::Relaxed);
         Opts {
-            only: self.only.clone(),
+            only: self
+                .only
+                .clone()
+                .unwrap_or("materials,gems,mari,shop,exchange".into()),
             strips: self.strips,
             regions: self.regions.split(',').map(crate::region::get).collect(),
         }

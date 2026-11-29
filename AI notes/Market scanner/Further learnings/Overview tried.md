@@ -17,3 +17,4 @@ Warnings behind `Overview.md`. Read only when trying something new here.
 - Don't read a Market list sorted by lowest price page by page: prices move between pages. Sort by Rank.
 - Don't give PP-OCRv5 a table cell's whole width: its divider line left the strip mostly blank and the read came back empty.
 - Don't give a UI step a fixed wait and one check: one pass in 29 lost the honing materials to a Market list that did not open. Wait for the screen and try the unit again from a reset.
+- Don't capture the game window with `PrintWindow` (`PW_RENDERFULLCONTENT`, xcap's default window capture) to leave out overlays such as the "Activate Windows" watermark: on `borry-laptop` (2026-11-29) it returned an all-black frame of the DX11 game. Windows Graphics Capture (xcap's `wgc` feature) is untested.

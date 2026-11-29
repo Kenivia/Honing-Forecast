@@ -100,6 +100,10 @@ The best known moves whenever any run finds something new, so compare against a 
 
 `Probe` (`crates/core/src/probe.rs`, filled only with the `trace` feature): `count(Counter::X)` (add a name to `counters!`), `put`/`put_text` rows at the iteration of the last `at(..)` (into the `trace` and `trace_text` tables), per-iteration rows only under `if probe.detail()` (`--detail`). `pnpm arena trace <run id> [key]` prints a run's rows as CSV; `pnpm arena compare [variants] [--session N]` a session's tables. Counters and tuning are JSON columns (`json_extract`).
 
+## Studies
+
+- `arena income` (`income.rs`): random weekly income against the Income page's constant average. See `AI notes/Forecasting/Income variance.md`.
+
 ## Traps
 
 - **A seed must repeat exactly**: no global `rand::random_*`, no float sums in hash-map order (`brute.rs` uses fixed hasher seeds). `a_seed_repeats_exactly` guards it.

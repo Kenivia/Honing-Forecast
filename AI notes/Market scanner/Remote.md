@@ -58,12 +58,13 @@ The user does it: `wrangler r2 bucket create hf-market-relay`, `wrangler secret 
 ## Machines
 
 - `home` is this PC, running the portable layout in `ignored/market/agent_test/`, logged into the scanner's Steam account (characters Ialsolovemarket on NAE Thaemine, Ilovemarketprice on EUC Arcturus, slot 1 of page 1).
-- `borry-laptop` is the friend's: `C:\Users\omgwt\Downloads\borry-laptop\` (a subfolder, so downloads do not land beside the exe). It has a 2560x1440 monitor with the game set to Full Screen 1920x1080, unactivated Windows (its own `buy_button` crop, watermark included; delete it if Windows is activated), panel brightness set to 0 (`WmiSetBrightness`), and a UTC+8 clock. It was packaged as `ignored/market/borry-laptop.zip` from `friend_package/`.
+- `borry-laptop` is the friend's: `C:\Users\omgwt\Downloads\borry-laptop\` (a subfolder, so downloads do not land beside the exe). It has a 2560x1440 monitor with the game set to Full Screen 1920x1080, unactivated Windows (its own `buy_button` crop, watermark included, and `data/only` without `mari`, since the watermark covers Mari's last deal; delete both if Windows is activated: activation was refused 2026-11-29, 0x803F7001, no digital license or firmware key), panel brightness set to 0 (`WmiSetBrightness`), and a UTC+8 clock. It was packaged as `ignored/market/borry-laptop.zip` from `friend_package/`.
 - **Adding a machine**: `market_agent.exe` with `data/relay.json` and `data/upload.json` beside it, and a token in `MACHINE_TOKENS`. Machine names go into URLs unencoded, so no spaces.
   - On a new account the crops of this PC (server, tabs, character select) have matched every time except the characters. Take `char_nae` and `char_euc` remotely with `run "ref char_<region> 236 896 216 48"` (which uploads them), and anything else that differs the same way.
   - Set F9 to the shop on each character.
   - **Turn Windows notifications off**: a toast covers the Market's Buy and lower rows (a 'Notification Suggestions' one cost `borry-laptop` a whole NAE pass). Per user, under `HKCU\Software\Microsoft\Windows\CurrentVersion`: `PushNotifications` `ToastEnabled=0` and `Notifications\Settings\Windows.ActionCenter.SmartOptOut` `Enabled=0` (DWORDs), then restart the `WpnUserService_*` service. Done on `borry-laptop` 2026-11-28.
   - Expect the first-launch narration screen and a Guide window on each character's first Stronghold visit.
+  - **Sections**: `--only`, else `data/only` (as `--only` takes them), else the default. Read at start, so a change counts at the next restart or update.
   - The agent reads `relay.json` only at start (`upload.json` on every upload). Change them with a signed `exec`, then restart it (a `relay-publish` does).
 
 ## Open

@@ -664,9 +664,15 @@ struct Cli {
 }
 
 fn main() {
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
     if !cli.dev {
         assets::portable();
+    }
+    // --only, else this machine's data/only (e.g. without mari where a watermark covers it), else the default
+    if cli.pass.only.is_none() {
+        cli.pass.only = std::fs::read_to_string(assets::data().join("only"))
+            .ok()
+            .map(|v| v.trim().to_string());
     }
     report::SETUP.store(cli.setup, Ordering::Relaxed);
     let o = cli.pass.opts();

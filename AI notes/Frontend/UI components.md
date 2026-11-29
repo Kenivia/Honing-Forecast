@@ -52,7 +52,7 @@ Every material and chest icon sits on its game rarity background (`public/Icons/
 
 ## Banners
 
-`Banner.vue` is the one strip across the top of a page's main area: `tone` `warning` (default, red text, `role="alert"`) or `info` (`role="status"`), text in the default slot, buttons in `#actions`. Every use is in `TopBanners.vue` (domain move, unreadable save, other tab open), which `Sidebar.vue` renders first in `.main-stage`; keep them there, since a banner's reactive source read in `Sidebar`'s own render re-renders the whole page (BroadcastChannel updates did, and in Vitest that surfaced as `process is not defined` from RouterLinks after teardown). `download_json` (`Utils/Helpers.ts`) saves their downloads and the backup.
+`Banner.vue` is the one strip across the top of a page's main area: `tone` `warning` (default, red text, `role="alert"`) or `info` (`role="status"`), text in the default slot, buttons in `#actions`. Every use is in `TopBanners.vue` (domain move, unreadable save, other tab open), which `Sidebar.vue` renders first in `.main-stage`; keep them there, since a banner's reactive source read in `Sidebar`'s own render re-renders the whole page (BroadcastChannel updates did, and in Vitest that surfaced as `process is not defined` from RouterLinks after teardown). `download_json` (`Utils/Helpers.ts`) saves their downloads and the backup. Center it with `mx-auto`, not `m-auto`: `.main-stage` is a flex column, so vertical auto margins eat the free space and push short pages (roster) to the bottom.
 
 ## Collapsible
 
