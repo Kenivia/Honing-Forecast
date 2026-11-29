@@ -1058,6 +1058,7 @@ dependencies = [
  "cpu-time",
  "ctrlc",
  "hf-core",
+ "hf-hell",
  "itertools 0.14.0",
  "postcard",
  "rand 0.9.5",
@@ -1091,6 +1092,15 @@ dependencies = [
  "statrs",
  "web-sys",
  "web-time",
+]
+
+[[package]]
+name = "hf-hell"
+version = "0.1.0"
+dependencies = [
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

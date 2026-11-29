@@ -9,6 +9,7 @@ mod bench;
 mod carry;
 mod db;
 mod generate;
+mod income;
 mod monte_carlo;
 mod replan;
 mod report;
@@ -222,6 +223,11 @@ enum Cmd {
     Replan {
         #[command(flatten)]
         args: replan::Args,
+    },
+    /// random players against one who collects the expected income
+    Income {
+        #[command(flatten)]
+        args: income::Args,
     },
     /// score the runs recorded before there was `Tuning::reference` with it, and fill in `gross` and `flow`
     Rescore,
@@ -842,6 +848,7 @@ fn main() {
             });
             replan::report(&conn, session);
         }
+        Cmd::Income { args } => income::run(args),
         Cmd::Bench { args } => {
             let overrides = args
                 .tuning

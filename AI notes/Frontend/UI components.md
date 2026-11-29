@@ -53,6 +53,10 @@ Every material and chest icon sits on its game rarity background (`public/Icons/
 
 `Banner.vue` is the one strip across the top of a page's main area: `tone` `warning` (default, red text, `role="alert"`) or `info` (`role="status"`), text in the default slot, buttons in `#actions`. Every use is in `TopBanners.vue` (domain move, unreadable save, other tab open), which `Sidebar.vue` renders first in `.main-stage`; keep them there, since a banner's reactive source read in `Sidebar`'s own render re-renders the whole page (BroadcastChannel updates did, and in Vitest that surfaced as `process is not defined` from RouterLinks after teardown). `download_json` (`Utils/Helpers.ts`) saves their downloads and the backup.
 
+## Collapsible
+
+`Collapsible.vue` is the ▸/▾ text button that shows its slot while open (Screen Capture's "Troubleshooting" and "Known Limitations", the bonus chests' "How is this calculated?"). `v-model:open` is optional; `disabled` and `tip` are for a toggle pinned open. In a `w-fit` card, give it `w-0 min-w-full` so its text wraps to the card's width instead of setting it.
+
 ## Calculator layout
 
 - The chest card and the optimizer panel share a row in `Calc.vue` while the chest card is thin; once it is wide (editing, or "Show all chests", 1032px) the optimizer goes under it. The optimizer panel is a fixed 665px, just enough for the simple strategy grid (662px at max-content); widen it if those columns grow.

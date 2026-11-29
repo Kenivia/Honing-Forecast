@@ -149,9 +149,8 @@ watch(
     </div>
     <div class="card-body flex flex-col gap-3">
       <span class="text-(--text-main)">
-        What each reward of a Paradise run is worth to this character, best
-        first (you should pick whichever ranks higher). Only honing materials
-        and gold are considered.
+        What each reward of a Paradise run is worth to this character. You
+        should pick whichever ranks higher.
       </span>
       <span
         v-if="no_upgrades"
@@ -214,16 +213,16 @@ watch(
       <!-- scrolls on its own on a narrow screen, so the page does not -->
       <div class="overflow-x-auto">
         <div
-          class="grid w-max min-w-full grid-cols-[minmax(10rem,auto)_auto_auto_minmax(18rem,auto)] items-center gap-x-4 gap-y-1"
+          class="grid w-max min-w-full grid-cols-[auto_auto_minmax(18rem,auto)] items-center gap-x-4 gap-y-1"
           role="table"
           aria-label="Paradise rewards"
         >
-          <span class="text-(--text-muted)">Reward</span>
+          <!-- <span class="text-(--text-muted)">Reward</span> -->
           <span class="text-(--text-muted)">Gives</span>
           <span></span>
           <span class="text-(--text-muted)">
             <span class="block">Worth</span>
-            <span
+            <!-- <span
               class="block whitespace-nowrap text-(--text-main)"
               aria-label="Baseline"
             >
@@ -236,11 +235,10 @@ watch(
                 {{ Math.round(percent_done(base.hash)) }}%
               </span>
               {{ baseline_text }}
-            </span>
+            </span> -->
           </span>
           <div class="col-span-full border-b border-(--border-muted)" />
           <template v-for="row in sorted" :key="row.index">
-            <span class="text-(--text-main)">{{ row.name }}</span>
             <span class="flex flex-wrap items-center gap-x-3">
               <span
                 v-for="(amount, label) in row.option"
@@ -255,6 +253,13 @@ watch(
                 />
                 {{ amount.toLocaleString("en-US") }}
               </span>
+
+              <span
+                v-if="is_empty(row.option)"
+                class="w-0 min-w-full truncate text-(--text-main)"
+                v-tip.truncated="row.name"
+                >{{ row.name }}</span
+              >
             </span>
             <label
               v-if="with_wealth"

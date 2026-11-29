@@ -27,6 +27,7 @@ import { base_job, option_job } from "./ChoiceJobs";
 import Paradise from "./Paradise.vue";
 import Custom from "./Custom.vue";
 import Spinner from "@/Components/Common/Spinner.vue";
+import Collapsible from "@/Components/Common/Collapsible.vue";
 
 // What taking each option of a choice is worth to this character, in average gold under its plan.
 const store = useRosterStore();
@@ -184,17 +185,33 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
     />
     <div v-else class="card-shell w-fit max-w-[min(100%,1032px)] text-sm">
       <div class="card-header gap-4">
-        <span class="card-title">Choices</span>
+        <span class="card-title">Bonus chests</span>
         <span v-if="jobs_left" class="text-(--text-muted)">
           Optimizing {{ jobs_left }} run{{ jobs_left > 1 ? "s" : "" }}
         </span>
       </div>
       <div class="card-body flex flex-col gap-3">
-        <span class="text-(--text-main)">
-          What buying each raid's bonus chest is worth to this character, how
-          much less gold your upgrades cost on average if you buy the chest.
-          Only guaranteed honing materials are considered.
-        </span>
+        <!-- w-0 min-w-full: the table sets the card's width, not this text -->
+        <Collapsible label="How is this calculated?" class="w-0 min-w-full">
+          <span class="text-(--text-main)">
+            We take away the bonus chest's gold cost, add the extra rewards and re-run the
+            optimizer. The difference is the values below. Only guaranteed
+            honing materials are considered (books and stuff are not). 
+            
+          </span>
+        </Collapsible>
+
+        <!-- <span aria-label="Baseline">
+            Baseline =
+            <Spinner
+              v-if="!baseline_text"
+              class="inline-block h-4 w-4 align-middle"
+            />
+            <span v-if="!baseline_text" class="text-(--text-muted)">
+              {{ Math.round(percent_done(base.hash)) }}%
+            </span>
+            {{ baseline_text }}
+          </span> -->
 
         <span class="text-(--text-main)">
           The cost of the chest is already considered in the + or - value.
@@ -210,30 +227,14 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
         <!-- scrolls on its own on a narrow screen, so the page does not -->
         <div class="overflow-x-auto">
           <div
-            class="grid w-max min-w-full grid-cols-[minmax(10rem,auto)_6rem_auto_minmax(18rem,auto)] items-center gap-x-4 gap-y-1"
+            class="grid w-max min-w-full grid-cols-[auto_6rem_auto_minmax(18rem,auto)] items-center gap-x-4 gap-y-1"
             role="table"
             aria-label="Choices"
           >
             <span class="text-(--text-muted)">Gate</span>
             <span class="text-right text-(--text-muted)">Cost</span>
             <span class="text-(--text-muted)">Gives</span>
-            <span class="text-(--text-muted)">
-              Worth
-              <span
-                class="block whitespace-nowrap text-(--text-main)"
-                aria-label="Baseline"
-              >
-                Baseline =
-                <Spinner
-                  v-if="!baseline_text"
-                  class="inline-block h-4 w-4 align-middle"
-                />
-                <span v-if="!baseline_text" class="text-(--text-muted)">
-                  {{ Math.round(percent_done(base.hash)) }}%
-                </span>
-                {{ baseline_text }}
-              </span>
-            </span>
+            <span class="text-(--text-muted)">Worth</span>
             <div class="col-span-full border-b border-(--border-muted)" />
             <template v-for="(group, at) in groups" :key="group.name">
               <!-- a line between raids, the header's under the first -->
@@ -319,6 +320,8 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
                       {{ Math.round(percent_done(job.hash)) }}%
                     </span>
                     {{ worth_text(no_upgrades, worth(job.metric)) }}
+
+                    {{ worth(job.metric) ? "(Should buy)" : "(Don't buy)" }}
                   </span>
                   <button
                     class="generic-button w-28"

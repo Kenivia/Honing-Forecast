@@ -58,6 +58,7 @@ import {
 import { subset_numbers } from "./FontSubset";
 import { show_debug } from "./ScannerUIutils";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
+import Collapsible from "@/Components/Common/Collapsible.vue";
 import QuestionMark from "@/Components/Common/QuestionMark.vue";
 const runtime = useRuntimeStore();
 
@@ -72,7 +73,6 @@ const source = runtime.frame_source;
 
 const error = ref<string | null>(null);
 
-const show_limitations = ref(false);
 const LIMITATIONS = [
   "Only full screen and borderless are supported.",
   "It may not work below 1080p.",
@@ -578,175 +578,165 @@ watch(scan_wipes, () => (source.stream || replay) && start_scanner());
           Starting a new capture wipes the current scan.
         </span>
       </div>
-      <button
-        class="flex w-fit items-center gap-1 text-(--text-bright) enabled:hover:text-(--text-bright)"
-        :aria-expanded="details"
+      <Collapsible
+        class="gap-4!"
+        label="Troubleshooting"
+        :open="details"
         :disabled="pinned_open"
-        v-tip="
+        :tip="
           pinned_open
             ? 'Kept open while a setting is not on its default'
             : undefined
         "
-        @click="details_open = !details_open"
+        @update:open="details_open = $event"
       >
-        <span class="font-semibold">{{ details ? "▾" : "▸" }}</span>
-        Troubleshooting
-      </button>
-      <div
-        v-if="details && status === 'capturing'"
-        class="flex gap-4 text-sm text-(--text-muted)"
-      >
-        <span aria-label="Frames scanned per second">
-          {{ sent_fps }} fps scanned
-        </span>
-        <span v-if="!replaying" aria-label="Lines waiting for OCR">
-          {{ ocr_pending }} in OCR queue
-        </span>
-      </div>
-      <template v-if="details && !replaying">
         <div
-          class="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm"
+          v-if="status === 'capturing'"
+          class="flex gap-4 text-sm text-(--text-muted)"
         >
-          <span>Aspect</span>
-          <select v-model="aspect_choice" class="selector" aria-label="Aspect">
-            <option value="auto">Auto</option>
-            <option value="16:9">16:9</option>
-            <option value="21:9">21:9 (native or forced)</option>
-          </select>
-          <span class="text-(--text-muted)">
-            {{
-              draft.forced_21_9.manual
-                ? ""
-                : detected.forced_21_9 == null
-                  ? status === "capturing"
-                    ? "detecting..."
-                    : "-"
-                  : detected.forced_21_9
-                    ? "21:9"
-                    : "16:9"
-            }}
+          <span aria-label="Frames scanned per second">
+            {{ sent_fps }} fps scanned
           </span>
-          <span>Brightness</span>
-          <select
-            v-model="brightness_choice"
-            class="selector"
-            aria-label="Brightness"
-          >
-            <option value="auto">Auto</option>
-            <option value="manual">Manual</option>
-          </select>
-          <input
-            v-if="draft.brightness.manual"
-            v-model.number="draft.brightness.value"
-            class="generic-input number-border w-13"
-            type="number"
-            min="0"
-            max="100"
-            aria-label="In-game brightness"
-          />
-          <span v-else class="text-(--text-muted)">
-            {{
-              detected.brightness ??
-              (status === "capturing" ? "detecting..." : "-")
-            }}
-            <template v-if="detected.brightness != null">
-              (within 5 ish should be fine)
-            </template>
+          <span v-if="!replaying" aria-label="Lines waiting for OCR">
+            {{ ocr_pending }} in OCR queue
           </span>
-          <span>Font</span>
-          <select
-            v-model="draft.font"
-            class="selector"
-            aria-label="Number font"
+        </div>
+        <template v-if="!replaying">
+          <div
+            class="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm"
           >
-            <option v-for="name in NUMBER_FONTS" :key="name" :value="name">
-              {{ name }} Font
-            </option>
-            <option value="Custom">Custom file</option>
-          </select>
-          <QuestionMark
-            v-if="draft.font !== 'Custom'"
-            text="Your game still has to be in English; this only changes the font. It may or may not help, I haven't tested it with non-English fonts."
-            position="right"
-          />
-          <span v-else class="flex items-center gap-2">
-            <label
-              class="generic-button bg-(--accent-blue)! px-1.25! py-0.75! hover:bg-(--accent-blue-hover)!"
+            <span>Aspect</span>
+            <select
+              v-model="aspect_choice"
+              class="selector"
+              aria-label="Aspect"
             >
-              Choose .ttf / .otf
-              <input
-                type="file"
-                accept=".ttf,.otf"
-                aria-label="Font file"
-                class="hidden"
-                @change="pick_font"
-              />
-            </label>
-            <span class="text-(--text-muted)">{{ draft.font_file ?? "" }}</span>
-          </span>
-        </div>
-        <span
-          v-if="font_refused && draft.font === 'Custom'"
-          class="text-sm text-(--warning)"
-        >
-          {{ font_refused }} is not a font with every digit and "+" in it.
-        </span>
-        <div v-if="draft_changed" class="flex flex-wrap items-center gap-2">
-          <span v-if="status === 'capturing'" class="text-sm text-(--warning)">
-            Applying restarts the scanner and wipes the current scan.
-          </span>
-          <button
-            class="generic-button bg-(--accent-blue)! px-[5px]! py-[3px]! text-lg enabled:hover:bg-(--accent-blue-hover)!"
-            :disabled="!draft_valid"
-            @click="apply_settings"
+              <option value="auto">Auto</option>
+              <option value="16:9">16:9</option>
+              <option value="21:9">21:9 (native or forced)</option>
+            </select>
+            <span class="text-(--text-muted)">
+              {{
+                draft.forced_21_9.manual
+                  ? ""
+                  : detected.forced_21_9 == null
+                    ? status === "capturing"
+                      ? "detecting..."
+                      : "-"
+                    : detected.forced_21_9
+                      ? "21:9"
+                      : "16:9"
+              }}
+            </span>
+            <span>Brightness</span>
+            <select
+              v-model="brightness_choice"
+              class="selector"
+              aria-label="Brightness"
+            >
+              <option value="auto">Auto</option>
+              <option value="manual">Manual</option>
+            </select>
+            <input
+              v-if="draft.brightness.manual"
+              v-model.number="draft.brightness.value"
+              class="generic-input number-border w-13"
+              type="number"
+              min="0"
+              max="100"
+              aria-label="In-game brightness"
+            />
+            <span v-else class="text-(--text-muted)">
+              {{
+                detected.brightness ??
+                (status === "capturing" ? "detecting..." : "-")
+              }}
+              <template v-if="detected.brightness != null">
+                (within 5 ish should be fine)
+              </template>
+            </span>
+            <span>Font</span>
+            <select
+              v-model="draft.font"
+              class="selector"
+              aria-label="Number font"
+            >
+              <option v-for="name in NUMBER_FONTS" :key="name" :value="name">
+                {{ name }} Font
+              </option>
+              <option value="Custom">Custom file</option>
+            </select>
+            <QuestionMark
+              v-if="draft.font !== 'Custom'"
+              text="Your game still has to be in English; this only changes the font. It may or may not help, I haven't tested it with non-English fonts."
+              position="right"
+            />
+            <span v-else class="flex items-center gap-2">
+              <label
+                class="generic-button bg-(--accent-blue)! px-1.25! py-0.75! hover:bg-(--accent-blue-hover)!"
+              >
+                Choose .ttf / .otf
+                <input
+                  type="file"
+                  accept=".ttf,.otf"
+                  aria-label="Font file"
+                  class="hidden"
+                  @change="pick_font"
+                />
+              </label>
+              <span class="text-(--text-muted)">{{
+                draft.font_file ?? ""
+              }}</span>
+            </span>
+          </div>
+          <span
+            v-if="font_refused && draft.font === 'Custom'"
+            class="text-sm text-(--warning)"
           >
-            Apply
-          </button>
-          <button
-            class="generic-button px-[5px]! py-[3px]! text-lg"
-            @click="discard_settings"
-          >
-            Cancel
-          </button>
+            {{ font_refused }} is not a font with every digit and "+" in it.
+          </span>
+          <div v-if="draft_changed" class="flex flex-wrap items-center gap-2">
+            <span
+              v-if="status === 'capturing'"
+              class="text-sm text-(--warning)"
+            >
+              Applying restarts the scanner and wipes the current scan.
+            </span>
+            <button
+              class="generic-button bg-(--accent-blue)! px-[5px]! py-[3px]! text-lg enabled:hover:bg-(--accent-blue-hover)!"
+              :disabled="!draft_valid"
+              @click="apply_settings"
+            >
+              Apply
+            </button>
+            <button
+              class="generic-button px-[5px]! py-[3px]! text-lg"
+              @click="discard_settings"
+            >
+              Cancel
+            </button>
+          </div>
+        </template>
+        <div class="text-sm">
+          Check the aspect ratio and brightness above. If they look right and it
+          still doesn't work, it's probably my fault. Please report it on
+          <a href="https://discord.gg/KWDpQyvgzc" class="link">Discord</a> or
+          <a href="https://github.com/Kenivia/Honing-Forecast" class="link"
+            >GitHub</a
+          >.
         </div>
-      </template>
-      <div v-if="details" class="text-sm">
-        Check the aspect ratio and brightness above. If they look right and it
-        still doesn't work, it's probably my fault. Please report it on
-        <a href="https://discord.gg/KWDpQyvgzc" class="link">Discord</a> or
-        <a href="https://github.com/Kenivia/Honing-Forecast" class="link"
-          >GitHub</a
-        >.
-      </div>
+      </Collapsible>
       <p v-if="replay_note" class="text-sm text-(--text-muted)">
         {{ replay_note }}
       </p>
 
-      <div>
-        <div>
-          <div>
-            <button
-              class="flex items-center gap-1 text-(--text-bright) hover:text-(--text-main)"
-              :aria-expanded="show_limitations"
-              @click="show_limitations = !show_limitations"
-            >
-              <span class="font-semibold">{{
-                show_limitations ? "▾" : "▸"
-              }}</span>
-              Known Limitations
-            </button>
-            <ul
-              v-if="show_limitations"
-              aria-label="Limitations"
-              class="flex flex-col gap-0.5 pl-4"
-            >
-              <li v-for="limitation in LIMITATIONS" :key="limitation">
-                - {{ limitation }}
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
+      <Collapsible label="Known Limitations">
+        <ul aria-label="Limitations" class="flex flex-col gap-0.5 pl-4">
+          <li v-for="limitation in LIMITATIONS" :key="limitation">
+            - {{ limitation }}
+          </li>
+        </ul>
+      </Collapsible>
 
       <!-- debug captures, behind the sidebar's "Show debug options" -->
       <template v-if="show_debug">
