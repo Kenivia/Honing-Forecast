@@ -118,7 +118,7 @@ def get_git_commits() -> list[dict]:
 def format_commit_row(commit: dict) -> str:
     short_hash = commit["hash"][:6]
     url        = f"{GITHUB_COMMIT_BASE}{commit['hash']}"
-    author     = commit["author"].replace(" ", "\u00a0")  # non-breaking spaces in names look cleaner
+    author     = commit["author"]
     if author == "Kenivia":
         author = ""
     else:
