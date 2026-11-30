@@ -11,6 +11,15 @@ Does modelling weekly income as a constant (the Income page) bias the forecast? 
 - Chance-to-afford differences are within ±3 points, except Serca Fusion: +10 points in weeks 11–15 and −6 points in weeks 19–22, because Hell gives fusion.
 - `quick` ranks Hell chests as well as full runs do: 779 of 780 picks within 1 g.
 
+## Correcting it: the plan scored on sampled stocks
+
+`arena income --fixed` keeps the average player's plan each week and scores it, without optimizing again, on every saved player's stock and on that stock mirrored about the average stock. `python -P ignored/income_noise/fixed.py` compares the results with the measured error.
+
+- It tracks the error to within about 3k up to week 12. It then over-corrects, because real players re-plan: by up to +23k at week 19, or +16k with mirrored pairs.
+- It reproduces the chance swings: Fusion +9 / −6.5 points against the measured +9.4 / −6.3.
+- Plain samples are too noisy: 32 samples give an sd of about 35k. 16 mirrored pairs (32 evaluations) give an sd of 2–11k.
+- Untested: sampling stocks cheaply. These tests used the players' re-optimized Hell picks.
+
 ## Rerun
 
 1. `pnpm exec vitest run --config ignored/income_noise/vitest.config.ts` writes `base.json` (the payload, the constant income, and the rift bag) from `prices_nae.json` through the site's own builders. It also writes `base_roster.json`, week 0 as a backup for the roster page's "Import from file" (frozen prices under Custom, Auto income with the rift at 7 runs). `roundtrip.test.ts` checks that it imports to the same upgrades.

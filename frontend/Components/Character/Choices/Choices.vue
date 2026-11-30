@@ -194,10 +194,10 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
         <!-- w-0 min-w-full: the table sets the card's width, not this text -->
         <Collapsible label="How is this calculated?" class="w-0 min-w-full">
           <span class="text-(--text-main)">
-            We take away the bonus chest's gold cost, add the extra rewards and re-run the
-            optimizer. The difference is the values below. Only guaranteed
-            honing materials are considered (books and stuff are not). 
-            
+            We take away the bonus chest's gold cost, add the extra rewards and
+            re-run the optimizer, then find the difference between the results.
+            Only guaranteed honing materials are considered (books and stuff are
+            not).
           </span>
         </Collapsible>
 

@@ -106,9 +106,20 @@ const annotationList = computed(() =>
       ),
 );
 
-// baseline, annotations and the hover line, over the filled curve
+// baseline under the curve; annotations and the hover line over it
 const overlay = {
   id: "overlay",
+  beforeDatasetsDraw(c: Chart) {
+    const { ctx, chartArea: a } = c;
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = cssVar("--text-very-muted", "#9aa3b2");
+    ctx.beginPath();
+    ctx.moveTo(a.left, a.bottom - 0.5);
+    ctx.lineTo(a.right, a.bottom - 0.5);
+    ctx.stroke();
+    ctx.restore();
+  },
   afterDatasetsDraw(c: Chart) {
     const { ctx, chartArea: a, scales } = c;
     const px = (x: number) => scales.x.getPixelForValue(x);
@@ -127,12 +138,6 @@ const overlay = {
     };
     ctx.save();
     ctx.lineWidth = 1;
-    ctx.strokeStyle = cssVar("--text-very-muted", "#9aa3b2");
-    ctx.beginPath();
-    ctx.moveTo(a.left, a.bottom - 0.5);
-    ctx.lineTo(a.right, a.bottom - 0.5);
-    ctx.stroke();
-
     ctx.font = `${GRAPH_FONT_SIZE}px ${getComputedStyle(c.canvas).fontFamily}`;
     ctx.textAlign = "center";
     const H = a.bottom - a.top;
@@ -191,7 +196,8 @@ function config() {
       animation: false as const,
       parsing: false as const,
       events: [],
-      layout: { padding: 0, autoPadding: false },
+      // keeps a near-zero line on the canvas
+      layout: { padding: { bottom: 2 }, autoPadding: false },
       scales: {
         x: {
           type: "linear" as const,

@@ -46,6 +46,9 @@ pub struct Args {
     pub audit: usize,
     #[arg(long)]
     pub jobs: Option<usize>,
+    /// instead of running players, score the average player's plan on the saved players' stocks
+    #[arg(long)]
+    pub fixed: bool,
 }
 
 const RUNS: u32 = 7;
@@ -452,6 +455,62 @@ impl Study {
             })
             .collect()
     }
+
+    /// `best` with its owned amounts replaced by `stock`, the plan kept
+    fn restocked(&self, best: &StateBundle, stock: &Stock) -> StateBundle {
+        let payload = self.payload(stock);
+        let mut out = best.clone();
+        let prep = &mut out.prep_output;
+        for (row, mat) in prep.base_materials.iter_mut().enumerate() {
+            if let Some(owned) = payload.materials.get(&prep.table.labels[row]) {
+                (mat.bound, mat.roster, mat.tradable) = (owned.bound, owned.roster, owned.tradable);
+            }
+        }
+        prep.base_special_budget = payload.special_budget;
+        out.apply_chest_state(true);
+        out
+    }
+
+    /// The average player's plan each week (best of `seeds`), scored on its own stock (`plan`)
+    /// and on each player's stock without optimizing again (`players`).
+    fn fixed(&self, average: &[Row], players: &[Row], args: &Args) -> (Vec<Row>, Vec<Row>) {
+        let (mut plan, mut out) = (Vec::new(), Vec::new());
+        let mut from: Option<Previous> = None;
+        for week in 1..=args.weeks {
+            let stock = &average[week - 1].stock;
+            let (_, best) = (0..args.seeds)
+                .into_par_iter()
+                .map(|seed| self.settled(stock, from.as_ref(), seed_of(&[10, week as u64, seed])))
+                .max_by(|a, b| a.0.total_cmp(&b.0))
+                .unwrap();
+            from = Some(previous(&best));
+            let mut own = self.restocked(&best, stock);
+            plan.push(Self::row(0, week, -value(&mut own), &own, stock));
+            let rows: Vec<Row> = players
+                .par_iter()
+                .filter(|row| row.week == week)
+                .map(|row| {
+                    let mut sb = self.restocked(&best, &row.stock);
+                    let mut out =
+                        Self::row(row.player, week, -value(&mut sb), &sb, &Stock::default());
+                    // the stock mirrored about the average player's, so a pair cancels the linear part
+                    let mut mirror = stock.clone();
+                    for (band, bag) in mirror.owned.iter_mut().enumerate() {
+                        for (label, amount) in bag.iter_mut() {
+                            let theirs = row.stock.owned[band].get(label).copied().unwrap_or(0.0);
+                            *amount = (2.0 * *amount - theirs).max(0.0);
+                        }
+                    }
+                    mirror.special = (2.0 * stock.special - row.stock.special).max(0.0);
+                    out.audit[0] = -value(&mut self.restocked(&best, &mirror));
+                    out
+                })
+                .collect();
+            println!("fixed week {week}: {:.0}", plan[week - 1].cost);
+            out.extend(rows);
+        }
+        (plan, out)
+    }
 }
 
 fn read(path: &Path) -> Vec<Row> {
@@ -489,6 +548,22 @@ pub fn run(args: &Args) {
     if average.len() < args.weeks {
         average = study.average_player(args);
         write(&mut File::create(&path).unwrap(), &average);
+    }
+
+    if args.fixed {
+        for mode in args.modes.split(',') {
+            let players = read(&args.out.join(format!("players_{mode}.jsonl")));
+            let (plan, rows) = study.fixed(&average, &players, args);
+            write(
+                &mut File::create(args.out.join("fixed_plan.jsonl")).unwrap(),
+                &plan,
+            );
+            write(
+                &mut File::create(args.out.join(format!("fixed_{mode}.jsonl"))).unwrap(),
+                &rows,
+            );
+        }
+        return;
     }
 
     for mode in args.modes.split(',') {
