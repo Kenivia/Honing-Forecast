@@ -5,6 +5,7 @@ import {
   UwuowoRegions,
   fetch_char,
   reset_uwuowo_bundle,
+  source_name,
 } from "./UwuowoUtils";
 import Popup from "../Popup.vue";
 import RefreshButton from "./RefreshButton.vue";
@@ -35,7 +36,7 @@ const time_ago = useTimeAgo(() => profile.value?.fetched_at ?? 0);
 const problem = computed(() =>
   props.char_name === ""
     ? "Enter a name to fetch"
-    : name_problem(props.char_name),
+    : name_problem(props.char_name, props.region),
 );
 const blocked = computed(() => props.region === null || !!problem.value);
 
@@ -97,14 +98,14 @@ async function click() {
     v-else
     @click="click"
     class="generic-button w-full text-wrap!"
-    :class="{ 'text-(--warning)!': name_invalid(char_name) }"
+    :class="{ 'text-(--warning)!': name_invalid(char_name, region) }"
     :disabled="blocked"
     :style="{
       opacity: blocked ? 0.5 : 1,
       cursor: blocked ? 'not-allowed' : 'pointer',
     }"
   >
-    {{ problem ?? "Fetch from lostark.bible" }}
+    {{ problem ?? `Fetch from ${source_name(region)}` }}
   </button>
   <Popup :show_popup="show_popup" @close_popup="show_popup = false">
     <span> {{ char_parsed.status }}</span>

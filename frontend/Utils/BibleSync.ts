@@ -27,7 +27,7 @@ export async function refresh_char(id: string) {
   if (!profile || refreshing.has(id)) return;
   const region = region_of(profile);
   const name = profile.char_name;
-  if (region === null || !char_name_valid(name)) return;
+  if (region === null || !char_name_valid(name, region)) return;
   refreshing.add(id);
   delete refresh_errors[id];
   const result = await fetch_char(region, name);

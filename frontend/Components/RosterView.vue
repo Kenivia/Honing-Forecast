@@ -57,7 +57,12 @@ const card_width = (n: number) => {
 const any_char_names = computed(() =>
   filtered_rosters_lists.value.map(
     (list) =>
-      list.find(({ profile }) => char_name_valid(profile.char_name))?.profile
+      list.find(({ profile }) =>
+        char_name_valid(
+          profile.char_name,
+          market_to_uwuowo_region(roster_config.value.all_regions[profile.roster_id]),
+        ),
+      )?.profile
         .char_name ?? list[0].profile.char_name,
   ),
 );
@@ -355,7 +360,9 @@ function pick_class(name: string) {
                   Add new character
                 </button>
                 <SignInHint
-                  v-if="roster_config.all_regions[roster_id] !== 'Custom'"
+                  v-if="
+                    !['Custom', 'kr'].includes(roster_config.all_regions[roster_id])
+                  "
                 />
               </div>
             </VueDraggable>

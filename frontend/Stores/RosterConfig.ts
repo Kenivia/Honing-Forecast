@@ -175,6 +175,7 @@ export function default_roster_config(): RosterConfig {
     mats_prices: {
       nae: default_prices("nae"),
       euc: default_prices("euc"),
+      kr: default_prices("kr"),
       Custom: default_prices("Custom"),
     },
     roster_mats_owned: { [roster_id]: create_default_owned_input_column() },
@@ -192,6 +193,7 @@ export function default_roster_config(): RosterConfig {
     selected_bundles: {
       nae: default_selected_bundles(),
       euc: default_selected_bundles(),
+      kr: default_selected_bundles(),
       Custom: default_selected_bundles(),
     },
     latest_market_data: {},
@@ -213,6 +215,7 @@ export function default_roster_config(): RosterConfig {
 export const REGION_SLUGS: Record<MarketRegions, string> = {
   nae: "NA",
   euc: "EU",
+  kr: "KR",
   Custom: "Custom",
 };
 

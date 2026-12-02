@@ -168,6 +168,7 @@ describe("lostark.bible scraping", () => {
   it("maps market regions", () => {
     expect(market_to_uwuowo_region("nae")).toBe("NA");
     expect(market_to_uwuowo_region("euc")).toBe("CE");
+    expect(market_to_uwuowo_region("kr")).toBe("KR");
     expect(market_to_uwuowo_region("Custom")).toBeNull();
   });
 });

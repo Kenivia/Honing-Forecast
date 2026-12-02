@@ -1,8 +1,8 @@
 // Market data on the 5-minute cron, into D1 hf-market (binding MARKET): loa-buddy (NAE, EUC), the Korean
 // official API and lostark.bible's population stats. Jobs resume across runs; failures go to Discord.
+import { kr } from "./kr.js";
 import { UWUOWO_HEADERS } from "./worker.js";
 
-const KR_URL = "https://developer-lostark.game.onstove.com";
 const LOA_URL = "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices";
 const BIBLE_STATS = "https://lostark.bible/stats/generic";
 const LOA_HEADERS = {
@@ -82,16 +82,6 @@ async function loaHistory(env, unit) {
       ["min", "max", "avg"].map((m) => dayCell(d.day, "loa", region, "all", `${item}/${m}`, num(d[`${m}_price`]))),
     ),
   };
-}
-
-async function kr(env, path, body) {
-  const res = await fetch(KR_URL + path, {
-    method: body ? "POST" : "GET",
-    headers: { accept: "application/json", authorization: `bearer ${env.LOSTARK_KR_KEY}`, "content-type": "application/json" },
-    body: body && JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`KR API ${res.status}`);
-  return res.json();
 }
 
 // one page of a category; the first adds the rest

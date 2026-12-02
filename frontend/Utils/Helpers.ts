@@ -77,16 +77,20 @@ export function clean_char_name(raw: string): string {
   return kept.charAt(0).toUpperCase() + kept.slice(1);
 }
 
-// what Lost Ark allows: 2 to 16 latin letters, accented or not
-export const char_name_valid = (name: string) =>
-  /^[\p{Script=Latin}\p{M}]{2,16}$/u.test(name.normalize("NFC"));
+// what Lost Ark allows: 2 to 16 latin letters, accented or not; KR (rules unknown) only needs a name
+export const char_name_valid = (name: string, region?: string | null) =>
+  name_problem(name, region) === null;
 // what uploads carry: "" (the Worker's "no name") unless lostark.bible could find it
 export const upload_name = (name: string) =>
   char_name_valid(name) ? name : "";
 // the first reason a stored name isn't one Lost Ark allows, null if it is
-export const name_problem = (name: string): string | null => {
+export const name_problem = (
+  name: string,
+  region?: string | null,
+): string | null => {
   const n = name.normalize("NFC");
-  if (n === "") return "Enter a name";
+  if (n === "" || (region === "KR" && n.trim() === "")) return "Enter a name";
+  if (region === "KR") return null;
   if (/\p{N}/u.test(n)) return "Cannot contain numbers";
   if (/\s/u.test(n)) return "Cannot contain space";
   const symbol = n.match(/[^\p{L}\p{M}]/u)?.[0];
@@ -97,8 +101,8 @@ export const name_problem = (name: string): string | null => {
   return null;
 };
 // a name problem shown as a warning, not just a prompt
-export const name_invalid = (name: string) =>
-  name !== "" && name_problem(name) !== null;
+export const name_invalid = (name: string, region?: string | null) =>
+  name !== "" && name_problem(name, region) !== null;
 // the first of label(0), label(1), ... not in `used`, which it then takes
 export function first_free(
   used: Set<string>,

@@ -92,6 +92,20 @@ describe("fetch_market_data", () => {
 });
 
 describe("start_fetch", () => {
+  it("fetches KR into its own column, labelled with its source", async () => {
+    const kr = [
+      { item_slug: "destiny-destruction-stone", price: 163, timestamp: 100, source: "kr" },
+    ];
+    const fn = mock_fetch(() => Promise.resolve({ json: () => Promise.resolve(kr) }));
+    await start_fetch("kr");
+    const [address] = fn.mock.calls[0] as any;
+    expect(new URL(address, "http://worker").pathname.endsWith("/prices/kr")).toBe(true);
+    const config = useRosterStore().roster_config;
+    expect(input_column_to_num(config.mats_prices.kr)["Red x100"]).toBe(163);
+    expect(nae_prices()["Red x100"]).toBe(FALLBACK_PRICES["Red x100"]);
+    expect(parse_sources(config.latest_market_data.kr![1])["Red x100"].source).toBe("kr");
+  });
+
   it("never fetches the custom region", async () => {
     const fn = mock_fetch();
     await start_fetch("Custom", true);

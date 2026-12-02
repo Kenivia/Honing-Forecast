@@ -9,12 +9,24 @@ import {
   linked_rosters,
 } from "@/Utils/BibleAuth";
 
-export type UwuowoRegions = "NA" | "CE" | null;
-export const FETCH_MSG = "Fetching from lostark.bible...";
+// KR characters come from the Korean official API through the Worker, the others from lostark.bible
+export type UwuowoRegions = "NA" | "CE" | "KR" | null;
+export const FETCH_MSG = "Fetching...";
 
+const UWUOWO_REGIONS: Partial<Record<MarketRegions, UwuowoRegions>> = {
+  nae: "NA",
+  euc: "CE",
+  kr: "KR",
+};
 export function market_to_uwuowo_region(inp: MarketRegions): UwuowoRegions {
-  return inp === "nae" ? "NA" : inp === "euc" ? "CE" : null;
+  return UWUOWO_REGIONS[inp] ?? null;
 }
+export const source_name = (region: UwuowoRegions) =>
+  region === "KR" ? "the KR API" : "lostark.bible";
+export const profile_link = (region: UwuowoRegions, char_name: string) =>
+  region === "KR"
+    ? `https://lostark.game.onstove.com/Profile/Character/${encodeURIComponent(char_name)}`
+    : `https://lostark.bible/character/${region}/${char_name}`;
 export interface UwuowoResultBundle {
   result: any;
   status: string;
@@ -102,6 +114,39 @@ const BIBLE_CLASSES: Record<string, string> = {
   dragon_knight: "Guardianknight",
 };
 
+// the Korean API's class names to the names the site shows
+const KR_CLASSES: Record<string, string> = {
+  버서커: "Berserker",
+  디스트로이어: "Destroyer",
+  워로드: "Gunlancer",
+  홀리나이트: "Paladin",
+  슬레이어: "Slayer",
+  발키리: "Valkyrie",
+  아르카나: "Arcanist",
+  서머너: "Summoner",
+  바드: "Bard",
+  소서리스: "Sorceress",
+  배틀마스터: "Wardancer",
+  인파이터: "Scrapper",
+  기공사: "Soulfist",
+  창술사: "Glaivier",
+  스트라이커: "Striker",
+  브레이커: "Breaker",
+  블레이드: "Deathblade",
+  데모닉: "Shadowhunter",
+  리퍼: "Reaper",
+  소울이터: "Souleater",
+  호크아이: "Sharpshooter",
+  데빌헌터: "Deadeye",
+  블래스터: "Artillerist",
+  스카우터: "Machinist",
+  건슬링어: "Gunslinger",
+  도화가: "Artist",
+  기상술사: "Aeromancer",
+  환수사: "Wildsoul",
+  가디언나이트: "Guardianknight",
+};
+
 export interface UwuowoCharResult {
   pieces: UwuowoPiece[]; // [+n, ilevel, tier , adv]; 7th is the vambrace
   class_name: string;
@@ -169,11 +214,27 @@ export async function fetch_and_parse(
   return parsing_func(fetch_request, allDivs, html);
 }
 
-// Signed in and the character is in the user's linked rosters: OAuth API, otherwise public scraping.
+// the Worker's JSON for KR (krCharacter / krRoster in cloudflare/kr.js); null is not found
+async function fetch_kr(char_name: string, suffix: string): Promise<any> {
+  try {
+    const found = JSON.parse(
+      await fetch_uwuowo({ region: "KR", char_name, suffix }),
+    );
+    return found ?? `Character: ${char_name} not found (region: KR)`;
+  } catch (e) {
+    return `Fetching failed with message ${e}`;
+  }
+}
+
+// KR: the Korean API. Signed in and the character is in the user's linked rosters: OAuth API, otherwise public scraping.
 export async function fetch_char(
   region: UwuowoRegions,
   char_name: string,
 ): Promise<string | UwuowoCharResult> {
+  if (region === "KR") {
+    const found = await fetch_kr(char_name, "");
+    return typeof found === "string" ? found : kr_to_result(found);
+  }
   const linked = await find_linked(region, char_name);
   if (linked) {
     await acquire_rate_limit_slot();
@@ -194,6 +255,7 @@ export async function fetch_roster(
   region: UwuowoRegions,
   any_char_name: string,
 ): Promise<string | string[]> {
+  if (region === "KR") return fetch_kr(any_char_name, "roster");
   const linked = await find_linked(region, any_char_name);
   if (linked) return linked.roster.characters.map((c) => c.name);
   return fetch_and_parse(
@@ -243,6 +305,35 @@ export function loadouts_to_result(
     pieces,
     class_name: BIBLE_CLASSES[character.class] ?? character.class,
     achieved_ilevel: character.ilvl.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
+  };
+}
+
+// a KR character as the Worker cut it down; the vambrace is +0 when missing
+export function kr_to_result(found: any): UwuowoCharResult {
+  const pieces: UwuowoPiece[] = API_SLOTS.map((slot) => {
+    const item = found.items[slot];
+    if (item?.kind === "esther") return sidereal_piece(item.honing);
+    const tier = item?.kind === "serca" ? 1 : 0;
+    return {
+      plus_n: item?.honing ?? 0,
+      ilevel: item?.ilvl ?? NaN,
+      tier,
+      adv: tier === 0 ? (item?.adv ?? 0) : NaN,
+    };
+  });
+  pieces.push({
+    plus_n: found.items.bracer?.honing ?? 0,
+    ilevel: NaN,
+    tier: 1,
+    adv: NaN,
+  });
+  return {
+    pieces,
+    class_name: KR_CLASSES[found.class] ?? found.class,
+    achieved_ilevel: found.ilvl.toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }),

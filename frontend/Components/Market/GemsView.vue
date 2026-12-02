@@ -5,6 +5,7 @@ import { computed, ref, watch } from "vue";
 import { useTimeAgo } from "@vueuse/core";
 import {
   fetch_gems,
+  GEM_REGIONS,
   gem_data,
   gem_failed,
   gem_fetching,
@@ -62,7 +63,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
 <template>
   <div class="flex w-max max-w-full flex-col gap-2">
-    <div v-if="region === 'Custom'" class="text-(--text-muted)">
+    <div v-if="!GEM_REGIONS.includes(region)" class="text-(--text-muted)">
       Gem prices are only scanned for NAE and EUC.
     </div>
     <div v-else-if="!searches" class="text-(--text-muted)">

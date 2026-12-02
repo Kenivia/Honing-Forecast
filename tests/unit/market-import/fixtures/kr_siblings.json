@@ -1,0 +1,30 @@
+[
+ {
+  "ServerName": "테스트서버",
+  "CharacterName": "결단",
+  "CharacterLevel": 70,
+  "CharacterClassName": "디스트로이어",
+  "ItemAvgLevel": "1,650.83"
+ },
+ {
+  "ServerName": "테스트서버",
+  "CharacterName": "세르카",
+  "CharacterLevel": 70,
+  "CharacterClassName": "호크아이",
+  "ItemAvgLevel": "1,805.00"
+ },
+ {
+  "ServerName": "다른서버",
+  "CharacterName": "다른캐릭",
+  "CharacterLevel": 50,
+  "CharacterClassName": "버서커",
+  "ItemAvgLevel": "50.00"
+ },
+ {
+  "ServerName": "테스트서버",
+  "CharacterName": "Alt",
+  "CharacterLevel": 70,
+  "CharacterClassName": "바드",
+  "ItemAvgLevel": "1,780.00"
+ }
+]

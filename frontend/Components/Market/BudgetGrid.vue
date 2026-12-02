@@ -69,6 +69,7 @@ const SOURCE_NAMES = {
   "loa-buddy":
     '<a href="https://loa-buddy.pages.dev" target="_blank" rel="noopener" class="link">loa-buddy</a>',
   hf: "Honing Forecast's own scanner",
+  kr: "the KR API, collected hourly",
 };
 
 function detailed_tip(source: keyof typeof SOURCE_NAMES, ms: number): string {

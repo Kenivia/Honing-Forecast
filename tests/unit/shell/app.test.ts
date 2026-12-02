@@ -44,7 +44,7 @@ beforeEach(() => {
 describe("App", () => {
   it("starts a market fetch per fetchable region on load", async () => {
     await mount_shell();
-    expect(vi.mocked(start_fetch).mock.calls).toEqual([["nae"], ["euc"]]);
+    expect(vi.mocked(start_fetch).mock.calls).toEqual([["nae"], ["euc"], ["kr"]]);
   });
 
   it("writes the config on any store mutation", async () => {

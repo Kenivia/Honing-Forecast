@@ -13,7 +13,7 @@ from dataset import ROOT, SRC, obj
 
 LOCAL = "--local" in sys.argv
 UPLOAD = json.load(open(ROOT / "ignored" / "market" / "upload.json"))
-URL = ("http://127.0.0.1:8787" if LOCAL else UPLOAD["url"].rstrip("/")) + "/collected/import"
+URL = ("http://127.0.0.1:8787" if LOCAL else UPLOAD["url"].rstrip("/")) + "/history/import"
 # rows[(table, source, region, grp, period)][key][index] = value
 rows = defaultdict(lambda: defaultdict(dict))
 
@@ -70,4 +70,4 @@ with requests.Session() as http:
             sys.exit(f"{table} {keys}: {r.status_code} {r.text[:200]}")
         if n % 100 == 0:
             print(n, "/", len(rows), table, *keys, flush=True)
-print("done:", len(rows), "rows to", URL.split("/collected")[0])
+print("done:", len(rows), "rows to", URL.split("/history")[0])

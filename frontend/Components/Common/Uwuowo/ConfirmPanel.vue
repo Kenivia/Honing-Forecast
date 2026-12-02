@@ -4,6 +4,7 @@ import {
   UwuowoResultBundle,
   ApplyFetch,
   UwuowoRegions,
+  profile_link,
 } from "./UwuowoUtils";
 
 import { computed } from "vue";
@@ -31,9 +32,7 @@ function confirm() {
   props.apply(pieces, props.char_name, class_name);
 }
 
-const link = computed(
-  () => `https://lostark.bible/character/${props.region}/${props.char_name}`,
-);
+const link = computed(() => profile_link(props.region, props.char_name));
 </script>
 
 <template>

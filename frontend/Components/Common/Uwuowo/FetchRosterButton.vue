@@ -27,7 +27,7 @@ const { all_profiles } = storeToRefs(roster_store);
 const problem = computed(() =>
   props.any_char_name === ""
     ? "Name a character to fetch the roster"
-    : name_problem(props.any_char_name),
+    : name_problem(props.any_char_name, props.region),
 );
 const blocked = computed(() => props.region === null || !!problem.value);
 const roster_of = (char: string) =>
@@ -97,7 +97,7 @@ const spread_multiple = computed(
   <button
     @click="click"
     class="generic-button w-full text-wrap!"
-    :class="{ 'text-(--warning)!': name_invalid(any_char_name) }"
+    :class="{ 'text-(--warning)!': name_invalid(any_char_name, region) }"
     :disabled="blocked"
     :style="{
       opacity: blocked ? 0.5 : 1,

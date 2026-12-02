@@ -167,6 +167,17 @@ describe("char names in the game and on the site", () => {
       expect(char_name_valid(bad), bad).toBe(false);
   });
 
+  it("KR names only need to be there; the API decides", () => {
+    for (const ok of ["승건", "보라냥이집사16", "승Gun", "Mike16", "x", "a b"])
+      expect(name_problem(ok, "KR"), ok).toBeNull();
+    expect(name_problem("", "KR")).toBe("Enter a name");
+    expect(name_problem("  ", "KR")).toBe("Enter a name");
+    expect(char_name_valid("Mike16", "KR")).toBe(true);
+    // the west keeps its rules
+    expect(name_problem("승건", "NA")).toBe("Latin letters only");
+    expect(char_name_valid("Mike16")).toBe(false);
+  });
+
   it("empty asks for a name, invalid says so, uploads only carry valid names", () => {
     expect(name_problem("")).toBe("Enter a name");
     expect(name_problem("Bob1")).toBe("Cannot contain numbers");

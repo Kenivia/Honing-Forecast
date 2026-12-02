@@ -1,15 +1,14 @@
 import { unflatten } from "devalue";
 import { alert, collect, mergeRows } from "./collect.js";
+import { kr, krCharacter, krPrices, krRoster } from "./kr.js";
 
 const MARKET_URL =
   "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices/latest";
 const BIBLE_URL = "https://lostark.bible";
-// Workers Cache keeps 200s for an hour; a hit never runs the Worker
-const CACHE = "public, max-age=3600";
-// the consolidated prices: kept short so new passes show quickly
-const PRICES_CACHE = "public, max-age=60";
-// upstream fetches per minute, across all of Cloudflare
-const LIMITS = { market: 10, bible: 200 };
+// seconds Workers Cache keeps a 200 unless the route says otherwise; a hit never runs the Worker
+const CACHE_S = 60;
+// upstream fetches per minute, across all of Cloudflare; the Korean API allows 100, the collector takes up to 40 a run
+const LIMITS = { market: 10, bible: 200, kr: 40 };
 const MAX_UPLOAD = 300_000;
 // one market scanner pass (crates/market); a full one is about 100 KB
 const MAX_SCAN = 1_000_000;
@@ -29,7 +28,7 @@ const RESET = Date.UTC(2026, 0, 1, 10);
 // per-IP limits: [method, path pattern, binding]; the numbers are the [[ratelimits]] in wrangler.toml
 const ROUTE_LIMITS = [
   ["GET", /^\/(character|bible)\//, "LIMIT_BIBLE"],
-  ["GET", /^\/(market|prices|shop|collected)\/|^\/mari$/, "LIMIT_MARKET"],
+  ["GET", /^\/(prices|shop|history)\/|^\/mari$/, "LIMIT_MARKET"],
   ["POST", /^\/snapshots$/, "LIMIT_SNAPSHOTS"],
   ["POST", /^\/moves$/, "LIMIT_MOVES"],
 ];
@@ -69,15 +68,10 @@ export default {
         );
         if (character) {
           const [, region, char_name, suffix = ""] = character;
+          if (region === "KR") {
+            return await handleKrCharacter(decodeURIComponent(char_name), suffix, env);
+          }
           return await handleCharacterProxy(region, char_name, suffix, env);
-        }
-        const market = url.pathname.match(/^\/market\/([^/]+)$/);
-        if (market) {
-          return await handleMarketProxy(
-            market[1],
-            url.searchParams.get("items") ?? "",
-            env,
-          );
         }
         const prices = url.pathname.match(/^\/prices\/([a-z]+)$/);
         if (prices) {
@@ -109,7 +103,7 @@ export default {
           return await handleBible(bible[1], decodeURIComponent(bible[2]), env);
         }
         const collected = url.pathname.match(
-          /^\/collected\/(?:(hourly|daily)\/([^/]+)\/([^/]+)\/([^/]+)\/([\d-]+)|catalog\/([^/]+))$/,
+          /^\/history\/(?:(hourly|daily)\/([^/]+)\/([^/]+)\/([^/]+)\/([\d-]+)|catalog\/([^/]+))$/,
         );
         if (collected) return await handleCollected(collected, env);
       }
@@ -123,7 +117,7 @@ export default {
         return await handleScan(request, env);
       }
 
-      if (request.method === "POST" && url.pathname === "/collected/import") {
+      if (request.method === "POST" && url.pathname === "/history/import") {
         return await handleImport(request, env);
       }
 
@@ -179,11 +173,15 @@ async function handleCharacterProxy(region, charName, suffix, env) {
   return reply(data, 200, "text/html");
 }
 
-async function handleMarketProxy(region, items, env) {
-  if (!(await allow(env, "market"))) return reply("Rate limited", 429);
-  const upstream = await fetchMarket(region, items);
-  if (!upstream.ok) return reply(`Upstream error: ${upstream.status}`, 502);
-  return reply(await upstream.text(), 200, "application/json");
+// A KR character cut down to what an import needs (krCharacter), or with suffix "roster" its server's names; null when
+// there is no such character.
+async function handleKrCharacter(name, suffix, env) {
+  if (!["", "roster"].includes(suffix)) return reply("Not Found", 404);
+  if (!(await allow(env, "kr"))) return reply("Rate limited", 429);
+  const found = suffix
+    ? krRoster(await kr(env, `/characters/${encodeURIComponent(name)}/siblings`), name)
+    : krCharacter(await kr(env, `/armories/characters/${encodeURIComponent(name)}?filters=profiles+equipment`));
+  return reply(JSON.stringify(found), 200, "application/json");
 }
 
 const fetchMarket = (region, items) =>
@@ -202,6 +200,7 @@ const fetchMarket = (region, items) =>
 // [{item_slug, price, timestamp (s), source: "loa-buddy" | "hf"}]. Either source alone is enough.
 async function handlePrices(region, items, env) {
   const wanted = new Set(items.split(","));
+  if (region === "kr") return await handleKrPrices(wanted, env);
   const [loa, ours] = await Promise.allSettled([
     (async () => {
       if (!(await allow(env, "market"))) throw new Error("Rate limited");
@@ -227,12 +226,19 @@ async function handlePrices(region, items, env) {
       best[slug] = { item_slug: slug, price, timestamp, source: "hf" };
     }
   }
-  return reply(
-    JSON.stringify(Object.values(best)),
-    200,
-    "application/json",
-    PRICES_CACHE,
-  );
+  return reply(JSON.stringify(Object.values(best)), 200, "application/json");
+}
+
+// KR has no live source: the collector's hourly lowest prices, today's (UTC) or else yesterday's.
+async function handleKrPrices(wanted, env) {
+  const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const now = Date.now();
+  const { results } = await env.MARKET.prepare(
+    `SELECT day, body FROM hourly WHERE source = 'kr' AND region = 'kr' AND grp = '50000' AND day IN (?, ?) ORDER BY day DESC`,
+  )
+    .bind(day(now), day(now - 24 * HOUR_MS))
+    .all();
+  return reply(JSON.stringify(krPrices(results, wanted)), 200, "application/json");
 }
 
 // loa-buddy's slug of an in-game name: "Artisan's Metallurgy: Level 1" -> "artisans-metallurgy-level-1"
@@ -252,11 +258,11 @@ async function handleBible(region, name, env) {
   const cache = [raids, gear].every(
     (v) => typeof v !== "string" || v === "private" || v === "not found",
   );
-  return reply(JSON.stringify({ raids, gear }), 200, "application/json", cache);
+  return reply(JSON.stringify({ raids, gear }), 200, "application/json", cache ? CACHE_S : 0);
 }
 
 // Each character's raids and gear, or why there are none, through a loopback call each, so
-// Workers Cache serves a character looked up within the hour and each has its own subrequests.
+// Workers Cache serves a character looked up within the minute and each has its own subrequests.
 async function lookUp(ctx, region, names) {
   const raids = {};
   const gear = {};
@@ -306,7 +312,7 @@ async function handleMove(request, env) {
       int(bytes),
     )
     .run();
-  return reply("ok", 200, "text/plain", false);
+  return reply("ok", 200, "text/plain", 0);
 }
 
 // One market scanner pass, kept whole; its points [key, day, value] are merged into its region's
@@ -327,7 +333,7 @@ async function handleScan(request, env) {
   )
     .bind(region, scan.started)
     .first();
-  if (old) return reply(`stored before as ${old.id}`, 200, "text/plain", false);
+  if (old) return reply(`stored before as ${old.id}`, 200, "text/plain", 0);
 
   const months = {};
   for (const [key, day, value] of scan.points ?? []) {
@@ -381,7 +387,7 @@ async function handleScan(request, env) {
     `stored as ${inserted.meta.last_row_id}`,
     200,
     "text/plain",
-    false,
+    0,
   );
 }
 
@@ -396,7 +402,7 @@ async function authorized(request, env) {
   );
 }
 
-// One stored pass: {id, received, scan}. Not cached: one indexed row per request; a pass by id never changes.
+// One stored pass: {id, received, scan}. The latest is not cached (one indexed row per request); a pass by id is.
 async function handleScanGet(where, value, env) {
   const row = await env.DB.prepare(
     `SELECT id, received, body FROM market_scans WHERE ${where} LIMIT 1`,
@@ -408,7 +414,7 @@ async function handleScanGet(where, value, env) {
     `{"id":${row.id},"received":${row.received},"scan":${row.body}}`,
     200,
     "application/json",
-    typeof value === "number",
+    typeof value === "number" ? CACHE_S : 0,
   );
 }
 
@@ -419,7 +425,7 @@ async function handleHistory(region, month, env) {
   )
     .bind(region, month)
     .first();
-  return reply(row?.body ?? "{}", 200, "application/json", false);
+  return reply(row?.body ?? "{}", 200, "application/json", 0);
 }
 
 // What a pass read in the Lost Ark Shop: Mari's periods, the latest read of each, and the region's latest
@@ -454,7 +460,7 @@ async function handleMari(env) {
   return reply(`{${periods.join(",")}}`, 200, "application/json");
 }
 
-// A collected row's body as stored ({key: [values]}, {} when none), or a source's catalog. Cached 5 min.
+// A collected row's body as stored ({key: [values]}, {} when none), or a source's catalog.
 async function handleCollected([, table, source, region, grp, period, catalog], env) {
   const row = catalog
     ? await env.MARKET.prepare(`SELECT body FROM catalog WHERE source = ?`).bind(catalog).first()
@@ -463,7 +469,7 @@ async function handleCollected([, table, source, region, grp, period, catalog], 
       )
         .bind(source, region, grp, period)
         .first();
-  return reply(row?.body ?? "{}", 200, "application/json", "public, max-age=300");
+  return reply(row?.body ?? "{}", 200, "application/json");
 }
 
 // Back-filled rows, one per request ({table, keys: [source, region, grp, period], set: {key: {index: value}}}), filling only
@@ -473,7 +479,7 @@ async function handleImport(request, env) {
   const row = await request.json();
   if (!["hourly", "daily"].includes(row.table) || row.keys?.length !== 4) return reply("Bad row", 400);
   await env.MARKET.batch(await mergeRows(env.MARKET, [row], false));
-  return reply("ok", 200, "text/plain", false);
+  return reply("ok", 200, "text/plain", 0);
 }
 
 // What can be bought for crystals now, one row each: Mari's current deals and the shop's products, with
@@ -532,7 +538,6 @@ async function handleShop(region, env) {
     }),
     200,
     "application/json",
-    PRICES_CACHE,
   );
 }
 
@@ -581,7 +586,7 @@ async function handleSnapshots(request, env, ctx) {
     );
   }
   await env.DB.batch(writes);
-  return reply("ok", 200, "text/plain", false);
+  return reply("ok", 200, "text/plain", 0);
 }
 
 const insertUpload = (env, roster, region, version, snapshots, raids, gear) =>
@@ -705,14 +710,14 @@ async function fetchGear(region, name, env) {
 
 const to_hour = (ms) => Math.floor(ms / HOUR_MS) * HOUR_MS;
 
-function reply(body, status, type = "text/plain", cache = status === 200) {
+// cache: seconds Workers Cache keeps the response, 0 for none; errors are never cached
+function reply(body, status, type = "text/plain", cache = status === 200 ? CACHE_S : 0) {
   return corsResponse(
     new Response(body, {
       status,
       headers: {
         "Content-Type": type,
-        "Cache-Control":
-          typeof cache === "string" ? cache : cache ? CACHE : "no-store",
+        "Cache-Control": cache ? `public, max-age=${cache}` : "no-store",
       },
     }),
   );
