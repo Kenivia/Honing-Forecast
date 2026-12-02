@@ -40,6 +40,16 @@ binding = "DB"
 database_name = "hf-analytics"
 database_id = "1fcbabd9-8306-413a-91d4-696f026251aa"
 
-# runs the due lostark.bible follow-ups (worker.js, followUp)
+# collected market data (collect.js); create with `wrangler d1 create hf-market`, then apply market_schema.sql
+[[d1_databases]]
+binding = "MARKET"
+database_name = "hf-market"
+database_id = "aff28f85-776c-48e2-a7a2-f74aef1343d0"
+
+# every 5 minutes: the market collector (collect.js), and once an hour the lostark.bible follow-ups (worker.js, followUp)
+# secrets: LOSTARK_KR_KEY, DISCORD_BOT_TOKEN (the relay's bot, cloudflare/relay); alerts go to DISCORD_CHANNEL_ID
 [triggers]
-crons = ["0 * * * *"]
+crons = ["*/5 * * * *"]
+
+[vars]
+DISCORD_CHANNEL_ID = "1574150261155299339"

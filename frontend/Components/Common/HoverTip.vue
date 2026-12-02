@@ -116,7 +116,7 @@ function enter() {
   if (has_tip.value) set_open(true, 50);
 }
 function leave() {
-  if (props.sticky) return set_open(false, 500);
+  if (props.sticky) return set_open(false, 200);
   clearTimeout(timer);
   open.value = false;
 }

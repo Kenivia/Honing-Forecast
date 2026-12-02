@@ -1,4 +1,5 @@
 import { unflatten } from "devalue";
+import { alert, collect, mergeRows } from "./collect.js";
 
 const MARKET_URL =
   "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices/latest";
@@ -28,12 +29,12 @@ const RESET = Date.UTC(2026, 0, 1, 10);
 // per-IP limits: [method, path pattern, binding]; the numbers are the [[ratelimits]] in wrangler.toml
 const ROUTE_LIMITS = [
   ["GET", /^\/(character|bible)\//, "LIMIT_BIBLE"],
-  ["GET", /^\/(market|prices|shop)\/|^\/mari$/, "LIMIT_MARKET"],
+  ["GET", /^\/(market|prices|shop|collected)\/|^\/mari$/, "LIMIT_MARKET"],
   ["POST", /^\/snapshots$/, "LIMIT_SNAPSHOTS"],
   ["POST", /^\/moves$/, "LIMIT_MOVES"],
 ];
 
-const UWUOWO_HEADERS = {
+export const UWUOWO_HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -107,6 +108,10 @@ export default {
         if (bible) {
           return await handleBible(bible[1], decodeURIComponent(bible[2]), env);
         }
+        const collected = url.pathname.match(
+          /^\/collected\/(?:(hourly|daily)\/([^/]+)\/([^/]+)\/([^/]+)\/([\d-]+)|catalog\/([^/]+))$/,
+        );
+        if (collected) return await handleCollected(collected, env);
       }
 
       if (request.method === "POST" && url.pathname === "/snapshots") {
@@ -116,6 +121,10 @@ export default {
 
       if (request.method === "POST" && url.pathname === "/scans") {
         return await handleScan(request, env);
+      }
+
+      if (request.method === "POST" && url.pathname === "/collected/import") {
+        return await handleImport(request, env);
       }
 
       if (request.method === "POST" && url.pathname === "/moves") {
@@ -128,8 +137,17 @@ export default {
     }
   },
 
+  // every 5 minutes: the hour's first run does the lostark.bible follow-ups (their loopback calls would
+  // eat the collector's fetches), the others collect market data
   async scheduled(controller, env, ctx) {
-    await followUp(env, ctx);
+    const now = controller.scheduledTime;
+    if (new Date(now).getUTCMinutes() < 5) return await followUp(env, ctx);
+    try {
+      console.log(JSON.stringify(await collect(env, now)));
+    } catch (e) {
+      // at most one a run; D1 itself may be what failed, so nothing is kept
+      await alert(env, [`run failed: ${e.message}`]);
+    }
   },
 };
 
@@ -434,6 +452,28 @@ async function handleMari(env) {
   ).all();
   const periods = results.map((r) => `${JSON.stringify(r.start)}:${r.body}`);
   return reply(`{${periods.join(",")}}`, 200, "application/json");
+}
+
+// A collected row's body as stored ({key: [values]}, {} when none), or a source's catalog. Cached 5 min.
+async function handleCollected([, table, source, region, grp, period, catalog], env) {
+  const row = catalog
+    ? await env.MARKET.prepare(`SELECT body FROM catalog WHERE source = ?`).bind(catalog).first()
+    : await env.MARKET.prepare(
+        `SELECT body FROM ${table} WHERE source = ? AND region = ? AND grp = ? AND ${table === "hourly" ? "day" : "month"} = ?`,
+      )
+        .bind(source, region, grp, period)
+        .first();
+  return reply(row?.body ?? "{}", 200, "application/json", "public, max-age=300");
+}
+
+// Back-filled rows, one per request ({table, keys: [source, region, grp, period], set: {key: {index: value}}}), filling only
+// what the collector has not. Only the market token may post.
+async function handleImport(request, env) {
+  if (!(await authorized(request, env))) return reply("Unauthorized", 401);
+  const row = await request.json();
+  if (!["hourly", "daily"].includes(row.table) || row.keys?.length !== 4) return reply("Bad row", 400);
+  await env.MARKET.batch(await mergeRows(env.MARKET, [row], false));
+  return reply("ok", 200, "text/plain", false);
 }
 
 // What can be bought for crystals now, one row each: Mari's current deals and the shop's products, with

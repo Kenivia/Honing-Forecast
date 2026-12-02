@@ -3,17 +3,10 @@
 
 If you'd like to help with any of the below, feel free to get in touch via [Discord](https://discord.gg/KWDpQyvgzc)!
 
-- ~~fix streak issue? ~~
-- ~~unify hover tooltip and aria~~
-- ~~sort out the roster setup ui~~
-- ~~bible syncing take in serca~~
-  - ~~per-piece serca icon~~
-  - ~~improve auto tier assignment instead of asking for a tier~~
-
 - rework market page and maybe even merge roster with market?
 
 - improve choices page UI
-  - add mari to market scanner 
+  - add mari to market scanner
 
 - MEME REVIEW
 
@@ -88,6 +81,13 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 - make market fetcher fetch yesterday's average price instead of latest price* gonna postpone this until when I do my own price scraping, cant be bothered
 
 ## Done / cancelled
+
+- ~~fix streak issue? ~~
+- ~~unify hover tooltip and aria~~
+- ~~sort out the roster setup ui~~
+- ~~bible syncing take in serca~~
+  - ~~per-piece serca icon~~
+  - ~~improve auto tier assignment instead of asking for a tier~~
 
 - ~~start working on visualizing this stuff~~
   - ~~put all possible states on one axis (must be small support like 5? 10? ) and sort by number of juice used, then color/ 3d height?~~
