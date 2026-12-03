@@ -21,6 +21,7 @@ These notes are high-level. They cover what is hard to work out from reading one
 | `scanner_setup/` | Everything that builds, calibrates or tests the scanner: source icons (`templates/`), game-file extraction (`game_files/`), anchor setup, the tracked test stills (`test_stills/`), the suite and bench scripts (`scanner/`), the browser profiling scripts. |
 | `scripts/` | Changelog helper, the pre-deploy check, analytics pull and analysis (`analytics/`), a market price and population viewer and parquet dataset (`market/`, `pnpm market`, `pnpm market-dataset`, `Forecasting/Market.md`), the Income page's mock save (`mock income/`) and game-data helpers (`game_files/`, `json_parser/`, `arena/`); everything scanner-specific lives in `scanner_setup/` instead. |
 | `tests/` | Playwright e2e tests (`tests/e2e/`), node-side frontend tests (migrations, the real-save fixture, cross-tier relations, `pnpm test:node`), Vitest unit and component tests (`unit/`, `pnpm test:unit`), and test fixtures (real saves `V7 config`, `v8 config`, `V10 config`, `V10 config 2`, `V11 config`, `v12 config.json`; `test-results/`). |
+| `forecasting/` | Market price models (PyMC, Metropolis–Hastings) and their Streamlit workbench in `gui/` (`pnpm forecast`, `Forecasting/Market model.md`). |
 | `arena_data/` | Arena scenarios and its gitignored results database, plus the Python report scripts that read it. |
 
 Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-pack output), and `ignored/` (untracked: `junkyard/`, `data_fetcher/`, `game_file_reader/`, old saddlepoint reference PDF, the overnight evaluator experiments, scanner recordings).
@@ -95,6 +96,7 @@ Each note describes the code as it is now. Where something was tried and failed 
 - `Market scanner/Developing and testing.md`: exploring a screen, new reference crops, when a screen changes, checking the readers, building beside running machines.
 - `Market scanner/Remote.md`: other PCs: the agent, the relay, Discord, recovery, signing, the machines.
 - `Forecasting/Market.md`: price and population data on file toward forecasting prices, the gap estimate, and observations so far.
+- `Forecasting/Market model.md`: the price models, the planned layered model, the `forecasting/` code and its GUI.
 - `Forecasting/HF analytics.md`: what the site's own analytics uploads offer for forecasting so far.
 - `Forecasting/Community.md`: community income estimates per content (sites, their tables, how each values a run) for cross-checking.
 - `Browser harness/Overview.md`: driving the site in Chromium and Firefox, for debugging and e2e tests. One note per site section alongside it:
