@@ -1,5 +1,7 @@
-# Every price and population source as one long table: ignored/market_dataset/market.parquet. Run: pnpm market-dataset
-# Rebuilt from the raw files each run; the scanner's passes are pulled from D1 incrementally into scans.jsonl.
+# Every price and population source as one long table: ignored/market_dataset/market.parquet. Run: pnpm market-dataset [--full]
+# Rebuilt each run from local copies of D1: the collector's rows (hf-market, hf_market.jsonl) and the scanner's passes
+# (hf-analytics, scans.jsonl), both pulled incrementally; --full pulls hf-market again from the start.
+import functools
 import json
 import re
 import subprocess
@@ -11,8 +13,10 @@ import pandas as pd
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "ignored" / "data_fetcher"
+SRC = ROOT / "ignored" / "data_fetcher"  # only the gap estimate's frozen files are still read from here
 OUT = ROOT / "ignored" / "market_dataset"
+MARKET = OUT / "hf_market.jsonl"
+PERIOD = {"hourly": "day", "daily": "month"}
 WORKER = "https://api.honing-forecast.com"
 SCANS_START = "2026-11"
 PATCH = pd.Timestamp("2026-10-21 07:00")  # Belgardin; lostark.bible rebuilt its combat power samples after it
@@ -31,58 +35,114 @@ def frame(rows, **const):
     return df[COLUMNS]
 
 
-# ---- loa-buddy
+# ---- the collector (D1 hf-market)
 
 
-def parse_prices():
-    rows = []
-    with open(SRC / "history.jsonl") as f:
-        for line in f:
-            e = json.loads(line)
-            for d in e["data"] or []:
-                rows.append((e["region"], e["material"], pd.Timestamp(d["day"]), d["avg_price"]))
-    df = pd.DataFrame(rows, columns=["region", "item", "time", "price"])
-    # Fetches overlap by a day; the later fetch of a day is the complete one
-    return df.drop_duplicates(["region", "item", "time"], keep="last").sort_values("time").reset_index(drop=True)
-
-
-def loa_daily():
-    rows = []
-    with open(SRC / "history.jsonl") as f:
-        for line in f:
-            e = json.loads(line)
-            for d in e["data"] or []:
-                t = pd.Timestamp(d["day"])
-                rows += [(t, e["region"], e["material"], m, None, d[f"{m}_price"]) for m in ("min", "max", "avg")]
-    df = frame(rows, source="loa-buddy daily")
-    return df.drop_duplicates(["region", "item", "metric", "time"], keep="last")
-
-
-def loa_listing():
-    # Lowest listing per item at the time loa-buddy last saw it; untagged lines (before 2026-04-04) are NAE
-    rows = set()
-    with open(SRC / "market_data.jsonl") as f:
-        for line in f:
-            e = json.loads(line)
-            for d in e["data"] or []:
-                rows.add((d["timestamp"], e.get("region") or "nae", d["item_slug"], d["price"]))
-    df = pd.DataFrame(sorted(rows), columns=["time", "region", "item", "value"])
-    df["time"] = pd.to_datetime(df["time"], unit="s")
-    df["metric"], df["ilvl"], df["source"] = "lowest", None, "loa-buddy listing"
-    return df.drop_duplicates(["region", "item", "time"], keep="last")[COLUMNS]
-
-
-# ---- own scanner
-
-
-def d1(sql):
-    cmd = ["node", "node_modules/wrangler/bin/wrangler.js", "d1", "execute", "hf-analytics", "--remote", "--json", "--config", "cloudflare/wrangler.toml", "--command", sql]
+def d1(sql, db="hf-analytics"):
+    cmd = ["node", "node_modules/wrangler/bin/wrangler.js", "d1", "execute", db, "--remote", "--json", "--config", "cloudflare/wrangler.toml", "--command", sql]
     for attempt in range(3):
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", shell=sys.platform == "win32")
         if r.returncode == 0:
             return json.loads(r.stdout)[0]["results"]
         time.sleep(3)  # a freshly refreshed OAuth token is sometimes refused once
     raise RuntimeError(r.stderr)
+
+
+@functools.cache
+def hf_market():
+    # {(table, source, region, grp, period): body as stored}
+    rows = {}
+    if MARKET.exists():
+        with open(MARKET, encoding="utf-8") as f:
+            for line in f:
+                r = json.loads(line)
+                rows[(r["table"], r["source"], r["region"], r["grp"], r["period"])] = r["body"]
+    return rows
+
+
+def pull_market(full=False):
+    # Rows from the period before the newest kept on (the collector still fills those), and the KR catalog
+    rows = {} if full else dict(hf_market())
+    n = 0
+    for table, col in PERIOD.items():
+        have = [k[4] for k in rows if k[0] == table]
+        since = str(pd.Period(max(have), col[0].upper()) - 1) if have else ""
+        while True:
+            page = d1(
+                f"SELECT source, region, grp, {col} period, body FROM {table} WHERE {col} >= '{since}' "
+                f"ORDER BY {col}, source, region, grp LIMIT 20 OFFSET {n}",
+                "hf-market",
+            )
+            if not page:
+                break
+            for r in page:
+                rows[(table, r["source"], r["region"], r["grp"], r["period"])] = r["body"]
+            n += len(page)
+        print(f"hf-market {table}: {n} rows from {since or 'the start'}")
+        n = 0
+    with open(MARKET, "w", encoding="utf-8", newline="\n") as f:
+        for (table, source, region, grp, period), body in sorted(rows.items()):
+            f.write(json.dumps({"table": table, "source": source, "region": region, "grp": grp, "period": period, "body": body}) + "\n")
+    hf_market.cache_clear()
+    catalog = json.loads(d1("SELECT body FROM catalog WHERE source = 'kr'", "hf-market")[0]["body"])
+    slugs = kr_slugs()
+    df = pd.DataFrame([(i, slugs.get(i, f"kr/{i}"), e["name"], e["grade"], e["bundle"], e["cat"]) for i, e in catalog.items()], columns=["id", "item", "name", "grade", "bundle", "category"])
+    df.to_parquet(OUT / "kr_catalog.parquet", index=False)
+
+
+def cells(table, source):
+    # (time, region, key, value) of every filled cell; hours UTC, days as the source dates them
+    for (t, s, region, _, period), body in hf_market().items():
+        if t != table or s != source:
+            continue
+        start = pd.Timestamp(period if t == "hourly" else period + "-01")
+        step = pd.Timedelta(hours=1) if t == "hourly" else pd.Timedelta(days=1)
+        for key, values in json.loads(body).items():
+            for i, v in enumerate(values):
+                if v is not None:
+                    yield start + i * step, region, key, v
+
+
+def loa_daily():
+    rows = [(t, region, *key.rsplit("/", 1), None, v) for t, region, key, v in cells("daily", "loa")]
+    return frame(rows, source="loa-buddy daily")
+
+
+def parse_prices():
+    df = loa_daily()
+    df = df[df["metric"] == "avg"].rename(columns={"value": "price"})
+    return df[["region", "item", "time", "price"]].sort_values("time").reset_index(drop=True)
+
+
+def loa_hourly():
+    # loa-buddy's lowest listing at each hour it was fetched (the old local fetcher's before 2026-12-02)
+    rows = [(t, region, key, "lowest", None, v) for t, region, key, v in cells("hourly", "loa")]
+    return frame(rows, source="loa-buddy hourly")
+
+
+def kr_slugs():
+    # The site's items by KR market id, as the Worker's KR_SLUGS
+    js = (ROOT / "cloudflare" / "kr.js").read_text(encoding="utf-8")
+    block = js[js.index("KR_SLUGS = {") :]
+    return dict(re.findall(r'(\d+): "([a-z0-9-]+)"', block[: block.index("};")]))
+
+
+def kr_market():
+    # Hourly lowest listing (min -> lowest) and last trade (recent), gems' lowest buy-now and listings;
+    # daily (KST dates) average and trade count. Items: the site's slug, else kr/<id> (kr_catalog.parquet)
+    slugs = kr_slugs()
+
+    def name(key):
+        item, metric = key.rsplit("/", 1)
+        return item if item.startswith("gem/") else slugs.get(item, f"kr/{item}"), "lowest" if metric == "min" else metric
+
+    parts = []
+    for table, source in (("hourly", "kr market"), ("daily", "kr daily")):
+        parts.append(frame([(t, region, *name(key), None, v) for t, region, key, v in cells(table, "kr")], source=source))
+    return pd.concat(parts, ignore_index=True)
+
+
+# ---- own scanner
 
 
 def pull_scans():
@@ -173,25 +233,28 @@ def obj(s, key):
 
 
 def stats_pages():
-    # lostark.bible /stats/generic pages, NA + CE together: (time, {unit: {ilvl: count at or above}}, total per unit, classCounts)
-    pages = {}
-    with open(SRC / "uwuowo.jsonl") as f:
-        for line in f:
-            s = json.loads(line)["data"]
-            t = pd.to_datetime(int(re.search(r"generic:\{lastUpdate:new Date\((\d+)\)", s).group(1)), unit="ms")
-            at_least, totals = {}, {}
-            for unit, key in [("characters", "ilvlCounts"), ("rosters", "rosterIlvlCounts")]:
-                # 10-ilvl brackets [start, count], start 0 = below the lowest
-                counts = json.loads(re.search(key + r":(\[\[.*?\]\])", s).group(1))
-                totals[unit] = sum(c for _, c in counts)
-                at_least[unit] = {b: sum(c for x, c in counts if x >= b) for b, _ in counts if b > 0}
-            # classCounts is cumulative per class and reaches higher than the top bracket
-            classes = obj(s, "classCounts")
-            for b, per in classes.items():
-                if int(b) > 0:
-                    at_least["characters"].setdefault(int(b), sum(per.values()))
-            pages[t] = (at_least, totals, classes)
-    return [(t, *pages[t]) for t in sorted(pages)]
+    # lostark.bible /stats/generic, NA + CE together, a page a day: (day, {unit: {ilvl: count at or above}}, total per unit, classCounts)
+    days = {}
+    for t, _, key, v in cells("daily", "bible"):
+        days.setdefault(t, {})[key] = v
+    pages = []
+    for t in sorted(days):
+        at_least, totals, classes = {}, {}, {}
+        for unit in ("characters", "rosters"):
+            # 10-ilvl brackets, 0 = below the lowest
+            counts = [(int(k.split("/")[1]), n) for k, n in days[t].items() if k.startswith(unit + "/")]
+            totals[unit] = sum(c for _, c in counts)
+            at_least[unit] = {b: sum(c for x, c in counts if x >= b) for b, _ in counts if b > 0}
+        # classCounts is cumulative per class and reaches higher than the top bracket
+        for k, n in days[t].items():
+            if k.startswith("class/"):
+                c, b = k[6:].rsplit("/", 1)
+                classes.setdefault(b, {})[c] = n
+        for b, per in classes.items():
+            if int(b) > 0:
+                at_least["characters"].setdefault(int(b), sum(per.values()))
+        pages.append((t, at_least, totals, classes))
+    return pages
 
 
 def parse_population():
@@ -281,7 +344,8 @@ def bible_estimate():
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
     pull_scans()
-    parts = [loa_daily(), loa_listing(), scanner_pass(), scanner_daily(), bible_stats(), bible_estimate()]
+    pull_market("--full" in sys.argv)
+    parts = [loa_daily(), loa_hourly(), kr_market(), scanner_pass(), scanner_daily(), bible_stats(), bible_estimate()]
     df = pd.concat(parts, ignore_index=True)
     df["time"] = pd.to_datetime(df["time"]).astype("datetime64[ns]")
     df["ilvl"] = df["ilvl"].astype("Int16")

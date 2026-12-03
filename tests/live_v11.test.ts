@@ -2,7 +2,14 @@
 // scan pages for slot-by-slot ones and add forbidden chests (V12), nothing comes from a load
 // fallback, and the result survives load, save, load again.
 import fs from "node:fs";
-import { check, differences, done, main_alt_ok, section } from "./helpers";
+import {
+  check,
+  differences,
+  done,
+  load_changes,
+  main_alt_ok,
+  section,
+} from "./helpers";
 import LZString from "lz-string";
 import {
   export_config,
@@ -64,10 +71,7 @@ const { version: _v, ...expected } = migrated;
 check("V11 key consumed", localStorage.getItem(V11_KEY) === null);
 check("profiles kept", loaded.profiles.length === v11.profiles.length);
 check("snapshots kept", loaded.snapshots.length === v11.snapshots.length);
-// an old save's choice_seed is dropped on load
-const fell_back = differences(once, expected).filter(
-  (p) => !p.endsWith(".choice_seed"),
-);
+const fell_back = differences(once, expected).filter((p) => !load_changes(p));
 check(
   "loads as migrated, nothing from a fallback",
   fell_back.length === 0,

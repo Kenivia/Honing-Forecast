@@ -1,16 +1,15 @@
-# Market viewer: daily average prices (history.jsonl) or lostark.bible item level spread (uwuowo.jsonl), with game release markers. Run: pnpm market
+# Market viewer: loa-buddy's daily average prices or lostark.bible item level spread (the local copy of D1 hf-market, pnpm market-dataset), with game release markers. Run: pnpm market
 import re
 from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from dataset import parse_estimate, parse_population, parse_prices
+from dataset import MARKET, SRC, parse_estimate, parse_population, parse_prices
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
-SRC = ROOT / "ignored" / "data_fetcher"
-SOURCES = {"prices": [SRC / "history.jsonl"], "population": [SRC / "uwuowo.jsonl"], "estimate": [SRC / "uwuowo.jsonl", SRC / "uwuowo2.jsonl", SRC / "wayback_cpd.jsonl"]}
+SOURCES = {"prices": [MARKET], "population": [MARKET], "estimate": [MARKET, SRC / "uwuowo2.jsonl", SRC / "wayback_cpd.jsonl"]}
 CACHE = HERE / ".cache"
 DEFAULT_MATS = ["destiny-guardian-stone", "destiny-destruction-stone", "destiny-leapstone", "abidos-fusion-material"]
 DEFAULT_THRESHOLDS = [1640, 1680, 1700, 1720, 1740, 1760, 1780]

@@ -2,7 +2,7 @@
 // as the site's export writes it): it only adds hide_free_tap_hint (V13) and roster_names (V14), imports and loads with
 // nothing from a fallback, and survives load, save, load again.
 import fs from "node:fs";
-import { check, differences, done, section } from "./helpers";
+import { check, differences, done, load_changes, section } from "./helpers";
 import LZString from "lz-string";
 import {
   export_config,
@@ -43,11 +43,10 @@ check(
   show(added),
 );
 
-// an old save's choice_seed is dropped on load
 const { version: _v, ...expected } = migrated;
 const imported = to_saved(import_config(text));
 const import_fell_back = differences(imported, expected).filter(
-  (p) => !p.endsWith(".choice_seed"),
+  (p) => !load_changes(p),
 );
 check(
   "imports as migrated, nothing from a fallback",

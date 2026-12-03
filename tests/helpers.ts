@@ -35,6 +35,11 @@ export function differences(got: any, want: any, path = ""): string[] {
   return [...keys].flatMap((k) => differences(got[k], want[k], `${path}.${k}`));
 }
 
+// What a load changes in an old save: its choice_seed is dropped; KR's prices and bundles (2026-12) come from the defaults.
+export const load_changes = (p: string) =>
+  p.endsWith(".choice_seed") ||
+  /^\.(mats_prices|selected_bundles)\.kr$/.test(p);
+
 // The V12 migration's main / alt split, checked against the profiles before and after it: per
 // roster the highest achieved ilevel (first on a tie) keeps its values, every other profile
 // still on the main's values (or none) is on the alt's, the rest are untouched and marked manual.

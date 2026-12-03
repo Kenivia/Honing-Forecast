@@ -1,7 +1,7 @@
 // Runs the migrations from V8 against the real save in tests/v8 config, whose Serca book
 // prices the V7 migration had zeroed.
 import fs from "node:fs";
-import { check, differences, done, main_alt_ok } from "./helpers";
+import { check, differences, done, load_changes, main_alt_ok } from "./helpers";
 import LZString from "lz-string";
 import { bundle_key, FALLBACK_PRICES } from "@/Utils/Constants";
 import {
@@ -23,8 +23,7 @@ const v8 = JSON.parse(LZString.decompressFromUTF16(compressed));
 // the chain up to the current version leaves nothing to a load fallback
 const migrated = migrate_to_current(structuredClone(v8), 8);
 const { version: _m, ...expected } = migrated;
-// an old save's choice_seed is dropped on load
-const kept = (p: string) => !p.endsWith(".choice_seed");
+const kept = (p: string) => !load_changes(p);
 const fell_back = differences(
   to_saved(from_saved(structuredClone(migrated))),
   expected,
@@ -99,7 +98,9 @@ const changed = [
   ...differences(profiles, want)
     .filter(kept)
     .filter((p) => !/^\.\d+\.(band_values\.|bands_manual$)/.test(p)),
-  ...differences(again.mats_prices, rest.mats_prices),
+  ...differences(again.mats_prices, rest.mats_prices, ".mats_prices").filter(
+    kept,
+  ),
 ];
 check(
   "the rest of the save unchanged",
