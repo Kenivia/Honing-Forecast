@@ -16,7 +16,7 @@ Groundwork for forecasting material prices: the data on file and a viewer (preli
 ## Observations so far
 
 - Destruction stones (EUC) went from about 150 to 350 between early February and mid March 2026, before Serca: in line with Kurzan Front and Chaos Dungeon stones becoming character-bound on 2026-02-04.
-- Destruction stones jumped from about 25 to 220 in mid July 2025; not explained.
+- **Stone prices before 2025-07-23 are ×10 in D1** (2026-12-03): every destruction / guardian stone item (all tiers, fragments, crystallized, refined, destiny) went from being sold per 10 to per 100 at that maintenance, and loa-buddy reports the bundle price. The loa daily rows of 2025-07 were scaled ×10 before 07-23 and 07-23 (mixed hours) cleared, for those items only; originals in `ignored/market_dataset/backup_loa_daily_2025-07.json`. loa-buddy itself still serves the old units, so a fresh backfill from it would need the same fix. Values at the 1 gold floor (many T3 / lower stones) become 10, an upper bound.
 - Characters at 1760+ went from about 2% (end of June) to 5% (late October) of those the site has seen.
 - Explored 2026-12-03 (14 core materials, daily averages): log prices are close to a random walk. Smoothing (7-day mean, EWMA) never beat the last price out of sample, though daily returns revert (lag-1 autocorrelation −0.1 to −0.35). Daily sd ranges from about 2% (superior fusion) to 20% (books).
 - Weekly cycle: most materials low on Tuesday (3–6% under the week) and high Thursday to Saturday; the advanced honing books the other way. Adding it to the last price did not help forecasts, and it reversed in Q4 2026.

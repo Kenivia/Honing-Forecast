@@ -97,6 +97,7 @@ Each note describes the code as it is now. Where something was tried and failed 
 - `Market scanner/Remote.md`: other PCs: the agent, the relay, Discord, recovery, signing, the machines.
 - `Forecasting/Market.md`: price and population data on file toward forecasting prices, the gap estimate, and observations so far.
 - `Forecasting/Market model.md`: the price models, the planned layered model, the `forecasting/` code and its GUI.
+- `Forecasting/Domain knowledge.md`: patches and their effects, income, honing costs and the `simple` plan rule as model inputs, and the gaps.
 - `Forecasting/HF analytics.md`: what the site's own analytics uploads offer for forecasting so far.
 - `Forecasting/Community.md`: community income estimates per content (sites, their tables, how each values a run) for cross-checking.
 - `Browser harness/Overview.md`: driving the site in Chromium and Firefox, for debugging and e2e tests. One note per site section alongside it:

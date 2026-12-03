@@ -6,7 +6,7 @@ Forecasting material prices with Bayesian models fitted by Metropolis–Hastings
 
 - Layers, fitted weekly: progression (characters per ilvl bracket from lostark.bible, an active-character scale per region) → material demand and supply (the calculator's expected mandatory materials per ilvl step, income per bracket from `frontend/Data/income_community.json`, a sold share) → price (target from log demand/supply with an elasticity, closed at a settling rate, plus patch shocks).
 - Framed like the agricultural outlook models (OECD-FAO Aglink-Cosimo, USDA): a baseline plus user-set scenarios (patch dates, progression speed), not a pure day-to-day predictor.
-- The cost side is to use the calculator heavily; how (strategies, juice share) is open and decided with the user.
+- The cost side uses the calculator heavily, plans made by the `simple` (Maxroll) rule at each period's prices. Inputs and gaps: `Domain knowledge.md`.
 - Prototype on the mandatory materials (`MANDATORY` in `forecasting/data.py`), later every honing material on the market page. Python for now; Rust later.
 
 ## Code
@@ -25,7 +25,7 @@ log price = level + weekday effect + noise; the level is a random walk. Paramete
 
 - A fit (4 chains × 3000 + 3000 tuning, ~400 days) takes about 10 s; ess_bulk is only 300–700. Metropolis mixes slowly, so keep draws high.
 - Destruction stones EUC from 2025-09-01, cutoff 2026-09-01: level 4.0%/day, noise 2.4%, Tuesday −3%, Thursday/Friday +1.8%. Out of sample it ties naive at every horizon and its 90% band covers only ~65% at 14–28 days (the post-overhaul trend).
-- From 2025-07-09 the July 2025 jump (26 → 220) drives the level to 9.3%/day and noise to 0.6%: one jump distorts a Gaussian random walk. Pick the start after it, or move to heavy tails (below).
+- That July 2025 "jump" (26 → 220) was the stones' sale unit changing from 10 to 100 on 2025-07-23, now backfilled (`Market.md`). Before the fix it drove the level to 9.3%/day and noise to 0.6%; fits from 2025-07-09 need redoing.
 
 ## Open
 

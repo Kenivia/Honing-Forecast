@@ -14,7 +14,8 @@ CACHE = HERE / ".cache"
 DEFAULT_MATS = ["destiny-guardian-stone", "destiny-destruction-stone", "destiny-leapstone", "abidos-fusion-material"]
 DEFAULT_THRESHOLDS = [1640, 1680, 1700, 1720, 1740, 1760, 1780]
 DASHES = ["solid", "dot", "dash", "longdash", "dashdot", "longdashdot"]
-KIND_STYLE = {"raid": ("gray", "solid"), "event": ("gray", "dash"), "mode": ("gray", "dot"), "honing": ("teal", "solid")}
+KIND_STYLE = {"raid": ("gray", "solid"), "event": ("gray", "dash"), "mode": ("gray", "dot"), "honing": ("teal", "solid"),
+              "income": ("orange", "solid"), "catchup": ("orange", "dot"), "market": ("red", "solid")}
 
 
 @st.cache_data
@@ -119,4 +120,4 @@ else:
 add_events(fig, events, kinds, start, end)
 fig.update_layout(height=650, hovermode="x unified", legend_title=None)
 st.plotly_chart(fig, width="stretch")
-st.caption(caption + " Markers (scripts/market/events.csv): grey solid raid, dashed event, dotted mode; teal honing change.")
+st.caption(caption + " Markers (scripts/market/events.csv): grey solid raid, dashed event, dotted mode; teal honing change; orange income change, dotted catch-up event; red market change.")
