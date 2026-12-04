@@ -1,4 +1,4 @@
-# Loads every pull in ignored/analytics/ (pnpm pull-analytics) into tidy DataFrames.
+# Loads every pull in research/income/scanner analytics/ (pnpm pull-analytics) into tidy DataFrames.
 import glob
 import hashlib
 import json
@@ -7,7 +7,7 @@ import os
 import pandas as pd
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
-DATA = os.path.join(ROOT, "ignored", "analytics")
+DATA = os.path.join(ROOT, "research", "income", "scanner analytics")
 FIGURES = os.path.join(DATA, "figures")
 BANDS = ["bound", "roster", "tradable"]
 

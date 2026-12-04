@@ -1,6 +1,6 @@
 # Maxroll override (dead code)
 
-`optimizer/maxroll.rs` (payload `maxroll`, lab `algo=maxroll`) plans like maxroll.gg's upgrade calculator, for comparison only; evaluation stays the band metric. The frontend options (override radios, special-leap checkbox, annotation, Introduction demo) were removed on 2026-11-18 because it cannot represent Maxroll accurately. The Rust, the payload field and the store fields are kept; don't re-add the UI unless asked. Lab `algo=simple` (`lab/simple.rs`) is the plainer rule. Numbers are in `Optimizer lab results.md` (prototypes, `simple`) and `arena_data/lab/iteration4/simple/report.md`.
+`optimizer/maxroll.rs` (payload `maxroll`, lab `algo=maxroll`) plans like maxroll.gg's upgrade calculator, for comparison only; evaluation stays the band metric. The frontend options (override radios, special-leap checkbox, annotation, Introduction demo) were removed on 2026-11-18 because it cannot represent Maxroll accurately. The Rust, the payload field and the store fields are kept; don't re-add the UI unless asked. Lab `algo=simple` (`lab/simple.rs`) is the plainer rule. Numbers are in `Optimizer lab results.md` (prototypes, `simple`) and `research/optimizer/lab/iteration4/simple/report.md`.
 
 ## Checking against the site
 

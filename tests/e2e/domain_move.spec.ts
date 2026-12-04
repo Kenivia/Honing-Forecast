@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import LZString from "lz-string";
 import * as hf from "./helpers.ts";
 
-// playwright.staging.config.ts points these at the deployed staging pair
+// ignored/junkyard/playwright.staging.config.ts pointed these at the retired staging pair
 const OLD = process.env.HF_MOVE_OLD ?? "http://[::1]:5173";
 const NEW = process.env.HF_MOVE_NEW ?? "http://localhost:5173";
 const MODE = NEW.startsWith("https:") ? "staging" : "development";

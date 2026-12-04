@@ -1,4 +1,4 @@
-// Downloads every analytics upload from D1 into ignored/analytics/, then deletes what was
+// Downloads every analytics upload from D1 into research/income/scanner analytics/, then deletes what was
 // downloaded. `node scripts/pull-analytics.mjs [--keep] [--local]`: --keep skips the delete,
 // --local reads `wrangler dev`'s local database.
 import { execFileSync } from "node:child_process";
@@ -66,8 +66,8 @@ for (let last = 0; ;) {
   console.log(`${rows.length} uploads`);
 }
 
-fs.mkdirSync("ignored/analytics", { recursive: true });
-const file = `ignored/analytics/uploads-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+fs.mkdirSync("research/income/scanner analytics", { recursive: true });
+const file = `research/income/scanner analytics/uploads-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
 fs.writeFileSync(file, JSON.stringify(rows));
 console.log(`written to ${file}`);
 

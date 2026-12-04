@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn no_upgrades_is_what_is_owned() {
         let mut payload = Payload::load_step(
-            "../../arena_data/scenarios/real3/r3_04b85565_09120f_f0_s1.json",
+            "../../research/optimizer/scenarios/real3/r3_04b85565_09120f_f0_s1.json",
             0,
         );
         payload.upgrade_info = vec![];

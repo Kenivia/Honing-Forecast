@@ -58,7 +58,7 @@ fn default_one() -> i64 {
 }
 
 impl Payload {
-    /// One step of a scenario file (`arena_data/scenarios`), for tests and experiments.
+    /// One step of a scenario file (`research/optimizer/scenarios`), for tests and experiments.
     pub fn load_step(path: &str, step: usize) -> Payload {
         let file: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();

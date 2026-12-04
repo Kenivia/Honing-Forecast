@@ -14,8 +14,8 @@ Code: `crates/market` (`hf-market`), Windows only. Each module starts with a com
 
 ## Running
 
-- `pnpm market-scan [--gap N] [--once] [--quick] [--strips]` runs `market_scan`: a pass of each region (one upload each), then a gap after it ends, until F10 is held or Ctrl+C. F10 stops at the next action and still stores and uploads what the pass read (`run.rs`). The default sections are materials, gems, mari, shop and exchange; `--only accessories` runs the paused accessories, whose code and crops are kept. `--upload-only` sends passes not sent yet.
-- `pnpm market-agent` runs `market_agent --dev`: the same passes on a schedule, controlled through the relay or its console (`Remote.md`).
+- `cargo run --release -q -p hf-market --bin market_scan -- [--gap N] [--once] [--quick] [--strips]` runs `market_scan`: a pass of each region (one upload each), then a gap after it ends, until F10 is held or Ctrl+C. F10 stops at the next action and still stores and uploads what the pass read (`run.rs`). The default sections are materials, gems, mari, shop and exchange; `--only accessories` runs the paused accessories, whose code and crops are kept. `--upload-only` sends passes not sent yet.
+- `cargo run --release -q -p hf-market --bin market_agent -- --dev`: the same passes on a schedule, controlled through the relay or its console (`Remote.md`).
 - The game must be logged in, full screen at 1920x1080, with the PC left alone meanwhile (the game is kept in front).
 - A pass takes about 7 min of materials, 1.5 of gems, 10 s of exchange, and once a round 20 s of Mari's shop, once a week 12 min of the shop's products (8 min of accessories). `--quick` runs every path in a few minutes.
 - Uploading needs `upload.json` (`{"url", "token"}`); without it nothing is sent.

@@ -75,6 +75,7 @@ export default defineConfig({
         "**/cloudflare/.wrangler/**",
         "**/crates/**",
         "**/ignored/**",
+        "**/research/**",
         "**/target/**",
         "**/scanner_setup/game_files/**",
         "**/scanner_setup/test_stills/**",

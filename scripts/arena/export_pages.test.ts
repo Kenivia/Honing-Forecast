@@ -34,7 +34,7 @@ vi.mock("@/WasmInterface/OptimizerJobs", async (original) => ({
 
 const FIXTURE = fs.readFileSync("tests/income-fixture.json", "utf8");
 const NOW = Date.UTC(2026, 9, 21, 12);
-const OUT = "arena_data/scenarios";
+const OUT = "research/optimizer/scenarios";
 
 // Maps as plain objects, no cached advanced-honing table
 const plain = (payload: any) =>

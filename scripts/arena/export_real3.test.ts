@@ -19,14 +19,14 @@ import { SPECIAL_LEAP_LABELS } from "@/Utils/Constants";
 import { job_for } from "@/Components/Character/Income/IncomeJobs";
 import type { CharSnapshot, Snapshot } from "@/Utils/Scans";
 
-// Iteration 3's real cases (arena_data/lab/iteration3): a character's snapshots in every pull grouped into
+// Iteration 3's real cases (research/optimizer/lab/iteration3): a character's snapshots in every pull grouped into
 // families (same grids, stock within TOL of its gold value), each family's latest as a cold single, each
 // roster's character wanting the most as an income chain (now and 12 weeks ahead), and each character with
 // SEQ_MIN families or more as a chain of them in order; all at streak length 1 and 10, rosters split 50/50.
 // Run: pnpm exec vitest run --config scripts/arena/vitest.export_real3.config.ts
-const PULLS = "ignored/analytics";
-const OUT = "arena_data/scenarios/real3";
-const SETS = "arena_data/sets";
+const PULLS = "research/income/scanner analytics";
+const OUT = "research/optimizer/scenarios/real3";
+const SETS = "research/optimizer/sets";
 // the date of the last pull these were made from; pull again if it is more than a week old
 const PULLED = "2026-11-09";
 const WEEKS = 12;

@@ -1,4 +1,4 @@
-# Every price and population source as one long table: ignored/market_dataset/market.parquet. Run: pnpm market-dataset [--full]
+# Every price and population source as one long table: research/income/market_dataset/market.parquet. Run: pnpm market-dataset [--full]
 # Rebuilt each run from local copies of D1: the collector's rows (hf-market, hf_market.jsonl) and the scanner's passes
 # (hf-analytics, scans.jsonl), both pulled incrementally; --full pulls hf-market again from the start.
 import functools
@@ -13,8 +13,8 @@ import pandas as pd
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "ignored" / "data_fetcher"  # only the gap estimate's frozen files are still read from here
-OUT = ROOT / "ignored" / "market_dataset"
+SRC = ROOT / "research" / "income" / "data_fetcher"  # only the gap estimate's frozen files are still read from here
+OUT = ROOT / "research" / "income" / "market_dataset"
 MARKET = OUT / "hf_market.jsonl"
 PERIOD = {"hourly": "day", "daily": "month"}
 WORKER = "https://api.honing-forecast.com"

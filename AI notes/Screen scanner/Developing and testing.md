@@ -15,7 +15,7 @@ Everything runs natively. The native bins run the same Rust the page does (`crat
 | `scanner_setup/test_stills/tooltips/` | item and chest tooltips | yes |
 | `ignored/scanner_tests/stills/<folder>/` | stills of the live game, a folder per subject (`hud_size/`, every HUD size at 16:9 and forced 21:9, with `expected.json`) | this PC |
 | `ignored/scanner_tests/recordings/` | debug captures (`.hfcap`): users' (`honing-forecast-*`) and the live game's (`live-*`), `expected.json` | this PC |
-| `ignored/live/` | work in progress, not a test | this PC |
+| `research/scanner/live/` | work in progress, not a test | this PC |
 
 - **A still must be exactly a screen's size**: the size is taken as the game resolution, and one a pixel short is not a screen.
 - **`expected.json`** in any of these folders names files of its folder and what they must read: currencies as `[char bound, roster bound, tradable]` (`{"x.png": {"Gold": [280000, 0, 3960769]}}`). A capture listed with `{}` is checked for its hand edits only. Format and rules are in the header of `crates/scanner/src/bin/scanner_check.rs`.

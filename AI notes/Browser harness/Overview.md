@@ -11,7 +11,7 @@ Per-section instructions:
 ## Setup
 
 1. `pnpm install`
-2. `pnpm browsers` installs every browser build needed. Run it again after upgrading `@playwright/test` or `@playwright/mcp`; the two pin different Firefox builds.
+2. `pnpm exec playwright install chromium firefox && pnpm exec playwright-mcp install-browser firefox` installs every browser build needed. Run it again after upgrading `@playwright/test` or `@playwright/mcp`; the two pin different Firefox builds.
 3. `pnpm dev` and leave it running (port 5173). It builds wasm first, so the first start takes about a minute.
 
 **Rust changes need `pnpm run wasm`** before the browser sees them. Vite does not watch `crates/`. Frontend changes hot-reload.
@@ -52,7 +52,7 @@ export default async ({ page, hf }) => {
 
 ### pnpm test:e2e
 
-Tests live in `tests/e2e/*.spec.ts` and run in both browsers. The config starts `pnpm dev` itself, or reuses one already running. A failure leaves a trace in `tests/test-results/`; open it with `pnpm exec playwright show-trace <trace.zip>`. `pnpm test:e2e:ui` opens the interactive runner for the user.
+Tests live in `tests/e2e/*.spec.ts` and run in both browsers. The config starts `pnpm dev` itself, or reuses one already running. A failure leaves a trace in `tests/test-results/`; open it with `pnpm exec playwright show-trace <trace.zip>`. `pnpm exec playwright test --ui` opens the interactive runner for the user.
 
 Every test should start with `hf.watch_errors` and `hf.stub_market`, as `smoke.spec.ts` does.
 

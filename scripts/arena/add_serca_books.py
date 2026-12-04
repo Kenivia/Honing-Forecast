@@ -1,5 +1,5 @@
 """
-Gives every Serca payload under arena_data/scenarios the Serca books added in October 2026, none owned, at the
+Gives every Serca payload under research/optimizer/scenarios the Serca books added in October 2026, none owned, at the
 frontend's fallback price, so they load against the constants that have the books. Payloads that already have
 them are left alone; a changed payload is a new case to the arena.
 
@@ -17,7 +17,7 @@ TAXED = 14250.0  # 5% tax, floored
 
 def main():
     changed = 0
-    for path in sorted((ROOT / "arena_data/scenarios").rglob("*.json")):
+    for path in sorted((ROOT / "research/optimizer/scenarios").rglob("*.json")):
         raw = path.read_text(encoding="utf-8")
         scenario = json.loads(raw)
         touched = False

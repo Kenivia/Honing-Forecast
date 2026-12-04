@@ -1,6 +1,6 @@
 # Income variance
 
-Does modelling weekly income as a constant (the Income page) bias the forecast? It was measured in Nov 2026 by `arena income` (`crates/arena/src/income.rs`). Inputs, results and the report are in `ignored/income_noise/` (`report.md`).
+Does modelling weekly income as a constant (the Income page) bias the forecast? It was measured in Nov 2026 by `arena income` (`crates/arena/src/income.rs`). Inputs, results and the report are in `research/income/income_noise/` (`report.md`).
 
 ## Conclusion
 
@@ -13,7 +13,7 @@ Does modelling weekly income as a constant (the Income page) bias the forecast? 
 
 ## Correcting it: the plan scored on sampled stocks
 
-`arena income --fixed` keeps the average player's plan each week and scores it, without optimizing again, on every saved player's stock and on that stock mirrored about the average stock. `python -P ignored/income_noise/fixed.py` compares the results with the measured error.
+`arena income --fixed` keeps the average player's plan each week and scores it, without optimizing again, on every saved player's stock and on that stock mirrored about the average stock. `python -P research/income/income_noise/fixed.py` compares the results with the measured error.
 
 - It tracks the error to within about 3k up to week 12. It then over-corrects, because real players re-plan: by up to +23k at week 19, or +16k with mirrored pairs.
 - It reproduces the chance swings: Fusion +9 / −6.5 points against the measured +9.4 / −6.3.
@@ -22,8 +22,8 @@ Does modelling weekly income as a constant (the Income page) bias the forecast? 
 
 ## Rerun
 
-1. `pnpm exec vitest run --config ignored/income_noise/vitest.config.ts` writes `base.json` (the payload, the constant income, and the rift bag) from `prices_nae.json` through the site's own builders. It also writes `base_roster.json`, week 0 as a backup for the roster page's "Import from file" (frozen prices under Custom, Auto income with the rift at 7 runs). `roundtrip.test.ts` checks that it imports to the same upgrades.
+1. `pnpm exec vitest run --config research/income/income_noise/vitest.config.ts` writes `base.json` (the payload, the constant income, and the rift bag) from `prices_nae.json` through the site's own builders. It also writes `base_roster.json`, week 0 as a backup for the roster page's "Import from file" (frozen prices under Custom, Auto income with the rift at 7 runs). `roundtrip.test.ts` checks that it imports to the same upgrades.
 2. `arena income --players N --weeks 26 --modes both,rift,hell --jobs 14`, or `--audit` to check `quick` picks against full runs. It resumes from the players that have finished all their weeks.
    - One player takes about 5–6 minutes per core.
    - Copy the binary out first if another arena run is building.
-3. `python -P ignored/income_noise/analyse.py` writes `runs/tables.md`, `cost.png` and `chance.png`.
+3. `python -P research/income/income_noise/analyse.py` writes `runs/tables.md`, `cost.png` and `chance.png`.

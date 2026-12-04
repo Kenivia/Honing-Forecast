@@ -1,6 +1,6 @@
 # Optimizer lab: results
 
-What the lab has found, by topic. How the lab works is in `../Optimizer lab.md`; what not to try again is in `Optimizer tried.md`. Numbers are in % of flow against `solve` 48k; evidence is in each investigation's `report.md`, under `arena_data/lab/`.
+What the lab has found, by topic. How the lab works is in `../Optimizer lab.md`; what not to try again is in `Optimizer tried.md`. Numbers are in % of flow against `solve` 48k; evidence is in each investigation's `report.md`, under `research/optimizer/lab/`.
 
 Baselines and what each snapshot holds are in `Lab history.md`; every row below is against `cut_a` or a plain baseline that repeats it.
 

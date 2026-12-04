@@ -19,12 +19,11 @@ These notes are high-level. They cover what is hard to work out from reading one
 | `cloudflare/` | A Worker that proxies and caches market prices and character lookups, and stores analytics uploads and the market scanner's passes in D1 (`schema.sql`). |
 | `public/` | Static assets, changelogs, `WIP.md` (the author's roadmap), scanner config and OCR model. |
 | `scanner_setup/` | Everything that builds, calibrates or tests the scanner: source icons (`templates/`), game-file extraction (`game_files/`), anchor setup, the tracked test stills (`test_stills/`), the suite and bench scripts (`scanner/`), the browser profiling scripts. |
-| `scripts/` | Changelog helper, the pre-deploy check, analytics pull and analysis (`analytics/`), a market price and population viewer and parquet dataset (`market/`, `pnpm market`, `pnpm market-dataset`, `Forecasting/Market.md`), the Income page's mock save (`mock income/`) and game-data helpers (`game_files/`, `json_parser/`, `arena/`); everything scanner-specific lives in `scanner_setup/` instead. |
+| `scripts/` | Changelog helper, the pre-deploy check, analytics pull and analysis (`analytics/`), the market parquet dataset and events list (`market/`, `pnpm market-dataset`, `Forecasting/Market.md`), the Income page's mock save (`mock income/`), the game-data generators (`game_files/`), the arena's scenario exports (`arena/`), the lab runner (`lab/`), perf and guide screenshots; everything scanner-specific lives in `scanner_setup/` instead. |
 | `tests/` | Playwright e2e tests (`tests/e2e/`), node-side frontend tests (migrations, the real-save fixture, cross-tier relations, `pnpm test:node`), Vitest unit and component tests (`unit/`, `pnpm test:unit`), and test fixtures (real saves `V7 config`, `v8 config`, `V10 config`, `V10 config 2`, `V11 config`, `v12 config.json`; `test-results/`). |
-| `forecasting/` | Market price models (PyMC, Metropolis–Hastings) and their Streamlit workbench in `gui/` (`pnpm forecast`, `Forecasting/Market model.md`). |
-| `arena_data/` | Arena scenarios and its gitignored results database, plus the Python report scripts that read it. |
+| `research/` | Research code and data, by subject; heavy and raw data gitignored (root `.gitignore` by extension, folder `.gitignore`s for raw folders). `optimizer/`: arena scenarios, sets, results databases, report scripts, the lab (`lab/`), the overnight evaluator experiments (`core experiments/`). `income/`: analytics pulls (`scanner analytics/`), market dataset, patch notes, domain and income research, income noise. `forecasting/`: market price models (PyMC, Metropolis–Hastings, `pnpm forecast`, `Forecasting/Market model.md`) and their inputs and runs. `scanner/`: work in progress stills (`live/`). |
 
-Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-pack output), and `ignored/` (untracked: `junkyard/`, `data_fetcher/`, `game_file_reader/`, old saddlepoint reference PDF, the overnight evaluator experiments, scanner recordings).
+Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-pack output), and `ignored/` (untracked: `junkyard/` (retired scripts and configs), `market/` (the market scanner's dev data folder), `scanner_tests/`, `perf/`, the old saddlepoint reference PDF). Game-file snapshots and the reader are in `scanner_setup/game_files/` (`snapshots/`, `reader/`, gitignored).
 
 ## Build and run
 
@@ -34,14 +33,16 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-
 - `pnpm test:rust` runs `cargo test -p hf-core -p hf-arena` (the core's unit tests, plus a short Monte Carlo check and a seed-repeats check from the arena), then `cargo test -p hf-scanner --lib`.
 - `pnpm test` runs every suite in turn: Rust, node, Vitest, then the browser tests in both browsers (those take several minutes and start `pnpm dev`, which rebuilds the wasm).
 - `pnpm arena <command>` runs the core's test harness. See `Calculator core/Arena.md`.
-- `pnpm build` chains `pnpm test` (every suite) before the wasm and Vite builds. `pnpm no-test-build` skips the tests.
-- `pnpm updates` runs `rustup update`, `cargo update` and `pnpm update`: within the declared semver ranges only, never across a major version. Both sides have a release-age cooldown: Cargo `registry.global-min-publish-age = "10 days"` in `.cargo/config.toml` (needs Rust 1.100+; an older cargo warns and ignores it), pnpm `minimumReleaseAge: 6767` (minutes) in `pnpm-workspace.yaml`. `cargo upgrade` (cargo-edit) and `pnpm update --latest` cross majors and are deliberately left out.
+- `pnpm no-test-build` builds the wasm and then Vite; run `pnpm test` first.
+- Updating dependencies (`rustup update`, `cargo update`, `pnpm update`) stays within the declared semver ranges, never across a major version. Both sides have a release-age cooldown: Cargo `registry.global-min-publish-age = "10 days"` in `.cargo/config.toml` (needs Rust 1.100+; an older cargo warns and ignores it), pnpm `minimumReleaseAge: 6767` (minutes) in `pnpm-workspace.yaml`. `cargo upgrade` (cargo-edit) and `pnpm update --latest` cross majors and are deliberately left out.
 - `pnpm deploy` only checks (`scripts/pre_deploy_check.ps1`) you are on a clean `main`, then force-pushes (`--force-with-lease`) `main` to the `Production` branch (assumed to be what the hosted site builds from). It does not run tests.
 - `pnpm cloudflare-deploy` deploys the Worker separately; `pnpm cloudflare-dev` runs it remotely.
 - `pnpm pull-analytics` downloads and deletes the analytics uploads, `pnpm analytics` pulls and then serves the plots (`Frontend/External services.md`).
-- `pnpm market-scan` runs the market scanner (materials and gems) in a loop; see `Market scanner/Overview.md`.
+- `pnpm relay-deploy` deploys the market relay, `pnpm relay-publish` publishes the market agent (`Market scanner/Remote.md`).
+- `pnpm market-dataset` rebuilds the forecasting dataset, `pnpm forecast` serves the forecasting GUI (`Forecasting/`).
+- `pnpm lab` runs the optimizer lab's batches (`Calculator core/Optimizer lab.md`).
 - `pnpm change-log` scaffolds the next changelog file in `public/change-logs`.
-- `pnpm browsers` installs the Playwright browsers; `pnpm scanner-suite`, `scanner-check`, `game-capture`, `scanner-profile` and `scanner-compare` are the scanner's tools (`Screen scanner/Developing and testing.md`). `pnpm remove-tmp` clears `.tmp/` (`Working in this repo.md`).
+- `pnpm scanner-suite`, `scanner-check`, `game-capture`, `scanner-profile` and `scanner-compare` are the scanner's tools (`Screen scanner/Developing and testing.md`). `pnpm remove-tmp` clears `.tmp/` (`Working in this repo.md`).
 
 ## Cargo features
 
@@ -95,11 +96,14 @@ Each note describes the code as it is now. Where something was tried and failed 
 - `Market scanner/Overview.md`: the native market scanner: running it, getting around the Market, reading numbers by the game's font and items by crops, what a pass reads, upload and storage.
 - `Market scanner/Developing and testing.md`: exploring a screen, new reference crops, when a screen changes, checking the readers, building beside running machines.
 - `Market scanner/Remote.md`: other PCs: the agent, the relay, Discord, recovery, signing, the machines.
-- `Forecasting/Market.md`: price and population data on file toward forecasting prices, the gap estimate, and observations so far.
-- `Forecasting/Market model.md`: the price models, the planned layered model, the `forecasting/` code and its GUI.
-- `Forecasting/Domain knowledge.md`: patches and their effects, income, honing costs and the `simple` plan rule as model inputs, and the gaps.
+- `Forecasting/Market.md`: price and population sources (the Worker's collector, KR, our scanner, lostark.bible), the gap estimate and the local dataset.
+- `Forecasting/Market model.md`: the price models, the planned layered model, the `research/forecasting/` code and its GUI.
+- `Forecasting/Domain knowledge.md`: the user's rules (honing path, costs, events), sources, item levels, a summary of the patch research, income now, and the gaps.
+- `Forecasting/Community.md`: which community income source the site takes for what, how they compare and value a run, the rules, and what is open.
 - `Forecasting/HF analytics.md`: what the site's own analytics uploads offer for forecasting so far.
-- `Forecasting/Community.md`: community income estimates per content (sites, their tables, how each values a run) for cross-checking.
+- `Forecasting/Income variance.md`: whether constant weekly income biases the forecast (measured), and rerunning it.
+- `Forecasting/Paradise Hell.md`: the Hell simulation and Hell income.
+- `Forecasting/Further learnings/`: the tried files; `Patch history.md` (dated changes and amounts), `Community tables.md` (the community's tables as read), `Market findings.md` (what the price and population data has shown).
 - `Browser harness/Overview.md`: driving the site in Chromium and Firefox, for debugging and e2e tests. One note per site section alongside it:
   - `Browser harness/Calculator.md`: the calculator, market and roster pages.
   - `Browser harness/Screen scanner.md`: the scanner page, fed by an uploaded image or video.

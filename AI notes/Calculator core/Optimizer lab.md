@@ -10,12 +10,12 @@ Each fact has one home:
 | What do we know, what is a candidate, what is open? | `Further learnings/Optimizer lab results.md` |
 | What should not be tried again? | `Further learnings/Optimizer tried.md` |
 | Old snapshots, iterations, changes that split the record | `Further learnings/Lab history.md` |
-| The evidence | `arena_data/lab/<iteration>/<investigation>/report.md` |
+| The evidence | `research/optimizer/lab/<iteration>/<investigation>/report.md` |
 
 ## Layout
 
 ```text
-arena_data/lab/
+research/optimizer/lab/
   runs.sqlite                  every result of the lab (gitignored)
   tools/                       shared scripts
   iteration<N>/
@@ -57,8 +57,8 @@ A snapshot is `<investigation prefix>_<letter>` (`sur_a`), its batch the same le
 
 ```text
 cargo build --release -p hf-arena
-target/release/hf-arena.exe --db arena_data/lab/runs.sqlite snap sur_a
-python arena_data/lab/tools/queue.py iteration2/surrogate/a sur_a sur_a:algo=surrogate,lab_effort=1
+target/release/hf-arena.exe --db research/optimizer/lab/runs.sqlite snap sur_a
+python research/optimizer/lab/tools/queue.py iteration2/surrogate/a sur_a sur_a:algo=surrogate,lab_effort=1
 pnpm lab iteration2/surrogate/a
 ```
 
@@ -68,11 +68,11 @@ pnpm lab iteration2/surrogate/a
 - **One CPU user at a time**, or `cpu_s` means nothing. Compare `cpu_s` only within one batch against a plain baseline in it; `ref` in `cmp.py` corrects across batches where both sides have the reading (`Arena.md`, speed).
 - **Compare CPU, not evaluations**: CPU per evaluation moves with the states searched.
 
-**Tools** (`arena_data/lab/tools/`, run from the repo root, numbers in % of flow; each script's header has its arguments):
+**Tools** (`research/optimizer/lab/tools/`, run from the repo root, numbers in % of flow; each script's header has its arguments):
 
 - `cmp.py`: variants per set against a base, matched by scenario, step and seed: mean diff, worst and best payload, wins and losses over 0.01%, hit, gap, evaluation and CPU ratios.
 - `pay.py`: payload by payload, A against B.
-- `an.py`: `cmp`, `pay`, `fmt`, `sets_of` in Python on a cached dump (`dump.py`, `ignored/lab_cache/runs.pkl`; about 110 s to rebuild after `runs.sqlite` changes, 4 s after). `sys.path.insert(0, 'arena_data/lab/tools'); from an import *`.
+- `an.py`: `cmp`, `pay`, `fmt`, `sets_of` in Python on a cached dump (`dump.py`, `research/optimizer/lab_cache/runs.pkl`; about 110 s to rebuild after `runs.sqlite` changes, 4 s after). `sys.path.insert(0, 'research/optimizer/lab/tools'); from an import *`.
 - `rep.py`: the repeat check of smoke runs against stored runs, seed by seed.
 - `logcheck.py <batch>`: every job done, every variant summarised, no run died or failed its Monte Carlo check.
 - A prototype's trace script (`attr.py`) stays in its investigation's `scripts/`.
@@ -84,7 +84,7 @@ Minutes, never in `runs.sqlite`: use the investigation's `scratch.sqlite`, which
 ```text
 target/release/hf-arena.exe --db <scratch> snap sur_a
 target/arena/bin/sur_a.exe --db <scratch> --set small run sur_a --mode cold --seeds 3 --jobs 16
-python arena_data/lab/tools/cmp.py <baseline> '' small 0 <scratch>
+python research/optimizer/lab/tools/cmp.py <baseline> '' small 0 <scratch>
 target/arena/bin/sur_a.exe --db <scratch> --set quick_dev run sur_a:<knob> --mode cold --seeds 3 --jobs 16 --filter chain_0017
 ```
 

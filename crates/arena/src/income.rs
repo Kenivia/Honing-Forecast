@@ -22,11 +22,11 @@ use std::time::Instant;
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// written by `ignored/income_noise/export.test.ts`
-    #[arg(long, default_value = "ignored/income_noise/base.json")]
+    /// written by `research/income/income_noise/export.test.ts`
+    #[arg(long, default_value = "research/income/income_noise/base.json")]
     pub base: PathBuf,
     /// a folder of results; what is there already is not run again
-    #[arg(long, default_value = "ignored/income_noise/runs")]
+    #[arg(long, default_value = "research/income/income_noise/runs")]
     pub out: PathBuf,
     #[arg(long, default_value_t = 100)]
     pub players: usize,

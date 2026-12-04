@@ -4,9 +4,9 @@
 //! gives) and rebuild it jointly with the rest fixed: an emptied start, a noisy price start, or
 //! a ladder of prices whose plans are combined, then best responses in turn until none moves.
 //! Record-to-record acceptance; neighbourhoods weighted by what they gain for their work.
-//! See `arena_data/lab/iteration1/attempts/lns.md`.
+//! See `research/optimizer/lab/iteration1/attempts/lns.md`.
 //! Lab switches (`OFF`, `ON`) and the trace (`lns_*` rows) are in
-//! `arena_data/lab/iteration2/lns/report.md`.
+//! `research/optimizer/lab/iteration2/lns/report.md`.
 
 use super::check;
 use crate::advanced_honing::utils::MAX_ADV_STATE;

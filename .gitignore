@@ -4,8 +4,6 @@
 node_modules
 
 
-profile.json.gz
-profile.kernel.etl
 
 
 *__pycache__*
@@ -20,8 +18,6 @@ crates/wasm/pkg/*
 
 
 ignored/
-scripts/market/.cache/
-CONOUT$
 
 !.vscode/extensions.json
 .idea
@@ -67,3 +63,13 @@ playwright-report/
 cloudflare/relay/.dev.vars
 cloudflare/relay/.wrangler/
 .wrangler/
+
+# data files
+*.parquet
+*.pkl
+*.jsonl
+*.xlsx
+*.pdf
+*.cpuprofile
+*.7z
+*.zip

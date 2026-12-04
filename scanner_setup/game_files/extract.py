@@ -5,8 +5,8 @@ tracked. Run again after a game patch.
 
     python scanner_setup/game_files/extract.py [game folder]
 
-Needs the .NET SDK, lostark-explorer under ignored/game_file_reader/, and the Lost Ark build of umodel with
-SDL2_64.dll in ignored/game_file_reader/umodel/.
+Needs the .NET SDK, lostark-explorer under scanner_setup/game_files/reader/, and the Lost Ark build of umodel with
+SDL2_64.dll in scanner_setup/game_files/reader/umodel/.
 """
 
 import shutil
@@ -16,7 +16,7 @@ import sys
 from game import ATLAS, FONTS, HERE, ROOT, TABLES
 
 GAME = r"C:\Program Files (x86)\Steam\steamapps\common\Lost Ark"
-UMODEL = ROOT / "ignored/game_file_reader" / "umodel" / "umodel_lostark_v7.exe"
+UMODEL = ROOT / "scanner_setup/game_files/reader" / "umodel" / "umodel_lostark_v7.exe"
 
 
 def main():

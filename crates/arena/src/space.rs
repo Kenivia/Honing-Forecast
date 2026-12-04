@@ -1010,7 +1010,7 @@ mod tests {
     #[test]
     #[ignore]
     fn lone_exact() {
-        let dir = std::path::Path::new(crate::ROOT).join("arena_data/scenarios/tiny");
+        let dir = std::path::Path::new(crate::ROOT).join("research/optimizer/scenarios/tiny");
         for name in ["lone_022_t4_n1", "lone_029_t4_n1"] {
             let scenario = &crate::scenario::load(&dir, name)[0];
             let payload = &scenario.steps[0];
@@ -1049,7 +1049,7 @@ mod tests {
     #[test]
     #[ignore]
     fn lone_dump() {
-        let dir = std::path::Path::new(crate::ROOT).join("arena_data/scenarios/tiny");
+        let dir = std::path::Path::new(crate::ROOT).join("research/optimizer/scenarios/tiny");
         let mut out = serde_json::Map::new();
         for name in ["lone_022_t4_n1", "lone_029_t4_n1"] {
             let scenario = &crate::scenario::load(&dir, name)[0];
@@ -1115,7 +1115,7 @@ mod tests {
     #[test]
     #[ignore]
     fn lone_moves() {
-        let dir = std::path::Path::new(crate::ROOT).join("arena_data/scenarios/tiny");
+        let dir = std::path::Path::new(crate::ROOT).join("research/optimizer/scenarios/tiny");
         let mut out = serde_json::Map::new();
         for name in ["lone_022_t4_n1", "lone_029_t4_n1"] {
             let scenario = &crate::scenario::load(&dir, name)[0];
@@ -1210,8 +1210,8 @@ mod tests {
         let root = std::path::Path::new(crate::ROOT);
         let set = std::env::var("SHADOW_SET").unwrap_or("nh_quick".into());
         let scenarios = crate::scenario::load_set(
-            &root.join("arena_data/scenarios"),
-            &root.join("arena_data/sets"),
+            &root.join("research/optimizer/scenarios"),
+            &root.join("research/optimizer/sets"),
             &set,
         );
         let steps: Vec<Payload> = scenarios
@@ -1286,8 +1286,8 @@ mod tests {
         let root = std::path::Path::new(crate::ROOT);
         let set = std::env::var("SHADOW_SET").unwrap_or("nh_quick".into());
         let scenarios = crate::scenario::load_set(
-            &root.join("arena_data/scenarios"),
-            &root.join("arena_data/sets"),
+            &root.join("research/optimizer/scenarios"),
+            &root.join("research/optimizer/sets"),
             &set,
         );
         let steps: Vec<(String, Payload)> =

@@ -6,7 +6,7 @@
 
 Every generated file comes from the installed client, so a patch means running them all again, in this order, and reading the `git diff` of what they write:
 
-1. `python scanner_setup/game_files/extract.py` pulls the tables, the fonts and the icon sheets (below). Keep the client as `ignored/game_files_<export date>/` (raw `.lpk`s and decrypted tables, with a `README.md`) and diff its tables with the last snapshot's, to see what the patch added (`dump_all` in `ignored/game_files_2026-10-19/` decrypts an archive whole). A script that needs a table not yet extracted adds it to `extract/Program.cs`.
+1. `python scanner_setup/game_files/extract.py` pulls the tables, the fonts and the icon sheets (below). Keep the client as `scanner_setup/game_files/snapshots/<export date>/` (raw `.lpk`s and decrypted tables, with a `README.md`) and diff its tables with the last snapshot's, to see what the patch added (`dump_all` in `scanner_setup/game_files/snapshots/2026-10-19/` decrypts an archive whole). A script that needs a table not yet extracted adds it to `extract/Program.cs`.
 2. `fonts.py` cuts the fonts down for the slot-number reader (`public/fonts/`).
 3. `chests.py` writes `scanner_setup/templates/chests.json` and `ChestIcons/`: every chest that opens to something the scanner counts, and every other chest drawn like one of those.
 4. `decoys.py` writes `decoys.json` and `DecoyIcons/`: what we do not count that looks like one of our templates.
@@ -24,10 +24,10 @@ What was checked and what is not in the client is in `Further learnings/Game fil
 
 ## What is needed, and where it lives
 
-None of this is tracked. `ignored/game_file_reader/` is ignored whole.
+None of this is tracked. `scanner_setup/game_files/reader/` is ignored whole.
 
-- **lostark-explorer** (github.com/Poyoanon/lostark-explorer), unpacked at `ignored/game_file_reader/lostark-explorer-main/lostark-explorer-main`. Its Core library holds the NA/EU keys and reads `.lpk`. Its CLI only inspects and patches, so `scanner_setup/game_files/extract/` is a small C# program on top of Core that writes entries out. Core targets .NET 8 and builds with the .NET 10 SDK.
-- **The Lost Ark build of umodel** (UE Viewer) at `ignored/game_file_reader/umodel/umodel_lostark_v7.exe`, with `SDL2_64.dll` beside it. The build is linked from the first page of the Lost Ark thread on gildor.org (topic 3055), a Google Drive zip with only the exe. The stock umodel does not open Lost Ark packages. It is 64-bit and complains that `SDL2.dll` is missing, but what it loads is the x64 `SDL2.dll` from libsdl's releases **renamed to `SDL2_64.dll`**.
+- **lostark-explorer** (github.com/Poyoanon/lostark-explorer), unpacked at `scanner_setup/game_files/reader/lostark-explorer-main/lostark-explorer-main`. Its Core library holds the NA/EU keys and reads `.lpk`. Its CLI only inspects and patches, so `scanner_setup/game_files/extract/` is a small C# program on top of Core that writes entries out. Core targets .NET 8 and builds with the .NET 10 SDK.
+- **The Lost Ark build of umodel** (UE Viewer) at `scanner_setup/game_files/reader/umodel/umodel_lostark_v7.exe`, with `SDL2_64.dll` beside it. The build is linked from the first page of the Lost Ark thread on gildor.org (topic 3055), a Google Drive zip with only the exe. The stock umodel does not open Lost Ark packages. It is 64-bit and complains that `SDL2.dll` is missing, but what it loads is the x64 `SDL2.dll` from libsdl's releases **renamed to `SDL2_64.dll`**.
 - The game at `C:\Program Files (x86)\Steam\steamapps\common\Lost Ark`, or the folder given to `extract.py`. Reading it needs no elevation.
 
 Claude Code will not run a downloaded exe on its own: `umodel_lostark_v7.exe` is on the allow list in `.claude/settings.json`.
@@ -56,7 +56,7 @@ Contents that differ by class sit in one column per class (each ending in `Id`) 
 
 The honing tables (`ItemEnhanceCommon`, `ItemQualityOption`, `ItemEnhanceMaterial`) are read by `scripts/game_files/honing.py`: see `Calculator core/Further learnings/Honing data in the game files.md`.
 
-**Which client.** Every generated file is from the client of 2026-11-18 (snapshot `ignored/game_files_2026-11-18/`). Older snapshots: `game_files_2026-10-19/` (with the tooling and `dump_all`) and `game_files_2026-10-26/`.
+**Which client.** Every generated file is from the client of 2026-11-18 (snapshot `scanner_setup/game_files/snapshots/2026-11-18/`). Older snapshots: `2026-10-19/` (with the tooling and `dump_all`) and `2026-10-26/`.
 
 ## The icons
 
@@ -134,7 +134,7 @@ Paradise is "Hell" in the client (`TrinityInferno*`), the sekwahar "hell_drops" 
 
 ## Income in the client
 
-From the full tables (queries and outputs in `ignored/income_research_2026-10-26/gamefiles/`). `income.py` reads the raid gates, the Crucible, the playtime reward, the weekly mission reward and the guild, Clear Medal and live event shops into `frontend/Data/income.json` for the Income page's Auto income (`Income.md`): an item is its options (a select-one chest one per pick, a random one its average), a gate its gold by band, Clear Medals, materials and bonus chest. The live event shops are listed by `DirectShopMeta` id in the script (`EVENT_SHOPS`), so a new event needs adding there. Open (to return to): the 2026-11-18 Soft Bean shop (10026, to 2026-12-16) is listed but adds no rows, since its rows have `ShopLimitIndex` 0 and carry `DirectShop.PurchaseLimit` (e.g. 75) instead of an `AcquireLimit` row, so `shop_row` drops them; reading `PurchaseLimit` as one limit over the event is the likely fix. Rates and amounts the client lacks are in `Further learnings/Game files tried.md`.
+From the full tables (the first queries, on the 2026-10-21 client, are in `ignored/income_research_2026-10-26/gamefiles/`; `income.py` replaces them). `income.py` reads the raid gates, the Crucible, the playtime reward, the weekly mission reward and the guild, Clear Medal and live event shops into `frontend/Data/income.json` for the Income page's Auto income (`Income.md`): an item is its options (a select-one chest one per pick, a random one its average), a gate its gold by band, Clear Medals, materials and bonus chest. The live event shops are listed by `DirectShopMeta` id in the script (`EVENT_SHOPS`), so a new event needs adding there. Open (to return to): the 2026-11-18 Soft Bean shop (10026, to 2026-12-16) is listed but adds no rows, since its rows have `ShopLimitIndex` 0 and carry `DirectShop.PurchaseLimit` (e.g. 75) instead of an `AcquireLimit` row, so `shop_row` drops them; reading `PurchaseLimit` as one limit over the event is the likely fix. Rates and amounts the client lacks are in `Further learnings/Game files tried.md`.
 
 - **Raid clear rewards**: `StagePerReward.RewardDropIndex` (the free clear), `UnlimitRewardDropIndex` (accessories, ability stones, bracelets on every clear), `FirstClearRewardDropIndex`. **A gold entity's band is `DropEntity.NormalType`**: 2 tradable, 4 roster bound, 5 character bound (inferred, but it matches the community sheet on every gate). The weekly limit of 3 gold raids per character is `ZoneEpicGate.GoldRewardGroupId` 50001 / `GoldRewardGroupLimitCount`; the 6 gold-earning characters are in `GameMsg` text only.
 - **Paradise Hell's rules**: descents per key `TrinityInferno.JumpCount` (5 / 6 / 7), Destiny key transmutes `TrinityInfernoKeyTrans`, per-floor altars and the 63% risky descent every 10 floors `TrinityInfernoEvent`, altar effect weights `TrinityInfernoLucky` (which number is which effect is not stored), Wealth chance `TrinityInfernoReward.PlentyPropRatio` 10. Descents are uniform 1–20 by `GameMsg`. Enough to simulate the level a run ends on, except the risky descent's size.

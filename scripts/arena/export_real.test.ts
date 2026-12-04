@@ -1,4 +1,4 @@
-// Arena sets `real` (singles) and `real_income` (chains) from the analytics pulls in ignored/analytics: each character's
+// Arena sets `real` (singles) and `real_income` (chains) from the analytics pulls in research/income/scanner analytics: each character's
 // latest snapshot with something wanted, typed placeholders left out, up to two a roster (the one wanting most and one
 // wanting another amount), built as the Income page builds a payload on a fresh profile with the snapshot's grids and
 // disabled labels (a disabled material's bound stock is MAX_AMOUNT). A seeded half of the characters at streak length 1,
@@ -20,11 +20,11 @@ import { job_for } from "@/Components/Character/Income/IncomeJobs";
 import type { Snapshot } from "@/Utils/Scans";
 
 // One-off: held-out arena scenarios from real characters in the analytics pulls
-// (ignored/analytics): each picked character's latest budgets as a single, and as an income chain
+// (research/income/scanner analytics): each picked character's latest budgets as a single, and as an income chain
 // of now and 12 weeks ahead at the Income page's Auto income; half of them at streak length 1. Run:
 // pnpm exec vitest run --config scripts/arena/vitest.export_real.config.ts
-const PULLS = "ignored/analytics";
-const OUT = "arena_data/scenarios";
+const PULLS = "research/income/scanner analytics";
+const OUT = "research/optimizer/scenarios";
 const WEEKS = 12;
 // a roster gives at most this many singles; its first is also an income chain
 const PER_ROSTER = 2;

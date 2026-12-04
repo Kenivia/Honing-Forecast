@@ -228,7 +228,7 @@ mod tests {
 
     fn scenario() -> Payload {
         Payload::load_step(
-            "../../arena_data/scenarios/real3/r3_04b85565_09120f_f0_s1.json",
+            "../../research/optimizer/scenarios/real3/r3_04b85565_09120f_f0_s1.json",
             0,
         )
     }

@@ -45,16 +45,16 @@ const READ_EVERY: Duration = Duration::from_secs(300);
 struct Cli {
     #[command(subcommand)]
     command: Cmd,
-    #[arg(long, global = true, default_value = "arena_data/arena.sqlite")]
+    #[arg(long, global = true, default_value = "research/optimizer/arena.sqlite")]
     db: PathBuf,
-    #[arg(long, global = true, default_value = "arena_data/scenarios")]
+    #[arg(long, global = true, default_value = "research/optimizer/scenarios")]
     scenarios: PathBuf,
-    /// a named list of scenarios from `arena_data/sets`, in place of every scenario of the folder
+    /// a named list of scenarios from `research/optimizer/sets`, in place of every scenario of the folder
     #[arg(long, global = true)]
     set: Option<String>,
 }
 
-const SETS: &str = "arena_data/sets";
+const SETS: &str = "research/optimizer/sets";
 
 fn scenarios(cli: &Cli, filter: &str) -> Vec<Scenario> {
     let mut out = match &cli.set {

@@ -1,4 +1,4 @@
-# Graphs of the pulled analytics, written to ignored/analytics/figures/ (app.py shows them in Streamlit).
+# Graphs of the pulled analytics, written to research/income/scanner analytics/figures/ (app.py shows them in Streamlit).
 # python plot.py [uploads|materials|raids|all] [--roster <prefix>] [--bands bound,roster,tradable]
 import os
 import sys

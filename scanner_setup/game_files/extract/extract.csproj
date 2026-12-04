@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\ignored\game_file_reader\lostark-explorer-main\lostark-explorer-main\src\LostArk.Archive.Core\LostArk.Archive.Core.csproj" />
+    <ProjectReference Include="..\reader\lostark-explorer-main\lostark-explorer-main\src\LostArk.Archive.Core\LostArk.Archive.Core.csproj" />
   </ItemGroup>
 
 </Project>

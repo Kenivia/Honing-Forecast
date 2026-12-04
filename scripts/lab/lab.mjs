@@ -15,7 +15,7 @@ if (!batch) {
   console.log("pnpm lab [status] <iteration>/<investigation>/<batch>");
   process.exit(1);
 }
-const stem = path.join(root, "arena_data/lab", path.dirname(batch), "runs", path.basename(batch));
+const stem = path.join(root, "research/optimizer/lab", path.dirname(batch), "runs", path.basename(batch));
 const queue_path = `${stem}_queue.json`;
 const done_path = `${stem}_done.json`;
 const log_path = `${stem}_run.log`;

@@ -8,4 +8,4 @@ What the site's own analytics uploads offer for forecasting income and progressi
 - **Spending outweighs income over days**: almost every long-tracked character honed in its window; a vambrace +10 to +15 cost roughly 10-35k Serca Red, 20-100k Serca Blue, 400-2,000 leaps, 1-2M shards. Clean (no honing) windows are rare: one so far, a week over a reset.
 - **Holdings grow with gear level** (Spearman about 0.5) for Red, Blue, Leaps, Shards and both juices; Fusion and Gold do not. Special leaps get spent down to a few dozen. Bound books and scrolls are rare (under 7% of Serca characters); Serca books show up tradable only. Gold sits in the roster's tradable band, Silver is roster-wide.
 - **Raid logs reach back to 2025-01**: lostark.bible lists each character's last 25 logs, so one upload gives a per-character history of weekly clears and gear score. Biased to characters that raid and log.
-- **The sample is HF users**: players who plan their honing, not the population (`Market.md`, "Population").
+- **The sample is HF users**: players who plan their honing, not the population (`Market.md`, "Sources").

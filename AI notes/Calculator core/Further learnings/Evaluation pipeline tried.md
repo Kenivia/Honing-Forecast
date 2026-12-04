@@ -2,7 +2,7 @@
 
 Warnings for `../Evaluation pipeline.md`: things that failed or were ruled out. Read before trying something new on the evaluator.
 
-The overnight test of the saddlepoint's replacements is archived with its driver, results and conclusions in `ignored/core experiments/FINDINGS.md` at the repository root (gitignored): everything tried against the approximations' weakness with one dominant upgrade, and the code of the dropped alternatives (the size-biased pair, the split). Earlier speed measurements are in `Arena tried.md`.
+The overnight test of the saddlepoint's replacements is archived with its driver, results and conclusions in `research/optimizer/core experiments/FINDINGS.md` at the repository root (gitignored): everything tried against the approximations' weakness with one dominant upgrade, and the code of the dropped alternatives (the size-biased pair, the split). Earlier speed measurements are in `Arena tried.md`.
 
 ## The metric
 
@@ -14,7 +14,7 @@ The overnight test of the saddlepoint's replacements is archived with its driver
 
 ## The free tap cut
 
-Evidence: `arena_data/lab/iteration2/free_tap_cut/report.md`.
+Evidence: `research/optimizer/lab/iteration2/free_tap_cut/report.md`.
 
 - Don't look to the old cut (1e-7, its mass lost) for noise in the optimizer: its error had a p99 of 7.6e-8 of flow against 4e-5 for the coarse lattice, and no order move over 2e-8 of flow changed sign.
 - Don't make the cut flat at 1e-4, folded or not: where free taps cover nearly everything the rare outcomes are the cost, and the optimizer's error reached 1.2e-2 of flow with up to 0.65% lost (`ft_high`). `tol * (1 - p_max)`, folded, stays at 1.8e-5.
@@ -30,7 +30,7 @@ Evidence: `arena_data/lab/iteration2/free_tap_cut/report.md`.
 
 ## No root and `one_cumulant`
 
-- Don't treat "no root" as the root finder's fault: the cause was `one_cumulant` counting from the light end of the tilt. Tilted hard, mean and variance are a difference of two nearly equal numbers (off by 24,000 in K' at theta -1.4), so no point had a residual under tolerance. The heavy-end path fixes it and is free where it is not needed. Regression: `arena_data/scenarios/regressions/no_root_week_inc_0022`.
+- Don't treat "no root" as the root finder's fault: the cause was `one_cumulant` counting from the light end of the tilt. Tilted hard, mean and variance are a difference of two nearly equal numbers (off by 24,000 in K' at theta -1.4), so no point had a residual under tolerance. The heavy-end path fixes it and is free where it is not needed. Regression: `research/optimizer/scenarios/regressions/no_root_week_inc_0022`.
 - Don't let an id count twice in the chance while it counts once in the cost (`get_extra_arr`): such a plan scores far above any real one, and an optimizer experiment found it.
 
 ## The root finder

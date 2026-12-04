@@ -1,0 +1,596 @@
+{
+ "payload": {
+  "material_labels": [
+   "Serca Red",
+   "Serca Blue",
+   "Serca Leaps",
+   "Shards",
+   "Serca Fusion",
+   "Gold",
+   "Silver",
+   "Glacier's Breath",
+   "Lava's Breath",
+   "12-15 Armor",
+   "12-15 Weapon",
+   "16-19 Armor",
+   "16-19 Weapon"
+  ],
+  "materials": {
+   "Serca Red": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 17.9,
+    "market_price": 18.85
+   },
+   "Serca Blue": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 5.22,
+    "market_price": 5.5
+   },
+   "Serca Leaps": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 50,
+    "market_price": 50
+   },
+   "Shards": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 0,
+    "market_price": 0
+   },
+   "Serca Fusion": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 131,
+    "market_price": 138
+   },
+   "Gold": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 1,
+    "market_price": 1
+   },
+   "Silver": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 0,
+    "market_price": 0
+   },
+   "Glacier's Breath": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 210,
+    "market_price": 222
+   },
+   "Lava's Breath": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 368,
+    "market_price": 388
+   },
+   "12-15 Armor": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 2118,
+    "market_price": 2230
+   },
+   "12-15 Weapon": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 2954,
+    "market_price": 3110
+   },
+   "16-19 Armor": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 7030,
+    "market_price": 7400
+   },
+   "16-19 Weapon": {
+    "bound": 0,
+    "roster": 0,
+    "tradable": 0,
+    "taxed_price": 18994,
+    "market_price": 19994
+   }
+  },
+  "plans": [
+   [
+    "Worthless",
+    "Worthless",
+    "Worthless"
+   ],
+   [
+    "Worthless",
+    "Worthless",
+    "TaxedSell"
+   ]
+  ],
+  "optimizer_plan": 1,
+  "upgrade_info": [
+   {
+    "piece_index": 0,
+    "upgrade_index": 15,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 0,
+    "upgrade_index": 16,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 0,
+    "upgrade_index": 17,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 0,
+    "upgrade_index": 18,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 1,
+    "upgrade_index": 15,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 1,
+    "upgrade_index": 16,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 1,
+    "upgrade_index": 17,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 1,
+    "upgrade_index": 18,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 2,
+    "upgrade_index": 15,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 2,
+    "upgrade_index": 16,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 2,
+    "upgrade_index": 17,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 2,
+    "upgrade_index": 18,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 3,
+    "upgrade_index": 15,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 3,
+    "upgrade_index": 16,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 3,
+    "upgrade_index": 17,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 3,
+    "upgrade_index": 18,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 4,
+    "upgrade_index": 15,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 4,
+    "upgrade_index": 16,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 4,
+    "upgrade_index": 17,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 4,
+    "upgrade_index": 18,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 5,
+    "upgrade_index": 15,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 5,
+    "upgrade_index": 16,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 5,
+    "upgrade_index": 17,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   },
+   {
+    "piece_index": 5,
+    "upgrade_index": 18,
+    "is_normal_honing": true,
+    "starting_artisan": 0,
+    "starting_num_taps": 0,
+    "state": null,
+    "unlocked": false,
+    "adv_progress": null,
+    "double_balls": false
+   }
+  ],
+  "special_budget": 0,
+  "express_event": false,
+  "tier": 1,
+  "min_resolution": 10,
+  "num_threads": 1,
+  "metric_type": 1,
+  "chests": {},
+  "special_label": "Serca Special Leap",
+  "adv_cache": null
+ },
+ "constant": [
+  {
+   "Shards": 80300,
+   "Serca Red": 3835,
+   "Serca Blue": 8750,
+   "Serca Leaps": 110,
+   "Gold": 50000,
+   "Serca Special Leap": 18,
+   "Lava's Breath": 10.5,
+   "Glacier's Breath": 1.5,
+   "Serca Fusion": 50
+  },
+  {
+   "Silver": 1400000,
+   "Serca Red": 525,
+   "Serca Blue": 1050,
+   "Shards": 28000,
+   "Serca Leaps": 70,
+   "Glacier's Breath": 21
+  },
+  {
+   "Gold": 104000
+  }
+ ],
+ "rift": {
+  "Serca Red": 377,
+  "Serca Blue": 1160,
+  "Serca Leaps": 21,
+  "Shards": 52297,
+  "Silver": 232565
+ },
+ "sources": [
+  {
+   "title": "Horizon Cathedral (Level 3)",
+   "weekly": [
+    {
+     "Shards": 20100,
+     "Serca Red": 905,
+     "Serca Blue": 1810,
+     "Serca Leaps": 20,
+     "Gold": 50000,
+     "Serca Special Leap": 6
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "title": "Belgardin, Arbiter of Death (Normal)",
+   "weekly": [
+    {
+     "Shards": 20100,
+     "Serca Red": 905,
+     "Serca Blue": 1810,
+     "Serca Leaps": 20,
+     "Serca Special Leap": 6
+    },
+    {},
+    {
+     "Gold": 50000
+    }
+   ]
+  },
+  {
+   "title": "Witch of Agony, Serca (Nightmare)",
+   "weekly": [
+    {
+     "Shards": 20100,
+     "Serca Red": 905,
+     "Serca Blue": 1810,
+     "Serca Leaps": 20,
+     "Serca Special Leap": 6
+    },
+    {},
+    {
+     "Gold": 54000
+    }
+   ]
+  },
+  {
+   "title": "Chaos Rift II",
+   "weekly": [
+    {
+     "Serca Red": 0,
+     "Serca Blue": 0,
+     "Serca Leaps": 0,
+     "Shards": 0
+    },
+    {
+     "Silver": 0
+    },
+    {}
+   ]
+  },
+  {
+   "title": "Guardian's Shade II",
+   "weekly": [
+    {},
+    {
+     "Silver": 0
+    },
+    {}
+   ]
+  },
+  {
+   "title": "Ebony Cube, 4th Unlock",
+   "weekly": [
+    {
+     "Serca Leaps": 0,
+     "Lava's Breath": 0,
+     "Glacier's Breath": 0
+    },
+    {
+     "Silver": 0
+    },
+    {}
+   ]
+  },
+  {
+   "title": "Haal's Hourglass 2",
+   "weekly": [
+    {},
+    {},
+    {}
+   ]
+  },
+  {
+   "title": "Paradise Crucible",
+   "weekly": [
+    {},
+    {},
+    {}
+   ]
+  },
+  {
+   "title": "Playtime reward",
+   "weekly": [
+    {},
+    {
+     "Silver": 1400000,
+     "Serca Red": 525,
+     "Serca Blue": 1050,
+     "Shards": 28000,
+     "Serca Leaps": 70,
+     "Glacier's Breath": 21
+    },
+    {}
+   ]
+  },
+  {
+   "title": "Weekly mission reward",
+   "weekly": [
+    {
+     "Lava's Breath": 9
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "title": "Guild shop",
+   "weekly": [
+    {
+     "Serca Red": 120,
+     "Serca Blue": 320,
+     "Lava's Breath": 1.5,
+     "Glacier's Breath": 1.5
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "title": "Clear Medal shop",
+   "weekly": [
+    {
+     "Serca Red": 1000,
+     "Serca Blue": 3000,
+     "Serca Leaps": 50,
+     "Shards": 20000,
+     "Serca Fusion": 50
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "title": "Event shop",
+   "weekly": [
+    {},
+    {},
+    {}
+   ]
+  }
+ ],
+ "grants": 0
+}
