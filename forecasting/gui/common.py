@@ -4,7 +4,7 @@ import streamlit as st
 from forecasting import data
 
 KIND_STYLE = {"raid": ("gray", "solid"), "event": ("gray", "dash"), "mode": ("gray", "dot"), "honing": ("teal", "solid"),
-              "income": ("orange", "solid"), "catchup": ("orange", "dot"), "market": ("red", "solid")}
+              "income": ("orange", "solid"), "catchup": ("orange", "dot"), "shop": ("orange", "dash"), "market": ("red", "solid")}
 
 
 @st.cache_resource

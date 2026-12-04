@@ -7,4 +7,4 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
 
 st.set_page_config(page_title="Forecasting", layout="wide")
-st.navigation([st.Page("data_page.py", title="Data"), st.Page("baseline_page.py", title="Model 1: baseline")]).run()
+st.navigation([st.Page("data_page.py", title="Data"), st.Page("inputs_page.py", title="Inputs"), st.Page("baseline_page.py", title="Model 1: baseline")]).run()

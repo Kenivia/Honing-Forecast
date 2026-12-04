@@ -1,0 +1,41 @@
+date,group,difficulty,before,after,before_tradable
+2025-07-23,"Overture: Spiral of the Crimson Midnight Sun",Solo,12800,13000,
+2025-07-23,"Overture: Spiral of the Crimson Midnight Sun",Normal,16000,12000,0.6875
+2025-07-23,"Overture: Spiral of the Crimson Midnight Sun",Hard,19500,16000,0.6923
+2025-07-23,"Behemoth, the Storm Commander",Normal,18000,13000,0.6389
+2026-02-04,"Overture: Spiral of the Crimson Midnight Sun",Solo,13000,9100,0
+2026-02-04,"Overture: Spiral of the Crimson Midnight Sun",Normal,13000,9100,0.3846
+2026-02-04,"Overture: Spiral of the Crimson Midnight Sun",Hard,16000,11200,0.4375
+2026-02-04,"Behemoth, the Storm Commander",Normal,13000,9100,0.3846
+2026-02-04,"Act 1: Earth-Shattering Hellfire",Solo,24000,16800,0
+2026-02-04,"Act 1: Earth-Shattering Hellfire",Normal,24000,16800,0.7083
+2026-02-04,"Act 1: Earth-Shattering Hellfire",Hard,30000,21000,1
+2026-02-04,"Act 2: Requiem of the Floating Nightmare",Solo,27500,19250,0
+2026-02-04,"Act 2: Requiem of the Floating Nightmare",Normal,27500,19250,1
+2026-02-04,"Act 2: Requiem of the Floating Nightmare",Hard,34000,23800,1
+2026-02-04,"Act 3: Night of Storms and Darkness",Normal,28000,28000,1
+2026-02-04,"Act 3: Night of Storms and Darkness",Hard,38000,38000,1
+2026-06-10,"Overture: Spiral of the Crimson Midnight Sun",Solo,9100,6100,0
+2026-06-10,"Overture: Spiral of the Crimson Midnight Sun",Normal,9100,6100,0.5
+2026-06-10,"Overture: Spiral of the Crimson Midnight Sun",Hard,11200,7200,0.4375
+2026-06-10,"Behemoth, the Storm Commander",Normal,9100,7200,0.5
+2026-06-10,"Act 1: Earth-Shattering Hellfire",Solo,16800,11500,
+2026-06-10,"Act 1: Earth-Shattering Hellfire",Normal,16800,11500,
+2026-06-10,"Act 1: Earth-Shattering Hellfire",Hard,21000,18000,
+2026-06-10,"Act 2: Requiem of the Floating Nightmare",Solo,19250,16500,
+2026-06-10,"Act 2: Requiem of the Floating Nightmare",Normal,19250,16500,
+2026-06-10,"Act 2: Requiem of the Floating Nightmare",Hard,23800,23000,
+2026-06-10,"Act 3: Night of Storms and Darkness",Solo,28000,21000,
+2026-06-10,"Act 3: Night of Storms and Darkness",Normal,28000,21000,0.7
+2026-06-10,"Act 3: Night of Storms and Darkness",Hard,38000,27000,0.7
+2026-06-10,"Act 4: Fortress of Destruction",Normal,33000,33000,1
+2026-06-10,"Denouement: Final Day",Normal,40000,40000,1
+2026-06-10,"Witch of Agony, Serca",Normal,35000,35000,1
+2026-09-16,"Act 4: Fortress of Destruction",Solo,33000,27000,
+2026-09-16,"Act 4: Fortress of Destruction",Normal,33000,27000,
+2026-09-16,"Act 4: Fortress of Destruction",Hard,42000,38000,
+2026-09-16,"Denouement: Final Day",Solo,40000,32000,
+2026-09-16,"Denouement: Final Day",Normal,40000,32000,
+2026-09-16,"Denouement: Final Day",Hard,52000,48000,
+2026-09-16,"Witch of Agony, Serca",Solo,35000,32000,
+2026-09-16,"Witch of Agony, Serca",Normal,35000,32000,

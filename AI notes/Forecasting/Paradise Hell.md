@@ -12,3 +12,10 @@
 ## Check
 
 `cargo test --release -p hf-hell -- --nocapture` compares 5, 6 and 7 descents with a community simulation (r/lostarkgame 1m358mx, the same figures as the images of inven 4821/108685): every level within 0.2 points, and for 5 descents mean floor 53.9 and the altar frequencies (any 36.3%, extra descent 8.3%, extra chest 16.1%, Wealth 8.5%, at least 16 floors 8.6%) as theirs.
+
+## Income (`forecasting/hell.py`)
+
+- `crates/arena/src/bin/hell_picks.rs`: the expected bag of one rare key at a key tier, each run taking a special honing pick (Special Leap) whenever one is offered, else the offered bag worth most at the given unit prices (the user, 2026-12-04). One pick from all offered chests, as `crates/arena/src/income.rs` does.
+- `hell.py` runs it for every week, region and key tier (1640 / 1680 / 1700 / 1730 / 1750, 20,000 runs each, ~7 s) into `ignored/forecasting/inputs/hell_keys.parquet`; `income.py` adds `hell_keys` a week at the highest tier the item level and date allow (`HELL_FROM`), character-bound.
+- Keys: 3 rare a week for everyone (the user). Really top 10% get 2 epic + 1 rare, top 30% 1 epic + 2 rare, the rest 3 rare (Crucible placement); not acted on.
+- The level distribution of the simulation is assumed for every key tier and season.
