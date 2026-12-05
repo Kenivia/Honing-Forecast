@@ -270,9 +270,7 @@ pub fn pick(
 }
 
 // grey with alpha: transparent pixels (a mask over a translucent element's changing background) are not compared
-fn ref_file(name: &str) -> (image::GrayAlphaImage, i32, i32) {
-    let (file, bytes) =
-        crate::assets::find("refs", name).unwrap_or_else(|| panic!("no reference {name}"));
+fn parse_ref((file, bytes): (String, Vec<u8>)) -> (image::GrayAlphaImage, i32, i32) {
     let stem = file.rsplit_once('.').unwrap().0;
     let (x, y) = stem.split_once('@').unwrap().1.split_once('_').unwrap();
     (
@@ -280,6 +278,20 @@ fn ref_file(name: &str) -> (image::GrayAlphaImage, i32, i32) {
         x.parse().unwrap(),
         y.parse().unwrap(),
     )
+}
+
+fn ref_file(name: &str) -> (image::GrayAlphaImage, i32, i32) {
+    parse_ref(crate::assets::find("refs", name).unwrap_or_else(|| panic!("no reference {name}")))
+}
+
+// the crop and its alternates (`<name>~<variant>@x_y.png`, e.g. the same button under a watermark)
+fn ref_files(name: &str) -> Vec<(image::GrayAlphaImage, i32, i32)> {
+    let v: Vec<_> = crate::assets::variants("refs", name)
+        .into_iter()
+        .map(parse_ref)
+        .collect();
+    assert!(!v.is_empty(), "no reference {name}");
+    v
 }
 
 fn grey(img: &RgbaImage, x: i32, y: i32) -> f64 {
@@ -293,10 +305,13 @@ pub fn ref_at(name: &str) -> (i32, i32) {
     (x, y)
 }
 
-/// How far the screen is from a reference crop (mean difference a pixel, best over a pixel's shift), moved down by `dy`.
+/// How far the screen is from a reference crop (mean difference a pixel, best over a pixel's shift and the crop's
+/// alternates), moved down by `dy`.
 pub fn ref_distance(img: &RgbaImage, name: &str, dy: i32) -> f64 {
-    let (r, x0, y0) = ref_file(name);
-    distance(img, &r, x0, y0 + dy)
+    ref_files(name)
+        .iter()
+        .map(|(r, x0, y0)| distance(img, r, *x0, y0 + dy))
+        .fold(f64::MAX, f64::min)
 }
 
 /// Where on the screen a reference crop is, for a window that can be dragged, as an offset from the crop's own
@@ -344,7 +359,9 @@ pub fn looks_at(img: &RgbaImage, name: &str, dy: i32) -> bool {
 
 /// `looks` for what has no fixed place: the crop compared at (x, y).
 pub fn looks_xy(img: &RgbaImage, name: &str, x: i32, y: i32) -> bool {
-    distance(img, &ref_file(name).0, x, y) < MATCH
+    ref_files(name)
+        .iter()
+        .any(|(r, _, _)| distance(img, r, x, y) < MATCH)
 }
 
 /// Saves a reference crop as <profile>/refs/<name>@<x>_<y>.png, as max-channel grey.

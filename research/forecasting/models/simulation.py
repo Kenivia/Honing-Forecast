@@ -14,7 +14,7 @@ from forecasting.runs import run_id
 NAME = "simulation"
 BIN = ROOT / "target" / "release" / "hf-simulation.exe"
 DEFAULTS = {"agents": 100000, "seed": 0, "q_mix": [[0.9, 0.7], [0.5, 0.3]], "income_mix": [[1.0, 1.0]], "pool": 1024,
-            "check": 256, "commit": "uniform", "start_rule": "age", "start_gold_weeks": 10, "age_cap": 52,
+            "check": 256, "commit": "piece", "start_rule": "age", "start_gold_weeks": 10, "age_cap": 52,
             "zero_labels": ["Shards", "Fusion", "Serca Fusion"], "active_scale": 0.2, "active_top": 0.9,
             "park_1640": 0.0, "park_1730": 0.0, "dropout": 0.0, "arrivals": 0.005, "arrive_from": 1680, "top_gold": 1.0,
             "regions": ["nae", "euc"]}

@@ -77,6 +77,9 @@ pub struct Config {
     /// tradable gold income multiplier from 1730 (a main's roster gold)
     #[serde(default = "one")]
     pub top_gold: f64,
+    /// every this many characters, holdings at the start of each active week and gold around each commitment
+    #[serde(default = "fifty")]
+    pub sample_every: usize,
     pub regions: Vec<String>,
 }
 
@@ -95,6 +98,23 @@ fn age_cap() -> f64 {
 fn one() -> f64 {
     1.0
 }
+
+fn fifty() -> usize {
+    50
+}
+
+/// labels whose stock is sampled
+pub const HELD: [&str; 9] = [
+    "Red",
+    "Blue",
+    "Leaps",
+    "Serca Red",
+    "Serca Blue",
+    "Serca Leaps",
+    "Shards",
+    "Fusion",
+    "Serca Fusion",
+];
 
 #[derive(Clone, Copy)]
 pub struct Piece {
@@ -544,6 +564,10 @@ pub struct Acc {
     pub bin_committing: Vec<f64>,
     /// commitments by (week, commitment)
     pub made: HashMap<(usize, Commit), f64>,
+    /// sampled characters: (week, character, bin, income multiplier, tradable gold, stock of `HELD`) at the start of
+    /// each active week, and (week, character, bin, upgrades, gold before, gold after) for each commitment
+    pub held: Vec<(usize, usize, usize, f64, f64, [f64; 9])>,
+    pub hones: Vec<(usize, usize, usize, usize, f64, f64)>,
 }
 
 impl Acc {
@@ -560,6 +584,8 @@ impl Acc {
             bin_active: vec![0.0; world.weeks * BINS],
             bin_committing: vec![0.0; world.weeks * BINS],
             made: HashMap::new(),
+            held: vec![],
+            hones: vec![],
         }
     }
 
@@ -584,6 +610,8 @@ impl Acc {
                 *x += y;
             }
         }
+        self.held.append(&mut other.held);
+        self.hones.append(&mut other.hones);
         for (k, v) in other.made {
             *self.made.entry(k).or_default() += v;
         }
@@ -820,6 +848,11 @@ pub fn full(world: &World, cfg: &Config, arrive: &[usize]) -> Acc {
                         continue;
                     }
                     let b = bin(&agent.gear);
+                    let sampled = i % cfg.sample_every == 0;
+                    if sampled {
+                        let own = HELD.map(|l| agent.own[index(&labels(), l)]);
+                        acc.held.push((w, i, b, agent.income, agent.gold, own));
+                    }
                     earn(world, cfg, &mut agent, w);
                     let mut any = false;
                     while let Some((c, false)) = world.next(&agent.gear, agent.size) {
@@ -829,8 +862,13 @@ pub fn full(world: &World, cfg: &Config, arrive: &[usize]) -> Acc {
                         if !passes(world, w, o, agent.q, &agent.own, agent.bound, agent.gold) {
                             break;
                         }
+                        let (before, at) = (agent.gold, bin(&agent.gear));
                         play(world, cfg, &mut agent, &c, w, &mut acc);
                         any = true;
+                        if sampled {
+                            acc.hones
+                                .push((w, i, at, world.size_of(&c), before, agent.gold));
+                        }
                     }
                     if any {
                         acc.bin_committing[w * BINS + b] += 1.0;

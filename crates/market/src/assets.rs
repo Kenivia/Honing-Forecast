@@ -90,6 +90,14 @@ pub fn files(sub: &str) -> Vec<(String, Vec<u8>)> {
     out
 }
 
+/// Every file whose key is `k` or an alternate of it (`k~anything`), as `files` gives them.
+pub fn variants(sub: &str, k: &str) -> Vec<(String, Vec<u8>)> {
+    files(sub)
+        .into_iter()
+        .filter(|(n, _)| key(n).split('~').next() == Some(k))
+        .collect()
+}
+
 /// The file of a template folder whose key is `k`, profile first.
 pub fn find(sub: &str, k: &str) -> Option<(String, Vec<u8>)> {
     for e in std::fs::read_dir(profile().join(sub)).into_iter().flatten() {

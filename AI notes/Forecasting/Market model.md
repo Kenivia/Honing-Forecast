@@ -50,5 +50,5 @@ log price = level + weekday effect + noise; the level is a random walk. Paramete
   - Population starts 2026-03-31 (lostark.bible pages); prices start 2025-07-09. Before April 2026 there is no progression data, and in the June–October gap steps below 1720 are a straight line.
   - Income lacks Chaos Gate gold below 1720, Sevek Atun before 2026-02-04 and below 1700, cube dates, and the bots. Roster-scope income is not yet shared over a roster's characters. The support chest is split half Lava, half Glacier.
   - Gems only from guardians, cube and hourglass: none recorded for chaos, hell, raids or event shops, and their binding is unchecked. Event shop books and hell key tickets are not counted.
-  - Fate Embers: one player's period averages, no variance; play counts assumed, and the log's 2025-11-19 to 12-31 has a quarter of the usual embers a week (less play, likely), which pulls the middle period's rates down; 1720+ chests are Harvest x1.5, a guess.
+  - Fate Embers: one player's period averages, no variance; play counts assumed; 2025-11-19 to 12-31 is left out of the middle period (the player did almost no chaos in the six weeks after the Kazeros final act, the user; the log agrees); 1720+ chests are Harvest x1.5, a guess.
   - The path assumes the Serca vambrace from +1, and that T4 characters past +20 at Serca's launch are not modelled.

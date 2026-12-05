@@ -1,6 +1,7 @@
 //! Simulated buying players against observed prices (`AI notes/Forecasting/Simulation.md`).
 //! Usage: hf-simulation <config.json>; writes bought.csv, spent.csv, steps.csv, ilvl.csv (characters per 10-ilvl bin),
-//! pools.csv (each step pool's mean use), ages.csv (the age rule's weeks) and timing.json into the config's `out`.
+//! pools.csv (each step pool's mean use), ages.csv (the age rule's weeks), held.csv and hones.csv (a sample of characters'
+//! holdings each week and gold around each commitment) and timing.json into the config's `out`.
 mod prep;
 mod sim;
 
@@ -19,6 +20,11 @@ fn main() {
     let n = inputs.steps.len();
     let mut means = "region,week,step,label,use\n".to_string();
     let mut ages = "region,state,ilvl,q,income,size,weeks\n".to_string();
+    let mut held = format!(
+        "region,week,character,ilvl,income,gold,{}\n",
+        sim::HELD.join(",")
+    );
+    let mut hones = "region,week,character,ilvl,upgrades,gold_before,gold_after\n".to_string();
     let (mut bought, mut spent, mut steps, mut ilvl) = (
         "region,model,week,label,units\n".to_string(),
         "region,model,week,gold\n".to_string(),
@@ -54,6 +60,26 @@ fn main() {
         let arrive = sim::arrivals(&world, &cfg);
         let c = sim::full(&world, &cfg, &arrive);
         let t_full = t.elapsed().as_secs_f64();
+        for (w, i, b, m, gold, own) in &c.held {
+            let own: Vec<String> = own.iter().map(|x| x.to_string()).collect();
+            let week = &inputs.weeks[*w];
+            writeln!(
+                held,
+                "{region},{week},{i},{},{m},{gold},{}",
+                1640 + 10 * b,
+                own.join(",")
+            )
+            .unwrap();
+        }
+        for (w, i, b, k, before, after) in &c.hones {
+            let week = &inputs.weeks[*w];
+            writeln!(
+                hones,
+                "{region},{week},{i},{},{k},{before},{after}",
+                1640 + 10 * b
+            )
+            .unwrap();
+        }
         let t = Instant::now();
         let [b, a, zero] = sim::paired(&world, &cfg, &arrive, &c);
         let t_paired = t.elapsed().as_secs_f64();
@@ -103,6 +129,8 @@ fn main() {
         ("ilvl.csv", ilvl),
         ("pools.csv", means),
         ("ages.csv", ages),
+        ("held.csv", held),
+        ("hones.csv", hones),
     ] {
         std::fs::write(out.join(name), text).unwrap();
     }

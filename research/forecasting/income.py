@@ -33,10 +33,11 @@ EMBER_CHEST = {"L": {"Shards": 4 * 3000, "Leaps": 120, "Red": 2500, "Blue": 5000
                "S": {"Shards": 1 * 3000, "Leaps": 30, "Red": 700, "Blue": 1400}}
 # one player's embers by period, split at 2025-07-23 and 2026-04-15 (research/income/fate_embers/discord_drops.csv;
 # the first period from 2025-01-01): play as (characters, days in the period, chaos days a week), 2025 12 characters
-# 5 days, 2026 6 characters 6 days, to 2026-12-05; only gold and material chests used
+# 5 days, 2026 6 characters 6 days, to 2026-12-05; only gold and material chests used. 2025-11-19 to 12-31 (Kazeros
+# final act, almost no chaos) left out, its drops and its days
 EMBER_PERIODS = {OLD: dict(embers=620, play=[(12, 203, 5)], gold=1125.5e3, chests={"L": 6, "M": 26, "S": 136}),
-                 D("2025-07-23"): dict(embers=432, play=[(12, 162, 5), (6, 104, 6)], gold=1666e3,
-                                       chests={"L": 12, "M": 19, "S": 71}),
+                 D("2025-07-23"): dict(embers=404, play=[(12, 120, 5), (6, 104, 6)], gold=1336e3,
+                                       chests={"L": 11, "M": 18, "S": 68}),
                  D("2026-04-15"): dict(embers=467, play=[(6, 234, 6)], gold=3710e3, chests={"L": 4, "M": 6, "S": 53})}
 
 

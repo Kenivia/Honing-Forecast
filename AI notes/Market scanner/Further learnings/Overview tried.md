@@ -18,3 +18,4 @@ Warnings behind `Overview.md`. Read only when trying something new here.
 - Don't give PP-OCRv5 a table cell's whole width: its divider line left the strip mostly blank and the read came back empty.
 - Don't give a UI step a fixed wait and one check: one pass in 29 lost the honing materials to a Market list that did not open. Wait for the screen and try the unit again from a reset.
 - Don't capture the game window with `PrintWindow` (`PW_RENDERFULLCONTENT`, xcap's default window capture) to leave out overlays such as the "Activate Windows" watermark: on `borry-laptop` (2026-11-29) it returned an all-black frame of the DX11 game. Windows Graphics Capture (xcap's `wgc` feature) is untested.
+- Don't mask a watermark out of a crop: for `buy_button` the mask took 57% of the pixels, most of "Buy" with them, and screens that are not the Market came within 1 of the match limit (14.8 against 14). Keep the covered look as an alternate (`~wm`).

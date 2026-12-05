@@ -2,6 +2,21 @@
 
 What the player simulation (`../Simulation.md`) has shown, as of 2026-12-05: NAE unless marked, totals over the 27-week window per starting character. The first section is the current model; the rest are from the step-based model before it (characters on path steps, progression measured as the share past each step).
 
+## Size rule and q mix against the analytics' holdings (2026-12-05)
+
+`holdings.compare` (`../Simulation.md`): the site's analytics past 1730 (231 roster-days of 89 rosters; 53 hones where gold fell) against the window's last 8 weeks. Parking at the defaults (0.2 / 0.9, arrivals 0.5%, no drop-out). A coarse grid (five size rules × q 0.1–0.9 and mixes A, B at 20k players), then a fine one (piece, 1 − q, uniform × mixes around A, 2 seeds; seed noise 0.01–0.05 on `d_gold`). The Fate Ember change of 2026-12-05 (pre-launch gold −0.02%) left it unchanged.
+
+| At 100k players | Gold weeks 10 / 25 / 50 / 75 / 90% | Spent share 10 / 25 / 50 / 75 / 90% | d_gold | d_spent | Commit share 1730+ | NAE gold c | b / c | a / c | 0 / c |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Analytics | 0.11 / 0.63 / 2.07 / 5.8 / 22 | 0.02 / 0.04 / 0.18 / 0.58 / 0.63 | | | 0.26–0.44 (lower bound) | | | | |
+| One piece, mix A | 0.00 / 0.54 / 2.58 / 4.7 / 7.6 | 0.02 / 0.06 / 0.18 / 0.47 / 0.98 | 0.30 | 0.10 | 0.52 | 386k | 1.27 | 3.2 | 4.9 |
+| 1 − q, mix A | 0.48 / 2.1 / 3.8 / 6.0 / 8.8 | 0.02 / 0.08 / 0.22 / 0.47 / 0.80 | 0.45 | 0.07 | 0.34 | 393k | 1.73 | 2.6 | 4.8 |
+
+- **A trade-off along q**: careless players (low q) hold little gold and spend nearly all of it at each hone; cautious ones (high q) spend the right share but hold too much. Whole steps hold far too much (median 6–13 weeks) at any q.
+- **Best: one piece at a time, mostly cautious** (mix A, or 70% 0.95 / 30% 0.5, `d_gold` 0.29–0.30, `d_spent` 0.10). All 0.9 or 0.8: `d_gold` 0.42; uniform 0.5–0.9: 0.62–0.67. 1 − q fits the spent share best (0.05–0.07) but holds 3.6–4.2 weeks at the median (`d_gold` 0.36–0.59); uniform sizes hold 4.3–7.
+- **Not reproduced**: the right tail of gold (90% at 22 weeks against 7.6; savers or alts' gold) and hones taking almost everything (the simulation's 90% at 0.98).
+- **Caveats**: the analytics are roster gold, after the window (vambrace honing), a small sample of HF users; gold sinks other than honing are not modelled.
+
 ## Commitment size (2026-12-05)
 
 Sweep of 360 settings at 20k players (`runs/sweeps/size2.csv`, with the Fate Ember income of 2026-12-05; `size1.csv` before it): five size rules (`../Simulation.md`) × q mixes A (70% 0.9, 30% 0.5), B (uniform over 0.1, 0.3, 0.5, 0.7, 0.9), C (all 0.5) × active scales 0.2–0.3 / 0.9–1.0, arrivals 0.25–0.75%, drop-out 0 or 2%. Then each rule and mix's best at 100k players, model b matching the upgrades (not the commitments) of model c:
