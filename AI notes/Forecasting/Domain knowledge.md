@@ -50,7 +50,8 @@ Raw copies in `research/income/` (gitignored):
 
 - T4: 1590 + 5 per normal level (+10 = 1640, +20 = 1690, +25 = 1715). Serca: 1675 + 5 per level (+11 = 1730, +25 = 1800).
 - Each advanced level adds +1 on its piece (T4 only). Character item level is the mean of the 6 pieces (weapon + 5 armour); the vambrace counts for nothing.
-- Transfer to Serca lands on +11 (1730), the level of T4 +20 with advanced 40.
+- Transfer to Serca lands on +11 (1730), the level of T4 +20 with advanced 40. Past +20 a piece maps by the frontend's `T4_TO_SERCA`: +21 → +12, +22 → +13, +23 → +14, +24 → +16, +25 → +18, so item level is unchanged up to +23 and gains 5 at +24 and 10 at +25 (a T4 character at the cap, 1755, lands at 1765).
+- **Transfer cost** (the user, 2026-12-05): thorns, a crafting material from the Serca raid, 50 a week; the weapon takes 40, each armour piece 15, weapon first. Only binding in the first weeks after the launch; later other sources make it immediate.
 
 The current path with item levels (one level on one piece = 5/6 of an item level):
 
@@ -104,7 +105,7 @@ A snapshot of October–November 2026, not a history.
 ## Gaps
 
 1. **Hell keys by placement**: modelled as 3 rare keys a week for everyone (`Paradise Hell.md`).
-2. **Fate Ember rates**: one player's log per year (2025, 2026), not per bracket or patch; the 1720+ chest size is a guess.
+2. **Fate Ember rates**: one player's log, timestamped per drop 2023-09 to 2026-12 (`discord_drops.csv`, `Community tables.md`) but without play counts (the model's periods assume them); the 1720+ chest size is a guess.
 3. **Chaos Gate history**: drops before the current tables; cube history.
 4. **KR dates** for each change, for lags (only the binding is known).
 5. **Sevek Atun and Chaos Gate**: Sevek Atun amounts before 2026-02-04 and below 1700; Chaos Gate gold below 1720 and at 1750 (1720 3,000 from a loakraken issue, backed by KR 1730 going 3,000 → 3,500 on 2026-01-07). KR sources say Chaos Gate gold is character-bound; one West line says roster-bound.

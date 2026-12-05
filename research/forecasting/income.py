@@ -31,11 +31,13 @@ GATE_GOLD = {1720: 3000, 1730: 3500, 1770: 7000}
 EMBER_CHEST = {"L": {"Shards": 4 * 3000, "Leaps": 120, "Red": 2500, "Blue": 5000},
                "M": {"Shards": 2 * 3000, "Leaps": 60, "Red": 1500, "Blue": 3000},
                "S": {"Shards": 1 * 3000, "Leaps": 30, "Red": 700, "Blue": 1400}}
-# one player's embers by calendar year (research/income/fate_embers/<year>.png): runs counted as characters x weeks x
-# rested runs a week (2025 12 characters 5 days, all of it; 2026 6 characters 6 days, to 2026-12-05); only gold and
-# material chests used. The 2026 values apply from 2026-01-01 (a stand-in for that year's patches)
-EMBER_YEARS = {D("2026-01-01"): dict(embers=588, char_weeks=6 * 338 / 7, days=6, gold=4170e3, chests={"L": 7, "M": 13, "S": 72}),
-               OLD: dict(embers=909, char_weeks=12 * 52, days=5, gold=2351.5e3, chests={"L": 15, "M": 40, "S": 187})}
+# one player's embers by period, split at 2025-07-23 and 2026-04-15 (research/income/fate_embers/discord_drops.csv;
+# the first period from 2025-01-01): play as (characters, days in the period, chaos days a week), 2025 12 characters
+# 5 days, 2026 6 characters 6 days, to 2026-12-05; only gold and material chests used
+EMBER_PERIODS = {OLD: dict(embers=620, play=[(12, 203, 5)], gold=1125.5e3, chests={"L": 6, "M": 26, "S": 136}),
+                 D("2025-07-23"): dict(embers=432, play=[(12, 162, 5), (6, 104, 6)], gold=1666e3,
+                                       chests={"L": 12, "M": 19, "S": 71}),
+                 D("2026-04-15"): dict(embers=467, play=[(6, 234, 6)], gold=3710e3, chests={"L": 4, "M": 6, "S": 53})}
 
 
 def rested(days):
@@ -44,9 +46,9 @@ def rested(days):
 
 
 def ember(date):
-    # (embers a run, gold an ember, material bag an ember) for the year's values
-    y = EMBER_YEARS[max(d for d in EMBER_YEARS if d <= date)]
-    rate = y["embers"] / (y["char_weeks"] * rested(y["days"]))
+    # (embers a run, gold an ember, material bag an ember) for the period's values
+    y = EMBER_PERIODS[max(d for d in EMBER_PERIODS if d <= date)]
+    rate = y["embers"] / sum(c * n / 7 * rested(d) for c, n, d in y["play"])
     bag = {}
     for size, n in y["chests"].items():
         for k, v in EMBER_CHEST[size].items():

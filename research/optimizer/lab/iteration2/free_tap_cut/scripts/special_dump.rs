@@ -108,7 +108,10 @@ pub fn run(scenarios: &[Scenario], args: &Args) {
             }));
             let mut states: Vec<(String, StateBundle)> = vec![("given".to_string(), base.clone())];
             for moves in [20, 200] {
-                states.push((format!("scr{moves}"), scramble(&mut rng, base.clone(), moves)));
+                states.push((
+                    format!("scr{moves}"),
+                    scramble(&mut rng, base.clone(), moves),
+                ));
             }
             let mut anchor = states[1].1.clone();
             if let Some(best) = given.get(name).and_then(|list| list.first()) {

@@ -30,7 +30,6 @@ date,name,kind,source
 2025-12-17,Advanced honing 1-20 materials -70% (shards/silver -90%),honing,https://www.playlostark.com/en-us/game/releases/winters-wrath
 2025-12-17,Act 2 + Act 3 Solo,mode,https://www.playlostark.com/en-us/game/releases/winters-wrath
 2025-12-17,Freja Island event shop (forecasting/event_shops.csv),shop,https://www.reddit.com/user/TjallingOtter/
-2026-01-01,Fate Ember 2026 rates (stand-in for the year's patches; research/income/fate_embers),income,the user
 2026-01-14,Thaemine Extreme,event,https://www.playlostark.com/en-us/game/releases/thaemine-extreme
 2026-02-04,T4 honing gold -20% (+1 to +18),honing,https://www.playlostark.com/en-us/game/releases/guardians-rage
 2026-02-04,"Kurzan/Chaos stones bound (x2) + guardians drop no stones + Sevek Atun stones up, tradable + ember materials tradable",income,https://www.playlostark.com/en-gb/game/releases/guardians-rage
@@ -43,6 +42,7 @@ date,name,kind,source
 2026-04-15,Serca honing tier (Tremor gear),honing,https://www.playlostark.com/en-us/game/releases/the-shadows-rise
 2026-04-15,Chaos Rift + Chaos Gate 1730 + 1730 keys and Sevek Atun give Serca materials,income,https://www.playlostark.com/en-us/game/releases/the-shadows-rise
 2026-04-15,Serca (Shadow Raid),raid,https://www.playlostark.com/en-us/game/releases/the-shadows-rise
+2026-04-15,Fate Ember rates: rift embers (one player's log; research/income/fate_embers/discord_drops.csv),income,the user
 2026-05-13,Snowflake Argos,event,https://www.playlostark.com/en-us/game/releases/return-of-argos
 2026-06-10,Chaos Rift + Chaos Gate 1750 + raid gold cut (T4 raids -15 to -35%) + Sevek Atun 1750 up,income,https://www.playlostark.com/en-us/game/releases/the-twilight-isle
 2026-06-10,Act 4 / Denouement / Serca Normal gold half roster-bound,income,https://www.playlostark.com/en-gb/game/releases/the-twilight-isle

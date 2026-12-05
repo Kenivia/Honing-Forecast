@@ -11,10 +11,10 @@ from forecasting import runs, sim_inputs
 from forecasting.models import simulation as model
 
 st.header("Player simulation")
-st.caption("One-character rosters buying what each committed path step needs beyond what they own, at observed prices. "
-           "A player commits to its next step when the q-th percentile of the step's gold cost fits its tradable gold. "
-           "Models b, a and 0 replay model c's commit counts: b picks players regardless of stock, a uses the step's mean stock, "
-           "0 assumes nothing owned.")
+st.caption("One-character rosters, each with its own gear, buying what each commitment needs beyond what they own, at "
+           "observed prices. A player commits when the q-th percentile of the commitment's gold cost fits its tradable gold; T4 "
+           "pieces move to Serca as thorns allow. Models b, a and 0 replay model c's commitments: b picks players regardless of "
+           "stock, a uses the step's mean stock, 0 assumes nothing owned.")
 
 with st.sidebar:
     st.subheader("New run")
@@ -24,12 +24,33 @@ with st.sidebar:
     cfg["q_mix"] = [[float(x) for x in part.split(":")] for part in mix.split(",") if part.strip()]
     inc = st.text_input("Income multiplier mix (m:share, …)", ", ".join(f"{m}:{s}" for m, s in cfg["income_mix"]))
     cfg["income_mix"] = [[float(x) for x in part.split(":")] for part in inc.split(",") if part.strip()]
-    cfg["start_gold_weeks"] = st.number_input("Starting gold up to (weeks of income)", 0.0, 100.0, float(cfg["start_gold_weeks"]), 1.0)
+    sizes = {"step": "The rest of the path step", "piece": "One level on one piece", "q": "Share q of a step",
+             "inverse": "Share 1 − q of a step", "uniform": "Uniform share of a step (per player)"}
+    cfg["commit"] = st.selectbox("Commitment size", list(sizes), format_func=sizes.get,
+                                 help="The next upgrades the gear lacks within its current path step, as a share of the step's "
+                                      "upgrades (one level on one piece each): 0 one piece, 1 the whole step. Fixed per player.")
+    rule = st.radio("Starting stock and gold", ["Time since the last commitment", "Guesses"], horizontal=True,
+                    help="Time since the last commitment: a uniform share of the weeks the commit rule takes from nothing, at the income of "
+                         "the week before Serca. Guesses: stones a uniform share of pity, gold uniform up to a number of weeks.")
+    cfg["start_rule"] = "age" if rule.startswith("Time") else "uniform"
+    if cfg["start_rule"] == "age":
+        cfg["age_cap"] = st.number_input("At most (weeks)", 1.0, 520.0, float(cfg["age_cap"]), 4.0)
+        cfg["zero_labels"] = st.multiselect("Left at 0", ["Shards", "Fusion", "Serca Fusion", "Red", "Blue", "Leaps"], cfg["zero_labels"])
+    else:
+        cfg["start_gold_weeks"] = st.number_input("Starting gold up to (weeks of income)", 0.0, 100.0, float(cfg["start_gold_weeks"]), 1.0)
     with st.expander("Parked characters and arrivals"):
-        cfg["park_1640"] = st.number_input("Parked at the start, at 1640", 0.0, 1.0, cfg["park_1640"], 0.05)
-        cfg["park_1730"] = st.number_input("Parked at the start, at 1730+", 0.0, 1.0, cfg["park_1730"], 0.05)
+        if st.checkbox("Parked by lostark.bible's active share", True):
+            cfg["active_scale"] = st.number_input("Active scale below 1730 (parked = 1 - scale × active share)", 0.0, 1.0, cfg["active_scale"], 0.05)
+            cfg["active_top"] = st.number_input("Active scale from 1730", 0.0, 1.0, cfg["active_top"], 0.05)
+        else:
+            cfg["active_scale"] = cfg["active_top"] = None
+            cfg["park_1640"] = st.number_input("Parked at the start, at 1640", 0.0, 1.0, cfg["park_1640"], 0.05)
+            cfg["park_1730"] = st.number_input("Parked at the start, at 1730+", 0.0, 1.0, cfg["park_1730"], 0.05)
         cfg["dropout"] = st.number_input("Drop-out a week", 0.0, 1.0, cfg["dropout"], 0.005, format="%.3f")
-        cfg["arrivals"] = st.number_input("Arrivals at 1640 a week (share of the start)", 0.0, 1.0, cfg["arrivals"], 0.001, format="%.3f")
+        cfg["arrivals"] = st.number_input("Arrivals a week (share of the start)", 0.0, 1.0, cfg["arrivals"], 0.001, format="%.3f")
+        if not st.checkbox("Arrivals spread from 1680 like the start (else all at 1640)", True):
+            cfg["arrive_from"] = None
+    cfg["top_gold"] = st.number_input("Tradable gold income × from 1730 (roster gold)", 1.0, 20.0, float(cfg["top_gold"]), 0.5)
     with st.expander("Sampling"):
         cfg["pool"] = st.number_input("Outcomes per step and week", 64, 16384, cfg["pool"], 256)
         cfg["check"] = st.number_input("Outcomes in the commit check", 16, 16384, cfg["check"], 64)
@@ -40,10 +61,17 @@ with st.sidebar:
             st.session_state["sim_run"] = model.run(cfg, dataset() if rebuild else None)
 
 listing = runs.listing(model.NAME)
+if not listing.empty:  # runs from before the gear-level rework have no ilvl.csv
+    listing = listing[[(model.RUNS / model.NAME / i / "ilvl.csv").exists() for i in listing.id]]
 if listing.empty:
     st.info("No runs yet: set one up in the sidebar and press Run.")
     st.stop()
-labels = {r.id: f"q {json.dumps(r.q_mix)} · income {json.dumps(r.income_mix)} · parked {r.park_1640}/{r.park_1730} · "
+def parked(r):
+    k = getattr(r, "active_scale", None)
+    return f"active × {k}" if k is not None and k == k else f"parked {r.park_1640}/{r.park_1730}"
+
+
+labels = {r.id: f"{r.commit} · q {json.dumps(r.q_mix)} · income {json.dumps(r.income_mix)} · {parked(r)} · {r.start_rule} start · "
                 f"drop-out {r.dropout} · arrivals {r.arrivals} · {r.agents:,} players · seed {r.seed} · {r.id}"
           for r in listing.itertuples()}
 ids = list(labels)
@@ -78,15 +106,22 @@ with tab_tot:
 
 with tab_prog:
     obs = model.observed(dataset())
-    sim = model.simulated(r["steps"])
+    sim = model.simulated(r["ilvl"])
     sim = sim[sim.region == region]
-    steps = st.multiselect("Steps", list(names), default=[1, 3, 5, 6, 7], format_func=lambda i: f"{i}: {names[i]}")
+    m = model.fit(r["ilvl"], obs)
+    c = r["ilvl"][(r["ilvl"].model == "c") & (r["ilvl"].region == region)]
+    top, low = c[c.ilvl >= 1730], c[c.ilvl < 1730]
+    st.caption(f"Error (both regions averaged, every week and bin from 1650 to 1790): RMS {(m.d ** 2).mean() ** 0.5:.4f}, "
+               f"mean {m.d.mean():+.4f}. Active characters committing in a week: {top.committing.sum() / top.active.sum():.2f} "
+               f"at 1730+, {low.committing.sum() / low.active.sum():.2f} below (the site's analytics: 0.26 of all tracked "
+               "character-weeks past 1730, 0.44 of those that hone at all).")
+    bins = st.multiselect("At or above", sorted(obs.ilvl.unique()), default=[1660, 1680, 1700, 1720, 1730, 1750, 1760, 1770])
     fig = go.Figure()
-    for i, color in zip(steps, px.colors.qualitative.Plotly * 3):
-        s, o = sim[sim.step == i], obs[obs.step == i]
-        fig.add_scatter(x=s.week, y=s.share, name=f"{names[i]} (sim)", line=dict(color=color))
-        fig.add_scatter(x=o.week, y=o.share, name=f"{names[i]} (lostark.bible)", line=dict(color=color, dash="dot"))
-    fig.update_layout(yaxis_title="share of 1640+ characters past the step", height=450, margin=dict(t=20))
+    for b, color in zip(bins, px.colors.qualitative.Plotly * 3):
+        s, o = sim[sim.ilvl == b], obs[obs.ilvl == b]
+        fig.add_scatter(x=s.week, y=s.share, name=f"{b}+ (sim)", line=dict(color=color))
+        fig.add_scatter(x=o.week, y=o.share, name=f"{b}+ (lostark.bible)", line=dict(color=color, dash="dot"))
+    fig.update_layout(yaxis_title="share of 1640+ characters at or above", height=450, margin=dict(t=20))
     st.plotly_chart(fig, width="stretch")
 
 with tab_com:

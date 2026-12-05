@@ -14,7 +14,9 @@ from forecasting.runs import run_id
 NAME = "simulation"
 BIN = ROOT / "target" / "release" / "hf-simulation.exe"
 DEFAULTS = {"agents": 100000, "seed": 0, "q_mix": [[0.9, 0.7], [0.5, 0.3]], "income_mix": [[1.0, 1.0]], "pool": 1024,
-            "check": 256, "start_gold_weeks": 10, "park_1640": 0.0, "park_1730": 0.0, "dropout": 0.0, "arrivals": 0.0,
+            "check": 256, "commit": "uniform", "start_rule": "age", "start_gold_weeks": 10, "age_cap": 52,
+            "zero_labels": ["Shards", "Fusion", "Serca Fusion"], "active_scale": 0.2, "active_top": 0.9,
+            "park_1640": 0.0, "park_1730": 0.0, "dropout": 0.0, "arrivals": 0.005, "arrive_from": 1680, "top_gold": 1.0,
             "regions": ["nae", "euc"]}
 MODELS = {"c": "c: q rule", "b": "b: no selection", "a": "a: mean stock", "0": "0: nothing owned"}
 
@@ -41,26 +43,28 @@ def load(rid):
     path = RUNS / NAME / rid
     read = lambda f: pd.read_csv(path / f, parse_dates=["week"])
     return {"config": json.loads((path / "config.json").read_text()), "meta": json.loads((path / "meta.json").read_text()),
-            "bought": read("bought.csv"), "spent": read("spent.csv"), "steps": read("steps.csv"), "pools": read("pools.csv")}
+            "bought": read("bought.csv"), "spent": read("spent.csv"), "steps": read("steps.csv"), "pools": read("pools.csv"),
+            "ilvl": read("ilvl.csv"), "ages": pd.read_csv(path / "ages.csv")}
 
 
 def observed(df):
-    # lostark.bible's share of 1640+ characters at or above each step's item level by window week (NaN without data)
-    inputs = json.loads(sim_inputs.OUT.read_text())
+    # lostark.bible's share of 1640+ characters at or above each 10-ilvl bin (1650 to 1790) by window week
+    weeks = pd.to_datetime(json.loads(sim_inputs.OUT.read_text())["weeks"])
     w = population.weekly(df)
-    rows = []
-    for week in pd.to_datetime(inputs["weeks"]):
-        if week not in w.index:
-            continue
-        base = population.at(w.loc[week], 1640)
-        for i, st in enumerate(inputs["steps"]):
-            rows.append((week, i, st["name"], population.at(w.loc[week], st["ilvl"]) / base))
-    return pd.DataFrame(rows, columns=["week", "step", "name", "share"])
+    w = w.loc[[x for x in weeks if x in w.index]]
+    o = w.div(w[1640], axis=0)[[b for b in w.columns if 1650 <= b <= 1790]]
+    return o.stack().dropna().rename("share").rename_axis(["week", "ilvl"]).reset_index()
 
 
-def simulated(steps, model="c"):
-    # the run's share at or above each step's item level (past the step) by week
-    s = steps[steps.model == model].pivot_table(index=["region", "week"], columns="step", values="at")
+def simulated(ilvl, model="c"):
+    # the run's share at or above each 10-ilvl bin by region and week
+    s = ilvl[ilvl.model == model].pivot_table(index=["region", "week"], columns="ilvl", values="at")
     s = s.div(s.sum(axis=1), axis=0)  # arrivals grow the population
-    past = s.iloc[:, ::-1].cumsum(axis=1).iloc[:, ::-1].shift(-1, axis=1).fillna(0.0)
-    return past.stack().rename("share").reset_index()
+    return s.iloc[:, ::-1].cumsum(axis=1).iloc[:, ::-1].stack().rename("share").reset_index()
+
+
+def fit(ilvl, obs):
+    # simulated (both regions averaged) against observed shares: one row per week and bin, d = sim - obs
+    sim = simulated(ilvl).groupby(["week", "ilvl"]).share.mean().reset_index()
+    m = obs.merge(sim, on=["week", "ilvl"], suffixes=("_obs", "_sim"))
+    return m.assign(d=m.share_sim - m.share_obs)

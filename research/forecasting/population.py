@@ -1,10 +1,13 @@
 # Progression from lostark.bible (NA + CE together, Market.md): the share of characters at or above each item level
 # by week, and the share that passes each honing path step a week (the demand driver; shared by both regions)
+import json
+
 import numpy as np
 import pandas as pd
 
 from forecasting import timeline
 from forecasting.costs import week_of
+from forecasting.data import ROOT
 
 
 def shares(df):
@@ -34,6 +37,41 @@ def at(row, ilvl):
     r = row.dropna()
     r = r[r > 0]
     return float(np.exp(np.interp(ilvl, r.index.to_numpy(float), np.log(r.to_numpy())))) if len(r) > 1 and ilvl <= r.index.max() else np.nan
+
+
+CPD = ROOT / "research" / "income" / "data_fetcher" / "wayback_cpd.jsonl"
+ACTIVE_EDGES = [1640, 1660, 1680, 1700, 1720, 1740]
+
+
+def active(df, date, days=21):
+    # share of the characters lostark.bible has seen that are in its combat power sample (recently active), per
+    # 20-ilvl bracket from each edge (the last open): archived character pages of the `days` before `date` (the
+    # middle page per class, both combat power types) against the last stats page by then, summed over the classes in both
+    lo, hi = (date - pd.Timedelta(days=days)).strftime("%Y%m%d"), date.strftime("%Y%m%d")
+    pages = {}
+    for line in open(CPD, encoding="utf8"):
+        e = json.loads(line)
+        if not e.get("cpd") or not lo <= e["timestamp"][:8] < hi:
+            continue
+        for cls, dist in e["cpd"].items():
+            c = {}
+            for k, v in dist.items():
+                b = k.split("-")[1]
+                if b.isdigit():
+                    c[int(b)] = c.get(int(b), 0) + v["count"]
+            pages.setdefault(cls, []).append((e["timestamp"], c))
+    s = df[(df.source == "bible stats") & (df.metric == "at_least") & df.item.str.startswith("class/") & (df.time < date)]
+    s = s[s.time == s.time.max()]
+    cp, st = np.zeros(len(ACTIVE_EDGES)), np.zeros(len(ACTIVE_EDGES))
+    for cls, ps in pages.items():
+        g = s[s.item == "class/" + cls].set_index("ilvl").value
+        if len(g) == 0:
+            continue
+        c = sorted(ps)[len(ps) // 2][1]
+        cp += [sum(v for b, v in c.items() if b >= e) for e in ACTIVE_EDGES]
+        st += [g.get(e, 0) for e in ACTIVE_EDGES]
+    cp, st = cp - np.append(cp[1:], 0), st - np.append(st[1:], 0)
+    return dict(zip(ACTIVE_EDGES, cp / st))
 
 
 def crossings(df):

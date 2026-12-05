@@ -119,6 +119,14 @@ A friend of the user logged every ember opened, per calendar year; screenshots i
 
 The rest are card packs, card XP, silver, engraving chests, and in 2025 leapstone, support, shard and stone chests (short-lived, left out), in 2026 astrogems, cores and Abidos.
 
+**The Discord log behind the sheets** (2026-12-05; trust it over the sheets). The friend's Discord archive, one message per drop with a timestamp and a free-text label: DiscordChatExporter HTML in the user's Downloads, kept out of the repo (`arl_ #archive - *.html`; the 2026 channels and their threads in `Downloads/ember_threads/`, from the CLI: `DiscordChatExporter.Cli export -c <channel ids> --include-threads All --utc -o <dir>/` with the GUI's token in `DISCORD_TOKEN`; the GUI export leaves threads out). `research/income/fate_embers/parse_discord.py <Downloads> <Downloads/ember_threads>` writes `discord_drops.csv`, one row per drop, every drop kept (UTC time, channel, message id, raw label, category, item, size: gold and silver amounts, chest S / M / L). It merges a label posted before its image, splits "left / right" and "+" messages, skips the year markers and tweet links.
+
+- 2023-09-20 to 2025-12-31 is one channel. Yearly counts: 2023 156 (28 unlabelled images at the start), 2024 713, 2025 913; gold and chest mixes within one or two drops of the table.
+- 2025-01-22 to 02-25 added 104 drops of a short-lived table (single honing materials, taps, transcendence, books) on top of the usual ~18 a week; without them 2025 is 2,894 gold an ember and 29.8% chests (totals a week unchanged).
+- Within 2025 (a week, play unknown): to 07-23 17.8 embers, 38.8k gold, chests 0.21 / 0.90 / 4.69; 07-23 to 11-19 15.6, 52.1k, 0.47 / 0.65 / 2.88; 11-19 to 12-31 4.6 embers, 53.7k gold on 28 drops (one 200k), with gaps of 5–11 days. Gold an ember rises through the year; the late-2025 drop in embers looks like less play.
+- 2026 has one thread per drop type (the thread name is the item, messages are running numbers). 607 drops to 12-03: gold as the table but one 10k fewer, chests 7 / 13 / 72 exact; the extra 19 are mostly epic astrogem, engraving stone, core essence and Abidos threads started in November.
+- 2026 splits at 2026-04-15 (Chaos Rift 1730, rift embers), not 01-01 (a week): 01-01 to 04-15 ~9.3 embers, 23–34k gold (2.6–3.5k an ember, like late 2025), ~2 chests; 04-15 to 12-05 13–16 embers, 93–145k gold (6.7–9.9k an ember), ~1.2 chests, L almost gone. Gold is lumpy: 50k+ drops are 54–75% of it in every period.
+
 ## Prices behind the tables
 
 - **gcalc, KR, 2026-10-25:** destruction crystal 8.3, guardian crystal 1.7, great leapstone 22; T4 destruction 1.6, guardian 0.3, leapstone 3.0; shards 0.098; silver 0.007; lvl-1 gem 144, hero gem 26,800, rare 98.3, common 3.5; lava 469, glacier 414; card XP 1.2. Lvl-1 gems priced at (lvl-5 겁화 + lvl-5 작열) / 162.
