@@ -6,6 +6,7 @@ members = [
     "crates/scanner",
     "crates/market",
     "crates/hell",
+    "crates/simulation",
 ]
 resolver="3"
 

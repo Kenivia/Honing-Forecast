@@ -10,6 +10,7 @@ Forecasting material prices with Bayesian models fitted by Metropolis–Hastings
 - Prototype on the mandatory materials (`MANDATORY` in `research/forecasting/data.py`) modelled together, later every honing material on the market page. Python for now; Rust later (the cost export is Rust already).
 - Regions (the user, 2026-12-03): demand is the same in NAE and EUC (same progression and scale); supply differs (bots, far more on NA).
 - Plans are recomputed weekly at that week's prices.
+- Demand must come from purchases, not use: the player simulation (`Simulation.md`) shows that what players own, and who commits, change purchases severalfold.
 
 ## Code
 
@@ -29,6 +30,7 @@ Forecasting material prices with Bayesian models fitted by Metropolis–Hastings
 - `hell.py` + `crates/arena/src/bin/hell_picks.rs`: hell income, see `Paradise Hell.md`. No prices: income is the same in every region.
 - `raid_gold_changes.csv`: raid totals before and after each gold change since 2025-07 and the tradable share before; `gate_gold` walks today's gold back through them.
 - `gui/inputs_page.py`: the three inputs (progression, step costs by region and material, income by material, all sources stacked).
+- `sim_inputs.py`, `models/simulation.py`, `gui/simulation_page.py`: the player simulation, see `Simulation.md`.
 - `gui/income_page.py`: one income source at a time from the first market price, each material in a fixed colour (`COLORS`): character-bound shaded, roster-bound dotted and tradable solid stacked on it; log scale by default; the source pick survives item level changes. The income parameters sidebar is `common.income_params`.
 
 ## Model 1: baseline

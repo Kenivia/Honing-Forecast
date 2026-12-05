@@ -15,6 +15,7 @@ These notes are high-level. They cover what is hard to work out from reading one
 | `crates/market` (`hf-market`) | Native market scanner: drives the game's Market and Auction House and reads prices, gems and accessories into SQLite. |
 | `crates/wasm` (`hf-wasm`) | Thin `wasm_bindgen` wrappers over core and scanner. The only crate the frontend loads. |
 | `crates/arena` (`hf-arena`) | Native test harness for the core: Monte Carlo correctness, optimizer accuracy and speed, results in SQLite. |
+| `crates/simulation` (`hf-simulation`) | Simulated buying players at observed prices, for the market model (`Forecasting/Simulation.md`). |
 | `frontend/` | Vue 3 + Pinia + Tailwind app. `@` aliases to this folder. |
 | `cloudflare/` | A Worker that proxies and caches market prices and character lookups, and stores analytics uploads and the market scanner's passes in D1 (`schema.sql`). |
 | `public/` | Static assets, changelogs, `WIP.md` (the author's roadmap), scanner config and OCR model. |
@@ -103,7 +104,8 @@ Each note describes the code as it is now. Where something was tried and failed 
 - `Forecasting/HF analytics.md`: what the site's own analytics uploads offer for forecasting so far.
 - `Forecasting/Income variance.md`: whether constant weekly income biases the forecast (measured), and rerunning it.
 - `Forecasting/Paradise Hell.md`: the Hell simulation and Hell income.
-- `Forecasting/Further learnings/`: the tried files; `Patch history.md` (dated changes and amounts), `Community tables.md` (the community's tables as read), `Market findings.md` (what the price and population data has shown).
+- `Forecasting/Simulation.md`: simulated buying players and the demand models compared against them.
+- `Forecasting/Further learnings/`: the tried files; `Patch history.md` (dated changes and amounts), `Community tables.md` (the community's tables as read), `Market findings.md` (what the price and population data has shown), `Simulation findings.md` (what the player simulation has shown).
 - `Browser harness/Overview.md`: driving the site in Chromium and Firefox, for debugging and e2e tests. One note per site section alongside it:
   - `Browser harness/Calculator.md`: the calculator, market and roster pages.
   - `Browser harness/Screen scanner.md`: the scanner page, fed by an uploaded image or video.

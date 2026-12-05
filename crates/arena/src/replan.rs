@@ -365,9 +365,10 @@ pub fn report(conn: &Connection, session_id: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::generate::{normal_used, pay};
+    use crate::generate::pay;
     use crate::scenario::dummy;
     use hf_core::honing_utils::materials::gold;
+    use hf_core::honing_utils::used::normal_used;
 
     /// what the plan is worth, summed over every way its next upgrade can go
     fn over_outcomes(payload: &Payload, plan: &StateBundle) -> f64 {

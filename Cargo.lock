@@ -1159,6 +1159,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "hf-simulation"
+version = "0.1.0"
+dependencies = [
+ "hf-core",
+ "rand 0.9.5",
+ "rayon",
+ "serde",
+ "serde_json",
+ "smallvec",
+]
+
+[[package]]
 name = "hf-wasm"
 version = "0.1.0"
 dependencies = [
