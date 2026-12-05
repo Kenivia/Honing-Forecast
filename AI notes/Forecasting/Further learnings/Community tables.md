@@ -106,6 +106,19 @@ loagg hell bound gold per stage:
 
 loagg raid bonus loot (clear gold / bonus cost / material value / net): 1780 Belgardin 75,000 / 24,000 / 48,346 / +24,346; 1770 Belgardin hard 62,000 / 19,840 / 41,995 / +22,155; 1750 Horizon 3 and Belgardin normal 50,000 / 16,000 / 33,878 / +17,878; 1740 Serca nightmare 54,000 / 17,280 / 33,878 / +16,598; 1730 Denouement hard 48,000 / 15,360 / 28,219 / +12,859, Serca hard 44,000 / 14,080 / 27,691 / +13,611; 1720 Horizon 2 40,000 / 12,800 / 12,979 / +179; 1710 Denouement normal 32,000 / 10,240 / 10,165 / −75, Serca normal 32,000 / 10,240 / 10,810 / +570; 1700 Horizon 1 30,000 / 9,600 / 10,730 / +1,130, Mordum hard 27,000 / 8,350 / 18,604 / +10,254; 1680 Mordum normal 21,000 / 7,010 / 5,515 / −1,495.
 
+## Fate Embers (one player's log)
+
+A friend of the user logged every ember opened, per calendar year; screenshots in `research/income/fate_embers/<year>.png` (both 2025 and 2026 sheets are headed "2025"; 2026 is the 588 sheet). Play assumed by the user: 2025 12 characters 5 days a week, all year; 2026 6 characters 6 days a week, 2026-01-01 to 12-05.
+
+| Year | Embers | Tradable gold (k: count) | Material chests L / M / S | Embers a rested-equivalent run |
+| --- | --- | --- | --- | --- |
+| 2023 | 126 | 10: 12, 3: 6, 1.5: 5 | 3 / 8 / 16 | no play counts |
+| 2024 | 699 | 50: 1, 20: 20, 10: 34, 3: 38, 1.5: 9 | 9 / 38 / 136 | no play counts |
+| 2025 | 909 | 200: 2, 100: 4, 50: 6, 20: 28, 10: 66, 3: 10, 1.5: 1 (2,587 an ember) | 15 / 40 / 187 (26.6%) | 0.243 |
+| 2026 | 588 | 300: 1, 200: 2, 100: 9, 50: 20, 20: 59, 10: 39 (7,092 an ember) | 7 / 13 / 72 (15.6%) | 0.312 |
+
+The rest are card packs, card XP, silver, engraving chests, and in 2025 leapstone, support, shard and stone chests (short-lived, left out), in 2026 astrogems, cores and Abidos.
+
 ## Prices behind the tables
 
 - **gcalc, KR, 2026-10-25:** destruction crystal 8.3, guardian crystal 1.7, great leapstone 22; T4 destruction 1.6, guardian 0.3, leapstone 3.0; shards 0.098; silver 0.007; lvl-1 gem 144, hero gem 26,800, rare 98.3, common 3.5; lava 469, glacier 414; card XP 1.2. Lvl-1 gems priced at (lvl-5 겁화 + lvl-5 작열) / 162.

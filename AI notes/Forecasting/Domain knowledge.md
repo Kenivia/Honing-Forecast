@@ -104,7 +104,7 @@ A snapshot of October–November 2026, not a history.
 ## Gaps
 
 1. **Hell keys by placement**: modelled as 3 rare keys a week for everyone (`Paradise Hell.md`).
-2. **Fate Ember rates**: per run and per bracket, and how they changed (a parameter).
+2. **Fate Ember rates**: one player's log per year (2025, 2026), not per bracket or patch; the 1720+ chest size is a guess.
 3. **Chaos Gate history**: drops before the current tables; cube history.
 4. **KR dates** for each change, for lags (only the binding is known).
 5. **Sevek Atun and Chaos Gate**: Sevek Atun amounts before 2026-02-04 and below 1700; Chaos Gate gold below 1720 and at 1750 (1720 3,000 from a loakraken issue, backed by KR 1730 going 3,000 → 3,500 on 2026-01-07). KR sources say Chaos Gate gold is character-bound; one West line says roster-bound.

@@ -2,9 +2,9 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from common import add_events, dataset, marker_picker
+from common import add_events, dataset, income_params, marker_picker
 
-from forecasting import costs, data, hell, income, population
+from forecasting import costs, data, income, population
 
 df = dataset()
 st.header("Inputs")
@@ -36,11 +36,9 @@ with tab_pop:
 
 with tab_cost:
     path = costs.OUT / "step_costs.parquet"
-    if st.button("Rebuild (prices to plans and hell picks, ~30 s)") or not path.exists() or not hell.PATH.exists():
-        with st.spinner("plan_costs and hell_picks per week and region"):
+    if st.button("Rebuild (prices to plans, ~30 s)") or not path.exists():
+        with st.spinner("plan_costs per week and region"):
             costs.build(df)
-            hell.build(df)
-            income.HELL.clear()
     steps = pd.read_parquet(path)
     region = st.radio("Region", sorted(steps.region.unique()), horizontal=True)
     label = st.selectbox("Material", sorted(steps.label.unique()), index=sorted(steps.label.unique()).index("Red"))
@@ -58,16 +56,12 @@ with tab_cost:
         st.dataframe(last.pivot_table(index=["step", "name", "ilvl"], columns="label", values="use").round(0), width="stretch")
 
 with tab_inc:
-    with st.sidebar:
-        st.subheader("Income parameters")
-        p = {k: st.number_input(k, value=float(v), step=0.01 if v < 1 else 1.0) for k, v in income.PARAMS.items()}
-        p["raids"] = int(p["raids"])
+    p = income_params()
     ilvl = st.select_slider("Item level", [1640, 1660, 1680, 1700, 1710, 1720, 1730, 1740, 1750, 1770, 1780], value=1720)
     label = st.selectbox("Material ", ["Red", "Blue", "Leaps", "Shards", "Fusion", "Gold", "Serca Red", "Serca Blue", "Serca Leaps",
                                        "Lava's Breath", "Glacier's Breath"])
-    inc_region = st.radio("Region ", ["euc", "nae"], horizontal=True, help="Only hell picks depend on the region (prices).")
     weeks = pd.date_range("2025-07-09", pd.Timestamp.today(), freq="7D")
-    t = income.table(weeks, [ilvl], p, inc_region)
+    t = income.table(weeks, [ilvl], p)
     t = t[t.label == label].assign(kind=lambda d: d.source + " (" + d.band + ")" + d.scope.map({"roster": ", per roster", "character": ""}))
     piv = t.pivot_table(index="week", columns="kind", values="units", aggfunc="sum").reindex(weeks)
     fig = px.area(piv, labels={"index": "week", "value": f"{label} a week", "variable": ""})
@@ -75,5 +69,5 @@ with tab_inc:
     st.plotly_chart(fig, width="stretch")
     st.caption("One character at this item level, today's amounts rolled back by the content dates and patch notes (income.py); "
                "bands character-bound / roster-bound / tradable; \"per roster\" sources (field boss, event shops) are once a roster, "
-               "shown in full; hell is 3 rare keys a week, each the best pick at the week's prices with special honing first "
+               "shown in full; hell is 3 rare keys a week, the chest picked by type (special, fusion, breaths, gold, red, blue, leaps, shards, nothing) plus season 4 streak gold "
                "(hell.py); the bots are not in yet.")

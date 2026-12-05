@@ -34,6 +34,8 @@ pub struct Run {
     pub floor: u32,
     /// times each effect was got, in `Effect` order
     pub effects: [u32; 4],
+    /// streak bonuses (season 4): one for every roll that is the 3rd or later same roll in a row
+    pub streaks: u32,
 }
 
 impl Run {
@@ -51,26 +53,93 @@ impl Run {
     }
 }
 
-pub fn descend<R: Rng>(rng: &mut R, descents: u32) -> Run {
-    let mut run = Run::default();
-    let (mut left, mut rocket) = (descents, false);
-    while left > 0 && run.floor < BOTTOM {
-        let least = if rocket { 16 } else { 1 };
-        rocket = false;
-        run.floor = (run.floor + rng.random_range(least..=20)).min(BOTTOM);
-        left -= 1;
-        // an altar stands on every 11th floor
-        if run.floor % 11 != 0 || run.floor >= BOTTOM {
-            continue;
+/// character-bound gold of each streak bonus
+pub const STREAK_GOLD: f64 = 30000.0;
+
+/// A run part way down: the run so far, descents left, next descent at least 16, last roll and its streak.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct State {
+    floor: u32,
+    effects: [u32; 4],
+    streaks: u32,
+    left: u32,
+    rocket: bool,
+    last: u32,
+    streak: u32,
+}
+
+impl State {
+    fn done(&self) -> bool {
+        self.left == 0 || self.floor >= BOTTOM
+    }
+
+    /// after rolling `roll`, before any altar
+    fn rolled(&self, roll: u32) -> State {
+        let streak = if roll == self.last {
+            self.streak + 1
+        } else {
+            1
+        };
+        State {
+            floor: (self.floor + roll).min(BOTTOM),
+            left: self.left - 1,
+            rocket: false,
+            last: roll,
+            streak,
+            streaks: self.streaks + (streak >= 3) as u32,
+            ..*self
         }
-        let open = EFFECTS.map(|(effect, weight, most)| {
-            if run.effects[effect as usize] < most {
+    }
+
+    /// the altar's effect weights here (all 0 if there is no altar or every effect is used up)
+    fn altar(&self) -> [u32; 4] {
+        // an altar stands on every 11th floor
+        if self.floor % 11 != 0 || self.floor >= BOTTOM {
+            return [0; 4];
+        }
+        EFFECTS.map(|(effect, weight, most)| {
+            if self.effects[effect as usize] < most {
                 weight
             } else {
                 0
             }
-        });
-        let mut at = rng.random_range(0..open.iter().sum::<u32>());
+        })
+    }
+
+    fn with(&self, index: usize) -> State {
+        let mut next = *self;
+        next.effects[index] += 1;
+        match EFFECTS[index].0 {
+            Effect::Descent => next.left += 1,
+            Effect::Rocket => next.rocket = true,
+            Effect::Chest | Effect::Wealth => {}
+        }
+        next
+    }
+
+    fn run(&self) -> Run {
+        Run {
+            floor: self.floor,
+            effects: self.effects,
+            streaks: self.streaks,
+        }
+    }
+}
+
+pub fn descend<R: Rng>(rng: &mut R, descents: u32) -> Run {
+    let mut state = State {
+        left: descents,
+        ..State::default()
+    };
+    while !state.done() {
+        let least = if state.rocket { 16 } else { 1 };
+        state = state.rolled(rng.random_range(least..=20));
+        let open = state.altar();
+        let total: u32 = open.iter().sum();
+        if total == 0 {
+            continue;
+        }
+        let mut at = rng.random_range(0..total);
         let index = open
             .iter()
             .position(|&weight| {
@@ -79,14 +148,86 @@ pub fn descend<R: Rng>(rng: &mut R, descents: u32) -> Run {
                 here
             })
             .unwrap();
-        run.effects[index] += 1;
-        match EFFECTS[index].0 {
-            Effect::Descent => left += 1,
-            Effect::Rocket => rocket = true,
-            Effect::Chest | Effect::Wealth => {}
-        }
+        state = state.with(index);
     }
-    run
+    state.run()
+}
+
+/// Exact distribution of how a run ends: every (floor, effects, streaks) with its probability.
+pub fn ends(descents: u32) -> Vec<(Run, f64)> {
+    let mut frontier = BTreeMap::from([(
+        State {
+            left: descents,
+            ..State::default()
+        },
+        1.0,
+    )]);
+    let mut done: BTreeMap<(u32, [u32; 4], u32), f64> = BTreeMap::new();
+    while !frontier.is_empty() {
+        let mut next: BTreeMap<State, f64> = BTreeMap::new();
+        for (state, p) in frontier {
+            if state.done() {
+                *done
+                    .entry((state.floor, state.effects, state.streaks))
+                    .or_default() += p;
+                continue;
+            }
+            let least = if state.rocket { 16 } else { 1 };
+            let q = p / (21 - least) as f64;
+            for roll in least..=20 {
+                let rolled = state.rolled(roll);
+                let open = rolled.altar();
+                let total: u32 = open.iter().sum();
+                if total == 0 {
+                    *next.entry(rolled).or_default() += q;
+                    continue;
+                }
+                for (index, &weight) in open.iter().enumerate().filter(|(_, w)| **w > 0) {
+                    *next.entry(rolled.with(index)).or_default() +=
+                        q * weight as f64 / total as f64;
+                }
+            }
+        }
+        frontier = next;
+    }
+    done.into_iter()
+        .map(|((floor, effects, streaks), p)| {
+            (
+                Run {
+                    floor,
+                    effects,
+                    streaks,
+                },
+                p,
+            )
+        })
+        .collect()
+}
+
+/// every k-subset of 0..n, in order
+fn subsets(n: usize, k: usize) -> Vec<Vec<usize>> {
+    if k == 0 {
+        return vec![vec![]];
+    }
+    (k - 1..n)
+        .flat_map(|last| {
+            subsets(last, k - 1).into_iter().map(move |mut s| {
+                s.push(last);
+                s
+            })
+        })
+        .collect()
+}
+
+/// the bag of highest worth, with its worth
+fn best<'a, W: PartialOrd + Copy>(
+    takes: impl Iterator<Item = (&'a Bag, &'a Bag)>,
+    worth: &impl Fn(&Bag, &Bag) -> W,
+) -> (W, &'a Bag) {
+    takes
+        .map(|(main, bag)| (worth(main, bag), bag))
+        .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap())
+        .unwrap()
 }
 
 /// One take of a main reward, as it is and as a Wealth chest.
@@ -94,6 +235,8 @@ pub fn descend<R: Rng>(rng: &mut R, descents: u32) -> Run {
 pub struct Take {
     pub plain: Bag,
     pub wealth: Bag,
+    /// what this take adds to the level's base bag (all a level's rewards share it)
+    pub main: Bag,
 }
 
 /// A main reward, with what can be chosen inside it.
@@ -140,7 +283,11 @@ impl Rewards {
                 {
                     // "chest: pick" rows are one main reward
                     let name = name.split(':').next().unwrap().to_string();
-                    let take = Take { plain, wealth };
+                    let take = Take {
+                        plain,
+                        wealth,
+                        main: Bag::new(),
+                    };
                     match mains.last_mut() {
                         Some(last) if last.name == name => last.takes.push(take),
                         _ => mains.push(Main {
@@ -148,6 +295,25 @@ impl Rewards {
                             takes: vec![take],
                         }),
                     }
+                }
+                let plains: Vec<Bag> = mains
+                    .iter()
+                    .flat_map(|m| &m.takes)
+                    .map(|t| t.plain.clone())
+                    .collect();
+                let base = |label: &String| {
+                    plains
+                        .iter()
+                        .map(|b| b.get(label).copied().unwrap_or(0.0))
+                        .fold(f64::MAX, f64::min)
+                };
+                for take in mains.iter_mut().flat_map(|m| &mut m.takes) {
+                    take.main = take
+                        .plain
+                        .iter()
+                        .map(|(l, u)| (l.clone(), u - base(l)))
+                        .filter(|(_, u)| *u > 0.0)
+                        .collect();
                 }
                 mains
             })
@@ -179,6 +345,50 @@ impl Rewards {
             })
             .collect()
     }
+
+    /// Exact expected bag picked over `ends` (from `ends`), taking the offered bag of highest `worth(main, bag)`.
+    pub fn expected_pick<W: PartialOrd + Copy>(
+        &self,
+        ends: &[(Run, f64)],
+        worth: impl Fn(&Bag, &Bag) -> W,
+    ) -> Bag {
+        let mut groups: BTreeMap<(usize, usize, usize), f64> = BTreeMap::new();
+        for (run, p) in ends {
+            *groups
+                .entry((run.level(), run.chests(), run.wealth_chests()))
+                .or_default() += p;
+        }
+        let mut mean = Bag::new();
+        for ((level, chests, wealth), p) in groups {
+            // each main reward's best take, plain and as a Wealth chest
+            let mains: Vec<_> = self.levels[level]
+                .iter()
+                .map(|main| {
+                    let plain = best(main.takes.iter().map(|t| (&t.main, &t.plain)), &worth);
+                    let rich = best(main.takes.iter().map(|t| (&t.main, &t.wealth)), &worth);
+                    [plain, rich]
+                })
+                .collect();
+            let offers = subsets(mains.len(), chests);
+            let placements = subsets(chests, wealth);
+            let each = p / (offers.len() * placements.len()) as f64;
+            for offer in &offers {
+                for rich in &placements {
+                    let pick = offer
+                        .iter()
+                        .enumerate()
+                        .map(|(chest, &main)| mains[main][rich.contains(&chest) as usize])
+                        .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap())
+                        .unwrap()
+                        .1;
+                    for (label, units) in pick {
+                        *mean.entry(label.clone()).or_default() += units * each;
+                    }
+                }
+            }
+        }
+        mean
+    }
 }
 
 #[cfg(test)]
@@ -186,6 +396,7 @@ mod tests {
     use super::*;
     use rand::SeedableRng;
     use rand::rngs::StdRng;
+    use std::collections::HashMap;
 
     /// reward level odds in percent from a community simulation of a million runs
     /// (r/lostarkgame 1m358mx, the same figures as inven 4821/108685)
@@ -238,6 +449,65 @@ mod tests {
                 assert!((ours - theirs).abs() < 0.2, "level {level}");
             }
         }
+    }
+
+    #[test]
+    fn exact_matches_the_community_simulation() {
+        for (descents, want) in COMMUNITY {
+            let ends = ends(descents);
+            let mut levels = [0.0; 11];
+            for (run, p) in &ends {
+                levels[run.level()] += 100.0 * p;
+            }
+            println!("{descents} descents exact {levels:.2?}");
+            assert!((levels.iter().sum::<f64>() - 100.0).abs() < 1e-9);
+            for (level, (ours, theirs)) in levels.iter().zip(want).enumerate() {
+                assert!((ours - theirs).abs() < 0.2, "level {level}");
+            }
+        }
+    }
+
+    #[test]
+    fn exact_pick_matches_sampling() {
+        let rewards = Rewards::new(1750);
+        // fusion first, then the most units
+        let worth = |main: &Bag, bag: &Bag| {
+            let fusion = main.keys().any(|label| label.contains("Fusion"));
+            (fusion, bag.values().sum::<f64>())
+        };
+        let ends = ends(RARE);
+        let exact = rewards.expected_pick(&ends, worth);
+        let mut mains = HashMap::new();
+        for (level, takes) in rewards.levels.iter().enumerate() {
+            for take in takes.iter().flat_map(|m| &m.takes) {
+                mains.insert((level, format!("{:?}", take.plain)), take.main.clone());
+                mains.insert((level, format!("{:?}", take.wealth)), take.main.clone());
+            }
+        }
+        let (runs, mut sampled, mut streaks) = (1_000_000, Bag::new(), 0.0);
+        let mut rng = StdRng::seed_from_u64(3);
+        for _ in 0..runs {
+            let run = descend(&mut rng, RARE);
+            streaks += run.streaks as f64 / runs as f64;
+            let main = |bag: &Bag| &mains[&(run.level(), format!("{bag:?}"))];
+            let offered = rewards.offer(&mut rng, &run);
+            let pick = offered
+                .iter()
+                .flatten()
+                .max_by(|a, b| worth(main(a), a).partial_cmp(&worth(main(b), b)).unwrap())
+                .unwrap();
+            for (label, units) in pick {
+                *sampled.entry(label.clone()).or_default() += units / runs as f64;
+            }
+        }
+        for (label, units) in &exact {
+            let got = sampled.get(label).copied().unwrap_or(0.0);
+            println!("{label}: exact {units:.3}, sampled {got:.3}");
+            assert!((got - units).abs() <= 0.02 * units, "{label}");
+        }
+        let exact_streaks: f64 = ends.iter().map(|(run, p)| run.streaks as f64 * p).sum();
+        println!("streak bonuses a key: exact {exact_streaks:.5}, sampled {streaks:.5}");
+        assert!((exact_streaks - streaks).abs() < 0.03 * exact_streaks);
     }
 
     #[test]

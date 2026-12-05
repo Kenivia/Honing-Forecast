@@ -1,13 +1,13 @@
 # Weekly income of one character by item level and date, per material, band (character-bound / roster-bound / tradable)
 # and scope (character, or roster: once per roster, for processing later). Today's amounts (frontend/Data/
 # income_community.json, income.json) rolled back with the dates of AI notes/Forecasting/Domain knowledge.md and the
-# patch notes; what is not known is a parameter (PARAMS). Hell from the hell_keys cache (hell.py) of a region.
+# patch notes; what is not known is a parameter (PARAMS). Hell from hell.py.
 import json
+import re
 
 import pandas as pd
 
 from forecasting import hell, timeline
-from forecasting.costs import week_of
 from forecasting.data import ROOT
 
 D = pd.Timestamp
@@ -27,12 +27,35 @@ GATE = {1640: 4 * 1000, 1680: 2.5 * 2000, 1700: 2.5 * 3000, 1720: 3.5 * 3000, 17
 # going 3,000 -> 3,500 on 2026-01-07 (arca.live);
 # 1730 / 1770 LoaGuard); below 1720 unknown
 GATE_GOLD = {1720: 3000, 1730: 3500, 1770: 7000}
-# Fate Ember harvest chest (1640-1719), mean of L / M / S
-EMBER = {"Shards": 7 / 3 * 3000, "Leaps": 70, "Red": 4700 / 3, "Blue": 9400 / 3}
+# Fate Ember harvest chest (1640-1719) by size
+EMBER_CHEST = {"L": {"Shards": 4 * 3000, "Leaps": 120, "Red": 2500, "Blue": 5000},
+               "M": {"Shards": 2 * 3000, "Leaps": 60, "Red": 1500, "Blue": 3000},
+               "S": {"Shards": 1 * 3000, "Leaps": 30, "Red": 700, "Blue": 1400}}
+# one player's embers by calendar year (research/income/fate_embers/<year>.png): runs counted as characters x weeks x
+# rested runs a week (2025 12 characters 5 days, all of it; 2026 6 characters 6 days, to 2026-12-05); only gold and
+# material chests used. The 2026 values apply from 2026-01-01 (a stand-in for that year's patches)
+EMBER_YEARS = {D("2026-01-01"): dict(embers=588, char_weeks=6 * 338 / 7, days=6, gold=4170e3, chests={"L": 7, "M": 13, "S": 72}),
+               OLD: dict(embers=909, char_weeks=12 * 52, days=5, gold=2351.5e3, chests={"L": 15, "M": 40, "S": 187})}
+
+
+def rested(days):
+    # unrested runs a week from chaos days played: a skipped day adds half a rest bonus, a full one doubles a run
+    return days + min(days, (7 - days) / 2)
+
+
+def ember(date):
+    # (embers a run, gold an ember, material bag an ember) for the year's values
+    y = EMBER_YEARS[max(d for d in EMBER_YEARS if d <= date)]
+    rate = y["embers"] / (y["char_weeks"] * rested(y["days"]))
+    bag = {}
+    for size, n in y["chests"].items():
+        for k, v in EMBER_CHEST[size].items():
+            bag[k] = bag.get(k, 0) + v * n / y["embers"]
+    return rate, y["gold"] / y["embers"], bag
 SERCA = {"Red": "Serca Red", "Blue": "Serca Blue", "Leaps": "Serca Leaps", "Fusion": "Serca Fusion"}
 # event shops (TjallingOtter's buyout sheets, Expert shop for Mokoko Bootcamp): once per roster, spread evenly over the
 # event, roster-bound
-SHOPS = pd.read_csv(ROOT / "forecasting" / "event_shops.csv", parse_dates=["start", "end"])
+SHOPS = pd.read_csv(ROOT / "research" / "forecasting" / "event_shops.csv", parse_dates=["start", "end"])
 # what one item gives (EFTable_RandomBoxEntity): a bag, or (T4 pick, Serca pick) for selection chests offering both;
 # support chest half Lava 3 / half Glacier 9
 STONES = lambda n: ({"Red": 2 * n}, {"Serca Red": n})
@@ -52,11 +75,11 @@ SHOP_BAG = {"Destiny Destruction Stone Pouch": {"Red": 75}, "Destiny Guardian St
 SHOP_BAND = {"[Event] 10,000 Gold Bars": "character"}
 # hell key tiers by the Paradise seasons (1750 assumed with season 4, the user)
 HELL_FROM = {1640: D("2025-07-23"), 1680: D("2025-07-23"), 1700: D("2025-11-19"), 1730: D("2025-11-19"), 1750: D("2026-07-15")}
-HELL = {}  # filled from the cache on first use
+HELL = {}  # hell.table(), filled on first use
 ROSTER = {"field boss", "event shop"}  # once per roster
 CUBE_TICKET = "Ebony Cube Entrance Ticket"
 # raid gold changes from the patch notes (raid totals, tradable share before; blank = split unchanged), newest first
-GOLD_CHANGES = pd.read_csv(ROOT / "forecasting" / "raid_gold_changes.csv", parse_dates=["date"]).sort_values("date", ascending=False)
+GOLD_CHANGES = pd.read_csv(ROOT / "research" / "forecasting" / "raid_gold_changes.csv", parse_dates=["date"]).sort_values("date", ascending=False)
 # Guardian Raid stones a run before 2026-02-04 (then removed); Nsbhyfr's sheets, unchanged 2024-12 to 2025-08. Krathios
 # (1720) never measured: Drextalas times Drextalas / Skolakia per material (the user). Stones tradable, leapstones bound
 GUARDIAN_OLD = {1640: {"Red": 96, "Blue": 292, "Leaps": 12}, 1680: {"Red": 147.7, "Blue": 448.5, "Leaps": 18.1},
@@ -71,9 +94,8 @@ FIELD_BOSS = {1700: (timeline.BOUND, {"Red": 1231.1, "Blue": 3868.8, "Leaps": 99
               1770: (D("2026-10-21"), {"Serca Red": 1026, "Serca Blue": 3018, "Serca Leaps": 63})}
 
 PARAMS = {
-    "chaos_runs": 7,  # Kurzan Front / Chaos Rift runs a week (rested counted as runs)
+    "chaos_days": 7,  # Kurzan Front / Chaos Rift days a week, rest bonus by rested()
     "pre_bound_share": 0.5,  # Kurzan / Chaos stones before 2026-02-04 as a share of today's (the user: about doubled)
-    "ember_rate": 0.08,  # Fate Embers a chaos run (Community.md: ~8% a rift run)
     "ember_scale_high": 1.5,  # Abundance / Emergency chests (1720+) against Harvest; unknown
     "gate_runs": 4,  # Chaos Gate days a week (Mon, Thu, Sat, Sun)
     "gate_breath": 5,  # each breath a gate run
@@ -107,6 +129,16 @@ def gate_gold(raid, gold, date):
     return {"character": char, "roster": roster, "tradable": tradable}
 
 
+def gems(row):
+    # a community row's gems as lv 1 equivalents (three of a level fuse into one of the next): mean of a range, the first
+    # number when the wiki disagrees; a lvl-3 gem chest counted as one lvl-3 gem
+    m = re.match(r"([\d.]+)(?:-([\d.]+))? lvl-(\d+)", row.get("gems", ""))
+    if not m:
+        return {}
+    lo, hi, lvl = float(m[1]), float(m[2] or m[1]), int(m[3])
+    return {"Gems": (lo + hi) / 2 * 3 ** (lvl - 1)}
+
+
 def to_tier(bag, ilvl, date):
     # Serca materials at 1730+ once Serca is out, T4 ones otherwise; one Serca unit is five T4 units (CONVERTS_FROM)
     if ilvl >= 1730 and date >= timeline.SERCA:
@@ -115,32 +147,38 @@ def to_tier(bag, ilvl, date):
     return {t4.get(k, k): v * 5 if k in t4 else v for k, v in bag.items()}
 
 
-def sources(date, ilvl, p=PARAMS, region="euc"):
+def sources(date, ilvl, p=PARAMS):
     # (source, label, band, scope, units a week) for one character; band character / roster / tradable, scope roster
     # for once-per-roster sources. Materials of unknown binding are counted character-bound
     out = []
     add = lambda src, bag, band, n=1.0: out.extend((src, k, band, "roster" if src in ROSTER else "character", v * n)
                                                    for k, v in bag.items() if k != "Silver" and v)
     serca = ilvl >= 1730 and date >= timeline.SERCA
+    runs = rested(p["chaos_days"])
 
     chaos = highest(COMMUNITY["chaos"], ilvl, date)
     if chaos:
         bag = dict(chaos["bag"])
         stones = {k: bag.pop(k) for k in ("Red", "Blue") if k in bag}
         bag = to_tier(bag, ilvl, date)
-        add("chaos", bag, "character", p["chaos_runs"])
+        add("chaos", bag, "character", runs)
         if date >= timeline.BOUND:
-            add("chaos", stones, "character", p["chaos_runs"])
+            add("chaos", stones, "character", runs)
         else:
-            add("chaos", stones, "tradable", p["chaos_runs"] * p["pre_bound_share"])
-        ember = to_tier(EMBER, ilvl, date)
-        add("fate ember", ember, "tradable" if date >= timeline.BOUND else "character", p["chaos_runs"] * p["ember_rate"] * (p["ember_scale_high"] if ilvl >= 1720 else 1))
+            add("chaos", stones, "tradable", runs * p["pre_bound_share"])
+        rate, gold, chest = ember(date)
+        add("fate ember", {"Gold": gold}, "tradable", runs * rate)
+        add("fate ember", to_tier(chest, ilvl, date), "tradable" if date >= timeline.BOUND else "character",
+            runs * rate * (p["ember_scale_high"] if ilvl >= 1720 else 1))
 
     guardian = max([g for g in GUARDIAN_OLD if g <= ilvl and CONTENT_FROM[g] <= date], default=None)
     if guardian and date < timeline.BOUND:
         bag = dict(GUARDIAN_OLD[guardian])
         add("guardian", {"Leaps": bag.pop("Leaps")}, "character", p["guardian_runs"])
         add("guardian", bag, "tradable", p["guardian_runs"])
+    shade = highest(COMMUNITY["guardian"], ilvl, date)
+    if shade:
+        add("guardian", gems(shade), "character", p["guardian_runs"])
 
     boss = max([b for b, (start, _) in FIELD_BOSS.items() if b <= ilvl and start <= date], default=None)
     if boss:
@@ -155,7 +193,8 @@ def sources(date, ilvl, p=PARAMS, region="euc"):
 
     cube = highest(COMMUNITY["cube"], ilvl, date, lambda r: OLD)
     if cube:
-        add("cube", to_tier(cube["bag"], ilvl, date), "character", p["cube_runs"])
+        cube_bag = to_tier(cube["bag"], ilvl, date) | gems(cube)
+        add("cube", cube_bag, "character", p["cube_runs"])
 
     for r in SHOPS[(SHOPS.start <= date) & (date < SHOPS.end)].itertuples():
         n = r.qty * r.pack * (1 if r.limit == "weekly" else 7 / (r.end - r.start).days)
@@ -165,20 +204,20 @@ def sources(date, ilvl, p=PARAMS, region="euc"):
         if bag:
             add("event shop", to_tier(bag, ilvl, date), SHOP_BAND.get(r.item, "roster"), n)
         elif CUBE_TICKET in r.item and cube:
-            add("event shop", to_tier(cube["bag"], ilvl, date), "roster", n)
+            add("event shop", cube_bag, "roster", n)
 
     tier = max([t for t in HELL_FROM if t <= ilvl and HELL_FROM[t] <= date], default=None)
     if tier:
         if not HELL:
             HELL.update(hell.table())
-        bag = HELL.get((week_of([date])[0], region, tier))
+        bag = HELL[(tier, bool(date >= hell.STREAKS_FROM))]
         if bag:
             add("hell", to_tier(bag, ilvl, date), "character", p["hell_keys"])
 
     hourglass = highest(COMMUNITY["hourglass"], ilvl, date)
     if hourglass:
-        sands = min(COMMUNITY["max_sand"], p["chaos_runs"] * COMMUNITY["sand_per_rift_run"])
-        add("hourglass", hourglass["bag"], "character", 1 + sands)
+        sands = min(COMMUNITY["max_sand"], runs * COMMUNITY["sand_per_rift_run"])
+        add("hourglass", hourglass["bag"] | gems(hourglass), "character", 1 + sands)
 
     groups = {}
     for r in GAME["raids"]:
@@ -197,12 +236,12 @@ def sources(date, ilvl, p=PARAMS, region="euc"):
 COLUMNS = ["source", "label", "band", "scope", "units"]
 
 
-def weekly(date, ilvl, p=PARAMS, region="euc"):
+def weekly(date, ilvl, p=PARAMS):
     # units a week by label (rows) and band (columns)
-    d = pd.DataFrame(sources(date, ilvl, p, region), columns=COLUMNS)
+    d = pd.DataFrame(sources(date, ilvl, p), columns=COLUMNS)
     return d.pivot_table(index="label", columns="band", values="units", aggfunc="sum")
 
 
-def table(weeks, ilvls, p=PARAMS, region="euc"):
+def table(weeks, ilvls, p=PARAMS):
     # long table for every week and item level: week, ilvl, then COLUMNS
-    return pd.DataFrame([(w, i, *s) for w in weeks for i in ilvls for s in sources(w, i, p, region)], columns=["week", "ilvl", *COLUMNS])
+    return pd.DataFrame([(w, i, *s) for w in weeks for i in ilvls for s in sources(w, i, p)], columns=["week", "ilvl", *COLUMNS])

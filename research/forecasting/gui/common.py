@@ -32,3 +32,13 @@ def add_events(fig, kinds, start, end):
 
 def marker_picker():
     return st.multiselect("Release markers", list(KIND_STYLE), default=["raid", "honing"])
+
+
+def income_params():
+    from forecasting import income
+
+    with st.sidebar:
+        st.subheader("Income parameters")
+        p = {k: st.number_input(k, value=float(v), step=0.01 if v < 1 else 1.0) for k, v in income.PARAMS.items()}
+    p["raids"] = int(p["raids"])
+    return p
