@@ -146,27 +146,20 @@ def kr_market():
 
 
 def pull_scans():
-    # Appends passes not pulled yet: id, region, started, machine, material and gem sections
-    path = OUT / "scans.jsonl"
-    last = 0
-    if path.exists():
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                last = max(last, json.loads(line)["id"])
-    n = 0
-    while True:
-        page = d1(
-            "SELECT id, region, started, json_extract(body,'$.machine') machine, json_extract(body,'$.sections.material') material, "
-            f"json_extract(body,'$.sections.gem') gem FROM market_scans WHERE id > {last} ORDER BY id LIMIT 25"
-        )
-        if not page:
-            break
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
-            for r in page:
-                r["material"], r["gem"] = json.loads(r["material"] or "[]"), json.loads(r["gem"] or "[]")
-                f.write(json.dumps(r) + "\n")
-        last, n = page[-1]["id"], n + len(page)
-    print(f"scanner: {n} new passes")
+    # Pulls the passes out of D1 (pnpm pull-scans), then rewrites scans.jsonl from every pull file, by id: id, region,
+    # started, machine, material and gem sections
+    subprocess.run(["node", "scripts/pull-scans.mjs"], cwd=ROOT, check=True)
+    passes = {}
+    for p in sorted((ROOT / "ignored" / "market" / "scans").glob("scans-*.json")):
+        for r in json.loads(p.read_text(encoding="utf-8")):
+            s = r["scan"]
+            sec = s.get("sections") or {}
+            passes[r["id"]] = {"id": r["id"], "region": r["region"], "started": r["started"], "machine": s.get("machine"),
+                               "material": sec.get("material") or [], "gem": sec.get("gem") or []}
+    with open(OUT / "scans.jsonl", "w", encoding="utf-8", newline="\n") as f:
+        for k in sorted(passes):
+            f.write(json.dumps(passes[k]) + "\n")
+    print(f"scanner: {len(passes)} passes")
 
 
 def gem_key(s):

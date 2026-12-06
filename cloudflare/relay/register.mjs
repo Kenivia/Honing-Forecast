@@ -35,7 +35,7 @@ const commands = [
 ].map(([name, description]) => ({ name, description, options: [machine] }));
 commands.push({
   name: "gap",
-  description: "Minutes between round starts (at multiples of it, UTC; 0: back to back)",
+  description: "Minutes between game openings, lobby monitor off (multiples of it, UTC; 0: kept open)",
   options: [
     { name: "minutes", description: "0 to 1440", type: 4, required: true, min_value: 0, max_value: 1440 },
     machine,

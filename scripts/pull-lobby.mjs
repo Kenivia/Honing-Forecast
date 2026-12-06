@@ -1,6 +1,7 @@
 // Downloads the lobby monitor's uploads (relay files/<machine>/lobbies/, kept 7 days there) into
-// ignored/market/lobbies/files/<machine>/ and merges each new one into ignored/market/lobbies/lobbies_<region>.sqlite
-// (its tables with a machine column; `imported` lists the merged files). `node scripts/pull-lobby.mjs`
+// ignored/market/lobbies/files/<machine>/. Compressed ones (.sqlite.zst: seen, profile, raw bodies) are only kept;
+// older .sqlite ones are merged into ignored/market/lobbies/lobbies_<region>.sqlite (its tables with a machine
+// column; `imported` lists the merged files). `node scripts/pull-lobby.mjs`
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -36,8 +37,18 @@ const db = (region) => {
   return dbs[region];
 };
 
-let merged = 0;
+let merged = 0, downloaded = 0;
 for (const key of keys) {
+  const z = key.match(/^files\/([^/]+)\/lobbies\/(lobbies_[A-Z]+_[\d-]+\.sqlite\.zst)$/);
+  if (z) {
+    const file = path.join(out, "files", z[1], z[2]);
+    if (fs.existsSync(file)) continue;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const r = await get(`/files/${key.split("/").map(encodeURIComponent).join("/")}`);
+    fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    downloaded++;
+    continue;
+  }
   const m = key.match(/^files\/([^/]+)\/lobbies\/(lobbies_([A-Z]+)_[\d-]+\.sqlite)$/);
   if (!m) continue;
   const [, machine, name, region] = m;
@@ -65,4 +76,5 @@ for (const key of keys) {
   merged++;
   console.log(`merged ${machine}/${name}`);
 }
+console.log(`${downloaded} compressed file(s) downloaded`);
 console.log(`${merged} new file(s); ${Object.keys(dbs).length ? Object.keys(dbs).map((r) => `${out}/lobbies_${r}.sqlite`).join(", ") : "nothing new"}`);

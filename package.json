@@ -29,6 +29,7 @@
     "cloudflare-dev": "wrangler dev --remote --config cloudflare/wrangler.toml",
     "pull-analytics": "node scripts/pull-analytics.mjs",
     "pull-lobby": "node scripts/pull-lobby.mjs",
+    "pull-scans": "node scripts/pull-scans.mjs",
     "analytics": "pnpm run pull-analytics && python -m streamlit run scripts/analytics/app.py",
     "market-dataset": "python scripts/market/dataset.py",
     "forecast": "python -m streamlit run research/forecasting/gui/app.py",
