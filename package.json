@@ -32,7 +32,7 @@
     "market-dataset": "python scripts/market/dataset.py",
     "forecast": "python -m streamlit run research/forecasting/gui/app.py",
     "relay-deploy": "wrangler deploy --config cloudflare/relay/wrangler.toml",
-    "relay-publish": "node cloudflare/relay/publish.mjs",
+    "relay-publish": "node crates/market/publish.mjs",
     "remove-tmp": "node -e \"require('fs').rmSync('.tmp', { recursive: true, force: true })\""
   },
   "dependencies": {

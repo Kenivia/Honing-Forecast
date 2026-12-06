@@ -1,13 +1,6 @@
 [workspace]
-members = [
-    "crates/core",
-    "crates/wasm",
-    "crates/arena",
-    "crates/scanner",
-    "crates/market",
-    "crates/hell",
-    "crates/simulation",
-]
+# a glob, so crates/market (kept out of git) is a member only where it exists
+members = ["crates/*"]
 resolver="3"
 
 [profile.release.build-override]

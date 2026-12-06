@@ -39,7 +39,7 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-
 - `pnpm deploy` only checks (`scripts/pre_deploy_check.ps1`) you are on a clean `main`, then force-pushes (`--force-with-lease`) `main` to the `Production` branch (assumed to be what the hosted site builds from). It does not run tests.
 - `pnpm cloudflare-deploy` deploys the Worker separately; `pnpm cloudflare-dev` runs it remotely.
 - `pnpm pull-analytics` downloads and deletes the analytics uploads, `pnpm analytics` pulls and then serves the plots (`Frontend/External services.md`).
-- `pnpm relay-deploy` deploys the market relay, `pnpm relay-publish` publishes the market agent (`Market scanner/Remote.md`).
+- `pnpm relay-deploy` deploys the market relay, `pnpm relay-publish` publishes the market agent (`crates/market/notes/Remote.md`).
 - `pnpm market-dataset` rebuilds the forecasting dataset, `pnpm forecast` serves the forecasting GUI (`Forecasting/`).
 - `pnpm lab` runs the optimizer lab's batches (`Calculator core/Optimizer lab.md`).
 - `pnpm change-log` scaffolds the next changelog file in `public/change-logs`.
@@ -67,7 +67,7 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-
 
 ## Index
 
-Each note describes the code as it is now. Where something was tried and failed or ruled out, a `<note> tried.md` beside the note holds a "don't try X: why" warning. **Read a tried file only when trying something new** in its area. When changing something, update the main note to the new state; add to the tried file only a warning against an alternative that failed, never a changelog. `Calculator core/`, `Screen scanner/` and `Market scanner/` keep their tried files and other learnings (measurements, history, shelved work) in a `Further learnings/` folder, the main folder holding only instructions and documentation; point to code comments rather than growing a note.
+Each note describes the code as it is now. Where something was tried and failed or ruled out, a `<note> tried.md` beside the note holds a "don't try X: why" warning. **Read a tried file only when trying something new** in its area. When changing something, update the main note to the new state; add to the tried file only a warning against an alternative that failed, never a changelog. `Calculator core/`, `Screen scanner/` and `crates/market/notes/` keep their tried files and other learnings (measurements, history, shelved work) in a `Further learnings/` folder, the main folder holding only instructions and documentation; point to code comments rather than growing a note.
 
 - `Calculator core/Domain model.md`: the structs and index conventions.
 - `Calculator core/Evaluation pipeline.md`: payload to result, method selection, invariants.
@@ -94,9 +94,7 @@ Each note describes the code as it is now. Where something was tried and failed 
 - `Screen scanner/Income.md`: the Income page: snapshots over time, their optimizer runs, the income estimate and manual income.
 - `Screen scanner/Choices.md`: the Choices page: what taking each option of a choice (a raid's bonus chest) is worth, and adding it to the budgets.
 - `Screen scanner/Further learnings/`: the tried files, and `How the game draws.md` (measurements of slot numbers, tooltips, the cursor, the UI scale and brightness).
-- `Market scanner/Overview.md`: the native market scanner: running it, getting around the Market, reading numbers by the game's font and items by crops, what a pass reads, upload and storage.
-- `Market scanner/Developing and testing.md`: exploring a screen, new reference crops, when a screen changes, checking the readers, building beside running machines.
-- `Market scanner/Remote.md`: other PCs: the agent, the relay, Discord, recovery, signing, the machines.
+- `crates/market/notes/` (kept out of git with the crate, on this PC only): the native market scanner: `Overview.md` (running it, the Market, readers, a pass, upload), `Developing and testing.md`, `Remote.md` (other PCs, relay, Discord, signing) and `Shop.md`.
 - `Forecasting/Market.md`: price and population sources (the Worker's collector, KR, our scanner, lostark.bible), the gap estimate and the local dataset.
 - `Forecasting/Market model.md`: the price models, the planned layered model, the `research/forecasting/` code and its GUI.
 - `Forecasting/Domain knowledge.md`: the user's rules (honing path, costs, events), sources, item levels, a summary of the patch research, income now, and the gaps.

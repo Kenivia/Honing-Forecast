@@ -1,12 +1,12 @@
 # The Lost Ark client
 
-What the screen scanner (`Screen scanner/`) and the market scanner (`Market scanner/`) both depend on: how to drive the game, how it draws what we read, its life cycle, and what to redo when it changes. How each scanner is developed and tested is in `Screen scanner/Developing and testing.md` and `Market scanner/Developing and testing.md`.
+What the screen scanner (`Screen scanner/`) and the market scanner (`crates/market/notes/`) both depend on: how to drive the game, how it draws what we read, its life cycle, and what to redo when it changes. How each scanner is developed and tested is in `Screen scanner/Developing and testing.md` and `crates/market/notes/Developing and testing.md`.
 
 ## Rules
 
 - **Never press Buy, Bid or Confirm** in the Market, the Auction House or the shop. The market scanner opens the purchase window only to read it (`market.rs`) and never touches the exchange's purchase panel (`shop/exchange.rs`).
 - **Ask before using the game** when the PC may be in use, and **leave it as found**. The author keeps 16:9 (Force 21:9 off), HUD Size 90% and the inventory open on this PC.
-- The update signing key (`ignored/market/update_signing_key.pem`) is never printed or copied anywhere (`Market scanner/Remote.md`).
+- The update signing key (`ignored/market/update_signing_key.pem`) is never printed or copied anywhere (`crates/market/notes/Remote.md`).
 
 ## Driving it
 
@@ -18,7 +18,7 @@ What the screen scanner (`Screen scanner/`) and the market scanner (`Market scan
 
 - All three are `target/release/market_mcp.exe` (`--remote <machine>` for the relay ones). Its tools are `screenshot` (a crop, shrunk, for looking) and `run`, a script in the command language of `crates/market/src/ctl.rs` (click, key, type, scroll, wait, `shot`, `ocr`, `num`, `ref`, `looks`). The remote ones add `control`, `exec` and `files` (`Remote.md`). `market_ctl "<script>"` runs the same language from a shell.
 - **Coordinates are 1080p client pixels** everywhere: the game is full screen at 1920x1080 on every machine the market scanner runs on. Nothing in the market scanner scales. The inventory scanner reads any resolution.
-- **Input** is plain `SendInput`, not elevated (`input.rs`): moves land on the exact pixel, text is typed as unicode. Every action first brings the game to the front and stops if F10 is held (`game.rs`). If injected input were ever refused, the fallback is a USB HID device.
+- **Input** is plain `SendInput`, not elevated (`input.rs`): moves land on the exact pixel, text is typed as unicode. Keys and mouse buttons are held 150-225 ms: at the 10 FPS limit the game misses a press shorter than a frame (an Enter held ~80 ms started 3 of 7 gem searches on `borry-laptop`, 150 ms all 8). Every action first brings the game to the front and stops if F10 is held (`game.rs`). If injected input were ever refused, the fallback is a USB HID device.
 - **Screenshots** are GDI captures of the game's monitor (`xcap`, `shot.rs`). **The cursor is not in them**, though a browser screen share has it. So stills and `game_capture` recordings never show what a cursor covers.
 - A Claude Code session holds `market_mcp.exe`, so a build that relinks it needs the sessions closed or the server disabled (`/mcp`). Other bins build fine beside it. Never build a bin while it runs: Windows locks the exe (use `CARGO_TARGET_DIR=<scratch>`).
 
@@ -28,10 +28,11 @@ Positions of everything the market scanner clicks are in its code (`ui.rs`, `mar
 
 - **Esc** closes the open windows first, then opens the Game Menu. With a popup up (the Event Notice at server select), Esc opens "Exit Game" instead.
 - **Settings** is at (1022, 742) in the Game Menu. Under Video are Resolution, Screen and the **Force 21:9 Aspect Ratio** checkbox (1176, 452, scrolled to the top). Under Gameplay > Display Settings (578, 491) are the **HUD Size** radios 80/90/100/105/110% at x 968, 1053, 1139, 1224, 1309, y 541. The buttons are Apply (1088, 812), OK (1193, 812) and Cancel (1298, 812).
+- **Video settings are in `<install>\EFGame\Config\UserOption.xml`** (`VideoOption` tags), shared by every account on the install. The numbers run backwards: quality 3 is Low and 0 is Very High; `AntialiasingUsed` and `AmbientOcclusionUsed_2` 2 are Inactive. Set them through the Video menu, which server select also opens (Settings, bottom right), rather than by editing the file; the FPS limits (`FpsLimit*Use`, `*_fixed`, minimum 10) do take a file edit.
 - **Every Apply or OK asks about the unbound hotkeys** on these accounts; its OK is at (919, 613) and saves the settings as they are. A settings hover tooltip can cover the next control, so move the cursor off first.
 - **At forced 21:9** the picture is 1920x810 at y 135 to 945, and a 16:9 UI point moves to (240 + 0.75 x, 135 + 0.75 y). Windows docked right stay at the picture's right edge, not the 16:9 block's.
 - **Alt+Y** toggles the Market, always fresh: Market tab, own class, All Tiers. **F9** opens the Lost Ark Shop; it is a per-character keybind and has to be set on every new character.
-- **The Stronghold** is where the market characters wait. Its background stays steady behind the translucent windows, and the hourly chaos-gate notice does not show there. A character's first visit opens a "Guide" window; Esc closes it.
+- **The Stronghold** is where the market characters wait. Its background stays steady behind the translucent windows, and the hourly chaos-gate notice does not show there. A character's first visit opens a "Guide" window; Esc closes it. To bring a character back to its Stronghold: P (its own profile), click the Stronghold's name (Kenicards': "Shack"); inside, if it does not stand in its spot, Teleport, then Market.
 
 ## How it draws
 
@@ -61,6 +62,6 @@ A patch can change three things: the tables and art, how a screen looks, and wha
 
 1. **Tables and art** (every patch). Run `scanner_setup/game_files/extract.py`, keep a snapshot as `scanner_setup/game_files/snapshots/<export date>/`, and diff its tables with the last snapshot (`dump_all` in the oldest one decrypts whole archives). Then re-run every generator in the order in `Screen scanner/Game files.md` ("After a patch"): chests, decoys, the config, the choices and income data, the honing constants, the icons, and the market's item art (`crates/market/tools/market_items.py`). `git diff` on the generated files is the change list.
 2. **Fonts**: `fonts.py`, then `glyph_eval` (market) and `scanner-check` (slots).
-3. **A screen that looks different.** Symptoms are a market unit failing every try with the same screenshot in `ignored/market/debug/`, or the inventory scanner finding no window or tab. Take the crop again where the screen now shows the right thing: `market_ctl "ref <name> x y w h"` for the market (`Market scanner/Developing and testing.md`), `anchors.py add/locate` for the inventory scanner's anchors and tabs (`Screen scanner/Config and calibration.md`). Move a click whose button moved in the code that clicks it.
+3. **A screen that looks different.** Symptoms are a market unit failing every try with the same screenshot in `ignored/market/debug/`, or the inventory scanner finding no window or tab. Take the crop again where the screen now shows the right thing: `market_ctl "ref <name> x y w h"` for the market (`crates/market/notes/Developing and testing.md`), `anchors.py add/locate` for the inventory scanner's anchors and tabs (`Screen scanner/Config and calibration.md`). Move a click whose button moved in the code that clicks it.
 4. **Tooltip and text changes** (new lines, other colours, other wording): `Screen scanner/Tooltips.md`, then a capture of the new tooltip as a test (`Screen scanner/Developing and testing.md`).
 5. **Then prove it**: `pnpm scanner-check` and a suite `cmp` against the last reference run, the e2e `CHECKED` captures, and a `market_scan --once --quick` round with `--strips` checked by `verify_strips.py`.
