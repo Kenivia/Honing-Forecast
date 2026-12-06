@@ -249,7 +249,8 @@ export class Hub extends DurableObject {
 
   /// Sends a command to a machine's agent and waits for its reply.
   async cmd(machine, body, timeout) {
-    const ws = this.ctx.getWebSockets(machine)[0];
+    // a socket replaced after a network cut stays listed (closing) until its dead peer times out
+    const ws = this.ctx.getWebSockets(machine).findLast((w) => w.readyState === WebSocket.OPEN);
     if (!ws) return { ok: false, text: `${machine} is not connected` };
     const id = this.next++;
     const reply = new Promise((resolve) => {
@@ -289,7 +290,7 @@ export class Hub extends DurableObject {
   }
 }
 
-// --- Discord: status posts through the bot, and the /start, /pause, /gap, /status commands
+// --- Discord: status posts through the bot, and the /start, /pause, /gap, /lobby, /update, /status commands
 
 // agent text goes to Discord as is: no pings from it
 const allowed_mentions = { parse: [] };
@@ -354,6 +355,7 @@ function describe(rec) {
     `**${rec.machine}**: ${s.state ?? "?"}${s.game ? "" : " (game not running)"}`,
     s.gap !== undefined &&
       `gap: ${s.gap ? `${s.gap} min` : "none"}${s.next ? `, next round <t:${s.next}:R>` : ""}`,
+    s.lobby !== undefined && `lobby monitor: ${s.lobby ? "on" : "off"}`,
     s.last_pass &&
       `last pass${s.last_pass_at ? ` (${ago(Date.parse(s.last_pass_at))})` : ""}: ${s.last_pass}`,
     s.log && `log (${ago(Date.parse(s.log_at))}): ${s.log}`,
@@ -396,7 +398,10 @@ async function discordInteraction(req, env) {
     if (!Number.isInteger(cmd.minutes) || cmd.minutes < 0 || cmd.minutes > 1440) {
       return say("Minutes must be a whole number from 0 to 1440.");
     }
-  } else if (name !== "start" && name !== "pause") {
+  } else if (name === "lobby") {
+    cmd.on = i.data.options?.find((o) => o.name === "on")?.value;
+    if (typeof cmd.on !== "boolean") return say("on must be true or false.");
+  } else if (!["start", "pause", "update"].includes(name)) {
     return say("Unknown command.");
   }
   // Discord wants an answer within 3 s; these only set a value on the agent
