@@ -8,7 +8,9 @@ const keep = process.argv.includes("--keep");
 const where = process.argv.includes("--local") ? "--local" : "--remote";
 
 // a freshly refreshed OAuth token is sometimes refused (403) on its first call. command: SQL, or {file} to run a file
+// (never retried, a file may have run; its output is progress text, nothing returned)
 export function d1(command, db = "hf-analytics", target = where) {
+  if (command.file) return d1_once(command, db, target);
   for (let attempt = 1; ; attempt++) {
     try {
       return d1_once(command, db, target);
@@ -36,7 +38,7 @@ function d1_once(command, db, target) {
     ],
     { encoding: "utf8", maxBuffer: 1 << 30 },
   );
-  return JSON.parse(out)[0].results;
+  if (!command.file) return JSON.parse(out)[0].results;
 }
 
 // `parse` turns a row as stored into what is written; `spare` is an SQL condition on rows left in D1 after the pull

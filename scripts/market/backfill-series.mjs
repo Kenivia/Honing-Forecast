@@ -135,10 +135,11 @@ console.log(`${count} records`);
 const files = [];
 let sql = [];
 let size = 0;
-const emit = (s) => {
+// a file ends only between rows, so a failed file never leaves a row half written
+const emit = (s, more = false) => {
   sql.push(s);
   size += s.length;
-  if (size > FILE_BYTES) flush();
+  if (!more && size > FILE_BYTES) flush();
 };
 function flush() {
   if (!sql.length) return;
@@ -177,12 +178,14 @@ for (const [g, vals] of Object.entries(groups)) {
   if (pack) bytes = await gzip(bytes);
   for (let o = 0; o < bytes.length; o += CHUNK) {
     const chunk = bytes.subarray(o, o + CHUNK);
+    const more = o + CHUNK < bytes.length;
     if (o === 0)
       emit(
         `INSERT INTO series (region, item, month, packed, updated, body) VALUES (${q(region)}, ${item}, ${q(month)}, ${pack ? 1 : 0}, ${now}, ${hex(chunk)}) ` +
           `ON CONFLICT (region, item, month) DO UPDATE SET body = CAST(series.body || excluded.body AS BLOB), updated = excluded.updated WHERE series.packed = 0;`,
+        more,
       );
-    else emit(`UPDATE series SET body = CAST(body || ${hex(chunk)} AS BLOB), updated = ${now} WHERE ${where};`);
+    else emit(`UPDATE series SET body = CAST(body || ${hex(chunk)} AS BLOB), updated = ${now} WHERE ${where};`, more);
   }
   pack ? packedNew++ : appended++;
 }
