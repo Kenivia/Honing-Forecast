@@ -22,7 +22,7 @@ import {
   utcDay,
   width,
 } from "./series.js";
-import { UWUOWO_HEADERS } from "./worker.js";
+import { UWUOWO_HEADERS } from "./http.js";
 
 const LOA_URL = "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices";
 const BIBLE_STATS = "https://lostark.bible/stats/generic";
