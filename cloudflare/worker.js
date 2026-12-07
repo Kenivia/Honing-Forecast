@@ -1,6 +1,7 @@
 import { unflatten } from "devalue";
-import { alert, collect, mergeRows } from "./collect.js";
-import { kr, krCharacter, krPrices, krRoster } from "./kr.js";
+import { alert, collect } from "./collect.js";
+import { kr, krCharacter, krRoster } from "./kr.js";
+import { itemIds, monthOf, passRecords, slug, todayWrites, unhex } from "./series.js";
 
 const MARKET_URL =
   "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices/latest";
@@ -22,13 +23,17 @@ const FOLLOWUP_MS = 24 * HOUR_MS;
 // Royal Crystals the currency exchange takes for 100 Crystals' worth of gold
 const ROYAL_PER_100_CRYSTALS = 238;
 const MARI_PERIOD_MS = 12 * 3600 * 1000;
+// seconds Workers Cache keeps a packed series month (it never changes) and the current one
+const PACKED_S = 30 * 86400;
+const OPEN_S = 300;
 // a weekly reset, Thursday 10:00 UTC
 const RESET = Date.UTC(2026, 0, 1, 10);
 
 // per-IP limits: [method, path pattern, binding]; the numbers are the [[ratelimits]] in wrangler.toml
 const ROUTE_LIMITS = [
   ["GET", /^\/(character|bible)\//, "LIMIT_BIBLE"],
-  ["GET", /^\/(prices|shop|history)\/|^\/mari$/, "LIMIT_MARKET"],
+  ["GET", /^\/(prices|shop|latest)\/|^\/mari$/, "LIMIT_MARKET"],
+  ["GET", /^\/series(\/|$)/, "LIMIT_SERIES"],
   ["POST", /^\/snapshots$/, "LIMIT_SNAPSHOTS"],
   ["POST", /^\/moves$/, "LIMIT_MOVES"],
 ];
@@ -81,19 +86,13 @@ export default {
             env,
           );
         }
-        const scans = url.pathname.match(
-          /^\/scans\/(?:latest\/([a-z]+)|(\d+)|history\/([a-z]+)\/(\d{4}-\d{2}))$/,
-        );
-        if (scans) {
-          const [, latest, id, region, month] = scans;
-          if (latest)
-            return await handleScanGet(
-              "region = ? ORDER BY started DESC",
-              latest,
-              env,
-            );
-          if (id) return await handleScanGet("id = ?", Number(id), env);
-          return await handleHistory(region, month, env);
+        const gems = url.pathname.match(/^\/latest\/gems\/([a-z]+)$/);
+        if (gems) return await handleGems(gems[1], env);
+        if (url.pathname === "/series") return await handleSeriesIndex(env);
+        const series = url.pathname.match(/^\/series\/([a-z]+)\/(\d{4}-\d{2})\/(.+)$/);
+        if (series) {
+          const [, region, month, key] = series;
+          return await handleSeries(region, month, decodeURIComponent(key), env);
         }
         if (url.pathname === "/mari") return await handleMari(env);
         const shop = url.pathname.match(/^\/shop\/([a-z]+)$/);
@@ -102,10 +101,6 @@ export default {
         if (bible) {
           return await handleBible(bible[1], decodeURIComponent(bible[2]), env);
         }
-        const collected = url.pathname.match(
-          /^\/history\/(?:(hourly|daily)\/([^/]+)\/([^/]+)\/([^/]+)\/([\d-]+)|catalog\/([^/]+))$/,
-        );
-        if (collected) return await handleCollected(collected, env);
       }
 
       if (request.method === "POST" && url.pathname === "/snapshots") {
@@ -115,10 +110,6 @@ export default {
 
       if (request.method === "POST" && url.pathname === "/scans") {
         return await handleScan(request, env);
-      }
-
-      if (request.method === "POST" && url.pathname === "/history/import") {
-        return await handleImport(request, env);
       }
 
       if (request.method === "POST" && url.pathname === "/moves") {
@@ -196,19 +187,20 @@ const fetchMarket = (region, items) =>
     body: JSON.stringify({ region_slug: region, item_slugs: items.split(",") }),
   });
 
-// The newest price of each item, from loa-buddy or the scanner's lowest listings (market_latest):
-// [{item_slug, price, timestamp (s), source: "loa-buddy" | "hf"}]. Either source alone is enough.
+// The newest price of each item, from loa-buddy or the scanner's lowest listings (latest "prices"):
+// [{item_slug, price, timestamp (s), source: "loa-buddy" | "hf" | "kr"}]. Either source alone is enough. KR has no live
+// source: the collector's hourly lowest listings (kr-market).
 async function handlePrices(region, items, env) {
   const wanted = new Set(items.split(","));
-  if (region === "kr") return await handleKrPrices(wanted, env);
   const [loa, ours] = await Promise.allSettled([
     (async () => {
+      if (region === "kr") return [];
       if (!(await allow(env, "market"))) throw new Error("Rate limited");
       const upstream = await fetchMarket(region, items);
       if (!upstream.ok) throw new Error(`Upstream error: ${upstream.status}`);
       return await upstream.json();
     })(),
-    env.DB.prepare(`SELECT body FROM market_latest WHERE region = ?`)
+    env.MARKET.prepare(`SELECT body FROM latest WHERE region = ? AND kind = 'prices'`)
       .bind(region)
       .first(),
   ]);
@@ -223,31 +215,11 @@ async function handlePrices(region, items, env) {
   for (const [slug, [price, at]] of Object.entries(latest)) {
     const timestamp = Date.parse(at) / 1000;
     if (wanted.has(slug) && !(best[slug]?.timestamp >= timestamp)) {
-      best[slug] = { item_slug: slug, price, timestamp, source: "hf" };
+      best[slug] = { item_slug: slug, price, timestamp, source: region === "kr" ? "kr" : "hf" };
     }
   }
   return reply(JSON.stringify(Object.values(best)), 200, "application/json");
 }
-
-// KR has no live source: the collector's hourly lowest prices, today's (UTC) or else yesterday's.
-async function handleKrPrices(wanted, env) {
-  const day = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const now = Date.now();
-  const { results } = await env.MARKET.prepare(
-    `SELECT day, body FROM hourly WHERE source = 'kr' AND region = 'kr' AND grp = '50000' AND day IN (?, ?) ORDER BY day DESC`,
-  )
-    .bind(day(now), day(now - 24 * HOUR_MS))
-    .all();
-  return reply(JSON.stringify(krPrices(results, wanted)), 200, "application/json");
-}
-
-// loa-buddy's slug of an in-game name: "Artisan's Metallurgy: Level 1" -> "artisans-metallurgy-level-1"
-const slug = (name) =>
-  name
-    .toLowerCase()
-    .replace(/'/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 
 // A character's raids and gear, for uploads through the cache. Passing failures are not cached.
 async function handleBible(region, name, env) {
@@ -315,9 +287,9 @@ async function handleMove(request, env) {
   return reply("ok", 200, "text/plain", 0);
 }
 
-// One market scanner pass, kept whole; its points [key, day, value] are merged into its region's
-// history, one row per month (a later value for the same key and day wins), and its materials' lowest
-// listings into market_latest (a newer read wins). Only the scanner's token may post.
+// One market scanner pass, kept whole in passes (pulled daily); its records appended to the region's today row; its
+// materials' lowest listings, gem searches and exchange into latest; Mari and the shop's products. One batch. Only the
+// scanner's token may post. Passes are sent oldest first, so a later pass's prices win.
 async function handleScan(request, env) {
   if (!(await authorized(request, env))) return reply("Unauthorized", 401);
   const body = await request.text();
@@ -327,68 +299,51 @@ async function handleScan(request, env) {
   if (typeof region !== "string" || typeof scan.started !== "string") {
     return reply("Bad scan", 400);
   }
+  const db = env.MARKET;
+  const [old, prev] = await db.batch([
+    db.prepare(`SELECT id FROM passes WHERE region = ? AND started = ?`).bind(region, scan.started),
+    db.prepare(`SELECT at FROM latest WHERE region = ? AND kind = 'prices'`).bind(region),
+  ]);
   // a retry of a pass already stored
-  const old = await env.DB.prepare(
-    `SELECT id FROM market_scans WHERE region = ? AND started = ?`,
-  )
-    .bind(region, scan.started)
-    .first();
-  if (old) return reply(`stored before as ${old.id}`, 200, "text/plain", 0);
+  if (old.results[0]) return reply(`stored before as ${old.results[0].id}`, 200, "text/plain", 0);
 
-  const months = {};
-  for (const [key, day, value] of scan.points ?? []) {
-    ((months[day.slice(0, 7)] ??= {})[key] ??= {})[day] = value;
-  }
+  // the first pass of a UTC day also brings its materials' daily averages
+  const withDays = prev.results[0]?.at?.slice(0, 10) !== scan.started.slice(0, 10);
+  const records = passRecords(scan, withDays);
+  const now = Date.now();
+  const ids = records.length ? await itemIds(db, records.map((r) => r.key)) : {};
   const writes = [
-    env.DB.prepare(
-      `INSERT INTO market_scans (region, started, finished, received, body) VALUES (?, ?, ?, ?, ?)`,
-    ).bind(region, scan.started, scan.finished ?? null, Date.now(), body),
+    db
+      .prepare(`INSERT INTO passes (region, started, finished, received, body) VALUES (?, ?, ?, ?, ?)`)
+      .bind(region, scan.started, scan.finished ?? null, now, body),
+    ...todayWrites(db, "scan", { [region]: records }, ids, now),
   ];
-  for (const [month, series] of Object.entries(months)) {
-    const row = await env.DB.prepare(
-      `SELECT body FROM market_history WHERE region = ? AND month = ?`,
-    )
-      .bind(region, month)
-      .first();
-    const history = row ? JSON.parse(row.body) : {};
-    for (const [key, days] of Object.entries(series)) {
-      Object.assign((history[key] ??= {}), days);
-    }
-    writes.push(
-      env.DB.prepare(
-        `INSERT INTO market_history (region, month, body) VALUES (?, ?, ?)
-         ON CONFLICT (region, month) DO UPDATE SET body = excluded.body`,
-      ).bind(region, month, JSON.stringify(history)),
-    );
-  }
-  // each material's lowest listing, where newer than the one kept
-  const kept = await env.DB.prepare(
-    `SELECT body FROM market_latest WHERE region = ?`,
-  )
-    .bind(region)
-    .first();
-  const latest = JSON.parse(kept?.body ?? "{}");
-  for (const m of scan.sections?.material ?? []) {
+  const sections = scan.sections ?? {};
+  const prices = {};
+  for (const m of sections.material ?? []) {
     const price = m.depth?.[0]?.[0];
-    const key = slug(m.name);
-    if (price === undefined || !m.at || latest[key]?.[1] >= m.at) continue;
-    latest[key] = [price, m.at];
+    if (price !== undefined && m.at) prices[slug(m.name)] = [price, m.at];
   }
   writes.push(
-    env.DB.prepare(
-      `INSERT INTO market_latest (region, body) VALUES (?, ?)
-       ON CONFLICT (region) DO UPDATE SET body = excluded.body`,
-    ).bind(region, JSON.stringify(latest)),
+    db
+      .prepare(
+        `INSERT INTO latest (region, kind, at, body) VALUES (?, 'prices', ?, ?)
+         ON CONFLICT (region, kind) DO UPDATE SET at = excluded.at, body = json_patch(latest.body, excluded.body)`,
+      )
+      .bind(region, scan.started, JSON.stringify(prices)),
   );
-  writes.push(...shopWrites(region, scan.sections, env));
-  // one transaction: the pass, its history, the latest prices and the shop's reads together
-  const [inserted] = await env.DB.batch(writes);
-  return reply(
-    `stored as ${inserted.meta.last_row_id}`,
-    200,
-    "text/plain",
-    0,
-  );
+  const replace = (kind, at, value) =>
+    db
+      .prepare(
+        `INSERT INTO latest (region, kind, at, body) VALUES (?, ?, ?, ?)
+         ON CONFLICT (region, kind) DO UPDATE SET at = excluded.at, body = excluded.body WHERE excluded.at > latest.at`,
+      )
+      .bind(region, kind, at, JSON.stringify(value));
+  if (sections.gem?.length) writes.push(replace("gems", scan.started, sections.gem));
+  if (sections.exchange?.at) writes.push(replace("exchange", sections.exchange.at, sections.exchange));
+  writes.push(...shopWrites(region, sections, db));
+  const [inserted] = await db.batch(writes);
+  return reply(`stored as ${inserted.meta.last_row_id}`, 200, "text/plain", 0);
 }
 
 async function authorized(request, env) {
@@ -402,84 +357,86 @@ async function authorized(request, env) {
   );
 }
 
-// One stored pass: {id, received, scan}. The latest is not cached (one indexed row per request); a pass by id is.
-async function handleScanGet(where, value, env) {
-  const row = await env.DB.prepare(
-    `SELECT id, received, body FROM market_scans WHERE ${where} LIMIT 1`,
-  )
-    .bind(value)
-    .first();
-  if (!row) return reply("No scan", 404);
-  return reply(
-    `{"id":${row.id},"received":${row.received},"scan":${row.body}}`,
-    200,
-    "application/json",
-    typeof value === "number" ? CACHE_S : 0,
+// Mari's periods (upserted), and the shop's products when they differ from the newest kept.
+function shopWrites(region, sections, db) {
+  const writes = (sections.mari?.periods ?? []).map(({ start, deals }) =>
+    db
+      .prepare(`INSERT INTO mari (start, body) VALUES (?, ?) ON CONFLICT (start) DO UPDATE SET body = excluded.body`)
+      .bind(start, JSON.stringify(deals)),
   );
-}
-
-// A region's month of history: {key: {day: value}}, {} when there is none.
-async function handleHistory(region, month, env) {
-  const row = await env.DB.prepare(
-    `SELECT body FROM market_history WHERE region = ? AND month = ?`,
-  )
-    .bind(region, month)
-    .first();
-  return reply(row?.body ?? "{}", 200, "application/json", 0);
-}
-
-// What a pass read in the Lost Ark Shop: Mari's periods, the latest read of each, and the region's latest
-// exchange and products, a newer read winning.
-function shopWrites(region, sections, env) {
-  const writes = (sections?.mari?.periods ?? []).map(({ start, deals }) =>
-    env.DB.prepare(
-      `INSERT INTO mari (start, body) VALUES (?, ?)
-       ON CONFLICT (start) DO UPDATE SET body = excluded.body`,
-    ).bind(start, JSON.stringify(deals)),
-  );
-  for (const kind of ["exchange", "shop"]) {
-    const read = sections?.[kind];
-    if (!read?.at) continue;
+  const shop = sections.shop;
+  if (shop?.at && shop.products) {
     writes.push(
-      env.DB.prepare(
-        `INSERT INTO shop_latest (region, kind, at, body) VALUES (?, ?, ?, ?)
-         ON CONFLICT (region, kind) DO UPDATE SET at = excluded.at, body = excluded.body
-         WHERE excluded.at > shop_latest.at`,
-      ).bind(region, kind, read.at, JSON.stringify(read)),
+      db
+        .prepare(
+          `INSERT INTO shop (at, region, body) SELECT ?1, ?2, ?3
+           WHERE ?3 IS NOT (SELECT body FROM shop ORDER BY at DESC LIMIT 1) ON CONFLICT (at) DO NOTHING`,
+        )
+        .bind(shop.at, region, JSON.stringify(shop.products)),
     );
   }
   return writes;
 }
 
+// The newest pass's gem searches: {at (the pass started), searches: [...]}, 404 when none.
+async function handleGems(region, env) {
+  const row = await env.MARKET.prepare(`SELECT at, body FROM latest WHERE region = ? AND kind = 'gems'`).bind(region).first();
+  if (!row) return reply("No gems", 404);
+  return reply(`{"at":${JSON.stringify(row.at)},"searches":${row.body}}`, 200, "application/json");
+}
+
+// Every series kept: {region: {key: first month}}. Items seen only today are not listed yet.
+async function handleSeriesIndex(env) {
+  const { results } = await env.MARKET.prepare(
+    `SELECT s.region, i.key, MIN(s.month) AS first FROM series s JOIN items i ON i.id = s.item GROUP BY s.region, s.item`,
+  ).all();
+  const out = {};
+  for (const r of results) (out[r.region] ??= {})[r.key] = r.first;
+  return reply(JSON.stringify(out), 200, "application/json", 3600);
+}
+
+// One item's month in one region: a byte 1 then the gzipped records once the month is packed, else a byte 0 then the raw
+// records, its row's and those still waiting in today rows (unsorted, maybe repeated: series.js, tidy).
+async function handleSeries(region, month, key, env) {
+  const db = env.MARKET;
+  const item = await db.prepare(`SELECT id FROM items WHERE key = ?`).bind(key).first();
+  if (!item) return reply("No such item", 404);
+  const [row, today] = await db.batch([
+    db.prepare(`SELECT packed, hex(body) AS h FROM series WHERE region = ? AND item = ? AND month = ?`).bind(region, item.id, month),
+    db.prepare(`SELECT hex(body) AS h FROM today WHERE region = ?`).bind(region),
+  ]);
+  const kept = row.results[0];
+  const parts = kept ? [unhex(kept.h)] : [];
+  if (!kept?.packed) {
+    for (const t of today.results) parts.push(...pickToday(unhex(t.h), item.id, month));
+  }
+  const out = new Uint8Array(1 + parts.reduce((n, p) => n + p.byteLength, 0));
+  out[0] = kept?.packed ? 1 : 0;
+  let o = 1;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.byteLength;
+  }
+  return reply(out, 200, "application/octet-stream", kept?.packed ? PACKED_S : OPEN_S);
+}
+
+// one item's records of one month in a today blob, as byte views
+function pickToday(bytes, id, month) {
+  const v = new Int32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
+  const out = [];
+  for (let o = 0; o < v.length; o += 2 + v[o + 1]) {
+    if (v[o] === id && monthOf(v[o + 2]) === month) out.push(bytes.subarray((o + 2) * 4, (o + 2 + v[o + 1]) * 4));
+  }
+  return out;
+}
+
 // Every period of Mari's shop seen: {start: [{name, quantity, crystals}]}, oldest first.
 async function handleMari(env) {
-  const { results } = await env.DB.prepare(
+  const { results } = await env.MARKET.prepare(
     `SELECT start, body FROM mari ORDER BY start`,
   ).all();
   const periods = results.map((r) => `${JSON.stringify(r.start)}:${r.body}`);
   return reply(`{${periods.join(",")}}`, 200, "application/json");
-}
-
-// A collected row's body as stored ({key: [values]}, {} when none), or a source's catalog.
-async function handleCollected([, table, source, region, grp, period, catalog], env) {
-  const row = catalog
-    ? await env.MARKET.prepare(`SELECT body FROM catalog WHERE source = ?`).bind(catalog).first()
-    : await env.MARKET.prepare(
-        `SELECT body FROM ${table} WHERE source = ? AND region = ? AND grp = ? AND ${table === "hourly" ? "day" : "month"} = ?`,
-      )
-        .bind(source, region, grp, period)
-        .first();
-  return reply(row?.body ?? "{}", 200, "application/json");
-}
-
-// Back-filled rows, one per request ({table, keys: [source, region, grp, period], set: {key: {index: value}}}), filling only
-// what the collector has not. Only the market token may post.
-async function handleImport(request, env) {
-  if (!(await authorized(request, env))) return reply("Unauthorized", 401);
-  const row = await request.json();
-  if (!["hourly", "daily"].includes(row.table) || row.keys?.length !== 4) return reply("Bad row", 400);
-  await env.MARKET.batch(await mergeRows(env.MARKET, [row], false));
-  return reply("ok", 200, "text/plain", 0);
 }
 
 // What can be bought for crystals now, one row each: Mari's current deals and the shop's products, with
@@ -489,15 +446,17 @@ async function handleImport(request, env) {
 // Names are as the scanner read them, without spaces.
 async function handleShop(region, env) {
   // the region's exchange; the products are the same everywhere, so the newest read of any region
-  const [latest, mari] = await env.DB.batch([
-    env.DB.prepare(
-      `SELECT kind, body FROM shop_latest WHERE region = ? OR kind = 'shop' ORDER BY at`,
-    ).bind(region),
-    env.DB.prepare(`SELECT start, body FROM mari ORDER BY start DESC LIMIT 1`),
+  const db = env.MARKET;
+  const [exchange, shop, mari] = await db.batch([
+    db.prepare(`SELECT body FROM latest WHERE region = ? AND kind = 'exchange'`).bind(region),
+    db.prepare(`SELECT at, body FROM shop ORDER BY at DESC LIMIT 1`),
+    db.prepare(`SELECT start, body FROM mari ORDER BY start DESC LIMIT 1`),
   ]);
-  const read = Object.fromEntries(
-    latest.results.map((r) => [r.kind, JSON.parse(r.body)]),
-  );
+  const products = shop.results[0];
+  const read = {
+    exchange: exchange.results[0] && JSON.parse(exchange.results[0].body),
+    shop: products && { at: products.at, products: JSON.parse(products.body) },
+  };
   const offers = [];
   const period = mari.results[0];
   const until = period && Date.parse(period.start) + MARI_PERIOD_MS;

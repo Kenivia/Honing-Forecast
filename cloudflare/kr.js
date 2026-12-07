@@ -1,4 +1,4 @@
-// The Korean official Open API: shared by the collector and the site's KR prices and character imports.
+// The Korean official Open API: shared by the collector and the site's KR character imports.
 export const KR_URL = "https://developer-lostark.game.onstove.com";
 
 export async function kr(env, path, body) {
@@ -47,24 +47,6 @@ export const KR_SLUGS = {
   66130142: "destiny-shard-pouch-m",
   66130143: "destiny-shard-pouch-l",
 };
-
-// Each wanted item's newest hourly lowest price from the collector's rows ({day, body}, newest day first), as /prices
-// rows; the timestamp is the start of the hour it was collected in.
-export function krPrices(rows, wanted) {
-  const bodies = rows.map((row) => [Date.parse(row.day) / 1000, JSON.parse(row.body)]);
-  const out = [];
-  for (const [id, slug] of Object.entries(KR_SLUGS)) {
-    if (!wanted.has(slug)) continue;
-    for (const [start, body] of bodies) {
-      const hours = body[`${id}/min`] ?? [];
-      const h = hours.findLastIndex((v) => v !== null);
-      if (h < 0) continue;
-      out.push({ item_slug: slug, price: hours[h], timestamp: start + h * 3600, source: "kr" });
-      break;
-    }
-  }
-  return out;
-}
 
 const SLOTS = { 투구: "head", 어깨: "shoulder", 상의: "upper_body", 하의: "lower_body", 장갑: "hand", 무기: "weapon", 완갑: "bracer" };
 

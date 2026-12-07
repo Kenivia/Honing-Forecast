@@ -1,6 +1,6 @@
 
 # Work in Progress
- 
+
 If you'd like to help with any of the below, feel free to get in touch via [Discord](https://discord.gg/KWDpQyvgzc)!
 
 - rework market page and maybe even merge roster with market?
@@ -11,6 +11,8 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 - MEME REVIEW
 
 - set up some kind of secret manager before I do anything funny
+
+- get rid of the move at some point
 
 ## Forecast mode
 

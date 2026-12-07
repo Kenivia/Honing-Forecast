@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   KR_SLUGS,
   krCharacter,
-  krPrices,
   krRoster,
 } from "../../../cloudflare/kr.js";
 import {
@@ -75,51 +74,7 @@ describe("Worker: krRoster", () => {
   });
 });
 
-describe("Worker: krPrices", () => {
-  const hours = (...v: (number | null)[]) => [
-    ...v,
-    ...Array(24 - v.length).fill(null),
-  ];
-  const rows = [
-    {
-      day: "2026-12-02",
-      body: JSON.stringify({
-        "66102007/min": hours(900, 950, null),
-        "66102007/recent": hours(1, 2, 3),
-      }),
-    },
-    {
-      day: "2026-12-01",
-      body: JSON.stringify({
-        "66102007/min": hours(800),
-        "66130141/min": hours(null, null, 61),
-      }),
-    },
-  ];
-
-  it("newest hour of the newest day, else the day before; only wanted items", () => {
-    const wanted = new Set([
-      "destiny-crystallized-destruction-stone",
-      "destiny-shard-pouch-s",
-      "metallurgy-tremor-12-15",
-    ]);
-    expect(krPrices(rows, wanted)).toEqual([
-      {
-        item_slug: "destiny-crystallized-destruction-stone",
-        price: 950,
-        timestamp: Date.UTC(2026, 11, 2, 1) / 1000,
-        source: "kr",
-      },
-      {
-        item_slug: "destiny-shard-pouch-s",
-        price: 61,
-        timestamp: Date.UTC(2026, 11, 1, 2) / 1000,
-        source: "kr",
-      },
-    ]);
-    expect(krPrices(rows, new Set())).toEqual([]);
-  });
-
+describe("Worker: KR_SLUGS", () => {
   it("every KR slug is one the site maps to a bundle, and every item the site asks for has one", async () => {
     const listed = Object.values(KR_SLUGS).map((item_slug) => ({
       item_slug,

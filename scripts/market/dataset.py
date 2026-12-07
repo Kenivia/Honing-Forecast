@@ -1,24 +1,23 @@
 # Every price and population source as one long table: research/income/market_dataset/market.parquet. Run: pnpm market-dataset [--full]
-# Rebuilt each run from local copies of D1: the collector's rows (hf-market, hf_market.jsonl) and the scanner's passes
-# (hf-analytics, scans.jsonl), both pulled incrementally; --full pulls hf-market again from the start.
-import functools
+# Rebuilt each run from a local copy of D1 hf-market's series (series.sqlite: the scanner's passes and the collector's
+# sources), pulled incrementally; --full pulls it again from the start.
+import gzip
 import json
 import re
+import sqlite3
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
-import requests
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "research" / "income" / "data_fetcher"  # only the gap estimate's frozen files are still read from here
 OUT = ROOT / "research" / "income" / "market_dataset"
-MARKET = OUT / "hf_market.jsonl"
-PERIOD = {"hourly": "day", "daily": "month"}
-WORKER = "https://api.honing-forecast.com"
-SCANS_START = "2026-11"
+LOCAL = OUT / "series.sqlite"
+PAGE_BYTES = 5_000_000
 PATCH = pd.Timestamp("2026-10-21 07:00")  # Belgardin; lostark.bible rebuilt its combat power samples after it
 COLUMNS = ["time", "source", "region", "item", "metric", "ilvl", "value"]
 
@@ -35,10 +34,10 @@ def frame(rows, **const):
     return df[COLUMNS]
 
 
-# ---- the collector (D1 hf-market)
+# ---- the series (D1 hf-market, cloudflare/series.js), copied into series.sqlite
 
 
-def d1(sql, db="hf-analytics"):
+def d1(sql, db="hf-market"):
     cmd = ["node", "node_modules/wrangler/bin/wrangler.js", "d1", "execute", db, "--remote", "--json", "--config", "cloudflare/wrangler.toml", "--command", sql]
     for attempt in range(3):
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", shell=sys.platform == "win32")
@@ -48,76 +47,52 @@ def d1(sql, db="hf-analytics"):
     raise RuntimeError(r.stderr)
 
 
-@functools.cache
-def hf_market():
-    # {(table, source, region, grp, period): body as stored}
-    rows = {}
-    if MARKET.exists():
-        with open(MARKET, encoding="utf-8") as f:
-            for line in f:
-                r = json.loads(line)
-                rows[(r["table"], r["source"], r["region"], r["grp"], r["period"])] = r["body"]
-    return rows
+def local_db():
+    c = sqlite3.connect(LOCAL)
+    c.execute("CREATE TABLE IF NOT EXISTS series (region TEXT, key TEXT, month TEXT, packed INTEGER, updated INTEGER, body BLOB, PRIMARY KEY (region, key, month))")
+    c.execute("CREATE TABLE IF NOT EXISTS today (job TEXT, region TEXT, day TEXT, key TEXT, body BLOB)")
+    c.execute("CREATE TABLE IF NOT EXISTS stats (day TEXT PRIMARY KEY, body TEXT)")
+    return c
 
 
-def pull_market(full=False):
-    # Rows from the period before the newest kept on (the collector still fills those), and the KR catalog
-    rows = {} if full else dict(hf_market())
-    n = 0
-    for table, col in PERIOD.items():
-        have = [k[4] for k in rows if k[0] == table]
-        since = str(pd.Period(max(have), col[0].upper()) - 1) if have else ""
-        while True:
-            page = d1(
-                f"SELECT source, region, grp, {col} period, body FROM {table} WHERE {col} >= '{since}' "
-                f"ORDER BY {col}, source, region, grp LIMIT 20 OFFSET {n}",
-                "hf-market",
-            )
-            if not page:
-                break
-            for r in page:
-                rows[(table, r["source"], r["region"], r["grp"], r["period"])] = r["body"]
-            n += len(page)
-        print(f"hf-market {table}: {n} rows from {since or 'the start'}")
-        n = 0
-    with open(MARKET, "w", encoding="utf-8", newline="\n") as f:
-        for (table, source, region, grp, period), body in sorted(rows.items()):
-            f.write(json.dumps({"table": table, "source": source, "region": region, "grp": grp, "period": period, "body": body}) + "\n")
-    hf_market.cache_clear()
-    catalog = json.loads(d1("SELECT body FROM catalog WHERE source = 'kr'", "hf-market")[0]["body"])
+def pull_series(full=False):
+    # series rows written since the newest kept (all with --full), every today row (split per item), stats, the KR catalog
+    if full:
+        LOCAL.unlink(missing_ok=True)
+    c = local_db()
+    since = c.execute("SELECT COALESCE(MAX(updated), 0) FROM series").fetchone()[0]
+    # pages of up to PAGE_BYTES of blobs (at least one row), after the last row taken
+    n, after = 0, f"s.updated > {since}"
+    while True:
+        page = d1(
+            "SELECT * FROM (SELECT s.region, s.item, i.key, s.month, s.packed, s.updated, hex(s.body) AS h, "
+            "SUM(length(s.body)) OVER (ORDER BY s.updated, s.region, s.item, s.month) - length(s.body) AS before "
+            f"FROM series s JOIN items i ON i.id = s.item WHERE {after}) WHERE before < {PAGE_BYTES} OR before = 0 "
+            "ORDER BY updated, region, item, month"
+        )
+        if not page:
+            break
+        c.executemany("INSERT OR REPLACE INTO series VALUES (?, ?, ?, ?, ?, ?)", [(r["region"], r["key"], r["month"], r["packed"], r["updated"], bytes.fromhex(r["h"])) for r in page])
+        n += len(page)
+        r = page[-1]
+        after = f"(s.updated, s.region, s.item, s.month) > ({r['updated']}, '{r['region']}', {r['item']}, '{r['month']}')"
+    keys = {r["id"]: r["key"] for r in d1("SELECT id, key FROM items")}
+    c.execute("DELETE FROM today")
+    for r in d1("SELECT job, region, day, hex(body) AS h FROM today"):
+        v = np.frombuffer(bytes.fromhex(r["h"]), dtype="<i4")
+        by = {}
+        o = 0
+        while o < len(v):
+            by.setdefault(int(v[o]), []).append(v[o + 2 : o + 2 + v[o + 1]])
+            o += 2 + int(v[o + 1])
+        c.executemany("INSERT INTO today VALUES (?, ?, ?, ?, ?)", [(r["job"], r["region"], r["day"], keys[i], np.concatenate(recs).tobytes()) for i, recs in by.items()])
+    c.executemany("INSERT OR REPLACE INTO stats VALUES (?, ?)", [(r["day"], r["body"]) for r in d1("SELECT day, body FROM stats")])
+    c.commit()
+    print(f"hf-market: {n} series rows since {since}")
+    catalog = json.loads(d1("SELECT body FROM catalog WHERE source = 'kr'")[0]["body"])
     slugs = kr_slugs()
     df = pd.DataFrame([(i, slugs.get(i, f"kr/{i}"), e["name"], e["grade"], e["bundle"], e["cat"]) for i, e in catalog.items()], columns=["id", "item", "name", "grade", "bundle", "category"])
     df.to_parquet(OUT / "kr_catalog.parquet", index=False)
-
-
-def cells(table, source):
-    # (time, region, key, value) of every filled cell; hours UTC, days as the source dates them
-    for (t, s, region, _, period), body in hf_market().items():
-        if t != table or s != source:
-            continue
-        start = pd.Timestamp(period if t == "hourly" else period + "-01")
-        step = pd.Timedelta(hours=1) if t == "hourly" else pd.Timedelta(days=1)
-        for key, values in json.loads(body).items():
-            for i, v in enumerate(values):
-                if v is not None:
-                    yield start + i * step, region, key, v
-
-
-def loa_daily():
-    rows = [(t, region, *key.rsplit("/", 1), None, v) for t, region, key, v in cells("daily", "loa")]
-    return frame(rows, source="loa-buddy daily")
-
-
-def parse_prices():
-    df = loa_daily()
-    df = df[df["metric"] == "avg"].rename(columns={"value": "price"})
-    return df[["region", "item", "time", "price"]].sort_values("time").reset_index(drop=True)
-
-
-def loa_hourly():
-    # loa-buddy's lowest listing at each hour it was fetched (the old local fetcher's before 2026-12-02)
-    rows = [(t, region, key, "lowest", None, v) for t, region, key, v in cells("hourly", "loa")]
-    return frame(rows, source="loa-buddy hourly")
 
 
 def kr_slugs():
@@ -127,86 +102,60 @@ def kr_slugs():
     return dict(re.findall(r'(\d+): "([a-z0-9-]+)"', block[: block.index("};")]))
 
 
-def kr_market():
-    # Hourly lowest listing (min -> lowest) and last trade (recent), gems' lowest buy-now and listings;
-    # daily (KST dates) average and trade count. Items: the site's slug, else kr/<id> (kr_catalog.parquet)
-    slugs = kr_slugs()
+def metrics(kind):
+    # each field's metric name, in series.js order
+    if kind == "material":
+        depth = [m for i in range(5) for m in ((f"price_{i + 1}", f"qty_{i + 1}") if i else ("lowest", "lowest_qty"))]
+        return depth + ["available", "recent", "avg", "min", "max", "count"]
+    if kind == "gem":
+        rows = [m for i in range(10) for m in ("lowest" if i == 0 else f"buy_now_{i + 1}", f"min_bid_{i + 1}", f"left_{i + 1}")]
+        return rows + ["listings"]
+    return [f"{side}/{m}_{i + 1}" for side, n, ms in (("crystal_purchase", 5, ("price", "qty")), ("royal_sale", 5, ("price", "qty")), ("recent", 8, ("price", "crystals"))) for i in range(n) for m in ms]
 
-    def name(key):
-        item, metric = key.rsplit("/", 1)
-        return item if item.startswith("gem/") else slugs.get(item, f"kr/{item}"), "lowest" if metric == "min" else metric
 
+def item_name(key):
+    # the dataset's item names: the slug, KR items outside the site kr/<id>, gems gem/<slug>, the exchange "exchange"
+    kind, rest = key.split("/", 1)
+    if kind == "material":
+        return f"kr/{rest[3:]}" if rest.startswith("kr-") else rest
+    return "exchange" if kind == "exchange" else key
+
+
+SOURCES = {(0, False): "scanner pass", (0, True): "scanner daily", (1, False): "loa-buddy hourly", (1, True): "loa-buddy daily", (2, False): "kr market", (2, True): "kr daily"}
+
+
+def series_frame():
+    # Every record as long rows; a later record of the same item, time and source replaces an earlier one. Day records are
+    # dated as their source does (KR: KST), other times naive UTC.
+    c = local_db()
+    blobs = {}
+    for region, key, packed, body in c.execute("SELECT region, key, packed, body FROM series ORDER BY month"):
+        blobs.setdefault((region, key), []).append(gzip.decompress(body) if packed else body)
+    for region, key, body in c.execute("SELECT region, key, body FROM today ORDER BY day"):
+        blobs.setdefault((region, key), []).append(body)
     parts = []
-    for table, source in (("hourly", "kr market"), ("daily", "kr daily")):
-        parts.append(frame([(t, region, *name(key), None, v) for t, region, key, v in cells(table, "kr")], source=source))
-    return pd.concat(parts, ignore_index=True)
-
-
-# ---- own scanner
-
-
-def pull_scans():
-    # Pulls the passes out of D1 (pnpm pull-scans), then rewrites scans.jsonl from every pull file, by id: id, region,
-    # started, machine, material and gem sections
-    subprocess.run(["node", "scripts/pull-scans.mjs"], cwd=ROOT, check=True)
-    passes = {}
-    for p in sorted((ROOT / "ignored" / "market" / "scans").glob("scans-*.json")):
-        for r in json.loads(p.read_text(encoding="utf-8")):
-            s = r["scan"]
-            sec = s.get("sections") or {}
-            passes[r["id"]] = {"id": r["id"], "region": r["region"], "started": r["started"], "machine": s.get("machine"),
-                               "material": sec.get("material") or [], "gem": sec.get("gem") or []}
-    with open(OUT / "scans.jsonl", "w", encoding="utf-8", newline="\n") as f:
-        for k in sorted(passes):
-            f.write(json.dumps(passes[k]) + "\n")
-    print(f"scanner: {len(passes)} passes")
-
-
-def gem_key(s):
-    # As the scanner's points name a search
-    if s["gem_level"] is not None:
-        return f"Lv. {s['gem_level']} {s['item']}"
-    if s["level_a"] is not None and s["level_b"] is not None:
-        return f"{s['item']} {s['category']} {s['level_a']}/{s['level_b']}"
-    return s["item"]
-
-
-def scanner_pass():
-    rows = []
-    with open(OUT / "scans.jsonl", encoding="utf-8") as f:
-        for line in f:
-            p = json.loads(line)
-            for m in p["material"]:
-                t, item = pd.Timestamp(m["at"]).tz_localize(None), slug(m["name"])
-                if m["depth"]:
-                    rows += [(t, p["region"], item, "lowest", m["depth"][0][0]), (t, p["region"], item, "lowest_qty", m["depth"][0][1])]
-                rows += [(t, p["region"], item, k, m[k]) for k in ("recent", "available", "avg_day") if m.get(k) is not None]
-            for s in p["gem"]:
-                b = [r["buy_now"] for r in s["rows"] if r["buy_now"] is not None]
-                if b:
-                    rows.append((pd.Timestamp(s["at"]).tz_localize(None), p["region"], f"{s['kind']}/{slug(gem_key(s))}", "lowest", min(b)))
-    df = pd.DataFrame(rows, columns=["time", "region", "item", "metric", "value"])
-    df["ilvl"], df["source"] = None, "scanner pass"
+    for (region, key), bodies in blobs.items():
+        kind = key.split("/")[0]
+        names = metrics(kind)
+        a = np.frombuffer(b"".join(bodies), dtype="<i4").reshape(-1, 2 + len(names))
+        a = pd.DataFrame(a).drop_duplicates([0, 1], keep="last").to_numpy()
+        src, day = a[:, 1] & 255, (a[:, 1] & 256) > 0
+        t = pd.to_datetime(a[:, 0] + np.where(day & (src == 2), 9 * 3600, 0), unit="s")
+        t = t.where(~day, t.normalize())
+        source = pd.Series([SOURCES[(s, d)] for s, d in zip(src, day)])
+        for f, name in enumerate(names):
+            keep = a[:, 2 + f] != -1
+            if keep.any():
+                parts.append(pd.DataFrame({"time": t[keep], "source": source[keep].values, "region": region, "item": item_name(key), "metric": name, "value": a[keep, 2 + f] / 10}))
+    df = pd.concat(parts, ignore_index=True)
+    df["ilvl"] = None
     return df[COLUMNS]
 
 
-def scanner_daily():
-    # The game's own daily averages and each day's last lowest / recent read, as the Worker merged the passes' points
-    rows = []
-    for region in ("nae", "euc"):
-        for month in pd.period_range(SCANS_START, pd.Timestamp.now('UTC').strftime("%Y-%m"), freq="M"):
-            body = requests.get(f"{WORKER}/scans/history/{region}/{month}", timeout=30).json()
-            for key, days in body.items():
-                kind, rest = key.split("/", 1)
-                if kind == "exchange":
-                    item, metric = "exchange", rest
-                else:
-                    name, metric = rest.rsplit("/", 1)
-                    item = slug(name) if kind == "material" else f"{kind}/{slug(name)}"
-                rows += [(pd.Timestamp(d), region, item, metric, v) for d, v in days.items()]
-    df = pd.DataFrame(rows, columns=["time", "region", "item", "metric", "value"])
-    df["ilvl"], df["source"] = None, "scanner daily"
-    return df[COLUMNS]
+def parse_prices():
+    df = series_frame()
+    df = df[(df["source"] == "loa-buddy daily") & (df["metric"] == "avg")].rename(columns={"value": "price"})
+    return df[["region", "item", "time", "price"]].sort_values("time").reset_index(drop=True)
 
 
 # ---- lostark.bible population
@@ -227,9 +176,7 @@ def obj(s, key):
 
 def stats_pages():
     # lostark.bible /stats/generic, NA + CE together, a page a day: (day, {unit: {ilvl: count at or above}}, total per unit, classCounts)
-    days = {}
-    for t, _, key, v in cells("daily", "bible"):
-        days.setdefault(t, {})[key] = v
+    days = {pd.Timestamp(day): json.loads(body) for day, body in local_db().execute("SELECT day, body FROM stats")}
     pages = []
     for t in sorted(days):
         at_least, totals, classes = {}, {}, {}
@@ -336,9 +283,8 @@ def bible_estimate():
 
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
-    pull_scans()
-    pull_market("--full" in sys.argv)
-    parts = [loa_daily(), loa_hourly(), kr_market(), scanner_pass(), scanner_daily(), bible_stats(), bible_estimate()]
+    pull_series("--full" in sys.argv)
+    parts = [series_frame(), bible_stats(), bible_estimate()]
     df = pd.concat(parts, ignore_index=True)
     df["time"] = pd.to_datetime(df["time"]).astype("datetime64[ns]")
     df["ilvl"] = df["ilvl"].astype("Int16")

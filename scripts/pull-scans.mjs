@@ -1,12 +1,13 @@
-// Downloads every market scanner pass from D1 (market_scans) into ignored/market/scans/, then deletes them, except
-// each region's newest (GET /scans/latest/<region> serves it), which the next pull downloads again: dedupe by id.
-// `node scripts/pull-scans.mjs [--keep] [--local]` (d1-pull.mjs).
+// Downloads every market scanner pass from D1 hf-market `passes` into ignored/market/scans/, then deletes them; ids are
+// never reused, so dedupe by id across files. `node scripts/pull-scans.mjs [--keep] [--local] [--legacy]` (d1-pull.mjs).
+// --legacy: hf-analytics `market_scans` instead, the table before 2026-12 (all rows, for the last pull before dropping it).
 import { pull } from "./d1-pull.mjs";
 
+const legacy = process.argv.includes("--legacy");
 pull({
-  table: "market_scans",
+  db: legacy ? "hf-analytics" : "hf-market",
+  table: legacy ? "market_scans" : "passes",
   dir: "ignored/market/scans",
   prefix: "scans",
   parse: ({ body, ...row }) => ({ ...row, scan: JSON.parse(body) }),
-  spare: "id IN (SELECT MAX(id) FROM market_scans GROUP BY region)",
 });

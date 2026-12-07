@@ -2,7 +2,7 @@ import { ref } from "vue";
 import { WORKER_URL } from "./Constants";
 import { MarketRegions } from "./MarketDataFetcher";
 
-// Gem searches from the region's latest scanner pass (`sections.gem`), kept for a minute.
+// Gem searches from the region's latest scanner pass (the Worker's `/latest/gems`), kept for a minute.
 export type GemListing = { buy_now: number | null };
 export type GemSearch = {
   at: string;
@@ -26,12 +26,9 @@ export async function fetch_gems(region: MarketRegions) {
   gem_fetching.value = true;
   gem_failed.value = false;
   try {
-    const res = await fetch(`${WORKER_URL}/scans/latest/${region}`);
+    const res = await fetch(`${WORKER_URL}/latest/gems/${region}`);
     const body = await res.json();
-    gem_data.value[region] = {
-      fetched: Date.now(),
-      searches: body.scan.sections.gem ?? [],
-    };
+    gem_data.value[region] = { fetched: Date.now(), searches: body.searches };
   } catch {
     gem_failed.value = true;
   }

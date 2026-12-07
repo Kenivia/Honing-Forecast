@@ -1,6 +1,27 @@
 // Market data on the 5-minute cron, into D1 hf-market (binding MARKET): loa-buddy (NAE, EUC), the Korean
-// official API and lostark.bible's population stats. Jobs resume across runs; failures go to Discord.
-import { kr } from "./kr.js";
+// official API and lostark.bible's population stats, as series records (series.js) appended to today rows; the rollup
+// job moves finished days into series, the close job packs finished months. Jobs resume across runs; failures go to Discord.
+import { kr, KR_SLUGS } from "./kr.js";
+import {
+  appendSeries,
+  DAY,
+  GEM,
+  gzip,
+  itemIds,
+  join,
+  KR,
+  LOA,
+  MATERIAL,
+  monthOf,
+  packToday,
+  record,
+  tidy,
+  todayWrites,
+  unhex,
+  unpackToday,
+  utcDay,
+  width,
+} from "./series.js";
 import { UWUOWO_HEADERS } from "./worker.js";
 
 const LOA_URL = "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices";
@@ -35,8 +56,9 @@ const LOA_ITEMS = `adrenaline,all-out-attack,ambush-master,awakening,barricade,b
   ",",
 );
 
-// [name, "hour" | "day", units for a new slot (null: not ready, try next run), work on one unit]
-// A unit's work gives cells [table, source, region, grp, period, key, index, value], more units, catalog entries.
+// [name, "hour" | "day", units for a new slot (null: not ready, try next run), work on one unit, units per run]
+// Without a units-per-run cap a job takes from the run's external fetches. A unit's work gives records {region: [{key, rec}]}
+// (series.js), more units, catalog entries, statements to batch, newest prices {region: {slug: [price, at]}}.
 const JOBS = [
   ["loa-latest", "hour", async () => ["nae", "euc"], loaLatest],
   ["kr-market", "hour", async () => KR_CATEGORIES.map((c) => `${c}/1`), krMarket],
@@ -44,15 +66,22 @@ const JOBS = [
   ["bible-stats", "day", async () => ["generic"], bibleStats],
   ["loa-history", "day", loaHistoryUnits, loaHistory],
   ["kr-history", "day", krHistoryUnits, krHistory],
+  ["rollup", "day", rollupUnits, rollup, 1],
+  ["close", "day", closeUnits, close, 2],
 ];
+// series appends per rollup unit: with the run's other statements, under the free plan's 50 queries an invocation
+const ROLLUP_WRITES = 20;
+// a month is packed this long after it ends: loa-buddy and the KR API fill days in late
+const CLOSE_AFTER = 15 * DAY_MS;
 
 const iso = (ms) => new Date(ms).toISOString();
 const addDays = (day, n) => iso(Date.parse(day) + n * DAY_MS).slice(0, 10);
-const hourCell = (slot, source, region, grp, key, value) => ["hourly", source, region, grp, slot.slice(0, 10), key, +slot.slice(11, 13), value];
-const dayCell = (day, source, region, grp, key, value) => ["daily", source, region, grp, day.slice(0, 7), key, +day.slice(8, 10) - 1, value];
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const krKey = (id) => `material/${KR_SLUGS[id] ?? `kr-${id}`}`;
+// a KR date (KST) as the time its day starts
+const krDay = (date) => Date.parse(`${date.slice(0, 10)}T00:00:00+09:00`) / 1000;
 
-async function loaLatest(env, region, slot) {
+async function loaLatest(env, region, slot, now) {
   const res = await fetch(`${LOA_URL}/latest`, {
     method: "POST",
     headers: { ...LOA_HEADERS, "Content-Type": "application/json" },
@@ -61,7 +90,8 @@ async function loaLatest(env, region, slot) {
   if (!res.ok) throw new Error(`loa-buddy ${res.status}`);
   const rows = await res.json();
   if (!Array.isArray(rows) || rows.length < 100) throw new Error(`loa-buddy sent ${rows?.length} rows`);
-  return { cells: rows.map((r) => hourCell(slot, "loa", region, "all", r.item_slug, num(r.price))) };
+  const at = (r) => (typeof r.timestamp === "number" ? r.timestamp : now / 1000);
+  return { records: { [region]: rows.map((r) => record(`material/${r.item_slug}`, at(r), LOA, { [MATERIAL.depth]: num(r.price) })) } };
 }
 
 // the days since the last run's, overlapping by two: loa-buddy fills a day in late
@@ -77,69 +107,115 @@ async function loaHistory(env, unit) {
   if (!res.ok) throw new Error(`loa-buddy ${res.status}`);
   const days = await res.json();
   if (!Array.isArray(days)) throw new Error("loa-buddy history not a list");
-  return {
-    cells: days.flatMap((d) =>
-      ["min", "max", "avg"].map((m) => dayCell(d.day, "loa", region, "all", `${item}/${m}`, num(d[`${m}_price`]))),
-    ),
-  };
+  const set = (d) => ({ [MATERIAL.min]: num(d.min_price), [MATERIAL.max]: num(d.max_price), [MATERIAL.avg]: num(d.avg_price) });
+  return { records: { [region]: days.map((d) => record(`material/${item}`, Date.parse(d.day) / 1000, LOA | DAY, set(d))) } };
 }
 
 // one page of a category; the first adds the rest
-async function krMarket(env, unit, slot) {
+async function krMarket(env, unit, slot, now) {
   const [cat, page] = unit.split("/").map(Number);
   const res = await kr(env, "/markets/items", { CategoryCode: cat, PageNo: page, Sort: "GRADE", SortCondition: "ASC" });
   if (!Array.isArray(res?.Items)) throw new Error("KR market page has no items");
   const pages = Math.ceil(res.TotalCount / res.PageSize);
-  const cells = [];
+  const records = [];
+  const prices = {};
   const catalog = {};
   for (const it of res.Items) {
-    cells.push(hourCell(slot, "kr", "kr", String(cat), `${it.Id}/min`, num(it.CurrentMinPrice)));
-    cells.push(hourCell(slot, "kr", "kr", String(cat), `${it.Id}/recent`, num(it.RecentPrice)));
+    records.push(record(krKey(it.Id), now / 1000, KR, { [MATERIAL.depth]: num(it.CurrentMinPrice), [MATERIAL.recent]: num(it.RecentPrice) }));
+    if (KR_SLUGS[it.Id] && num(it.CurrentMinPrice) !== null) prices[KR_SLUGS[it.Id]] = [it.CurrentMinPrice, iso(now)];
     catalog[it.Id] = { name: it.Name, grade: it.Grade, bundle: it.BundleCount, cat };
   }
   const more = page === 1 ? Array.from({ length: Math.max(0, pages - 1) }, (_, i) => `${cat}/${i + 2}`) : [];
-  return { cells, more, catalog: { kr: catalog } };
+  return { records: { kr: records }, prices: { kr: prices }, more, catalog: { kr: catalog } };
 }
 
-// every item in the catalog, once a market pass has filled it
-async function krHistoryUnits(env) {
+// every item in the catalog, once a market pass has filled it, with the first day wanted: two before the last done
+async function krHistoryUnits(env, job) {
   const [market, row] = await env.MARKET.batch([
     env.MARKET.prepare("SELECT done FROM jobs WHERE name = 'kr-market'"),
     env.MARKET.prepare("SELECT body FROM catalog WHERE source = 'kr'"),
   ]).then((r) => r.map((x) => x.results[0]));
   if (!market?.done || !row) return null;
-  return Object.entries(JSON.parse(row.body)).map(([id, it]) => `${it.cat}/${id}`);
+  const since = job.done ? addDays(job.done, -2) : "";
+  return Object.entries(JSON.parse(row.body)).map(([id, it]) => `${it.cat}/${id}/${since}`);
 }
 
-// 14 days of daily average and trades, today's (KST, partial) left out
+// up to 14 days of daily average and trades, today's (KST, partial) left out
 async function krHistory(env, unit, slot, now) {
-  const [cat, id] = unit.split("/");
+  const [, id, since = ""] = unit.split("/");
   const res = await kr(env, `/markets/items/${id}`);
   if (res === null) return {};
   if (!Array.isArray(res)) throw new Error("KR history not a list");
   const entry = res.find((e) => e.TradeRemainCount == null) ?? res[0];
   const today = iso(now + KST_MS).slice(0, 10);
-  const cells = [];
-  for (const s of entry?.Stats ?? []) {
-    if (s.Date >= today) continue;
-    cells.push(dayCell(s.Date, "kr", "kr", cat, `${id}/avg`, num(s.AvgPrice)));
-    cells.push(dayCell(s.Date, "kr", "kr", cat, `${id}/count`, num(s.TradeCount)));
-  }
-  return { cells };
+  const records = (entry?.Stats ?? [])
+    .filter((s) => s.Date < today && s.Date >= since)
+    .map((s) => record(krKey(id), krDay(s.Date), KR | DAY, { [MATERIAL.avg]: num(s.AvgPrice), [MATERIAL.trades]: num(s.TradeCount) }));
+  return { records: { kr: records } };
 }
 
 // the lowest buy-now of one gem and how many are listed
-async function krGem(env, unit, slot) {
+async function krGem(env, unit, slot, now) {
   const [tier, name] = unit.split("/");
   const res = await kr(env, "/auctions/items", { CategoryCode: 210000, ItemTier: +tier, ItemName: name, Sort: "BUY_PRICE", SortCondition: "ASC", PageNo: 1 });
   if (!res || !("TotalCount" in res)) throw new Error("KR auction answer has no count");
   const [, level, type] = name.match(/^(\d+)레벨 (.+)의 보석$/);
-  const key = `gem/lv-${level}-${GEM_TYPES[tier][type]}`;
   const prices = (res.Items ?? []).filter((it) => it.Name === name && it.AuctionInfo?.BuyPrice > 0).map((it) => it.AuctionInfo.BuyPrice);
+  const set = { [GEM.rows]: prices.length ? Math.min(...prices) : null, [GEM.listings]: num(res.TotalCount) };
+  return { records: { kr: [record(`gem/lv-${level}-${GEM_TYPES[tier][type]}`, now / 1000, KR, set)] } };
+}
+
+// the today rows of days over, each moved into series a few items at a time
+async function rollupUnits(env, job, now) {
+  const { results } = await env.MARKET.prepare("SELECT job, region, day FROM today WHERE day < ?").bind(utcDay(now)).all();
+  return results.map((r) => `${r.job}|${r.region}|${r.day}`);
+}
+
+// One today row: its first items' records appended to their months, the rest written back (the same unit again) or the
+// row deleted, in the run's one batch.
+async function rollup(env, unit, slot, now) {
+  const db = env.MARKET;
+  const [job, region, day] = unit.split("|");
+  const key = [job, region, day];
+  const row = await db.prepare("SELECT hex(body) AS h FROM today WHERE job = ? AND region = ? AND day = ?").bind(...key).first();
+  if (!row) return {};
+  const writes = [];
+  const left = [];
+  for (const [id, recs] of Object.entries(unpackToday(unhex(row.h)))) {
+    const months = Object.groupBy(recs, (r) => monthOf(r[0]));
+    if (writes.length + Object.keys(months).length > ROLLUP_WRITES) {
+      left.push(...recs.map((r) => [+id, r]));
+      continue;
+    }
+    for (const [month, rs] of Object.entries(months)) writes.push(appendSeries(db, region, +id, month, join(rs), now));
+  }
+  writes.push(
+    left.length
+      ? db.prepare("UPDATE today SET body = ? WHERE job = ? AND region = ? AND day = ?").bind(packToday(left), ...key)
+      : db.prepare("DELETE FROM today WHERE job = ? AND region = ? AND day = ?").bind(...key),
+  );
+  return { writes, more: left.length ? [unit] : [] };
+}
+
+async function closeUnits(env, job, now) {
+  const { results } = await env.MARKET.prepare(
+    "SELECT s.region, s.item, s.month, i.key FROM series s JOIN items i ON i.id = s.item WHERE s.packed = 0 AND s.month < ?",
+  )
+    .bind(monthOf((now - CLOSE_AFTER) / 1000))
+    .all();
+  return results.map((r) => `${r.region}|${r.item}|${r.month}|${r.key}`);
+}
+
+// a month over: sorted, deduped and gzipped once
+async function close(env, unit, slot, now) {
+  const db = env.MARKET;
+  const [region, item, month, key] = unit.split("|");
+  const row = await db.prepare("SELECT hex(body) AS h FROM series WHERE region = ? AND item = ? AND month = ? AND packed = 0").bind(region, +item, month).first();
+  if (!row) return {};
+  const body = await gzip(tidy(unhex(row.h), width(key)));
   return {
-    cells: [
-      hourCell(slot, "kr", "kr", "gems", `${key}/lowest`, prices.length ? Math.min(...prices) : null),
-      hourCell(slot, "kr", "kr", "gems", `${key}/listings`, num(res.TotalCount)),
+    writes: [
+      db.prepare("UPDATE series SET packed = 1, updated = ?, body = ? WHERE region = ? AND item = ? AND month = ? AND packed = 0").bind(now, body, region, +item, month),
     ],
   };
 }
@@ -148,7 +224,9 @@ async function bibleStats(env) {
   const res = await fetch(BIBLE_STATS, { headers: UWUOWO_HEADERS });
   if (!res.ok) throw new Error(`lostark.bible ${res.status}`);
   const { day, values } = parseBible(await res.text());
-  return { cells: Object.entries(values).map(([k, v]) => dayCell(day, "bible", "na+ce", "stats", k, v)) };
+  return {
+    writes: [env.MARKET.prepare("INSERT INTO stats (day, body) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET body = excluded.body").bind(day, JSON.stringify(values))],
+  };
 }
 
 // lostark.bible /stats/generic (NA + CE): characters and rosters per 10-ilvl bracket ("characters/1700"), each class at or
@@ -199,10 +277,13 @@ export async function collect(env, now) {
 
   const state = Object.fromEntries((await db.prepare("SELECT * FROM jobs").all()).results.map((r) => [r.name, r]));
   let budget = FETCHES;
-  const cells = [];
+  // per job {region: [{key, rec}]}
+  const records = {};
+  const prices = {};
   const catalogs = {};
+  const unitWrites = [];
   const jobs = [];
-  for (const [name, every, units, work] of JOBS) {
+  for (const [name, every, units, work, cap] of JOBS) {
     const slot = every === "hour" ? iso(now).slice(0, 13) : iso(now).slice(0, 10);
     const job = state[name] ?? { name };
     if (job.done === slot) continue;
@@ -216,7 +297,7 @@ export async function collect(env, now) {
       todo = fresh;
       job.slot = slot;
     }
-    const take = todo.splice(0, budget);
+    const take = todo.splice(0, cap ?? budget);
     const failed = [];
     let used = 0;
     for (let i = 0; i < take.length; i += PARALLEL) {
@@ -234,12 +315,14 @@ export async function collect(env, now) {
           error = `${chunk[k]}: ${r.reason?.message ?? r.reason}`;
           return;
         }
-        cells.push(...(r.value.cells ?? []));
+        for (const [region, recs] of Object.entries(r.value.records ?? {})) ((records[name] ??= {})[region] ??= []).push(...recs);
+        for (const [region, p] of Object.entries(r.value.prices ?? {})) Object.assign((prices[region] ??= {}), p);
+        unitWrites.push(...(r.value.writes ?? []));
         todo.push(...(r.value.more ?? []));
         for (const [source, entries] of Object.entries(r.value.catalog ?? {})) Object.assign((catalogs[source] ??= {}), entries);
       });
     }
-    budget -= used;
+    if (!cap) budget -= used;
     todo.unshift(...failed);
     if (todo.length === 0) job.done = job.slot;
     if (error) {
@@ -257,7 +340,26 @@ export async function collect(env, now) {
     jobs.push(job);
   }
 
-  const writes = [...(await cellWrites(db, cells)), ...(await catalogWrites(db, catalogs))];
+  const keys = Object.values(records).flatMap((by) => Object.values(by).flatMap((recs) => recs.map((r) => r.key)));
+  const ids = keys.length ? await itemIds(db, keys) : {};
+  const writes = [...Object.entries(records).flatMap(([job, by]) => todayWrites(db, job, by, ids, now)), ...unitWrites];
+  for (const [region, p] of Object.entries(prices)) {
+    writes.push(
+      db
+        .prepare(
+          `INSERT INTO latest (region, kind, at, body) VALUES (?, 'prices', ?, ?)
+           ON CONFLICT (region, kind) DO UPDATE SET at = excluded.at, body = json_patch(latest.body, excluded.body)`,
+        )
+        .bind(region, iso(now), JSON.stringify(p)),
+    );
+  }
+  for (const [source, entries] of Object.entries(catalogs)) {
+    writes.push(
+      db
+        .prepare("INSERT INTO catalog (source, body) VALUES (?, ?) ON CONFLICT (source) DO UPDATE SET body = json_patch(catalog.body, excluded.body)")
+        .bind(source, JSON.stringify(entries)),
+    );
+  }
   for (const j of jobs) {
     writes.push(
       db
@@ -272,54 +374,7 @@ export async function collect(env, now) {
   writes.push(putMeta(db, "run", { ...run, started: now, finished: Date.now(), unfinished: 0 }));
   await db.batch(writes);
   await alert(env, alerts);
-  return { jobs: jobs.map((j) => [j.name, JSON.parse(j.units).length, j.error]), cells: cells.length, fetches: FETCHES - budget };
-}
-
-// cells merged into their rows, one read and one write per row touched
-async function cellWrites(db, cells) {
-  const rows = new Map();
-  for (const [table, source, region, grp, period, key, index, value] of cells) {
-    if (value === null) continue;
-    const id = [table, source, region, grp, period].join("|");
-    if (!rows.has(id)) rows.set(id, { table, keys: [source, region, grp, period], set: {} });
-    ((rows.get(id).set[key] ??= {})[index] = value);
-  }
-  return mergeRows(db, [...rows.values()], true);
-}
-
-// rows {table, keys: [source, region, grp, period], set: {key: {index: value}}} merged into D1; without overwrite only gaps are filled
-export async function mergeRows(db, rows, overwrite) {
-  if (!rows.length) return [];
-  const col = (table) => (table === "hourly" ? "day" : "month");
-  const old = await db.batch(
-    rows.map((r) => db.prepare(`SELECT body FROM ${r.table} WHERE source = ? AND region = ? AND grp = ? AND ${col(r.table)} = ?`).bind(...r.keys)),
-  );
-  return rows.map((r, i) => {
-    const body = JSON.parse(old[i].results[0]?.body ?? "{}");
-    const len = r.table === "hourly" ? 24 : 31;
-    for (const [key, values] of Object.entries(r.set)) {
-      const arr = (body[key] ??= Array(len).fill(null));
-      for (const [index, v] of Object.entries(values)) if (overwrite || arr[index] === null) arr[index] = v;
-    }
-    return db
-      .prepare(
-        `INSERT INTO ${r.table} (source, region, grp, ${col(r.table)}, body) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (source, region, grp, ${col(r.table)}) DO UPDATE SET body = excluded.body`,
-      )
-      .bind(...r.keys, JSON.stringify(body));
-  });
-}
-
-async function catalogWrites(db, catalogs) {
-  const writes = [];
-  for (const [source, entries] of Object.entries(catalogs)) {
-    const old = await db.prepare("SELECT body FROM catalog WHERE source = ?").bind(source).first();
-    const body = { ...JSON.parse(old?.body ?? "{}"), ...entries };
-    writes.push(
-      db.prepare("INSERT INTO catalog (source, body) VALUES (?, ?) ON CONFLICT (source) DO UPDATE SET body = excluded.body").bind(source, JSON.stringify(body)),
-    );
-  }
-  return writes;
+  return { jobs: jobs.map((j) => [j.name, JSON.parse(j.units).length, j.error]), records: keys.length, fetches: FETCHES - budget };
 }
 
 // one Discord message through the relay's bot (cloudflare/relay); without its token, the log only

@@ -16,6 +16,12 @@ name = "LIMIT_MARKET"
 namespace_id = "1002"
 simple = { limit = 30, period = 60 }
 
+# a chart loads every month of an item at once
+[[ratelimits]]
+name = "LIMIT_SERIES"
+namespace_id = "1005"
+simple = { limit = 120, period = 60 }
+
 [[ratelimits]]
 name = "LIMIT_SNAPSHOTS"
 namespace_id = "1003"
@@ -40,7 +46,8 @@ binding = "DB"
 database_name = "hf-analytics"
 database_id = "1fcbabd9-8306-413a-91d4-696f026251aa"
 
-# collected market data (collect.js); create with `wrangler d1 create hf-market`, then apply market_schema.sql
+# market data: scanner passes and the collector (collect.js), as series (series.js); create with
+# `wrangler d1 create hf-market`, then apply market_schema.sql
 [[d1_databases]]
 binding = "MARKET"
 database_name = "hf-market"
