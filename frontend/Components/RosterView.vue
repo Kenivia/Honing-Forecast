@@ -30,9 +30,14 @@ import Popup from "./Common/Popup.vue";
 import ClassIcon from "./Common/ClassIcon.vue";
 import { has_edited_mats } from "@/Stores/RosterConfig";
 import { CharProfile } from "@/Stores/CharacterProfile";
+import { RouterLink, useRoute } from "vue-router";
+import SaveFiles from "./SaveFiles.vue";
 
 const roster_store = useRosterStore();
 const { roster_config, roster_ids } = storeToRefs(roster_store);
+// the Save files tab shares the page and its sidebar
+const route = useRoute();
+const on_saves = computed(() => route.name === "roster-saves");
 
 const filtered_rosters_lists = computed(() =>
   roster_ids.value.map((roster_id) =>
@@ -60,10 +65,11 @@ const any_char_names = computed(() =>
       list.find(({ profile }) =>
         char_name_valid(
           profile.char_name,
-          market_to_uwuowo_region(roster_config.value.all_regions[profile.roster_id]),
+          market_to_uwuowo_region(
+            roster_config.value.all_regions[profile.roster_id],
+          ),
         ),
-      )?.profile
-        .char_name ?? list[0].profile.char_name,
+      )?.profile.char_name ?? list[0].profile.char_name,
   ),
 );
 
@@ -113,15 +119,32 @@ function pick_class(name: string) {
 
 <template>
   <Sidebar :width="969" header="Roster setup">
-    <template #sidebar>
+    <template #sidebar="{ close }">
+      <div class="flex flex-col">
+        <RouterLink
+          :to="{ name: 'roster' }"
+          class="side-bar-link"
+          @click="close"
+        >
+          Rosters
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'roster-saves' }"
+          class="side-bar-link"
+          @click="close"
+        >
+          Save files
+        </RouterLink>
+      </div>
       <button
+        v-if="!on_saves"
         class="side-bar-item header-button h-max w-max self-center"
         @click="roster_store.add_roster()"
       >
         Add new roster
       </button>
       <button
-        v-if="signed_in"
+        v-if="signed_in && !on_saves"
         class="side-bar-item header-button relative h-max w-max self-center overflow-hidden text-(--uwuowo)!"
         :disabled="syncing"
         @click="sync_rosters()"
@@ -136,7 +159,9 @@ function pick_class(name: string) {
       <BackupButtons
     /></template>
     <template #main>
+      <SaveFiles v-if="on_saves" />
       <div
+        v-else
         class="flex w-full max-w-full flex-row flex-wrap justify-around gap-4"
       >
         <div
@@ -361,7 +386,9 @@ function pick_class(name: string) {
                 </button>
                 <SignInHint
                   v-if="
-                    !['Custom', 'kr'].includes(roster_config.all_regions[roster_id])
+                    !['Custom', 'kr'].includes(
+                      roster_config.all_regions[roster_id],
+                    )
                   "
                 />
               </div>

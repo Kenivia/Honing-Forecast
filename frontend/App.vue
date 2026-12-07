@@ -26,9 +26,10 @@ import { useRuntimeStore } from "./Stores/RuntimeState";
 import ScanSwitchDialog from "./Components/Character/InventoryScanner/ScanSwitchDialog.vue";
 import { upload_snapshots } from "./Utils/Analytics";
 import { flush_move_report } from "./Utils/MoveReport";
-import { bible_auth, sign_in, sign_out, signed_in } from "./Utils/BibleAuth";
-import { auto_refresh } from "./Utils/BibleSync";
+import { bible_auth, sign_in, signed_in } from "./Utils/BibleAuth";
 import BibleSyncPopup from "./Components/Common/Uwuowo/BibleSyncPopup.vue";
+import { after_launch, cloud_edited, cloud_sign_out } from "./Utils/CloudSync";
+import CloudConflictPopup from "./Components/Common/CloudConflictPopup.vue";
 
 const roster_store = useRosterStore();
 roster_store.init();
@@ -37,7 +38,10 @@ const { all_profiles, roster_ids } = storeToRefs(roster_store);
 
 watch(
   () => save_watch_source(roster_store.roster_config),
-  () => debounced_write_roster_config(roster_store.$state),
+  () => {
+    debounced_write_roster_config(roster_store.$state);
+    cloud_edited();
+  },
   { deep: true },
 );
 // the debounced write may not have landed when the tab closes
@@ -62,7 +66,8 @@ watch(
   { immediate: true },
 );
 
-auto_refresh();
+// the cloud save first, then lostark.bible's auto-refresh
+after_launch();
 flush_move_report();
 
 const is900Narrow = useMediaQuery("(max-width: 900px)");
@@ -164,7 +169,7 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
         <RouterLink
           to="/roster-setup"
           class="nav-tab"
-          :class="{ selected: route.path == '/roster-setup' }"
+          :class="{ selected: route.path.startsWith('/roster-setup') }"
         >
           Roster setup
         </RouterLink>
@@ -212,7 +217,10 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
             class="h-8 w-8 rounded-full"
           />
           <span v-else>{{ bible_auth.name }}</span>
-          <button class="cursor-pointer hover:underline" @click="sign_out">
+          <button
+            class="cursor-pointer hover:underline"
+            @click="cloud_sign_out"
+          >
             Sign out
           </button>
         </div>
@@ -235,6 +243,7 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
     <RouterView />
     <ScanSwitchDialog />
     <BibleSyncPopup />
+    <CloudConflictPopup />
     <HoverTip
       :ref="(c) => (tip.layer = c as any)"
       class="hidden"

@@ -46,10 +46,29 @@ function commit() {
   }
 }
 
+// a running page compares its id with dist/version.json to find a newer deploy (frontend/Utils/UpdateCheck.ts)
+const BUILD_ID = String(Date.now());
+function version_file(): Plugin {
+  return {
+    name: "version-file",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "version.json",
+        source: JSON.stringify({ build: BUILD_ID }),
+      });
+    },
+  };
+}
+
 export default defineConfig({
   base: "/",
-  define: { __BUILD_COMMIT__: JSON.stringify(commit()) },
-  plugins: [vue(), tailwindcss(), brotli_files()],
+  define: {
+    __BUILD_COMMIT__: JSON.stringify(commit()),
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+  },
+  plugins: [vue(), tailwindcss(), brotli_files(), version_file()],
   resolve: {
     alias: {
       // eslint-disable-next-line no-undef

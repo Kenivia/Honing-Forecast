@@ -3,7 +3,7 @@ main = "worker.js"
 compatibility_date = "2026-06-28"
 # custom domain, behind the zone's WAF; workers.dev must be kept on explicitly (routes turn it off by default)
 routes = [{ pattern = "api.honing-forecast.com", custom_domain = true }]
-workers_dev = true
+workers_dev = false
 
 # per-IP limits per route class (worker.js, ROUTE_LIMITS); period 10 or 60 s, counted per Cloudflare location
 [[ratelimits]]
@@ -32,6 +32,12 @@ name = "LIMIT_MOVES"
 namespace_id = "1004"
 simple = { limit = 5, period = 60 }
 
+# cloud saves (users.js), every method; tests/e2e/cloud_live.spec.ts makes ~40 a minute
+[[ratelimits]]
+name = "LIMIT_USER"
+namespace_id = "1006"
+simple = { limit = 60, period = 60 }
+
 [observability.logs]
 enabled = true
 invocation_logs = true
@@ -52,6 +58,14 @@ database_id = "1fcbabd9-8306-413a-91d4-696f026251aa"
 binding = "MARKET"
 database_name = "hf-market"
 database_id = "aff28f85-776c-48e2-a7a2-f74aef1343d0"
+
+# cloud saves of lostark.bible users (users.js); create with `wrangler d1 create hf-users`, then apply users_schema.sql.
+# `pnpm cloudflare-dev` (remote) uses hf-users-preview instead, so tests/e2e/cloud_live.spec.ts never touches real saves
+[[d1_databases]]
+binding = "USERS"
+database_name = "hf-users"
+database_id = "09a84269-0331-4ef0-824f-2bd3af24f10b"
+preview_database_id = "ca384152-1914-4f83-aa6f-55e96af1bbd2"
 
 # every 5 minutes: the market collector (collect.js), and once an hour the lostark.bible follow-ups (analytics.js, followUp)
 # secrets: LOSTARK_KR_KEY, DISCORD_BOT_TOKEN (the relay's bot, cloudflare/relay); alerts go to DISCORD_CHANNEL_ID

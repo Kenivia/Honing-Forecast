@@ -3,17 +3,19 @@ import { followUp, handleMove, handleSnapshots } from "./analytics.js";
 import { handleBible, handleCharacterProxy, handleKrCharacter } from "./character.js";
 import { corsResponse, reply } from "./http.js";
 import { handleGems, handleMari, handlePrices, handleScan, handleSeries, handleSeriesIndex, handleShop } from "./market.js";
+import { handleUser } from "./users.js";
 
-// The site's API (api.honing-forecast.com): routes and per-IP limits here, the handlers in character.js, market.js and
-// analytics.js; the 5-minute cron runs the market collector (collect.js) and the follow-ups.
+// The site's API (api.honing-forecast.com): routes and per-IP limits here, the handlers in character.js, market.js,
+// analytics.js and users.js (cloud saves); the 5-minute cron runs the market collector (collect.js) and the follow-ups.
 
-// per-IP limits: [method, path pattern, binding]; the numbers are the [[ratelimits]] in wrangler.toml
+// per-IP limits: [method (null: any), path pattern, binding]; the numbers are the [[ratelimits]] in wrangler.toml
 const ROUTE_LIMITS = [
   ["GET", /^\/(character|bible)\//, "LIMIT_BIBLE"],
   ["GET", /^\/(prices|shop|latest)\/|^\/mari$/, "LIMIT_MARKET"],
   ["GET", /^\/series(\/|$)/, "LIMIT_SERIES"],
   ["POST", /^\/snapshots$/, "LIMIT_SNAPSHOTS"],
   ["POST", /^\/moves$/, "LIMIT_MOVES"],
+  [null, /^\/user\//, "LIMIT_USER"],
 ];
 
 export default {
@@ -29,10 +31,15 @@ export default {
       const ip = request.headers.get("CF-Connecting-IP");
       const limit = ROUTE_LIMITS.find(
         ([method, path]) =>
-          request.method === method && path.test(url.pathname),
+          (method === null || request.method === method) && path.test(url.pathname),
       );
       if (ip && limit && !(await env[limit[2]].limit({ key: ip })).success) {
         return reply("Too many requests", 429);
+      }
+
+      if (url.pathname.startsWith("/user/")) {
+        const user = await handleUser(request, env, url.pathname);
+        if (user) return user;
       }
 
       if (request.method === "GET") {

@@ -17,6 +17,7 @@ import {
 import { other_tabs } from "@/Utils/OtherTabs";
 import { download_json } from "@/Utils/Helpers";
 import { send_move_report } from "@/Utils/MoveReport";
+import { dismiss_reload_notice, reload_notice } from "@/Utils/UpdateCheck";
 
 const store = useRosterStore();
 const OLD_SITE = import.meta.env.VITE_MIGRATE_FROM;
@@ -83,8 +84,7 @@ function discard_old_save() {
       There is no room to keep a copy, so saving is paused until you download or
       discard it.
     </template>
-    Download it to restore later with "Import from file" on the roster
-    page.
+    Download it to restore later with "Import from file" on the roster page.
     <template #actions>
       <button
         class="generic-button"
@@ -99,6 +99,14 @@ function discard_old_save() {
       </button>
       <button class="generic-button" @click="discard_broken(store)">
         Discard
+      </button>
+    </template>
+  </Banner>
+  <Banner v-if="reload_notice" tone="info">
+    {{ reload_notice }}
+    <template #actions>
+      <button class="generic-button" @click="dismiss_reload_notice">
+        Dismiss
       </button>
     </template>
   </Banner>

@@ -37,7 +37,7 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-
 - `pnpm no-test-build` builds the wasm and then Vite; run `pnpm test` first.
 - Updating dependencies (`rustup update`, `cargo update`, `pnpm update`) stays within the declared semver ranges, never across a major version. Both sides have a release-age cooldown: Cargo `registry.global-min-publish-age = "10 days"` in `.cargo/config.toml` (needs Rust 1.100+; an older cargo warns and ignores it), pnpm `minimumReleaseAge: 6767` (minutes) in `pnpm-workspace.yaml`. `cargo upgrade` (cargo-edit) and `pnpm update --latest` cross majors and are deliberately left out.
 - `pnpm deploy` only checks (`scripts/pre_deploy_check.ps1`) you are on a clean `main`, then force-pushes (`--force-with-lease`) `main` to the `Production` branch (assumed to be what the hosted site builds from). It does not run tests.
-- `pnpm cloudflare-deploy` deploys the Worker separately; `pnpm cloudflare-dev` runs it remotely.
+- `pnpm cloudflare-deploy` deploys the Worker separately; `pnpm cloudflare-dev` runs it remotely (lostark.bible answers only the remote one; cloud saves then use `hf-users-preview`).
 - `pnpm pull-analytics` downloads and deletes the analytics uploads, `pnpm pull-scans` the market scanner's passes, `pnpm analytics` pulls and then serves the plots (`Frontend/External services.md`).
 - `pnpm relay-deploy` deploys the market relay, `pnpm relay-publish` publishes the market agent (`crates/market/notes/Remote.md`).
 - `pnpm market-dataset` rebuilds the forecasting dataset, `pnpm forecast` serves the forecasting GUI (`Forecasting/`).

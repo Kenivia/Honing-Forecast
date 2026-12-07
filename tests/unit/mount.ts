@@ -13,6 +13,7 @@ const Empty = { render: () => null };
 const ROUTES: RouteRecordRaw[] = [
   { path: "/market-mats", name: "market", component: Empty },
   { path: "/roster-setup", name: "roster", component: Empty },
+  { path: "/roster-setup/saves", name: "roster-saves", component: Empty },
   {
     path: "/info",
     name: "info",

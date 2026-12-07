@@ -10,3 +10,4 @@ declare module "*.vue" {
 
 // the git commit the frontend was built from, see vite.config.ts
 declare const __BUILD_COMMIT__: string;
+declare const __BUILD_ID__: string;

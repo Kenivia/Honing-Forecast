@@ -7,6 +7,7 @@ import "@/shared.css";
 import "@/index.css";
 import "@/sidebar.css";
 import router from "@/Router";
+import { start_update_check } from "@/Utils/UpdateCheck";
 
 // index.html's domain-move sender is taking this visit to the new site
 if (!(window as any).hf_leaving) {
@@ -15,4 +16,5 @@ if (!(window as any).hf_leaving) {
   app.use(pinia);
   app.use(router);
   app.mount("#root");
+  if (import.meta.env.PROD) start_update_check(router);
 }
