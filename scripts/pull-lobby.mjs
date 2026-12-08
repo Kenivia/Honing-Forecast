@@ -1,5 +1,6 @@
 // Downloads the lobby monitor's uploads (relay files/<machine>/lobbies/, kept 7 days there) into
-// ignored/market/lobbies/files/<machine>/. Compressed ones (.sqlite.zst: seen, profile, raw bodies) are only kept;
+// ignored/market/lobbies/files/<machine>/, and the raw market answers (files/<machine>/market/) into its market/.
+// Compressed ones (.sqlite.zst: seen, profile, raw bodies; market: raw answers) are only kept;
 // older .sqlite ones are merged into ignored/market/lobbies/lobbies_<region>.sqlite (its tables with a machine
 // column; `imported` lists the merged files). `node scripts/pull-lobby.mjs`
 import fs from "node:fs";
@@ -39,7 +40,9 @@ const db = (region) => {
 
 let merged = 0, downloaded = 0;
 for (const key of keys) {
-  const z = key.match(/^files\/([^/]+)\/lobbies\/(lobbies_[A-Z]+_[\d-]+\.sqlite\.zst)$/);
+  const z =
+    key.match(/^files\/([^/]+)\/lobbies\/(lobbies_[A-Z]+_[\d-]+\.sqlite\.zst)$/) ??
+    key.match(/^files\/([^/]+)\/(market\/market_[A-Z]+_[\d-]+\.sqlite\.zst)$/);
   if (z) {
     const file = path.join(out, "files", z[1], z[2]);
     if (fs.existsSync(file)) continue;

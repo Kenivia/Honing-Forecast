@@ -11,7 +11,7 @@ Every generated file comes from the installed client, so a patch means running t
 3. `chests.py` writes `scanner_setup/templates/chests.json` and `ChestIcons/`: every chest that opens to something the scanner counts, and every other chest drawn like one of those.
 4. `decoys.py` writes `decoys.json` and `DecoyIcons/`: what we do not count that looks like one of our templates.
 5. `python scanner_setup/templates/make_msg_pack.py`, then `pnpm run wasm` (the tables are compiled in).
-6. `bonus_chests.py` writes `frontend/Data/bonus_chests.json` ("Bonus chests" below).
+6. `bonus_chests.py` writes `frontend/Data/bonus_chests.json` ("Bonus chests" below), and `shop_chests.py` `frontend/Data/shop_chests.json` from `chests.json` ("Shop chests" below).
 7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`) and `equipment_icons.py` (the gear icons).
 8. `python crates/market/tools/market_items.py` writes the market scanner's item art (`crates/market/items/`).
 9. Check: `pnpm scanner-check`, a suite `cmp` against the last reference run, `pnpm test:rust` (honing constants), and the pages that show the generated data.
@@ -121,6 +121,10 @@ After clearing a raid gate the game offers a chest of more of its rewards for go
 - **Names**: `ZoneEpicGate.StagePerRewardId` is the `StagePerReward` key. The raid is `EnterUIName`, or `GroupIdTitle` (Horizon Cathedral), on one row of the zone (`PrimaryKey`) only; the old legion raids have neither and are named by the first line of `EnterUIDesc`. Its `SecondaryKey` is the difficulty: 0 Normal, 1 Hard, 2 Nightmare, 4 Solo, 5 Extreme; Horizon Cathedral's levels are in `ZoneLevelDisplayName`.
 - **Item levels**: the `ContentsRequirement` row whose `PrimaryKey` is the gate's `ZoneEpicGate.ClassifyIndex` has the item level a difficulty asks for in `OptimalItemLevelMin`. Its `Name` is a short title, "Witch of Agony, Serca [Normal]", "Armoche [Hard]".
 - **`bonus_chests.py`** writes one choice per gate whose chest holds a material of `items.json` other than gold and silver (titles with " (Bound)" cut). Difficulties that sell the same chest for the same gold are one row, and one difficulty ("Normal / Solo"). A row is `id`, `group` (the raid), `title` ("Gate 1"), `difficulty`, `item_level`, `band` 0, `options` (`{}` and the contents with `Gold` negative, by label) and `others`, what else it holds as text. The materials are taken as char bound; their items are "(Bound)".
+
+## Shop chests
+
+`python scanner_setup/game_files/shop_chests.py` (after `chests.py`; reads only `chests.json` and `items.json`) writes the chests that open, through any chests in them, to a material of `items.json` or gold: `{id: [title, select_one, [[what, amount, title]], "icon@rarity" or null]}` (the art in `ChestIcons/`), titles without spaces as the market scanner reads the shop, `what` a label, a chest id (only of a chest that is in the file) or null. It is what the Choices page's Shop tab opens the shop's offers with (`Choices.md`, "Shop"): by id from a parent, since a title can be several chests ("Great Destiny Leapstone Chest" is 20 or 10).
 
 ## Paradise
 

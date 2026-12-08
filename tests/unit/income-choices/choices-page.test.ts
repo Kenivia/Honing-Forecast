@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
 import { input_column_to_num, set_cell } from "@/Utils/InputColumn";
@@ -9,6 +9,7 @@ import Choices from "@/Components/Character/Choices/Choices.vue";
 import type { ChoiceJob } from "@/Components/Character/Choices/ChoiceJobs";
 import { queue_jobs, stop_jobs } from "@/WasmInterface/OptimizerJobs";
 import { fake_out, fake_state, want_upgrade } from "./helpers";
+import SHOP_OFFERS from "../../shop_offers.json";
 
 // The Choices page: what is queued, the worth shown, raids and difficulties, adding to budgets.
 vi.mock("@/WasmInterface/OptimizerJobs", async (original) => ({
@@ -297,5 +298,89 @@ describe("Custom tab", () => {
       .find((b) => b.attributes("disabled") === undefined)
       .trigger("click");
     expect(input_column_to_num(store.active_roster_mats_owned).Red).toBe(500);
+  });
+});
+
+describe("Shop tab", () => {
+  // a period on sale now and one before it, the exchange at 16,000 gold per 100 Crystals
+  const start = Date.now() - 3600_000;
+  const iso = (ms: number) =>
+    new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+  const fetched = vi.fn(async (url: string) => ({
+    ok: true,
+    json: async () =>
+      url.endsWith("/mari")
+        ? {
+            [iso(start - 12 * 3600_000)]: [
+              { name: "Lava'sBreath(Bound)", quantity: 10, crystals: 45 },
+            ],
+            [iso(start)]: [
+              { name: "DestinyShardPouch(S)", quantity: 10, crystals: 35 },
+              { name: "GuildHonorBanner", quantity: 5, crystals: 40 },
+            ],
+          }
+        : {
+            gold_per_100_crystals: 16000,
+            royal_per_100_crystals: 238,
+            offers: SHOP_OFFERS,
+          },
+  }));
+  beforeEach(() => vi.stubGlobal("fetch", fetched));
+  afterEach(() => vi.unstubAllGlobals());
+
+  const open_shop = async () => {
+    open();
+    await wrapper
+      .findAll('[role="tab"]')
+      .find((b) => b.text() === "Shop")
+      .trigger("click");
+    await flushPromises();
+  };
+  const titles = () =>
+    wrapper.findAll('[aria-label="Offer"]').map((cell) => cell.text());
+
+  it("says so for a region without shop data", async () => {
+    store.roster_config.all_regions[store.active_profile.roster_id] = "kr";
+    await open_shop();
+    expect(wrapper.text()).toContain(
+      "F4 shop data not available for region KR",
+    );
+  });
+
+  it("lists Mari's deals for gold, the packages only for cash, worth after the price", async () => {
+    want_upgrade(store.active_profile);
+    await open_shop();
+    // the banner gives no material
+    expect(titles()).toEqual([
+      "Lava's Breath (Bound) x10",
+      "Destiny Shard Pouch (S) x10",
+    ]);
+    expect(wrapper.text()).toContain("on sale:");
+    queued()[0].store(fake_out(0, 1000), fake_state());
+    await wrapper.vm.$nextTick();
+    expect(queued()).toHaveLength(2);
+    // 35 Crystals at 16,000 per 100 cost 5,600 gold
+    // in the list's order
+    const pouch = queued()[1];
+    pouch.store(fake_out(0, 7000), fake_state());
+    await wrapper.vm.$nextTick();
+    expect(
+      wrapper.find('[aria-label="Destiny Shard Pouch (S) x10 worth"]').text(),
+    ).toBe("+400");
+
+    await wrapper
+      .findAll('[aria-label="Pay with"] button')
+      .find((b) => b.text() === "Cash")
+      .trigger("click");
+    expect(store.roster_config.shop_settings.cash).toBe(true);
+    expect(titles()).toContain("[Monthly] T4 Growth Support Pack");
+    expect(titles()).not.toContain("Neon Gamer Pack");
+  });
+
+  it("adds an offer's materials to the roster-bound budget", async () => {
+    await open_shop();
+    await add_buttons()[1].trigger("click");
+    const owned = input_column_to_num(store.active_roster_mats_owned);
+    expect(owned.Shards + owned["Lava's Breath"]).toBeGreaterThan(0);
   });
 });

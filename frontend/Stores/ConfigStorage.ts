@@ -15,14 +15,16 @@ import { debounce } from "@/Utils/Helpers";
 import { ilevel } from "@/Utils/HoningUtil";
 import { fill_default_names, RosterConfig } from "./RosterConfig";
 import { from_saved, SavedColumn, SavedConfig, to_saved } from "./SavedConfig";
+import { default_shop_settings } from "@/Utils/ShopSettings";
 
-export const STORAGE_VERSION = 14;
-export const STORAGE_KEY = "HF_CONFIG_V14_COMPRESSED";
+export const STORAGE_VERSION = 15;
+export const STORAGE_KEY = "HF_CONFIG_V15_COMPRESSED";
 
 // Older keys, newest first. On a version bump, move the current key to the top of
 // this list. `version` is only a fallback for pre-V8 saves, which carry no version
 // inside the payload.
 const LEGACY_KEYS: { key: string; version: number }[] = [
+  { key: "HF_CONFIG_V14_COMPRESSED", version: 14 },
   { key: "HF_CONFIG_V13_COMPRESSED", version: 13 },
   { key: "HF_CONFIG_V12_COMPRESSED", version: 12 },
   { key: "HF_CONFIG_V11_COMPRESSED", version: 11 },
@@ -51,6 +53,7 @@ const MIGRATIONS: Record<number, (data: any) => any> = {
   11: migrate_11_to_12,
   12: migrate_12_to_13,
   13: migrate_13_to_14,
+  14: migrate_14_to_15,
 };
 
 // ============================================================================
@@ -624,5 +627,12 @@ function migrate_13_to_14(data: any): any {
     all_regions: data.all_regions ?? {},
   });
   data.version = 14;
+  return data;
+}
+
+// The Choices page's Shop tab keeps its settings.
+function migrate_14_to_15(data: any): any {
+  data.shop_settings ??= default_shop_settings();
+  data.version = 15;
   return data;
 }

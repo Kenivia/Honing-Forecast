@@ -33,6 +33,7 @@ import { settle_import } from "@/Utils/MoveReport";
 import { process_chests, type Chest, type ManifestChest } from "@/Utils/Chest";
 import type { ScanCurrencies, ScanPage, Snapshot } from "@/Utils/Scans";
 import type { CustomChoice } from "@/Utils/Choices";
+import { default_shop_settings, type ShopSettings } from "@/Utils/ShopSettings";
 
 // Everything in here is persisted. Session-only state lives in RuntimeState.
 export interface RosterConfig {
@@ -76,6 +77,8 @@ export interface RosterConfig {
   analytics: boolean;
   show_suggestions: boolean;
   hide_free_tap_hint: boolean;
+  // the Choices page's Shop tab
+  shop_settings: ShopSettings;
 }
 
 export function create_default_owned_input_column(): InputColumn {
@@ -206,6 +209,7 @@ export function default_roster_config(): RosterConfig {
     analytics: true,
     show_suggestions: true,
     hide_free_tap_hint: false,
+    shop_settings: default_shop_settings(),
   };
   fill_default_names(config);
   return config;

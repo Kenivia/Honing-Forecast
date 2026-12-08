@@ -26,6 +26,7 @@ import {
 import { base_job, option_job } from "./ChoiceJobs";
 import Paradise from "./Paradise.vue";
 import Custom from "./Custom.vue";
+import Shop from "./Shop.vue";
 import Spinner from "@/Components/Common/Spinner.vue";
 import Collapsible from "@/Components/Common/Collapsible.vue";
 
@@ -93,7 +94,7 @@ const rows = computed(() => groups.value.flatMap((group) => group.rows));
 const pick = (group: string, difficulty: string) =>
   (profile.value.choice_levels[group] = difficulty);
 
-const TABS = ["Bonus chests", "Paradise", "Custom"];
+const TABS = ["Bonus chests", "Paradise", "Shop", "Custom"];
 const tab = ref(TABS[0]);
 
 // the run without any choice first, then the options it seeds, top to bottom; the other tabs queue their own
@@ -165,8 +166,16 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
         More coming soon...
       </span>
     </div>
+    <Shop
+      v-if="tab === 'Shop'"
+      :base="base"
+      :no_upgrades="no_upgrades"
+      :columns="columns"
+      :taken="taken"
+      @take="take"
+    />
     <Custom
-      v-if="tab === 'Custom'"
+      v-else-if="tab === 'Custom'"
       :base="base"
       :no_upgrades="no_upgrades"
       :baseline_text="baseline_text"

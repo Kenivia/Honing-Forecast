@@ -3,22 +3,16 @@ import { vTip } from "@/Utils/Tip";
 import { computed } from "vue";
 import type { Chest } from "@/Utils/Chest";
 import { rarity_bg } from "@/Utils/Helpers";
+import { chest_art } from "@/Utils/ChestArt";
 
 // A stack's art, its title on hover; a chest without known art shows its title.
 const props = defineProps<{ chest: Chest }>();
 
-const DIR = "../../../scanner_setup/templates/ChestIcons/";
-const ART = import.meta.glob<string>(
-  "../../../scanner_setup/templates/ChestIcons/*.png",
-  { eager: true, query: "?url", import: "default" },
-);
 // icon@rarity; older saves have no rarity
 const parts = computed(() =>
   props.chest.icons?.map((entry) => entry.split("@")),
 );
-const srcs = computed(() =>
-  parts.value?.map(([icon]) => ART[`${DIR}${icon}.png`]),
-);
+const srcs = computed(() => parts.value?.map(([icon]) => chest_art(icon)));
 </script>
 
 <template>

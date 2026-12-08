@@ -1,0 +1,765 @@
+[
+ {
+  "source": "shop",
+  "contents": [
+   {
+    "count": 2,
+    "name": "EpicHellKeyofDestinyExchangeTicket(Season4)"
+   },
+   {
+    "count": 1,
+    "name": "LegendaryHellKeyofDestinyExchangeTicket(Se..."
+   },
+   {
+    "count": 3,
+    "name": "ElysianAttempt+1ExchangeTicket(Season4)"
+   },
+   {
+    "contents": [
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[stForbiddance]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[2ndForbiddance]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[3rdForbiddance]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[4thForbiddance]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[5thForbiddance]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[stUnlock]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[2ndUnlock]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[3rdUnlock]"
+     },
+     {
+      "count": 1,
+      "name": "EntranceTicket:EbonyCube[4thUnlock]"
+     }
+    ],
+    "count": 5,
+    "name": "(NEW)EbonyCubeEntranceTicketSelectionChestII"
+   },
+   {
+    "contents": [
+     {
+      "count": 1,
+      "name": "Lv.3BlazingGem"
+     },
+     {
+      "count": 1,
+      "name": "Lv.3DoomfireGem"
+     }
+    ],
+    "count": 50,
+    "name": "T4GemChest(Lv.3)"
+   },
+   {
+    "contents": [
+     {
+      "count": 100,
+      "name": "AbidosFusionMaterial(Bound)"
+     }
+    ],
+    "count": 20,
+    "name": "AbidosFusionMaterialChest"
+   }
+  ],
+  "currency": "royal",
+  "left": 5,
+  "limit": 5,
+  "name": "HarvestParadisePack",
+  "price": 2800,
+  "tab": "Packages"
+ },
+ {
+  "source": "shop",
+  "contents": [
+   {
+    "contents": [
+     {
+      "contents": [
+       {
+        "count": 5,
+        "name": "10,000BoundGoldBars"
+       },
+       {
+        "contents": [
+         {
+          "count": 1000,
+          "name": "DestinyCrystallizedDestructionStone."
+         }
+        ],
+        "count": 10,
+        "name": "CrystallizedDestinyDestructionStonePouch"
+       },
+       {
+        "contents": [
+         {
+          "count": 1000,
+          "name": "DestinyCrystallizedGuardianStone(B..."
+         }
+        ],
+        "count": 30,
+        "name": "CrystallizedDestinyGuardianStonePouch"
+       },
+       {
+        "contents": [
+         {
+          "count": 20,
+          "name": "GreatDestinyLeapstone(Bound)"
+         }
+        ],
+        "count": 10,
+        "name": "GreatDestinyLeapstoneChest"
+       },
+       {
+        "contents": [
+         {
+          "count": 20,
+          "name": "SuperiorAbidosFusionMaterial(Bound)"
+         }
+        ],
+        "count": 20,
+        "name": "SuperiorAbidosFusionMaterialChest"
+       },
+       {
+        "contents": [
+         {
+          "count": 2000,
+          "name": "DestinyShard"
+         }
+        ],
+        "count": 50,
+        "name": "DestinyShardPouch(M)"
+       },
+       {
+        "contents": [
+         {
+          "count": 50,
+          "name": "Lava'sBreath(Bound)"
+         },
+         {
+          "count": 50,
+          "name": "Glacier'sBreath(Bound)"
+         }
+        ],
+        "count": 15,
+        "name": "T4SupportMaterialsSelectionChestIII"
+       },
+       {
+        "contents": [
+         {
+          "count": 5,
+          "name": "10,000BoundGoldBars"
+         },
+         {
+          "contents": [
+           {
+            "contents": [
+             {
+              "count": 1,
+              "name": "OrderAstrogem:Stability"
+             },
+             {
+              "count": 1,
+              "name": "OrderAstrogem:Solidity"
+             },
+             {
+              "count": 1,
+              "name": "OrderAstrogem:Immutability"
+             },
+             {
+              "count": 1,
+              "name": "ChaosAstrogem:Corrosion"
+             },
+             {
+              "count": 1,
+              "name": "ChaosAstrogem:Distortion"
+             },
+             {
+              "count": 1,
+              "name": "ChaosAstrogem:Destruction"
+             }
+            ],
+            "count": 1,
+            "name": "AttackEpicAstrogemSelectionChest"
+           },
+           {
+            "contents": [
+             {
+              "count": 1,
+              "name": "OrderAstrogem:Stability"
+             },
+             {
+              "count": 1,
+              "name": "OrderAstrogem:Solidity"
+             },
+             {
+              "count": 1,
+              "name": "OrderAstrogem:Immutability"
+             },
+             {
+              "count": 1,
+              "name": "ChaosAstrogem:Corrosion"
+             },
+             {
+              "count": 1,
+              "name": "ChaosAstrogem:Distortion"
+             },
+             {
+              "count": 1,
+              "name": "ChaosAstrogem:Destruction"
+             }
+            ],
+            "count": 1,
+            "name": "SupportEpicAstrogemSelectionChest"
+           }
+          ],
+          "count": 1,
+          "name": "FixedEpicAstrogemSelectionChest"
+         },
+         {
+          "contents": [
+           {
+            "count": 1,
+            "name": "OrderAstrogem:Stability"
+           },
+           {
+            "count": 1,
+            "name": "OrderAstrogem:Solidity"
+           },
+           {
+            "count": 1,
+            "name": "OrderAstrogem:Immutability"
+           },
+           {
+            "count": 1,
+            "name": "ChaosAstrogem:Corrosion"
+           },
+           {
+            "count": 1,
+            "name": "ChaosAstrogem:Distortion"
+           },
+           {
+            "count": 1,
+            "name": "ChaosAstrogem:Destruction"
+           }
+          ],
+          "count": 5,
+          "name": "EpicAstrogemSelectionChest"
+         },
+         {
+          "count": 5,
+          "name": "AstrogemProcessingResetTicket"
+         },
+         {
+          "contents": [
+           {
+            "count": 1,
+            "name": "Lv.3BlazingGem"
+           },
+           {
+            "count": 1,
+            "name": "Lv.3DoomfireGem"
+           }
+          ],
+          "count": 50,
+          "name": "T4GemChest(Lv.3)"
+         }
+        ],
+        "count": 1,
+        "name": "VestigesoftheEndClearCelebrationChest(N.."
+       }
+      ],
+      "count": 1,
+      "name": "VestigesoftheEndClearCelebrationChest(Norma..."
+     }
+    ],
+    "count": 1,
+    "name": "VestigesoftheEndClearCelebrationChest(Normal)"
+   }
+  ],
+  "currency": "royal",
+  "left": 1,
+  "limit": 1,
+  "name": "(Normal)VestigesoftheEndClearPack",
+  "price": 2000,
+  "tab": "Packages"
+ },
+ {
+  "source": "shop",
+  "contents": [
+   {
+    "count": 1,
+    "name": "Mount:NeonGamingChair"
+   },
+   {
+    "contents": [
+     {
+      "count": 1,
+      "name": "Pet:NicknameCocahni"
+     },
+     {
+      "count": 1,
+      "name": "Pet:NicknameCahnico"
+     }
+    ],
+    "count": 1,
+    "name": "GamerCahniPetSelectionChest"
+   }
+  ],
+  "currency": "royal",
+  "left": 1,
+  "limit": 1,
+  "name": "NeonGamerPack",
+  "price": 2400,
+  "tab": "Packages"
+ },
+ {
+  "source": "shop",
+  "contents": [
+   {
+    "contents": [
+     {
+      "contents": [
+       {
+        "contents": [
+         {
+          "contents": [
+           {
+            "contents": [
+             {
+              "contents": [
+               {
+                "count": 20,
+                "name": "Artisan'sMetallurgy:Level1(Bound)"
+               },
+               {
+                "count": 10,
+                "name": "Artisan'sMetallurgy:Level2(Bound)"
+               },
+               {
+                "count": 4,
+                "name": "Artisan'sMetallurgy:Level3(Bound)"
+               },
+               {
+                "count": 2,
+                "name": "Artisan'sMetallurgy:Level4(Bound)"
+               },
+               {
+                "count": 30,
+                "name": "Lava'sBreath(Bound)"
+               }
+              ],
+              "count": 1,
+              "name": "Artisan'sSupportMaterialsSelectionC.."
+             },
+             {
+              "contents": [
+               {
+                "count": 60,
+                "name": "Artisan'sTailoring:Level1(Bound)"
+               },
+               {
+                "count": 30,
+                "name": "Artisan'sTailoring:Level2(Bound)"
+               },
+               {
+                "count": 12,
+                "name": "Artisan'sTailoring:Level3(Bound)"
+               },
+               {
+                "count": 6,
+                "name": "Artisan'sTailoring:Level4(Bound)"
+               },
+               {
+                "count": 90,
+                "name": "Glacier'sBreath(Bound)"
+               }
+              ],
+              "count": 1,
+              "name": "Artisan'sSupportMaterialsSelectionC.."
+             },
+             {
+              "contents": [
+               {
+                "count": 3000,
+                "name": "DestinyShard"
+               }
+              ],
+              "count": 10,
+              "name": "DestinyShardPouch(L)"
+             },
+             {
+              "contents": [
+               {
+                "count": 15,
+                "name": "AbidosFusionMaterial(Bound)"
+               }
+              ],
+              "count": 10,
+              "name": "AbidosFusionMaterialChest"
+             }
+            ],
+            "count": 1,
+            "name": "Adventurer'sPathChestV"
+           },
+           {
+            "contents": [
+             {
+              "count": 20,
+              "name": "Artisan'sMetallurgy:Level1(Bound)"
+             },
+             {
+              "count": 10,
+              "name": "Artisan'sMetallurgy:Level2(Bound)"
+             },
+             {
+              "count": 4,
+              "name": "Artisan'sMetallurgy:Level3(Bound)"
+             },
+             {
+              "count": 2,
+              "name": "Artisan'sMetallurgy:Level4(Bound)"
+             },
+             {
+              "count": 30,
+              "name": "Lava'sBreath(Bound)"
+             }
+            ],
+            "count": 1,
+            "name": "Artisan'sSupportMaterialsSelectionC.."
+           },
+           {
+            "contents": [
+             {
+              "count": 60,
+              "name": "Artisan'sTailoring:Level1(Bound)"
+             },
+             {
+              "count": 30,
+              "name": "Artisan'sTailoring:Level2(Bound)"
+             },
+             {
+              "count": 12,
+              "name": "Artisan'sTailoring:Level3(Bound)"
+             },
+             {
+              "count": 6,
+              "name": "Artisan'sTailoring:Level4(Bound)"
+             },
+             {
+              "count": 90,
+              "name": "Glacier'sBreath(Bound)"
+             }
+            ],
+            "count": 1,
+            "name": "Artisan'sSupportMaterialsSelectionC.."
+           },
+           {
+            "contents": [
+             {
+              "count": 3000,
+              "name": "DestinyShard"
+             }
+            ],
+            "count": 10,
+            "name": "DestinyShardPouch(L)"
+           },
+           {
+            "contents": [
+             {
+              "count": 15,
+              "name": "AbidosFusionMaterial(Bound)"
+             }
+            ],
+            "count": 10,
+            "name": "AbidosFusionMaterialChest"
+           }
+          ],
+          "count": 1,
+          "name": "Adventurer'sPathChestIV"
+         },
+         {
+          "contents": [
+           {
+            "count": 20,
+            "name": "Artisan'sMetallurgy:Level1(Bound)"
+           },
+           {
+            "count": 10,
+            "name": "Artisan'sMetallurgy:Level2(Bound)"
+           },
+           {
+            "count": 4,
+            "name": "Artisan'sMetallurgy:Level3(Bound)"
+           },
+           {
+            "count": 2,
+            "name": "Artisan'sMetallurgy:Level4(Bound)"
+           },
+           {
+            "count": 30,
+            "name": "Lava'sBreath(Bound)"
+           }
+          ],
+          "count": 1,
+          "name": "Artisan'sSupportMaterialsSelectionC.."
+         },
+         {
+          "contents": [
+           {
+            "count": 60,
+            "name": "Artisan'sTailoring:Level1(Bound)"
+           },
+           {
+            "count": 30,
+            "name": "Artisan'sTailoring:Level2(Bound)"
+           },
+           {
+            "count": 12,
+            "name": "Artisan'sTailoring:Level3(Bound)"
+           },
+           {
+            "count": 6,
+            "name": "Artisan'sTailoring:Level4(Bound)"
+           },
+           {
+            "count": 90,
+            "name": "Glacier'sBreath(Bound)"
+           }
+          ],
+          "count": 1,
+          "name": "Artisan'sSupportMaterialsSelectionC.."
+         },
+         {
+          "contents": [
+           {
+            "count": 3000,
+            "name": "DestinyShard"
+           }
+          ],
+          "count": 10,
+          "name": "DestinyShardPouch(L)"
+         },
+         {
+          "contents": [
+           {
+            "count": 15,
+            "name": "AbidosFusionMaterial(Bound)"
+           }
+          ],
+          "count": 10,
+          "name": "AbidosFusionMaterialChest"
+         }
+        ],
+        "count": 1,
+        "name": "Adventurer'sPathChestIII"
+       },
+       {
+        "contents": [
+         {
+          "count": 20,
+          "name": "Artisan'sMetallurgy:Level1(Bound)"
+         },
+         {
+          "count": 10,
+          "name": "Artisan'sMetallurgy:Level2(Bound)"
+         },
+         {
+          "count": 4,
+          "name": "Artisan'sMetallurgy:Level3(Bound)"
+         },
+         {
+          "count": 2,
+          "name": "Artisan'sMetallurgy:Level4(Bound)"
+         },
+         {
+          "count": 30,
+          "name": "Lava'sBreath(Bound)"
+         }
+        ],
+        "count": 1,
+        "name": "Artisan'sSupportMaterialsSelectionChest:."
+       },
+       {
+        "contents": [
+         {
+          "count": 60,
+          "name": "Artisan'sTailoring:Level1(Bound)"
+         },
+         {
+          "count": 30,
+          "name": "Artisan'sTailoring:Level2(Bound)"
+         },
+         {
+          "count": 12,
+          "name": "Artisan'sTailoring:Level3(Bound)"
+         },
+         {
+          "count": 6,
+          "name": "Artisan'sTailoring:Level4(Bound)"
+         },
+         {
+          "count": 90,
+          "name": "Glacier'sBreath(Bound)"
+         }
+        ],
+        "count": 1,
+        "name": "Artisan'sSupportMaterialsSelectionChest:A..."
+       },
+       {
+        "contents": [
+         {
+          "count": 3000,
+          "name": "DestinyShard"
+         }
+        ],
+        "count": 10,
+        "name": "DestinyShardPouch(L)"
+       },
+       {
+        "contents": [
+         {
+          "count": 15,
+          "name": "AbidosFusionMaterial(Bound)"
+         }
+        ],
+        "count": 10,
+        "name": "AbidosFusionMaterialChest"
+       }
+      ],
+      "count": 1,
+      "name": "Adventurer'sPathChestII"
+     },
+     {
+      "count": 50,
+      "name": "Stimulant(Bound)"
+     },
+     {
+      "count": 50,
+      "name": "AtropinePotion(Bound)"
+     },
+     {
+      "count": 100,
+      "name": "SplendidElementalHPPotion(Bound)"
+     },
+     {
+      "count": 3,
+      "name": "AuraofResonanceRecov.Brew(30d.)"
+     },
+     {
+      "count": 3,
+      "name": "RestBonusRecoveryBrew(30d.)"
+     },
+     {
+      "count": 50,
+      "name": "SplendidDarkGrenade(Bound)"
+     },
+     {
+      "count": 50,
+      "name": "SplendidSacredBomb(Bound)"
+     },
+     {
+      "count": 50,
+      "name": "SplendidSacredCharm(Bound)"
+     }
+    ],
+    "count": 1,
+    "name": "Adventurer'sPathChestI"
+   }
+  ],
+  "currency": "royal",
+  "left": 1,
+  "limit": 1,
+  "name": "[Limited]Adventurer'sPath...",
+  "price": 2000,
+  "tab": "Packages"
+ },
+ {
+  "source": "shop",
+  "contents": [
+   {
+    "contents": [
+     {
+      "count": 100,
+      "name": "DestinyLeapstone(Bound)"
+     }
+    ],
+    "count": 4,
+    "name": "DestinyLeapstoneChest"
+   },
+   {
+    "contents": [
+     {
+      "count": 100,
+      "name": "AbidosFusionMaterial(Bound)"
+     }
+    ],
+    "count": 3,
+    "name": "AbidosFusionMaterialChest"
+   },
+   {
+    "contents": [
+     {
+      "count": 1000,
+      "name": "DestinyShard"
+     }
+    ],
+    "count": 100,
+    "name": "DestinyShardPouch(S)"
+   },
+   {
+    "contents": [
+     {
+      "count": 2500,
+      "name": "DestinyDestructionStone(Bound)"
+     },
+     {
+      "count": 5000,
+      "name": "DestinyGuardianStone(Bound)"
+     }
+    ],
+    "count": 5,
+    "name": "DestinedDestruction/GuardianSelectionPouch"
+   },
+   {
+    "contents": [
+     {
+      "count": 10,
+      "name": "Lava'sBreath(Bound)"
+     },
+     {
+      "count": 20,
+      "name": "Glacier'sBreath(Bound)"
+     }
+    ],
+    "count": 5,
+    "name": "T4BreathSelectionChest"
+   }
+  ],
+  "currency": "royal",
+  "left": 10,
+  "limit": 10,
+  "name": "[Monthly]T4GrowthSupportPack",
+  "price": 3800,
+  "tab": "Packages"
+ }
+]
