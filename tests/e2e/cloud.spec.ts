@@ -221,7 +221,7 @@ test("the Save files tab restores, downloads and deletes overwritten saves", asy
   await expect(row).toContainText("3 rosters, 3 characters");
 
   const download = phone.page.waitForEvent("download");
-  await row.getByRole("button", { name: "Download" }).click();
+  await row.getByRole("button", { name: "Export" }).click();
   expect((await download).suggestedFilename()).toMatch(
     /^honing-forecast-device-1-overwritten-/,
   );

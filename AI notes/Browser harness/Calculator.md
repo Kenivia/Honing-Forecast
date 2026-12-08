@@ -69,7 +69,7 @@ Any change to the grids or materials restarts it when `Auto start optimizer` is 
 | `material_row(scope, label)` | Locator for a table row. |
 | `set_material(scope, label, column, value)` | Fill an input and commit it. |
 | `stub_market(page)` | Serve fixture prices. Call before `open`. |
-| `watch_errors(page)` | Array that collects page and console errors. |
+| `watch_errors(page)` | Array that collects page and console errors, except Firefox driver (`chrome://juggler/`) noise such as `NS_BINDING_ABORTED` when a navigation cancels a worker load. |
 | `store_eval(page, fn, arg)` | Runs `fn(store, arg)` on the roster store in the page; `fn` is serialised, so self-contained. |
 | `upgrade_row(page, name)` | An instruction row by its group name. |
 | `reload(page)` | Waits out the debounced save, reloads, waits for the shell. |

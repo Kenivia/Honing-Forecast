@@ -41,6 +41,14 @@ const ALERT_AFTER = 15 * 60_000;
 const REMIND = 6 * 3600_000;
 const DAY_MS = 24 * 3600_000;
 const KST_MS = 9 * 3600_000;
+// KR's weekly maintenance starts Wednesday 06:00 KST: a KR 503 from 05:30 to 09:30 KST (minutes of the day) enters it
+const KR_MAINT = [330, 570];
+const krMaintWindow = (now) => {
+  const d = new Date(now + KST_MS);
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return d.getUTCDay() === 3 && m >= KR_MAINT[0] && m < KR_MAINT[1];
+};
+const is503 = (e) => /KR API 503/.test(e ?? "");
 // every market category but avatars
 const KR_CATEGORIES = [40000, 50000, 60000, 70000, 90000, 100000, 110000, 140000, 160000, 170000, 220000];
 const GEM_TYPES = {
@@ -280,6 +288,9 @@ export async function collect(env, now) {
   await putMeta(db, "run", { ...run, started: now, unfinished }).run();
 
   const state = Object.fromEntries((await db.prepare("SELECT * FROM jobs").all()).results.map((r) => [r.name, r]));
+  // KR maintenance: one alert on entry, one when the API answers again; its 503s alert nothing in between
+  const maint = await getMeta(db, "kr-maintenance");
+  const maintSince = maint.since;
   let budget = FETCHES;
   // per job {region: [{key, rec}]}
   const records = {};
@@ -293,11 +304,12 @@ export async function collect(env, now) {
     if (job.done === slot) continue;
     let todo = JSON.parse(job.units ?? "[]");
     let error = null;
+    const isKr = name.startsWith("kr-");
     if (job.slot !== slot) {
       const fresh = await units(env, job, now);
       if (!fresh) continue;
       // a gap in the data: posted at once
-      if (job.slot && todo.length) alerts.push(`${name}: ${job.slot} ended with ${todo.length} units undone (${job.error ?? "no error"})`);
+      if (job.slot && todo.length && !(isKr && (maint.since || maintSince) && is503(job.error))) alerts.push(`${name}: ${job.slot} ended with ${todo.length} units undone (${job.error ?? "no error"})`);
       todo = fresh;
       job.slot = slot;
     }
@@ -329,10 +341,22 @@ export async function collect(env, now) {
     if (!cap) budget -= used;
     todo.unshift(...failed);
     if (todo.length === 0) job.done = job.slot;
-    if (error) {
+    if (isKr && is503(error) && !maint.since && krMaintWindow(now)) {
+      maint.since = now;
+      alerts.push(`KR API in maintenance (503) since ${iso(now).slice(11, 16)} UTC: KR collection paused until it answers`);
+    }
+    if (error && isKr && maint.since && is503(error)) {
+      job.error = error.slice(0, 500);
+      job.failing_since = null;
+    } else if (error) {
       job.failing_since ??= now;
       job.error = error.slice(0, 500);
     } else if (take.length) {
+      if (isKr && maint.since) {
+        const min = Math.round((now - maint.since) / 60_000);
+        alerts.push(`KR API back after maintenance (${Math.floor(min / 60)}h ${min % 60}m)`);
+        maint.since = null;
+      }
       if (job.alerted) alerts.push(`${name} works again`);
       job.failing_since = job.alerted = job.error = null;
     }
@@ -375,6 +399,7 @@ export async function collect(env, now) {
         .bind(j.name, j.slot ?? null, j.units, j.done ?? null, j.failing_since ?? null, j.alerted ?? null, j.error ?? null),
     );
   }
+  if (maint.since !== maintSince) writes.push(putMeta(db, "kr-maintenance", { since: maint.since ?? null }));
   writes.push(putMeta(db, "run", { ...run, started: now, finished: Date.now(), unfinished: 0 }));
   await db.batch(writes);
   await alert(env, alerts);

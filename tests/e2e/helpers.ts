@@ -25,11 +25,18 @@ export const worker_route = (path: string) =>
     String.raw`(workers\.dev|api\.honing-forecast\.com|localhost:8787)${path}`,
   );
 
-// collects uncaught errors and console errors
+// collects uncaught errors and console errors; skips Playwright's own Firefox driver (juggler), which logs
+// NS_BINDING_ABORTED at random when a navigation cancels a worker load
 export function watch_errors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on(
+    "console",
+    (m) =>
+      m.type() === "error" &&
+      !m.text().includes("chrome://juggler/") &&
+      errors.push(m.text()),
+  );
   return errors;
 }
 

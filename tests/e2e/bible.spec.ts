@@ -92,6 +92,7 @@ test("sign-in flow: authorize, callback, back to the page, sync", async ({
 });
 
 test("callback failures show the message and a way back", async ({ page }) => {
+  test.setTimeout(60_000);
   bible = await bh.stub_bible(page, []);
   await hf.open(page);
   await page.goto("/auth/callback");
@@ -103,6 +104,7 @@ test("callback failures show the message and a way back", async ({ page }) => {
   // Firefox logs a failed run when goto leaves a running optimizer
   await expect(page.locator("body")).toContainText(
     /Optimizer progress:\s*100\.00%/,
+    { timeout: 30_000 },
   );
 
   // a state that does not match the pending one

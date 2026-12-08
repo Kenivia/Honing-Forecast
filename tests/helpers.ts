@@ -35,14 +35,14 @@ export function differences(got: any, want: any, path = ""): string[] {
   return [...keys].flatMap((k) => differences(got[k], want[k], `${path}.${k}`));
 }
 
-// What a load changes in an old save: its choice_seed is dropped; KR's prices and bundles (2026-12) come from the defaults.
+// What a load changes in an old save: its choice_seed is dropped; KR's and RU's prices and bundles (2026-12) come from the defaults.
 export const load_changes = (p: string) =>
   p.endsWith(".choice_seed") ||
   // auto_fetch became overwrite_manual_prices, its off saves stamping their own prices
   p === ".auto_fetch" ||
   p === ".overwrite_manual_prices" ||
   p.startsWith(".manual_prices") ||
-  /^\.(mats_prices|selected_bundles)\.kr$/.test(p);
+  /^\.(mats_prices|selected_bundles)\.(kr|ru)$/.test(p);
 
 // The V12 migration's main / alt split, checked against the profiles before and after it: per
 // roster the highest achieved ilevel (first on a tie) keeps its values, every other profile
