@@ -9,7 +9,7 @@ import {
   watch,
 } from "vue";
 import { storeToRefs } from "pinia";
-import { useRosterStore } from "@/Stores/RosterConfig";
+import { REGION_SLUGS, useRosterStore } from "@/Stores/RosterConfig";
 import { get_icon_bg, get_icon_path, rarity_bg } from "@/Utils/Helpers";
 import { chest_art } from "@/Utils/ChestArt";
 import type { InputColumn } from "@/Utils/InputColumn";
@@ -222,7 +222,7 @@ const time_left = (until: number) => {
         role="alert"
       >
         F4 shop data not available for region
-        {{ region === "kr" ? "KR" : region }}
+        {{ REGION_SLUGS[region] }}
       </span>
       <template v-else>
         <!-- w-0 min-w-full: the table sets the card's width, not this text -->

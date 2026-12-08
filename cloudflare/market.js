@@ -26,14 +26,17 @@ const fetchMarket = (region, items) =>
     body: JSON.stringify({ region_slug: region, item_slugs: items.split(",") }),
   });
 
+// where latest "prices" comes from in regions loa-buddy does not cover; elsewhere our scanner ("hf")
+const OWN_SOURCE = { kr: "kr", ru: "lostark.pro" };
+
 // The newest price of each item, from loa-buddy or the scanner's lowest listings (latest "prices"):
-// [{item_slug, price, timestamp (s), source: "loa-buddy" | "hf" | "kr"}]. Either source alone is enough. KR has no live
-// source: the collector's hourly lowest listings (kr-market).
+// [{item_slug, price, timestamp (s), source: "loa-buddy" | "hf" | "kr" | "lostark.pro"}]. Either source alone is enough.
+// KR has no live source: the collector's hourly lowest listings (kr-market). RU: lostark.pro's table, seeded once.
 export async function handlePrices(region, items, env) {
   const wanted = new Set(items.split(","));
   const [loa, ours] = await Promise.allSettled([
     (async () => {
-      if (region === "kr") return [];
+      if (OWN_SOURCE[region]) return [];
       if (!(await allow(env, "market"))) throw new Error("Rate limited");
       const upstream = await fetchMarket(region, items);
       if (!upstream.ok) throw new Error(`Upstream error: ${upstream.status}`);
@@ -54,7 +57,7 @@ export async function handlePrices(region, items, env) {
   for (const [slug, [price, at]] of Object.entries(latest)) {
     const timestamp = Date.parse(at) / 1000;
     if (wanted.has(slug) && !(best[slug]?.timestamp >= timestamp)) {
-      best[slug] = { item_slug: slug, price, timestamp, source: region === "kr" ? "kr" : "hf" };
+      best[slug] = { item_slug: slug, price, timestamp, source: OWN_SOURCE[region] ?? "hf" };
     }
   }
   return reply(JSON.stringify(Object.values(best)), 200, "application/json");

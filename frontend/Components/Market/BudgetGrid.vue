@@ -75,6 +75,8 @@ const SOURCE_NAMES = {
     '<a href="https://loa-buddy.pages.dev" target="_blank" rel="noopener" class="link">loa-buddy</a>',
   hf: "Honing Forecast's own scanner",
   kr: "the KR API, collected hourly",
+  "lostark.pro":
+    '<a href="https://lostark.pro/tools/honing" target="_blank" rel="noopener" class="link">lostark.pro</a>',
 };
 
 function detailed_tip(source: keyof typeof SOURCE_NAMES, ms: number): string {
@@ -88,7 +90,8 @@ function detailed_tip(source: keyof typeof SOURCE_NAMES, ms: number): string {
     : hours
       ? `${plural(hours, "hour")} ${plural(mins % 60, "min")}`
       : plural(mins, "min");
-  return `Price from ${SOURCE_NAMES[source]} scanned on ${formatDate(new Date(ms), "MMM Do HH:mm")} (${span} ago)`;
+  const how = source === "lostark.pro" ? "entered by hand" : "scanned";
+  return `Price from ${SOURCE_NAMES[source]} ${how} on ${formatDate(new Date(ms), "MMM Do HH:mm")} (${span} ago)`;
 }
 
 function ago(ms: number): string {

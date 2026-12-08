@@ -386,7 +386,7 @@ function pick_class(name: string) {
                 </button>
                 <SignInHint
                   v-if="
-                    !['Custom', 'kr'].includes(
+                    !['Custom', 'kr', 'ru'].includes(
                       roster_config.all_regions[roster_id],
                     )
                   "

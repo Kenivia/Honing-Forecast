@@ -81,7 +81,7 @@ function scroll_to_bands() {
             apply_results(active_profile, result, false, class_name)
         "
       />
-      <SignInHint v-if="active_region !== 'kr'" />
+      <SignInHint v-if="!['kr', 'ru'].includes(active_region)" />
 
       <div class="flex flex-col">
         <label class="text-no-wrap text-(--achieved)"

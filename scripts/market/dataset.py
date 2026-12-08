@@ -121,7 +121,7 @@ def item_name(key):
     return "exchange" if kind == "exchange" else key
 
 
-SOURCES = {(0, False): "scanner pass", (0, True): "scanner daily", (1, False): "loa-buddy hourly", (1, True): "loa-buddy daily", (2, False): "kr market", (2, True): "kr daily"}
+SOURCES = {(0, False): "scanner pass", (0, True): "scanner daily", (1, False): "loa-buddy hourly", (1, True): "loa-buddy daily", (2, False): "kr market", (2, True): "kr daily", (3, False): "lostark.pro"}
 
 
 def series_frame():

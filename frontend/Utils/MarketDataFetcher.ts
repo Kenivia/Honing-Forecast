@@ -11,10 +11,11 @@ import { useRuntimeStore } from "@/Stores/RuntimeState";
 
 // the Worker caches /prices for a minute too
 const FETCH_MARKET_COOLDOWN_MS = 60 * 1000;
-export type MarketRegions = "nae" | "euc" | "kr" | "Custom";
+export type MarketRegions = "nae" | "euc" | "kr" | "ru" | "Custom";
 // Custom is user-entered and is never fetched.
-export const FETCHABLE_REGIONS: MarketRegions[] = ["nae", "euc", "kr"];
-// The newest price of each item from loa-buddy or our own scanner (KR: the Worker's hourly copy of the Korean API),
+export const FETCHABLE_REGIONS: MarketRegions[] = ["nae", "euc", "kr", "ru"];
+// The newest price of each item from loa-buddy or our own scanner (KR: the Worker's hourly copy of the Korean API;
+// RU: lostark.pro's hand-entered table, seeded once),
 // one row per item: {item_slug, price, timestamp (s), source}. A GET, so the Worker's cache can serve it.
 export async function fetch_market_data(region: MarketRegions): Promise<any> {
   const items = Object.keys(ITEM_SLUG_TO_LABEL).join(",");
@@ -41,7 +42,7 @@ export function parse_response(response: any): Record<string, number> {
   );
 }
 
-export type PriceSource = "loa-buddy" | "hf" | "kr";
+export type PriceSource = "loa-buddy" | "hf" | "kr" | "lostark.pro";
 export type SourcedPrice = { price: number; at: number; source: PriceSource };
 
 // Where each listed bundle's price came from and when (ms). Responses saved before /prices

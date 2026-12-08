@@ -119,6 +119,27 @@ describe("start_fetch", () => {
     ).toBe("kr");
   });
 
+  it("fetches RU into its own column, labelled lostark.pro", async () => {
+    const ru = [
+      {
+        item_slug: "destiny-leapstone",
+        price: 13,
+        timestamp: 100,
+        source: "lostark.pro",
+      },
+    ];
+    mock_fetch(() => Promise.resolve({ json: () => Promise.resolve(ru) }));
+    await start_fetch("ru");
+    const config = useRosterStore().roster_config;
+    expect(input_column_to_num(config.mats_prices.ru)["Leaps x1"]).toBe(13);
+    expect(input_column_to_num(config.mats_prices.ru)["Red x100"]).toBe(
+      FALLBACK_PRICES["Red x100"],
+    );
+    expect(
+      parse_sources(config.latest_market_data.ru![1])["Leaps x1"].source,
+    ).toBe("lostark.pro");
+  });
+
   it("never fetches the custom region", async () => {
     const fn = mock_fetch();
     await start_fetch("Custom", true);

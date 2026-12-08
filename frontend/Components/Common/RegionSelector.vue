@@ -26,6 +26,7 @@ defineProps<{
       <option value="nae">NA</option>
       <option value="euc">EU</option>
       <option value="kr">KR</option>
+      <option value="ru">RU</option>
       <option value="Custom">Custom</option>
     </select>
   </div>
