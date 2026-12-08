@@ -92,7 +92,7 @@ Indents are measured from the sidebar's left edge; the header text is at 6px.
 - Tabs (`.side-bar-link` in `sidebar.css`, every page including Market): 40px tall, shading and gold bottom border from the sidebar's left edge (`margin-left: -2px` cancels `.side-bar-body`'s padding), content 10px from the edge (`padding-left`). No tab has an icon yet. To add one, put `<img class="side-bar-icon" src="...">` before the label: 38x38, flush with the tab's top so the 2px selected border stays uncovered (40x40 covered it), 8px gap to the label. Without one, the label starts at 10px. Tabs are 40px either way.
 - Sections (Controls in `ControlPanel`, Scanner in `ScannerControlPanel`, Backup in `BackupButtons`): the `.control-panel-title` is at 6px (`pl-1!`), and its rows are 10px further in (the content wrapper's `pl-1.5` plus the rows' own 8px; Backup's buttons `pl-3.5`). Indent per component, not in `.control-panel-checkbox-row`, which the calc page's character card also uses.
 - Info's "Docs" and "Change logs" headers are at 6px (`px-1`); their links are ordinary tabs.
-- No indent: the footer, the Market page's region, fetch and auto-fetch controls, and the Roster setup page's Add and Sync buttons (centred).
+- No indent: the footer, the Market page's region, fetch button and overwrite toggle, and the Roster setup page's Add and Sync buttons (centred).
 
 ## Icons and scrolling
 

@@ -77,24 +77,24 @@ describe("market sidebar", () => {
     expect(start_fetch).toHaveBeenCalledWith("euc");
   });
 
-  it("fetch button forces a fetch; custom disables it and hides auto fetch", async () => {
+  it("fetch button forces a fetch; custom disables it and hides the overwrite toggle", async () => {
     const w = await mount_view();
     const btn = () =>
       w.findAll("button").find((b) => b.text().includes("Fetch Market Data"));
     await btn().trigger("click");
     expect(start_fetch).toHaveBeenCalledWith("nae", true);
-    expect(w.text()).toContain("Auto fetch");
+    expect(w.text()).toContain("Overwrite manual prices");
     useRosterStore().roster_config.all_regions[useRosterStore().roster_ids[0]] =
       "Custom";
     await flushPromises();
     expect(btn().attributes("disabled")).toBeDefined();
-    expect(w.text()).not.toContain("Auto fetch");
+    expect(w.text()).not.toContain("Overwrite manual prices");
   });
 
-  it("auto fetch toggles the flag and fetches", async () => {
+  it("the overwrite toggle sets the flag and re-applies prices", async () => {
     const w = await mount_view();
     await w.find('input[type="checkbox"]').setValue(false);
-    expect(useRosterStore().roster_config.auto_fetch).toBe(false);
+    expect(useRosterStore().roster_config.overwrite_manual_prices).toBe(false);
     expect(start_fetch).toHaveBeenCalledWith("nae");
   });
 

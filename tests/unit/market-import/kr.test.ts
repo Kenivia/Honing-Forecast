@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  KR_SLUGS,
-  krCharacter,
-  krRoster,
-} from "../../../cloudflare/kr.js";
+import { KR_SLUGS, krCharacter, krRoster } from "../../../cloudflare/kr.js";
 import {
   fetch_char,
   fetch_roster,

@@ -42,6 +42,9 @@ const props = defineProps<{
   plus_width?: number;
   // hover card (HTML) on a result, which is then underlined
   tip?: string | null;
+  placeholder?: string;
+  // called instead of the setter when the input is emptied
+  on_clear?: () => void;
 }>();
 
 const PLUS_TIP = "These are not included in the input box on the left.";
@@ -78,6 +81,16 @@ function toggle_enabled(enabled: boolean) {
 }
 
 function on_change(event: Event) {
+  if (
+    props.on_clear &&
+    (event.target as HTMLInputElement).value.trim() === "" &&
+    as_column().enabled[props.label]
+  ) {
+    props.on_clear();
+    this_data.value = source_value();
+    props.callback?.();
+    return;
+  }
   this_data.value = get_modified_cell(as_column(), props.label, event);
   props.setter(this_data.value);
   props.callback?.();
@@ -141,6 +154,7 @@ watch(source_value, (val) => {
         minWidth: actual_input_width,
       }"
       v-model="this_data"
+      :placeholder="placeholder"
       @change="on_change"
       :disabled="!(input_column as InputColumn).enabled[label]"
     />

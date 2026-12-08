@@ -5,8 +5,8 @@ import {
   WORKER_URL,
 } from "./Constants";
 import { storeToRefs } from "pinia";
-import { useRosterStore } from "@/Stores/RosterConfig";
-import { input_column_to_num } from "./InputColumn";
+import { default_prices, useRosterStore } from "@/Stores/RosterConfig";
+import { input_column_to_num, parse_input } from "./InputColumn";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 
 // the Worker caches /prices for a minute too
@@ -108,35 +108,71 @@ export async function start_fetch(region: MarketRegions, force?: boolean) {
   const runtime = useRuntimeStore();
   const { roster_config } = storeToRefs(useRosterStore());
   if (region === "Custom" || runtime.is_fetching[region]) return;
-  if (!roster_config.value.auto_fetch && !force) return;
   const cached = roster_config.value.latest_market_data[region];
   const cooldown = force ? 1000 : FETCH_MARKET_COOLDOWN_MS;
   runtime.is_fetching[region] = true;
   if (cached !== undefined && Date.now() - cached[0] < cooldown) {
     await new Promise((r) => setTimeout(r, 200));
-    apply_prices(parse_response(cached[1]), region);
+    apply_prices(parse_sources(cached[1]), region);
   } else {
     try {
       const response = await fetch_market_data(region);
-      apply_prices(parse_response(response), region);
+      apply_prices(parse_sources(response), region);
       roster_config.value.latest_market_data[region] = [Date.now(), response];
       runtime.market_fetch_failed[region] = false;
     } catch {
       runtime.market_fetch_failed[region] = true;
-      if (cached !== undefined) apply_prices(parse_response(cached[1]), region);
+      if (cached !== undefined) apply_prices(parse_sources(cached[1]), region);
     }
   }
   runtime.is_fetching[region] = false;
 }
 
-// Writes only the listed bundles, then picks the best-value bundle of each material.
-function apply_prices(prices: Record<string, number>, region: MarketRegions) {
+// Writes only the listed bundles, then picks the best-value bundle of each material. A typed
+// price is replaced only by a newer one, and only with overwrite_manual_prices on.
+function apply_prices(
+  prices: Record<string, SourcedPrice>,
+  region: MarketRegions,
+) {
   const { roster_config } = storeToRefs(useRosterStore());
   const column = roster_config.value.mats_prices[region];
-  for (const [key, price] of Object.entries(prices)) {
-    if (key in column.values) column.values[key] = price.toLocaleString();
+  const manual = (roster_config.value.manual_prices[region] ??= {});
+  for (const [key, { price, at }] of Object.entries(prices)) {
+    if (!(key in column.values)) continue;
+    if (key in manual) {
+      if (!roster_config.value.overwrite_manual_prices || manual[key] >= at)
+        continue;
+      delete manual[key];
+    }
+    column.values[key] = price.toLocaleString();
   }
   roster_config.value.selected_bundles[region] = cheapest_bundles(
     input_column_to_num(column, true),
   );
+}
+
+// The latest fetched price of a bundle, else the region's default.
+export function market_price(region: MarketRegions, key: string): number {
+  const { roster_config } = storeToRefs(useRosterStore());
+  const fetched = parse_sources(
+    roster_config.value.latest_market_data[region]?.[1] ?? [],
+  )[key];
+  return (
+    fetched?.price ??
+    input_column_to_num(default_prices(region), true)[key] ??
+    0
+  );
+}
+
+// A typed price, stamped with its time unless it equals the market's. Empty restores the market's.
+export function set_price(region: MarketRegions, key: string, typed: string) {
+  const { roster_config } = storeToRefs(useRosterStore());
+  const column = roster_config.value.mats_prices[region];
+  const manual = (roster_config.value.manual_prices[region] ??= {});
+  const market = market_price(region, key);
+  const value =
+    typed.trim() === "" ? market : parse_input(column, key, typed, true);
+  column.values[key] = value.toLocaleString();
+  if (value === market || region === "Custom") delete manual[key];
+  else manual[key] = Date.now();
 }

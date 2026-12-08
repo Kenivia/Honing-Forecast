@@ -46,10 +46,29 @@ const selected_region = computed(
           :locked="roster_store.roster_linked(selected_roster_id)"
         />
 
-        <template v-if="route.name === 'market-materials'">
-          <div class="flex flex-row">
+        <div
+          v-if="route.name === 'market-materials'"
+          class="mt-2 flex w-full flex-col gap-2 px-2"
+        >
+          <!-- fixed widths, so fetching does not reflow the panel -->
+          <div class="flex flex-row items-center gap-2">
+            <button
+              :disabled="
+                runtime.is_fetching[selected_region] ||
+                selected_region === 'Custom'
+              "
+              @click="() => start_fetch(selected_region, true)"
+              class="generic-button w-36! text-center"
+            >
+              {{
+                runtime.is_fetching[selected_region]
+                  ? "Fetching..."
+                  : "Fetch Market Data"
+              }}
+            </button>
             <span
-              v-if="selected_region !== 'Custom' && roster_config.auto_fetch"
+              v-if="selected_region !== 'Custom'"
+              class="w-14 shrink-0 text-sm"
             >
               {{
                 runtime.is_fetching[selected_region]
@@ -59,46 +78,27 @@ const selected_region = computed(
                     : "✅"
               }}
             </span>
-            <button
-              :disabled="
-                runtime.is_fetching[selected_region] ||
-                selected_region === 'Custom'
-              "
-              @click="() => start_fetch(selected_region, true)"
-              class="generic-button mx-3! w-max!"
-              :style="{
-                opacity: selected_region === 'Custom' ? 0.5 : 1,
-                cursor:
-                  selected_region === 'Custom' ? 'not-allowed' : 'pointer',
-              }"
-            >
+          </div>
+          <template v-if="selected_region !== 'Custom'">
+            <label class="flex cursor-pointer flex-row items-start gap-2">
+              <input
+                type="checkbox"
+                class="mt-1 shrink-0"
+                v-model="roster_config.overwrite_manual_prices"
+                @change="() => start_fetch(selected_region)"
+              />
+              <span>Overwrite manual prices when fetched data is newer</span>
+            </label>
+            <span class="text-xs text-(--text-muted)">
               {{
-                runtime.is_fetching[selected_region]
-                  ? "Fetching..."
-                  : "Fetch Market Data"
+                roster_config.overwrite_manual_prices
+                  ? "Prices you type are kept until the market reports a newer one."
+                  : "Prices you type are kept until you clear them."
               }}
-            </button>
-          </div>
-          <div
-            class="control-panel-checkbox-row border-0!"
-            v-if="selected_region !== 'Custom'"
-          >
-            <span>Auto fetch </span>
-            <input
-              type="checkbox"
-              aria-label="Auto fetch"
-              v-model="roster_config.auto_fetch"
-              @change="() => start_fetch(selected_region)"
-            />
-          </div>
-          <span
-            v-if="selected_region !== 'Custom'"
-            class="mt-3 text-xs text-(--text-muted)"
-          >
-            Manually inputted prices here are temporary (the next fetch replaces
-            them). Change your region to "Custom" to keep your own prices.
-          </span>
-        </template>
+              Clear a box to go back to the market price.
+            </span>
+          </template>
+        </div>
       </div>
 
       <div

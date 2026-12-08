@@ -92,17 +92,16 @@ describe("fingerprint", () => {
     config.active_profile_index = 1;
     config.last_seen_version = "9.9.9";
     config.latest_market_data = { nae: [1, {}] } as any;
-    config.auto_fetch = true;
     const key = Object.keys(config.mats_prices.nae.values)[0];
     config.mats_prices.nae.values[key] = "123";
     for (const s of config.snapshots) (s as any).sent = !(s as any).sent;
     expect(fingerprint(config)).toBe(before);
   });
-  it("counts typed prices without auto-fetch, and every other edit", () => {
+  it("counts typed prices, and every other edit", () => {
     const config = rich_config();
-    config.auto_fetch = false;
-    const before = fingerprint(config);
     const key = Object.keys(config.mats_prices.nae.values)[0];
+    config.manual_prices.nae = { [key]: 1 };
+    const before = fingerprint(config);
     config.mats_prices.nae.values[key] = "123";
     expect(fingerprint(config)).not.toBe(before);
     const again = fingerprint(config);

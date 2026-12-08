@@ -13,15 +13,21 @@ import {
   column_labels,
   create_input_column,
   InputColumn,
+  input_column_to_num,
   parse_input,
 } from "@/Utils/InputColumn";
 import { CharProfile, DEFAULT_CHAR_PROFILE } from "./CharacterProfile";
 import {
+  default_prices,
   default_roster_config,
   fill_default_names,
   RosterConfig,
 } from "./RosterConfig";
-import { MarketRegions } from "@/Utils/MarketDataFetcher";
+import {
+  FETCHABLE_REGIONS,
+  MarketRegions,
+  parse_sources,
+} from "@/Utils/MarketDataFetcher";
 import {
   grids_to_keyed,
   KeyedUpgrades,
@@ -112,10 +118,13 @@ export interface SavedConfig {
   // material label -> chosen bundle size, only for materials sold in several sizes
   selected_bundles: Partial<Record<MarketRegions, Record<string, number>>>;
   latest_market_data: Partial<Record<MarketRegions, [number, any]>>;
+  manual_prices: Partial<Record<MarketRegions, Record<string, number>>>;
+  overwrite_manual_prices: boolean;
   cumulative_graph: boolean;
   show_all_rows: boolean;
   auto_deduct_costs: boolean;
-  auto_fetch: boolean;
+  // before overwrite_manual_prices; only read
+  auto_fetch?: boolean;
   analytics: boolean;
   show_suggestions: boolean;
   hide_free_tap_hint: boolean;
@@ -387,15 +396,30 @@ export function to_saved(config: RosterConfig): Omit<SavedConfig, "version"> {
     roster_default_names: { ...config.roster_default_names },
     selected_bundles,
     latest_market_data: config.latest_market_data,
+    manual_prices: config.manual_prices,
+    overwrite_manual_prices: config.overwrite_manual_prices,
     cumulative_graph: config.cumulative_graph,
     show_all_rows: config.show_all_rows,
     auto_deduct_costs: config.auto_deduct_costs,
-    auto_fetch: config.auto_fetch,
     analytics: config.analytics,
     show_suggestions: config.show_suggestions,
     hide_free_tap_hint: config.hide_free_tap_hint,
     shop_settings: config.shop_settings,
   };
+}
+
+// A save from before stamps with auto fetch off kept its own prices: stamp each that differs from the
+// saved response's (else the default) at that response's time, so fetches leave it alone.
+function stamp_kept_prices(config: RosterConfig) {
+  for (const region of FETCHABLE_REGIONS) {
+    const [at, response] = config.latest_market_data[region] ?? [0, []];
+    const fetched = parse_sources(Array.isArray(response) ? response : []);
+    const defaults = input_column_to_num(default_prices(region), true);
+    const prices = input_column_to_num(config.mats_prices[region], true);
+    const manual = (config.manual_prices[region] ??= {});
+    for (const [key, price] of Object.entries(prices))
+      if (price !== (fetched[key]?.price ?? defaults[key])) manual[key] = at;
+  }
 }
 
 export function from_saved(saved: Partial<SavedConfig>): RosterConfig {
@@ -452,10 +476,16 @@ export function from_saved(saved: Partial<SavedConfig>): RosterConfig {
   out.active_profile_index = out.profiles.indexOf(active);
   out.last_seen_version = saved.last_seen_version ?? out.last_seen_version;
   out.latest_market_data = saved.latest_market_data ?? {};
+  out.manual_prices = saved.manual_prices ?? {};
+  out.overwrite_manual_prices =
+    saved.overwrite_manual_prices ??
+    saved.auto_fetch ??
+    out.overwrite_manual_prices;
+  if (saved.auto_fetch === false && saved.overwrite_manual_prices === undefined)
+    stamp_kept_prices(out);
   out.cumulative_graph = saved.cumulative_graph ?? out.cumulative_graph;
   out.show_all_rows = saved.show_all_rows ?? out.show_all_rows;
   out.auto_deduct_costs = saved.auto_deduct_costs ?? out.auto_deduct_costs;
-  out.auto_fetch = saved.auto_fetch ?? out.auto_fetch;
   // arrived during V8: a save without them has none
   out.roster_chests = saved.roster_chests ?? {};
   out.scan_pages = Array.isArray(saved.scan_pages) ? saved.scan_pages : [];

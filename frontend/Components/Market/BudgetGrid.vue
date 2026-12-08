@@ -13,7 +13,11 @@ import MaterialCell from "@/Components/Common/MaterialCell.vue";
 import HoverTip from "@/Components/Common/HoverTip.vue";
 import { computed } from "vue";
 import { formatDate, useNow } from "@vueuse/core";
-import { parse_sources } from "@/Utils/MarketDataFetcher";
+import {
+  market_price,
+  parse_sources,
+  set_price,
+} from "@/Utils/MarketDataFetcher";
 import { input_column_to_num } from "@/Utils/InputColumn";
 import { GridConfig } from "@/Utils/GridStyling";
 
@@ -51,7 +55,8 @@ const effective_prices = computed(() =>
 );
 
 // Under each price: how old the fetched price is and where it came from, else whether it is the
-// region's default or the user's own. Decided by value alone. Gold and Silver have no market.
+// region's default or the user's own. Typed prices are stamped (manual_prices); the rest is decided by
+// value. Gold and Silver have no market.
 const now = useNow({ interval: 30_000 });
 const price_nums = computed(() =>
   input_column_to_num(selected_mats_prices.value, true),
@@ -101,6 +106,18 @@ function freshness(mat: Material): { text: string; tip?: string } | null {
   const key = price_key(mat);
   const value = price_nums.value[key];
   const fetched = sources.value[key];
+  const typed_at =
+    roster_config.value.manual_prices[selected_region.value]?.[key];
+  if (typed_at !== undefined) {
+    return {
+      text: "Manual",
+      tip: `Manually inputted on ${formatDate(new Date(typed_at), "MMM Do HH:mm")}. ${
+        roster_config.value.overwrite_manual_prices
+          ? "A newer market price will replace it."
+          : "Fetches will not replace it."
+      }`,
+    };
+  }
   if (fetched?.price === value) {
     return {
       text: ago(fetched.at),
@@ -205,10 +222,10 @@ const grids = computed((): GridConfig[] => [
             <MaterialCell
               :input_column="selected_mats_prices"
               :label="price_key(mat)"
-              :setter="
-                (val) => {
-                  selected_mats_prices.values[price_key(mat)] = val;
-                }
+              :setter="(val) => set_price(selected_region, price_key(mat), val)"
+              :on_clear="() => set_price(selected_region, price_key(mat), '')"
+              :placeholder="
+                market_price(selected_region, price_key(mat)).toLocaleString()
               "
               aria_name="Market price"
               :input_width="70"

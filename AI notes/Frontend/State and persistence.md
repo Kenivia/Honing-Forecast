@@ -27,7 +27,7 @@ Data in `roster_config` lives at four scopes:
 | --- | --- |
 | Per character | Upgrade grids, keyed upgrades, bound material budgets, free-tap budget, chests, forbidden chest keys (its own or the roster's), tier, band values, optimizer settings. |
 | Per roster | Roster-owned materials, tradable materials, roster chests, region, name (`roster_names`, absent when unnamed) or default name (`roster_default_names`, absent when named), the scanner's saved pages and the budget snapshots (both lists in the config, filtered by roster), manual roster-bound and tradable income, the Choices page's custom choice. |
-| Per region | Market prices per bundle, the chosen bundle per material, the last fetched market response. |
+| Per region | Market prices per bundle, the chosen bundle per material, the last fetched market response, when each typed price was typed (`manual_prices`). |
 | Global | UI flags, the active character index, last seen version, whether the scanner's beta banner was dismissed, whether snapshots are shared (`analytics`), whether the free-tap juice hint was dismissed (`hide_free_tap_hint`), the Choices page's Shop settings (`shop_settings`). |
 
 A profile's `bands_manual` records whether the user has ever set its band values: any Main / Alt click (even on the selected one) or band dropdown sets it; the default, the V12 split and `Reset this char` leave it false. Nothing reads it yet (kept for a later feature, not shown).

@@ -64,6 +64,9 @@ export interface RosterConfig {
   cumulative_graph: boolean;
 
   latest_market_data: Partial<Record<MarketRegions, [number, any]>>; // [timestamp, raw_response_data]
+  // when (ms) each price was typed, per bundle key; a fetch only replaces it with a newer price
+  manual_prices: Partial<Record<MarketRegions, Record<string, number>>>;
+  overwrite_manual_prices: boolean;
 
   profiles: CharProfile[];
   active_profile_index: number;
@@ -72,7 +75,6 @@ export interface RosterConfig {
   show_all_rows: boolean;
 
   auto_deduct_costs: boolean;
-  auto_fetch: boolean;
   // budget snapshots are uploaded unless the user opts out (Utils/Analytics.ts)
   analytics: boolean;
   show_suggestions: boolean;
@@ -200,12 +202,13 @@ export function default_roster_config(): RosterConfig {
       Custom: default_selected_bundles(),
     },
     latest_market_data: {},
+    manual_prices: {},
+    overwrite_manual_prices: true,
     profiles: [{ ...new_char_profile(), roster_id }],
     active_profile_index: 0,
     last_seen_version: "v0.0.0",
     show_all_rows: false,
     auto_deduct_costs: true,
-    auto_fetch: true,
     analytics: true,
     show_suggestions: true,
     hide_free_tap_hint: false,

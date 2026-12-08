@@ -5,6 +5,9 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 
 - rework market page and maybe even merge roster with market?
 
+- timestamp manual input and only replace if newer
+
+- RU prices some how 
 - improve choices page UI
   - add mari to market scanner
 

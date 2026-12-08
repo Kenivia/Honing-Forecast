@@ -267,7 +267,7 @@ check(
   loaded.show_all_rows === true &&
     loaded.cumulative_graph === false &&
     loaded.auto_deduct_costs === false &&
-    loaded.auto_fetch === false,
+    loaded.overwrite_manual_prices === false,
 );
 check(
   "enabled_annotations dropped (derived from chance_band)",

@@ -4,9 +4,11 @@ import {
   fetch_market_data,
   parse_response,
   parse_sources,
+  set_price,
   start_fetch,
 } from "@/Utils/MarketDataFetcher";
 import { useRosterStore } from "@/Stores/RosterConfig";
+import { from_saved, to_saved } from "@/Stores/SavedConfig";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 import { FALLBACK_PRICES } from "@/Utils/Constants";
 import { input_column_to_num } from "@/Utils/InputColumn";
@@ -94,31 +96,33 @@ describe("fetch_market_data", () => {
 describe("start_fetch", () => {
   it("fetches KR into its own column, labelled with its source", async () => {
     const kr = [
-      { item_slug: "destiny-destruction-stone", price: 163, timestamp: 100, source: "kr" },
+      {
+        item_slug: "destiny-destruction-stone",
+        price: 163,
+        timestamp: 100,
+        source: "kr",
+      },
     ];
-    const fn = mock_fetch(() => Promise.resolve({ json: () => Promise.resolve(kr) }));
+    const fn = mock_fetch(() =>
+      Promise.resolve({ json: () => Promise.resolve(kr) }),
+    );
     await start_fetch("kr");
     const [address] = fn.mock.calls[0] as any;
-    expect(new URL(address, "http://worker").pathname.endsWith("/prices/kr")).toBe(true);
+    expect(
+      new URL(address, "http://worker").pathname.endsWith("/prices/kr"),
+    ).toBe(true);
     const config = useRosterStore().roster_config;
     expect(input_column_to_num(config.mats_prices.kr)["Red x100"]).toBe(163);
     expect(nae_prices()["Red x100"]).toBe(FALLBACK_PRICES["Red x100"]);
-    expect(parse_sources(config.latest_market_data.kr![1])["Red x100"].source).toBe("kr");
+    expect(
+      parse_sources(config.latest_market_data.kr![1])["Red x100"].source,
+    ).toBe("kr");
   });
 
   it("never fetches the custom region", async () => {
     const fn = mock_fetch();
     await start_fetch("Custom", true);
     expect(fn).not.toHaveBeenCalled();
-  });
-
-  it("respects auto fetch unless forced", async () => {
-    const fn = mock_fetch();
-    useRosterStore().roster_config.auto_fetch = false;
-    await start_fetch("nae");
-    expect(fn).not.toHaveBeenCalled();
-    await start_fetch("nae", true);
-    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it("writes the listed prices, cheapest bundles and the raw response", async () => {
@@ -240,6 +244,69 @@ describe("start_fetch", () => {
     await p;
     expect(fn).not.toHaveBeenCalled();
     expect(nae_prices()["Red x100"]).toBe(700);
+  });
+
+  it("keeps a typed price until a newer market price, unless told not to overwrite", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10 * HOUR);
+    const at = (h: number, price: number) => [
+      {
+        item_slug: "destiny-destruction-stone",
+        price,
+        timestamp: (h * HOUR) / 1000,
+      },
+    ];
+    let body = at(9, 700);
+    mock_fetch(() => Promise.resolve({ json: () => Promise.resolve(body) }));
+    const store = useRosterStore();
+    set_price("nae", "Red x100", "500");
+    expect(store.roster_config.manual_prices.nae!["Red x100"]).toBe(10 * HOUR);
+    await start_fetch("nae", true);
+    expect(nae_prices()["Red x100"]).toBe(500); // scanned before it was typed
+
+    store.roster_config.overwrite_manual_prices = false;
+    body = at(11, 800);
+    vi.setSystemTime(12 * HOUR);
+    await start_fetch("nae", true);
+    expect(nae_prices()["Red x100"]).toBe(500);
+
+    store.roster_config.overwrite_manual_prices = true;
+    vi.setSystemTime(13 * HOUR);
+    await start_fetch("nae", true);
+    expect(nae_prices()["Red x100"]).toBe(800);
+    expect(store.roster_config.manual_prices.nae).toEqual({});
+  });
+
+  it("an old save with auto fetch off keeps its own prices", () => {
+    const saved = to_saved(useRosterStore().roster_config);
+    saved.latest_market_data = { nae: [1, RESPONSE] };
+    saved.mats_prices.nae!.values["Red x100"] = 650; // response says 700
+    saved.mats_prices.nae!.values["Serca Red x100"] = 3000; // as the response
+    const old = { ...saved, auto_fetch: false } as any;
+    delete old.overwrite_manual_prices;
+    delete old.manual_prices;
+    const config = from_saved(old);
+    expect(config.overwrite_manual_prices).toBe(false);
+    expect(config.manual_prices.nae!).toHaveProperty("Red x100");
+    expect(config.manual_prices.nae!).not.toHaveProperty("Serca Red x100");
+    expect(config.manual_prices.nae!).not.toHaveProperty("Blue x100"); // unlisted, still the default
+    expect(
+      from_saved({ ...old, auto_fetch: true }).overwrite_manual_prices,
+    ).toBe(true);
+  });
+
+  it("typing the market price or clearing the box is not manual", async () => {
+    mock_fetch();
+    const store = useRosterStore();
+    await start_fetch("nae");
+    set_price("nae", "Red x100", "700");
+    expect(store.roster_config.manual_prices.nae).toEqual({});
+    set_price("nae", "Red x100", "1");
+    set_price("nae", "Red x100", "");
+    expect(nae_prices()["Red x100"]).toBe(700);
+    expect(store.roster_config.manual_prices.nae).toEqual({});
+    set_price("nae", "Blue x100", ""); // never fetched: the default
+    expect(nae_prices()["Blue x100"]).toBe(FALLBACK_PRICES["Blue x100"]);
   });
 
   it("keeps a typed price for a material the market does not list", async () => {

@@ -136,11 +136,18 @@ export function fingerprint(config: RosterConfig): string {
   } = to_saved(toRaw(config));
   const prices = { ...mats_prices };
   const bundles = { ...selected_bundles };
-  if (config.auto_fetch)
-    for (const region of FETCHABLE_REGIONS) {
-      delete prices[region];
-      delete bundles[region];
-    }
+  // typed prices last, so they count (their stamps are in rest)
+  for (const region of FETCHABLE_REGIONS) {
+    const typed = Object.keys(config.manual_prices[region] ?? {});
+    prices[region] = typed.length
+      ? {
+          values: Object.fromEntries(
+            typed.map((k) => [k, prices[region]!.values[k]]),
+          ),
+        }
+      : undefined;
+    delete bundles[region];
+  }
   const kept = snapshots.map(({ sent: _, ...s }: any) => s);
   return hash(JSON.stringify([rest, prices, bundles, kept]));
 }
