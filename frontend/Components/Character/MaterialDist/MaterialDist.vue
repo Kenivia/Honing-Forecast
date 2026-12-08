@@ -116,13 +116,17 @@ const lower_lines = (label: string, band: number) =>
 const average_breakdown = computed(
   () => runtime.histogram.result?.avg_used ?? zeroes(),
 );
-// plan 0 is always ALL_WORTHLESS, so this is gold actually handed to the market
+// plan 0 is always ALL_WORTHLESS, so this is gold actually handed to the market;
+// Gold's row is net of tradable gold owned, so it is shown gross like the total
 const gold_breakdown = computed(() => {
   const per_mat: Record<string, number> | undefined =
     runtime.histogram.result?.gold_per_plan[0];
   if (per_mat === undefined) return zeroes();
   return Object.fromEntries(
-    Object.entries(per_mat).map(([label, x]) => [label, x >= 0 ? 0 : -x]),
+    Object.entries(per_mat).map(([label, x]) => {
+      if (label === "Gold") x -= runtime.histogram.result.tradable_gold;
+      return [label, x >= 0 ? 0 : -x];
+    }),
   );
 });
 const histogram_chances = computed(() => {

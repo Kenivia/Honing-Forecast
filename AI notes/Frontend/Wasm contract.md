@@ -65,7 +65,7 @@ The histogram's result carries the `state_bundle` it evaluated (with `chest_stat
 
 **The progress shown waits for that histogram**: the optimizer panel caps it at 99.99% while the histogram is busy or has a throttled run waiting (`WorkerBundle.queued`), so 100% means the final gold is on the page.
 
-**Tradable gold is sent as owned and chests keep it** (`materials_of`, `process_chests`). Rust values it at face value, not the plan's (`Calculator core/Domain model.md`). Every gold total shown is `metric - tradable_gold`, gross as before. A tradable stack converted for Serca is roster bound, so its gold goes with it.
+**Tradable gold is sent as owned and chests keep it** (`materials_of`, `process_chests`). Rust values it at face value, not the plan's (`Calculator core/Domain model.md`). Every gold total shown is `metric - tradable_gold`, gross as before. So is Gold's cell in the material table's "Avg Gold used" column (`gold_breakdown`, from `gold_per_plan[0]`), exact because tradable gold is priced 1 on both sides of zero; the column's rows then sum to the gross total. A tradable stack converted for Serca is roster bound, so its gold goes with it.
 
 **Every gold number shown is the histogram's** (`metric_per_plan`), scored with `Tuning::reference()`, not the optimizer's `metric`, which is of a cheaper evaluator and never displayed (`Calculator core/Evaluation pipeline.md`). The two differ slightly, so they cannot be compared to tell anything.
 
