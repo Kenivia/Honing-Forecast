@@ -16,6 +16,7 @@ import { ilevel } from "@/Utils/HoningUtil";
 import { fill_default_names, RosterConfig } from "./RosterConfig";
 import { from_saved, SavedColumn, SavedConfig, to_saved } from "./SavedConfig";
 import { default_shop_settings } from "@/Utils/ShopSettings";
+import { default_equivalents } from "@/Utils/EquivalentSettings";
 
 export const STORAGE_VERSION = 15;
 export const STORAGE_KEY = "HF_CONFIG_V15_COMPRESSED";
@@ -630,9 +631,10 @@ function migrate_13_to_14(data: any): any {
   return data;
 }
 
-// The Choices page's Shop tab keeps its settings.
+// The Choices page's Shop tab keeps its settings, and what gems, battle items, hell keys and brews count as.
 function migrate_14_to_15(data: any): any {
   data.shop_settings ??= default_shop_settings();
+  data.equivalents ??= default_equivalents();
   data.version = 15;
   return data;
 }

@@ -19,6 +19,7 @@ import {
   best_pick,
   fetch_shop,
   gold_of,
+  gold_with,
   honing,
   mari_deals,
   mari_offer,
@@ -35,6 +36,8 @@ import {
   queue_jobs,
 } from "@/WasmInterface/OptimizerJobs";
 import Spinner from "@/Components/Common/Spinner.vue";
+import EquivalentToggles from "@/Components/Common/EquivalentToggles.vue";
+import { equivalent, use_equivalents } from "@/Utils/Equivalents";
 import { option_job, type ChoiceJob } from "./ChoiceJobs";
 
 // What each offer of the F4 shop is worth to this character after its price, best first: Mari's deals (Blue
@@ -42,6 +45,7 @@ import { option_job, type ChoiceJob } from "./ChoiceJobs";
 const props = defineProps<{
   base: ChoiceJob;
   no_upgrades: boolean;
+  item_level: number;
   columns: InputColumn[];
   taken: string | null;
 }>();
@@ -54,6 +58,7 @@ const { roster_config, active_profile: profile } = storeToRefs(store);
 const settings = computed(() => roster_config.value.shop_settings);
 
 const region = computed(() => store.active_region);
+const equivalents = use_equivalents(() => props.item_level);
 const data = shallowRef<Awaited<ReturnType<typeof fetch_shop>> | null>(null);
 const failed = ref(false);
 watch(
@@ -121,7 +126,12 @@ const offers = computed(() => {
       deal: null,
     }));
   return [...deals, ...products]
-    .map((x) => ({ ...x, resolved: resolve(x.offer.contents) }))
+    .map((x) => ({
+      ...x,
+      resolved: resolve(x.offer.contents, (name) =>
+        equivalent(name, equivalents.value),
+      ),
+    }))
     .filter(
       (x) =>
         honing(x.resolved) &&
@@ -155,6 +165,8 @@ const rows = computed(() =>
       picks,
       bag,
       choice,
+      // items counted as gold
+      counted: gold_with(x.resolved, picks),
       gold: gold_of(x.offer, gold_per_100.value, royal_per_100.value),
       royal: royal_of(x.offer, royal_per_100.value),
       job: option_job(profile.value, props.base, choice, 0),
@@ -162,11 +174,11 @@ const rows = computed(() =>
   }),
 );
 
-// the materials' worth less the price
+// the materials' worth less the price, plus the items counted as gold
 const worth = (row: (typeof rows.value)[number]) =>
   row.job.metric === undefined || props.base.metric === undefined
     ? undefined
-    : row.job.metric - props.base.metric - row.gold;
+    : row.job.metric - props.base.metric - row.gold + row.counted;
 // last worth seen per offer, so a pending row (a pick changed) keeps its place
 const last_worth = new Map<string, number>();
 const sorted = computed(() =>
@@ -302,6 +314,9 @@ const time_left = (until: number) => {
             </div>
           </template>
         </div>
+        <EquivalentToggles
+          :keys="['gems', 'battle_items', 'hell_keys', 'brews']"
+        />
         <span v-if="failed" class="text-(--warning)" role="alert">
           Could not load the shop. Reload the page to try again.
         </span>
@@ -376,7 +391,7 @@ const time_left = (until: number) => {
                     :alt="label as string"
                     v-tip="label as string"
                   />
-                  {{ amount.toLocaleString("en-US") }}
+                  {{ whole(amount) }}
                 </span>
                 <select
                   v-for="(selection, index) in row.resolved.selections"
@@ -408,6 +423,9 @@ const time_left = (until: number) => {
                     alt=""
                   />
                   {{ other.name }} x{{ other.count }}
+                  <span v-if="other.note" class="text-(--text-very-muted)"
+                    >({{ other.note }})</span
+                  >
                 </span>
               </span>
               <span class="flex flex-col text-right tabular-nums">

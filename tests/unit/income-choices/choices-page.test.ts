@@ -220,7 +220,7 @@ describe("Paradise tab", () => {
     queued()[0].store(fake_out(0, 1000), fake_state());
     await wrapper.vm.$nextTick();
     const plain = queued().map((job) => job.hash);
-    await wrapper.find('input[type="checkbox"]').setValue(true);
+    await wrapper.find('input[aria-label="Wealth"]').setValue(true);
     const wealth = queued().map((job) => job.hash);
     // each reward has its own tick, so only the first reward's run is new
     expect(wealth).toHaveLength(plain.length);
@@ -229,9 +229,9 @@ describe("Paradise tab", () => {
 
   it("Netherworld has no Wealth to tick", async () => {
     await open_paradise();
-    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true);
+    expect(wrapper.find('input[aria-label="Wealth"]').exists()).toBe(true);
     await button("Paradise mode", "Netherworld").trigger("click");
-    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+    expect(wrapper.find('input[aria-label="Wealth"]').exists()).toBe(false);
   });
 
   it("mode, item level and level are saved per character", async () => {

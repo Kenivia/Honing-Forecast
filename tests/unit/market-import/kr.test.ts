@@ -172,11 +172,13 @@ describe("KR import on the site", () => {
     expect(fn.mock.calls[0][0]).toMatch(/\/character\/KR\/[^/]+\/roster$/);
   });
 
-  it("the gems tab never fetches KR (no scanner passes)", async () => {
-    const fn = vi.fn();
+  it("the gems tab fetches KR's gems (the collector's)", async () => {
+    const fn = vi.fn(
+      async (_url: string) => new Response('{"at":"x","searches":[]}'),
+    );
     vi.stubGlobal("fetch", fn);
     await fetch_gems("kr");
-    expect(fn).not.toHaveBeenCalled();
+    expect(String(fn.mock.calls[0][0])).toMatch(/\/latest\/gems\/kr$/);
   });
 
   it("names the right source and profile page", () => {

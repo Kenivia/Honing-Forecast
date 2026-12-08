@@ -19,6 +19,8 @@ import {
   queue_jobs,
 } from "@/WasmInterface/OptimizerJobs";
 import Spinner from "@/Components/Common/Spinner.vue";
+import EquivalentToggles from "@/Components/Common/EquivalentToggles.vue";
+import { named_gold, use_equivalents } from "@/Utils/Equivalents";
 import { option_job, type ChoiceJob } from "./ChoiceJobs";
 
 // What each reward of a Paradise run is worth to this character, best first. The game offers three
@@ -84,12 +86,16 @@ const toggle = (index: number) => {
   wealth.value = next;
 };
 
-const worth = (job?: ChoiceJob) =>
-  !job
-    ? 0
+const equivalents = use_equivalents(() => props.item_level);
+// plus a reward counted as gold (Brilliant gems), taken outside the run
+const worth = (name: string, job?: ChoiceJob | null) => {
+  const gold = named_gold(name, equivalents.value);
+  return !job
+    ? gold
     : job.metric === undefined || props.base.metric === undefined
       ? undefined
-      : job.metric - props.base.metric;
+      : job.metric - props.base.metric + gold;
+};
 // an empty option is the run without
 const rows = computed(() =>
   choice.value.options.map((_, index) => {
@@ -116,7 +122,7 @@ watch(choice, () => (last_worth = new Map()));
 const sorted = computed(() =>
   rows.value
     .map((row) => {
-      const w = worth(row.job);
+      const w = worth(row.name, row.job);
       if (w !== undefined) last_worth.set(row.index, w);
       return { ...row, worth: w, rank: w ?? last_worth.get(row.index) };
     })
@@ -160,6 +166,7 @@ watch(
         No upgrades are selected for this character, so nothing here is worth
         anything.
       </span>
+      <EquivalentToggles :keys="['brilliant']" />
       <div
         class="grid w-fit grid-cols-[auto_auto] items-center gap-x-3 gap-y-1"
       >
@@ -267,6 +274,7 @@ watch(
             >
               <input
                 type="checkbox"
+                aria-label="Wealth"
                 :checked="wealth.has(row.index)"
                 @change="toggle(row.index)"
               />

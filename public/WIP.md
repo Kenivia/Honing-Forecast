@@ -10,7 +10,9 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 - RU prices some how 
 - improve choices page UI
   - add mari to market scanner
+- market data viewer
 
+- hell key order 
 - MEME REVIEW
 
 - set up some kind of secret manager before I do anything funny

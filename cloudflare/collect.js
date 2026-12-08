@@ -161,8 +161,12 @@ async function krGem(env, unit, slot, now) {
   if (!res || !("TotalCount" in res)) throw new Error("KR auction answer has no count");
   const [, level, type] = name.match(/^(\d+)레벨 (.+)의 보석$/);
   const prices = (res.Items ?? []).filter((it) => it.Name === name && it.AuctionInfo?.BuyPrice > 0).map((it) => it.AuctionInfo.BuyPrice);
-  const set = { [GEM.rows]: prices.length ? Math.min(...prices) : null, [GEM.listings]: num(res.TotalCount) };
-  return { records: { kr: [record(`gem/lv-${level}-${GEM_TYPES[tier][type]}`, now / 1000, KR, set)] } };
+  const low = prices.length ? Math.min(...prices) : null;
+  const key = `gem/lv-${level}-${GEM_TYPES[tier][type]}`;
+  const set = { [GEM.rows]: low, [GEM.listings]: num(res.TotalCount) };
+  // T4 also into latest prices for /latest/gems/kr (null drops one no longer listed)
+  const latest = tier === "4" ? { kr: { [key]: low === null ? null : [low, iso(now)] } } : {};
+  return { records: { kr: [record(key, now / 1000, KR, set)] }, prices: latest };
 }
 
 // the today rows of days over, each moved into series a few items at a time

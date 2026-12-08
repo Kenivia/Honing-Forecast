@@ -6,6 +6,8 @@ import {
   SPECIAL_LEAP_LABELS,
 } from "./Constants";
 import { WEEK_MS } from "./Income";
+import { drop_gold, hell_key } from "./Equivalents";
+import type { Equivalents } from "./EquivalentSettings";
 
 // The Income page's "Auto" income: what the content a character does gives, from the client
 // (scripts/game_files/income.py) and community data (Forecasting/Community.md), as weekly rates
@@ -62,6 +64,8 @@ const CRUCIBLE = GAME.crucible as {
 const RAID_SLOTS = 3;
 // event tokens per Chaos Dungeon, Kurzan Front, Chaos Rift or guardian clear
 const EVENT_TOKENS = 100;
+// rare hell keys a week (every character the same, Forecasting/Paradise Hell.md)
+const HELL_KEYS = 3;
 
 export interface RaidPick {
   group: string;
@@ -216,8 +220,19 @@ export function auto_income(
   item_level: number,
   tier: number,
   now: number,
+  // gems as tradable gold (a Lv. 10 gem's price) and hell keys, by the toggles (Equivalents.ts)
+  counted?: { on: Equivalents; lv10: number | null },
 ) {
   const sources: Source[] = [];
+  // a drop's gems as tradable gold, `times` a week, when counted
+  const gems_gold = (text: string | undefined, times: number) =>
+    counted?.on.gems ? drop_gold(text, counted.lv10) * times : 0;
+  const gems_text = (text: string | undefined, unit: string, gold: number) =>
+    `gems ${text} ${unit}, ${gold ? `≈ ${Math.round(gold).toLocaleString("en-US")} tradable gold a week` : "not counted"}`;
+  const with_gold = (bags: Bag[] | undefined, gold: number) =>
+    gold && bags
+      ? bags.map((bag, band) => (band === 2 ? add(bag, { Gold: gold }) : bag))
+      : bags;
   const pick_of = (key: string, item: Item) =>
     config.picks[key] ?? default_pick(item, tier);
   const items_bag = (source: string, items: Item[], picks: Pick[]) => {
@@ -300,26 +315,34 @@ export function auto_income(
   );
 
   const guardian = highest(COMMUNITY.guardian, item_level);
+  const guardian_gold = gems_gold(guardian?.gems, config.guardian);
   source(
     "guardian",
     guardian?.name ?? "Guardian raid",
     guardian
-      ? `Item level ${guardian.item_level}, Tylobic; gems ${guardian.gems} a run, not counted`
+      ? `Item level ${guardian.item_level}, Tylobic; ${gems_text(guardian.gems, "a run", guardian_gold)}`
       : "Needs 1640",
     guardian
-      ? split(guardian.bag, 0).map((bag) => add({}, bag, config.guardian))
+      ? with_gold(
+          split(guardian.bag, 0).map((bag) => add({}, bag, config.guardian)),
+          guardian_gold,
+        )
       : undefined,
   );
 
   const cube = highest(COMMUNITY.cube, item_level);
+  const cube_gold = gems_gold(cube?.gems, config.cube);
   source(
     "cube",
     cube?.name ?? "Ebony Cube",
     cube
-      ? `gcalc / LoaGuard; gems ${cube.gems} a ticket, not counted`
+      ? `gcalc / LoaGuard; ${gems_text(cube.gems, "a ticket", cube_gold)}`
       : "Needs 1640",
     cube
-      ? split(cube.bag, 0).map((bag) => add({}, bag, config.cube))
+      ? with_gold(
+          split(cube.bag, 0).map((bag) => add({}, bag, config.cube)),
+          cube_gold,
+        )
       : undefined,
   );
 
@@ -331,14 +354,36 @@ export function auto_income(
       ? (config.chaos + config.chaos_rested) * COMMUNITY.sand_per_rift_run
       : 0,
   );
+  // the sands multiply the gems too
+  const hourglass_gold = config.hourglass
+    ? gems_gold(hourglass?.gems, 1 + sands)
+    : 0;
   source(
     "hourglass",
     hourglass?.name ?? "Haal's Hourglass",
     hourglass
-      ? `gcalc / LoaGuard, ${sands.toFixed(1)} sands a week; gems ${hourglass.gems}, not counted`
+      ? `gcalc / LoaGuard, ${sands.toFixed(1)} sands a week; ${gems_text(hourglass.gems, "a clear", hourglass_gold)}`
       : "Needs 1730",
     hourglass && config.hourglass
-      ? split(hourglass.bag, 0).map((bag) => add({}, bag, 1 + sands))
+      ? with_gold(
+          split(hourglass.bag, 0).map((bag) => add({}, bag, 1 + sands)),
+          hourglass_gold,
+        )
+      : undefined,
+  );
+
+  // Paradise Hell: a key's average bag at the key tier, character bound
+  const key = hell_key("rare", item_level);
+  source(
+    "hell",
+    "Paradise Hell",
+    !key
+      ? "Needs 1640"
+      : counted?.on.hell_keys
+        ? `${HELL_KEYS} rare keys a week, each its average bag (the chest picked in a fixed order)`
+        : "Not counted (turn on Hell keys)",
+    key && counted?.on.hell_keys
+      ? split(key, 0).map((bag) => add({}, bag, HELL_KEYS))
       : undefined,
   );
 

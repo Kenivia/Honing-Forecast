@@ -41,6 +41,7 @@ import {
   value_of,
 } from "@/Utils/Income";
 import { auto_income, config_of, granted } from "@/Utils/IncomeSources";
+import { use_equivalents } from "@/Utils/Equivalents";
 import { ilevel } from "@/Utils/HoningUtil";
 import IncomeGraph, { type Series } from "./IncomeGraph.vue";
 import IncomeSources from "./IncomeSources.vue";
@@ -197,6 +198,7 @@ const measured_rate = (label: string, band_at: number) => {
 const item_level = computed(
   () => parse_locale_float(ilevel(profile.value, "achieved")) || 0,
 );
+const equivalents = use_equivalents(() => item_level.value);
 const sources_config = computed(() =>
   config_of(profile.value.income_sources, item_level.value),
 );
@@ -206,6 +208,7 @@ const auto = computed(() =>
     item_level.value,
     tier.value,
     now_snapshot.value.at,
+    { on: equivalents.value.on, lv10: equivalents.value.lv10 },
   ),
 );
 const auto_rate = (label: string, band_at: number) =>

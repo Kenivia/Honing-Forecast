@@ -170,6 +170,7 @@ function take(key: string, choice: Choice, option: Record<string, number>) {
       v-if="tab === 'Shop'"
       :base="base"
       :no_upgrades="no_upgrades"
+      :item_level="item_level"
       :columns="columns"
       :taken="taken"
       @take="take"

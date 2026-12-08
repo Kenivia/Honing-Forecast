@@ -15,6 +15,7 @@ import {
   type SourcesConfig,
 } from "@/Utils/IncomeSources";
 import { base_job, option_job } from "../Choices/ChoiceJobs";
+import EquivalentToggles from "@/Components/Common/EquivalentToggles.vue";
 
 // What the Auto income counts, and the settings of each source.
 const props = defineProps<{
@@ -123,6 +124,7 @@ const SIMPLE: {
   { key: "guardian", field: "guardian", unit: "runs a week" },
   { key: "cube", field: "cube", unit: "tickets a week" },
   { key: "hourglass", toggle: "hourglass" },
+  { key: "hell" },
   { key: "playtime", field: "playtime", unit: "days a week" },
   { key: "mission", field: "weekly_mission", unit: "claims a week" },
   { key: "guild", toggle: "guild" },
@@ -140,11 +142,12 @@ const SIMPLE: {
       <span class="text-(--text-muted)">
         At item level {{ Math.floor(item_level) }}. From the game files, and
         Tylobic's sheet for Kurzan Front, the Chaos Rift and guardians. Amounts
-        are per week unless dated; gems are not counted.
+        are per week unless dated.
       </span>
     </div>
+    <EquivalentToggles :keys="['gems', 'hell_keys']" />
     <span class="text-(--text-very-muted)">
-      Not counted yet: Paradise Hell (work in progress), the login track.
+      Not counted yet: the login track.
     </span>
 
     <!-- raids -->

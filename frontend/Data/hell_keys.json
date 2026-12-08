@@ -1,0 +1,177 @@
+{
+ "1640": {
+  "rare": {
+   "Blue": 1111.667,
+   "Fusion": 81.952,
+   "Glacier's Breath": 17.44,
+   "Gold": 2365.971,
+   "Lava's Breath": 5.813,
+   "Leaps": 21.469,
+   "Red": 577.155,
+   "Shards": 11065.174,
+   "Special Leap": 111.357
+  },
+  "epic": {
+   "Blue": 1294.661,
+   "Fusion": 120.429,
+   "Glacier's Breath": 25.445,
+   "Gold": 3446.513,
+   "Lava's Breath": 8.482,
+   "Leaps": 25.993,
+   "Red": 821.184,
+   "Shards": 13567.391,
+   "Special Leap": 165.606
+  },
+  "legendary": {
+   "Blue": 1488.583,
+   "Fusion": 178.492,
+   "Glacier's Breath": 37.332,
+   "Gold": 4937.359,
+   "Lava's Breath": 12.444,
+   "Leaps": 30.751,
+   "Red": 1161.667,
+   "Shards": 16500.294,
+   "Special Leap": 247.493
+  }
+ },
+ "1680": {
+  "rare": {
+   "Blue": 1803.695,
+   "Fusion": 113.53,
+   "Glacier's Breath": 23.17,
+   "Gold": 2635.554,
+   "Lava's Breath": 7.723,
+   "Leaps": 30.884,
+   "Red": 980.286,
+   "Shards": 15005.037,
+   "Special Leap": 156.799
+  },
+  "epic": {
+   "Blue": 2105.992,
+   "Fusion": 166.21,
+   "Glacier's Breath": 33.517,
+   "Gold": 3846.077,
+   "Lava's Breath": 11.172,
+   "Leaps": 35.874,
+   "Red": 1386.85,
+   "Shards": 18516.216,
+   "Special Leap": 229.659
+  },
+  "legendary": {
+   "Blue": 2425.64,
+   "Fusion": 245.379,
+   "Glacier's Breath": 49.078,
+   "Gold": 5519.378,
+   "Lava's Breath": 16.359,
+   "Leaps": 41.27,
+   "Red": 1949.993,
+   "Shards": 22559.984,
+   "Special Leap": 339.366
+  }
+ },
+ "1700": {
+  "rare": {
+   "Blue": 1803.695,
+   "Fusion": 113.025,
+   "Glacier's Breath": 25.274,
+   "Gold": 3012.605,
+   "Lava's Breath": 8.425,
+   "Leaps": 30.884,
+   "Red": 1240.439,
+   "Shards": 15970.935,
+   "Special Leap": 157.036
+  },
+  "epic": {
+   "Blue": 2105.992,
+   "Fusion": 164.38,
+   "Glacier's Breath": 36.627,
+   "Gold": 4473.378,
+   "Lava's Breath": 12.209,
+   "Leaps": 35.874,
+   "Red": 1734.316,
+   "Shards": 19893.048,
+   "Special Leap": 225.898
+  },
+  "legendary": {
+   "Blue": 2425.64,
+   "Fusion": 240.334,
+   "Glacier's Breath": 53.584,
+   "Gold": 6422.267,
+   "Lava's Breath": 17.861,
+   "Leaps": 41.27,
+   "Red": 2428.459,
+   "Shards": 24630.065,
+   "Special Leap": 330.769
+  }
+ },
+ "1730": {
+  "rare": {
+   "Glacier's Breath": 27.724,
+   "Gold": 3282.598,
+   "Lava's Breath": 9.241,
+   "Serca Blue": 479.503,
+   "Serca Fusion": 76.906,
+   "Serca Leaps": 18.829,
+   "Serca Red": 281.033,
+   "Serca Special Leap": 42.134,
+   "Shards": 14344.916
+  },
+  "epic": {
+   "Glacier's Breath": 40.596,
+   "Gold": 4861.669,
+   "Lava's Breath": 13.532,
+   "Serca Blue": 581.796,
+   "Serca Fusion": 113.108,
+   "Serca Leaps": 24.506,
+   "Serca Red": 401.384,
+   "Serca Special Leap": 61.632,
+   "Shards": 16885.683
+  },
+  "legendary": {
+   "Glacier's Breath": 59.942,
+   "Gold": 7081.465,
+   "Lava's Breath": 19.981,
+   "Serca Blue": 692.062,
+   "Serca Fusion": 167.753,
+   "Serca Leaps": 31.919,
+   "Serca Red": 573.419,
+   "Serca Special Leap": 91.699,
+   "Shards": 19543.574
+  }
+ },
+ "1750": {
+  "rare": {
+   "Glacier's Breath": 34.68,
+   "Gold": 3891.592,
+   "Lava's Breath": 11.56,
+   "Serca Blue": 479.503,
+   "Serca Fusion": 92.714,
+   "Serca Leaps": 20.59,
+   "Serca Red": 325.499,
+   "Serca Special Leap": 50.588,
+   "Shards": 14344.916
+  },
+  "epic": {
+   "Glacier's Breath": 52.688,
+   "Gold": 5772.506,
+   "Lava's Breath": 17.563,
+   "Serca Blue": 581.796,
+   "Serca Fusion": 135.387,
+   "Serca Leaps": 27.364,
+   "Serca Red": 465.05,
+   "Serca Special Leap": 73.945,
+   "Shards": 16885.683
+  },
+  "legendary": {
+   "Glacier's Breath": 78.262,
+   "Gold": 8421.518,
+   "Lava's Breath": 26.087,
+   "Serca Blue": 692.062,
+   "Serca Fusion": 200.393,
+   "Serca Leaps": 36.161,
+   "Serca Red": 666.765,
+   "Serca Special Leap": 109.576,
+   "Shards": 19543.574
+  }
+ }
+}

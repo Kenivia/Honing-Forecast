@@ -126,6 +126,10 @@ After clearing a raid gate the game offers a chest of more of its rewards for go
 
 `python scripts/game_files/shop_items.py` writes `frontend/Data/shop_items.json` (item id -> [English title, `icon@rarity` or null], from the `Item` row's `Name`, `Icon`/`IconIndex` and `Grade`) and the art as `public/Icons/Shop/<icon>.webp` (lossy, 64 or 128 px), for the Shop tab (`Choices.md`, "Shop"): the titles and icons of what is not a material, and each offer's own icon. The ids are every item id (1000 and over; currencies have Money ids below, and Crystal has no `Money` row) in the products and Mari's deals seen: the live `/shop/nae`, `/shop/euc` and `/mari`, the passes in `ignored/market/scans` (pull files) and `crates/market/packets/captures/packet_products.json`. Run it again when the shop or Mari list new things; an id it lacks shows the scanner's name, without an icon. On 2026-12-08: 219 items, 166 icons, all with art.
 
+## Hell keys
+
+`python scripts/game_files/hell_keys.py` writes `frontend/Data/hell_keys.json`: per key tier (1640, 1680, 1700, 1730, 1750) and grade (rare, epic, legendary: 5, 6, 7 descents) the exact expected bag of one key, season 4 streak gold included, from `crates/arena`'s `hell_picks` (`Forecasting/Paradise Hell.md`). Re-run when `paradise.json` or the hell rules change.
+
 ## Paradise
 
 Paradise is "Hell" in the client (`TrinityInferno*`), the sekwahar "hell_drops" page's data. A run ends on a reward level, Base or Level 1 to 10; the game offers three of that level's main rewards and the player takes one, in Destiny with the additional rewards, or the Wealth ones when the run had Wealth. Netherworld has neither: its rewards come alone.

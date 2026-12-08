@@ -184,8 +184,18 @@ function shopWrites(region, sections, db) {
   return writes;
 }
 
-// The newest pass's gem searches: {at (the pass started), searches: [...]}, 404 when none.
+// The newest pass's gem searches: {at (the pass started), searches: [...]}, 404 when none. KR has no passes: the
+// collector's hourly lowest buy-now of each T4 gem (kr-gems, in latest prices as gem/lv-<level>-<kind>), as searches.
 export async function handleGems(region, env) {
+  if (region === "kr") {
+    const row = await env.MARKET.prepare(`SELECT at, body FROM latest WHERE region = 'kr' AND kind = 'prices'`).first();
+    const searches = Object.entries(JSON.parse(row?.body ?? "{}")).flatMap(([key, [price, at]]) => {
+      const m = key.match(/^gem\/lv-(\d+)-(doomfire|blazing)$/);
+      return m ? [{ at, item: m[2], gem_level: +m[1], rows: [{ buy_now: price }] }] : [];
+    });
+    if (!searches.length) return reply("No gems", 404);
+    return reply(JSON.stringify({ at: row.at, searches }), 200, "application/json");
+  }
   const row = await env.MARKET.prepare(
     `SELECT at, body FROM latest WHERE region = ? AND kind = 'gems'`,
   )

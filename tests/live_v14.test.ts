@@ -1,5 +1,5 @@
 // Runs the V14 -> current migration on the real V14 export in tests/V14 config.json (plain JSON,
-// as the site's export writes it): it adds shop_settings (V15), imports and loads with nothing from
+// as the site's export writes it): it adds shop_settings and equivalents (V15), imports and loads with nothing from
 // a fallback, turns auto_fetch into overwrite_manual_prices, and survives load, save, load again.
 import fs from "node:fs";
 import { check, differences, done, load_changes, section } from "./helpers";
@@ -30,8 +30,10 @@ check("is a V14 save", v14.version === 14);
 const migrated = migrate_to_current(structuredClone(v14), 14);
 const added = differences(migrated, v14).filter((p) => p !== ".version");
 check(
-  "adds only shop_settings",
-  added.every((p) => p.startsWith(".shop_settings")),
+  "adds only shop_settings and equivalents",
+  added.every(
+    (p) => p.startsWith(".shop_settings") || p.startsWith(".equivalents"),
+  ),
   show(added),
 );
 

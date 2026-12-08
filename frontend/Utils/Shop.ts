@@ -3,6 +3,7 @@ import ITEMS from "../../scanner_setup/templates/items.json";
 import type { Bag } from "./Chest";
 import type { Choice } from "./Choices";
 import { WORKER_URL } from "./Constants";
+import type { Equivalent } from "./Equivalents";
 
 // The F4 shop's offers (Mari's Secret Shop and the Royal Crystal packages, GET /mari and /shop/<region>) turned into
 // materials, and priced in gold or cash. The market scanner reads both by packets: the game's titles, every entry with
@@ -53,13 +54,15 @@ const ITEM_INFO = SHOP_ITEMS as unknown as Record<
 export interface Selection {
   name: string;
   count: number;
-  picks: { name: string; bag: Bag }[];
+  picks: { name: string; bag: Bag; gold: number }[];
 }
 export interface Resolved {
   bag: Bag;
   selections: Selection[];
   // what is not a material: a random chest, a chest listed partial, anything else
   others: Other[];
+  // what the items counted as gold (Equivalents.ts) are worth, as tradable gold
+  gold: number;
   // what it looks like: an item's "icon@rarity", or a material's label
   art?: string;
   label_art?: string;
@@ -70,6 +73,8 @@ export interface Other {
   name: string;
   count: number;
   art?: string[];
+  // what it was counted as, when it was (Equivalents.ts)
+  note?: string;
 }
 const other = (node: ShopNode, count: number): Other => {
   const [name, art] = ITEM_INFO[node.id] ?? [node.name, null];
@@ -79,32 +84,64 @@ const other = (node: ShopNode, count: number): Other => {
 const add = (bag: Bag, label: string, amount: number) =>
   (bag[label] = (bag[label] ?? 0) + amount);
 
-// A selection chest's contents are its picks, when one gives a material (else it is listed as it is); a random one is
-// not opened (the client has no odds for it); any other chest's contents are all given.
-function walk(node: ShopNode, times: number, out: Resolved) {
+// what an item counts as, when its toggle is on (Equivalents.ts)
+export type Equivalence = (name: string) => Equivalent | undefined;
+const empty = (): Resolved => ({
+  bag: {},
+  selections: [],
+  others: [],
+  gold: 0,
+});
+
+// An item counted as gold or materials (`equivalent`) is that, listed with what it counted as. A selection chest's
+// contents are its picks, when one gives something (else it is listed as it is); a random one is not opened (the client
+// has no odds for it); any other chest's contents are all given.
+function walk(
+  node: ShopNode,
+  times: number,
+  out: Resolved,
+  equivalent?: Equivalence,
+) {
   const n = times * node.count;
   const label = material(node.name);
   if (label) return void add(out.bag, label, n);
+  const counted = equivalent?.(node.name);
+  if (counted) {
+    for (const [l, amount] of Object.entries(counted.bag))
+      add(out.bag, l, amount * n);
+    out.gold += counted.gold * n;
+    const note = counted.gold
+      ? `≈ ${Math.round(counted.gold * n).toLocaleString("en-US")} gold`
+      : "as materials";
+    return void out.others.push({ ...other(node, n), note });
+  }
   const contents = node.contents ?? [];
   if (node.kind === "select" && contents.length) {
     const known = out.selections.find((x) => x.name === node.name);
     if (known) return void (known.count += n);
     const picks = contents.map((child) => {
-      const pick: Resolved = { bag: {}, selections: [], others: [] };
-      walk(child, 1, pick);
-      return { name: `${child.name} x${child.count}`, bag: pick.bag };
+      const pick = empty();
+      walk(child, 1, pick, equivalent);
+      return {
+        name: `${child.name} x${child.count}`,
+        bag: pick.bag,
+        gold: pick.gold,
+      };
     });
-    if (picks.some((pick) => Object.keys(pick.bag).length))
+    if (picks.some((pick) => Object.keys(pick.bag).length || pick.gold))
       out.selections.push({ name: node.name, count: n, picks });
     else out.others.push(other(node, n));
   } else if (node.kind !== "random" && contents.length)
-    for (const child of contents) walk(child, n, out);
+    for (const child of contents) walk(child, n, out, equivalent);
   else out.others.push(other(node, n));
 }
 
-export function resolve(contents: ShopNode[]): Resolved {
-  const out: Resolved = { bag: {}, selections: [], others: [] };
-  for (const node of contents) walk(node, 1, out);
+export function resolve(
+  contents: ShopNode[],
+  equivalent?: Equivalence,
+): Resolved {
+  const out = empty();
+  for (const node of contents) walk(node, 1, out, equivalent);
   // the first item with art: a material's icon, else its own
   for (const node of contents) {
     out.label_art = material(node.name);
@@ -115,8 +152,10 @@ export function resolve(contents: ShopNode[]): Resolved {
   return out;
 }
 
-// whether it gives a honing material (gold alone is not shown)
+// whether it gives a honing material or something counted as gold (gold alone is not shown)
 export const honing = (resolved: Resolved) =>
+  resolved.gold > 0 ||
+  resolved.selections.some((x) => x.picks.some((p) => p.gold > 0)) ||
   [
     resolved.bag,
     ...resolved.selections.flatMap((x) => x.picks.map((p) => p.bag)),
@@ -129,7 +168,8 @@ export const best_pick = (
 ) =>
   selection.picks.reduce(
     (best, pick, index, all) =>
-      worth_at(pick.bag, prices) > worth_at(all[best].bag, prices)
+      worth_at(pick.bag, prices) + pick.gold >
+      worth_at(all[best].bag, prices) + all[best].gold
         ? index
         : best,
     0,
@@ -152,6 +192,13 @@ export function bag_with(resolved: Resolved, picks: number[]): Bag {
   });
   return bag;
 }
+// the gold counted with these picks
+export const gold_with = (resolved: Resolved, picks: number[]) =>
+  resolved.selections.reduce(
+    (sum, selection, index) =>
+      sum + selection.picks[picks[index]].gold * selection.count,
+    resolved.gold,
+  );
 
 // one offer as a choice of taking it; its materials are roster bound
 export const as_shop_choice = (

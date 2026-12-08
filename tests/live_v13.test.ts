@@ -30,11 +30,12 @@ check("is a V13 save", v13.version === 13);
 const migrated = migrate_to_current(structuredClone(v13), 13);
 const added = differences(migrated, v13).filter((p) => p !== ".version");
 check(
-  "adds only roster_names, sidereal_level and shop_settings",
+  "adds only roster_names, sidereal_level, shop_settings and equivalents",
   added.every(
     (p) =>
       p === ".roster_names" ||
       p.startsWith(".shop_settings") ||
+      p.startsWith(".equivalents") ||
       p.startsWith(".roster_default_names") ||
       /^\.profiles\.\d+\.(sidereal_level|default_name)$/.test(p),
   ) && JSON.stringify(migrated.roster_names) === "{}",

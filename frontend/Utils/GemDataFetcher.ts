@@ -13,8 +13,8 @@ export type GemSearch = {
 export type GemData = { fetched: number; searches: GemSearch[] };
 
 const COOLDOWN_MS = 60 * 1000;
-// only these have scanner passes
-export const GEM_REGIONS: MarketRegions[] = ["nae", "euc"];
+// NAE and EUC from the scanner's passes, KR from the collector
+export const GEM_REGIONS: MarketRegions[] = ["nae", "euc", "kr"];
 export const gem_data = ref<Partial<Record<MarketRegions, GemData>>>({});
 export const gem_fetching = ref(false);
 export const gem_failed = ref(false);
