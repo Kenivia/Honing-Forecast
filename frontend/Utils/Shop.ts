@@ -1,16 +1,18 @@
-import SHOP_CHESTS from "@/Data/shop_chests.json";
+import SHOP_ITEMS from "@/Data/shop_items.json";
 import ITEMS from "../../scanner_setup/templates/items.json";
 import type { Bag } from "./Chest";
 import type { Choice } from "./Choices";
 import { WORKER_URL } from "./Constants";
 
-// The F4 shop's offers (Mari's Secret Shop and the Royal Crystal packages, as the market scanner reads them,
-// GET /mari and /shop/<region>) turned into materials through the game's chests (shop_chests.py), and priced in
-// gold or cash.
+// The F4 shop's offers (Mari's Secret Shop and the Royal Crystal packages, GET /mari and /shop/<region>) turned into
+// materials, and priced in gold or cash. The market scanner reads both by packets: the game's titles, every entry with
+// its id (an Item id, or a currency's Money id) and the contents of its chests, a chest's kind when not obtain all.
 
 export interface ShopNode {
   name: string;
+  id: number;
   count: number;
+  kind?: "select" | "random";
   contents?: ShopNode[];
   partial?: boolean;
 }
@@ -28,59 +30,24 @@ interface ShopResponse {
 }
 type MariResponse = Record<
   string,
-  { name: string; quantity: number; crystals: number }[]
+  { name: string; crystals: number; contents: ShopNode[] }[]
 >;
 
 // Mari's deals seen from this period on are listed; move it to a content patch that changes her stock
 export const MARI_SINCE = "2026-11-18T00:00:00Z";
 export const MARI_PERIOD_MS = 12 * 3600 * 1000;
 
-type Entry = [string | number | null, number, string];
-const CHESTS = SHOP_CHESTS as unknown as Record<
-  string,
-  [string, boolean, Entry[], string | null]
->;
-const bare = (title: string) => title.replace(/ /g, "");
 const MATERIALS = new Map<string, string>([
-  ...ITEMS.map((row): [string, string] => [bare(row.title), row.label]),
+  ...ITEMS.map((row): [string, string] => [row.title, row.label]),
   ["Gold", "Gold"],
 ]);
-
-// a name as read: "(Bound)" cut; a cut-off one ("...", or ".") matches the start of a title
-const clean = (name: string) => name.replace(/\(Bound\)$/, "");
-const same = (read: string, title: string) => {
-  const cut = read.replace(/\.+$/, "");
-  return cut === read ? read === title : title.startsWith(cut);
-};
-const BY_TITLE = Map.groupBy(Object.keys(CHESTS), (id) => CHESTS[id][0]);
-
-// a material's label; a cut-off name ("Stone(B...") when every title it starts is one material
-function material(name: string) {
-  if (MATERIALS.has(name)) return MATERIALS.get(name);
-  const cut = name.replace(/\.+$/, "");
-  if (cut === name) return undefined;
-  const start = cut.replace(/\([^)]*$/, "");
-  const labels = new Set(
-    [...MATERIALS]
-      .filter(([title]) => title.startsWith(start))
-      .map(([, label]) => label),
-  );
-  return labels.size === 1 ? [...labels][0] : undefined;
-}
-
-// The chest a name is: the parent's child of that title (null when that child opens to no material), else the
-// only chest of that title, or several that hold the same.
-function find(name: string, parent: Entry[] | null): string | null {
-  if (parent) {
-    const hit = parent.find(([, , title]) => same(name, title));
-    if (hit) return typeof hit[0] === "number" ? String(hit[0]) : null;
-  }
-  const ids = [...BY_TITLE]
-    .filter(([title]) => same(name, title))
-    .flatMap(([, list]) => list);
-  const kinds = new Set(ids.map((id) => JSON.stringify(CHESTS[id].slice(1))));
-  return kinds.size === 1 ? ids[0] : null;
-}
+const material = (name: string) =>
+  MATERIALS.get(name.replace(/ \(Bound\)$/, ""));
+// an item's title and art ("icon@rarity" or null) by id (scripts/game_files/shop_items.py)
+const ITEM_INFO = SHOP_ITEMS as unknown as Record<
+  string,
+  [string, string | null]
+>;
 
 // One of a selection chest's options, for `count` of the chest.
 export interface Selection {
@@ -91,72 +58,59 @@ export interface Selection {
 export interface Resolved {
   bag: Bag;
   selections: Selection[];
-  others: string[];
-  // what it looks like: "icon@rarity" of a chest, or a material's label
-  chest_art?: string;
+  // what is not a material: a random chest, a chest listed partial, anything else
+  others: Other[];
+  // what it looks like: an item's "icon@rarity", or a material's label
+  art?: string;
   label_art?: string;
 }
+
+// [icon, rarity] when it has art
+export interface Other {
+  name: string;
+  count: number;
+  art?: string[];
+}
+const other = (node: ShopNode, count: number): Other => {
+  const [name, art] = ITEM_INFO[node.id] ?? [node.name, null];
+  return { name, count, art: art?.split("@") };
+};
 
 const add = (bag: Bag, label: string, amount: number) =>
   (bag[label] = (bag[label] ?? 0) + amount);
 
-function expand(id: string, times: number, out: Resolved) {
-  const [title, select, contents] = CHESTS[id];
-  if (select) {
-    const known = out.selections.find((x) => x.name === title);
-    if (known) return void (known.count += times);
-    out.selections.push({
-      name: title,
-      count: times,
-      picks: contents.map(([what, amount, name]) => {
-        const pick: Resolved = { bag: {}, selections: [], others: [] };
-        if (typeof what === "string") add(pick.bag, what, amount);
-        else if (typeof what === "number") expand(String(what), amount, pick);
-        return { name: `${name} x${amount}`, bag: pick.bag };
-      }),
-    });
-    return;
-  }
-  for (const [what, amount, name] of contents) {
-    if (typeof what === "string") add(out.bag, what, amount * times);
-    else if (typeof what === "number")
-      expand(String(what), amount * times, out);
-    else out.others.push(`${name} x${amount * times}`);
-  }
-}
-
-function walk(
-  node: ShopNode,
-  times: number,
-  parent: Entry[] | null,
-  out: Resolved,
-) {
+// A selection chest's contents are its picks, when one gives a material (else it is listed as it is); a random one is
+// not opened (the client has no odds for it); any other chest's contents are all given.
+function walk(node: ShopNode, times: number, out: Resolved) {
   const n = times * node.count;
-  const name = clean(node.name);
-  const label = material(name);
+  const label = material(node.name);
   if (label) return void add(out.bag, label, n);
-  // the game's chest when it is known (the shop's rows can be cut off), else what the shop listed under it
-  const id = find(name, parent);
-  if (id) expand(id, n, out);
-  else if (node.contents?.length)
-    for (const child of node.contents) walk(child, n, null, out);
-  else out.others.push(`${node.name} x${n}`);
+  const contents = node.contents ?? [];
+  if (node.kind === "select" && contents.length) {
+    const known = out.selections.find((x) => x.name === node.name);
+    if (known) return void (known.count += n);
+    const picks = contents.map((child) => {
+      const pick: Resolved = { bag: {}, selections: [], others: [] };
+      walk(child, 1, pick);
+      return { name: `${child.name} x${child.count}`, bag: pick.bag };
+    });
+    if (picks.some((pick) => Object.keys(pick.bag).length))
+      out.selections.push({ name: node.name, count: n, picks });
+    else out.others.push(other(node, n));
+  } else if (node.kind !== "random" && contents.length)
+    for (const child of contents) walk(child, n, out);
+  else out.others.push(other(node, n));
 }
 
 export function resolve(contents: ShopNode[]): Resolved {
   const out: Resolved = { bag: {}, selections: [], others: [] };
-  for (const node of contents) walk(node, 1, null, out);
-  // the first item with art: a material's icon, else a chest's (chests sharing a title share their art)
+  for (const node of contents) walk(node, 1, out);
+  // the first item with art: a material's icon, else its own
   for (const node of contents) {
-    const name = clean(node.name);
-    out.label_art = material(name);
+    out.label_art = material(node.name);
     if (out.label_art) break;
-    out.chest_art = [...BY_TITLE]
-      .filter(([title]) => same(name, title))
-      .flatMap(([, ids]) => ids)
-      .map((id) => CHESTS[id][3])
-      .find(Boolean);
-    if (out.chest_art) break;
+    out.art = ITEM_INFO[node.id]?.[1] ?? undefined;
+    if (out.art) break;
   }
   return out;
 }
@@ -212,10 +166,6 @@ export const as_shop_choice = (
   options: [bag],
 });
 
-// "DestinyShardPouch(S)" as "Destiny Shard Pouch (S)"
-export const spaced = (name: string) =>
-  name.replace(/([a-z0-9)\]':])(?=[A-Z(\[])/g, "$1 ");
-
 // Royal Crystals and gold of a price
 export const royal_of = (offer: ShopOffer, royal_per_100: number) =>
   offer.currency === "royal"
@@ -233,9 +183,10 @@ export const gold_of = (
   100;
 
 export interface MariDeal {
+  // the quantity in brackets: "Honor Shard Pouch (L) [30]"
   name: string;
-  quantity: number;
   crystals: number;
+  contents: ShopNode[];
   // the periods it was sold in (ms)
   starts: number[];
 }
@@ -246,7 +197,7 @@ export function mari_deals(periods: MariResponse): MariDeal[] {
   for (const [start, deals] of Object.entries(periods)) {
     if (start < MARI_SINCE) continue;
     for (const deal of deals) {
-      const key = `${deal.name}|${deal.quantity}|${deal.crystals}`;
+      const key = `${deal.name}|${deal.crystals}`;
       const known = out.get(key) ?? { ...deal, starts: [] };
       known.starts.push(Date.parse(start));
       out.set(key, known);
@@ -268,7 +219,7 @@ export const mari_offer = (deal: MariDeal): ShopOffer => ({
   name: deal.name,
   price: deal.crystals,
   currency: "blue",
-  contents: [{ name: deal.name, count: deal.quantity }],
+  contents: deal.contents,
 });
 
 // regions the shop is read in

@@ -312,11 +312,34 @@ describe("Shop tab", () => {
       url.endsWith("/mari")
         ? {
             [iso(start - 12 * 3600_000)]: [
-              { name: "Lava'sBreath(Bound)", quantity: 10, crystals: 45 },
+              {
+                name: "Lava's Breath (Bound) [10]",
+                crystals: 45,
+                contents: [
+                  { name: "Lava's Breath (Bound)", id: 66111031, count: 10 },
+                ],
+              },
             ],
             [iso(start)]: [
-              { name: "DestinyShardPouch(S)", quantity: 10, crystals: 35 },
-              { name: "GuildHonorBanner", quantity: 5, crystals: 40 },
+              {
+                name: "Destiny Shard Pouch (S) [10]",
+                crystals: 35,
+                contents: [
+                  {
+                    name: "Destiny Shard Pouch (S)",
+                    id: 66130241,
+                    count: 10,
+                    contents: [{ name: "Destiny Shard", id: 18, count: 1000 }],
+                  },
+                ],
+              },
+              {
+                name: "Guild Honor Banner [x5]",
+                crystals: 40,
+                contents: [
+                  { name: "Guild Honor Banner", id: 120233, count: 5 },
+                ],
+              },
             ],
           }
         : {
@@ -352,8 +375,8 @@ describe("Shop tab", () => {
     await open_shop();
     // the banner gives no material
     expect(titles()).toEqual([
-      "Lava's Breath (Bound) x10",
-      "Destiny Shard Pouch (S) x10",
+      "Lava's Breath (Bound) [10]",
+      "Destiny Shard Pouch (S) [10]",
     ]);
     expect(wrapper.text()).toContain("on sale:");
     queued()[0].store(fake_out(0, 1000), fake_state());
@@ -365,7 +388,7 @@ describe("Shop tab", () => {
     pouch.store(fake_out(0, 7000), fake_state());
     await wrapper.vm.$nextTick();
     expect(
-      wrapper.find('[aria-label="Destiny Shard Pouch (S) x10 worth"]').text(),
+      wrapper.find('[aria-label="Destiny Shard Pouch (S) [10] worth"]').text(),
     ).toBe("+400");
 
     await wrapper

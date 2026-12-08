@@ -40,6 +40,15 @@ function show(el: HTMLElement, then: (layer: Layer) => void) {
 
 export const vTip: Directive<HTMLElement, Text> = {
   mounted(el, binding) {
+    // v-tip never nests (empty ones aside); tests fail on it (children mount first, so check both ways)
+    if (import.meta.env.MODE === "test" && binding.value) {
+      el.dataset.vTip = "";
+      if (
+        el.parentElement?.closest("[data-v-tip]") ||
+        el.querySelector("[data-v-tip]")
+      )
+        throw new Error("v-tip inside another v-tip");
+    }
     bound.set(el, {
       ...read(binding),
       truncated: !!binding.modifiers.truncated,

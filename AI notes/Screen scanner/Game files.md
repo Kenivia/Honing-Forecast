@@ -11,8 +11,8 @@ Every generated file comes from the installed client, so a patch means running t
 3. `chests.py` writes `scanner_setup/templates/chests.json` and `ChestIcons/`: every chest that opens to something the scanner counts, and every other chest drawn like one of those.
 4. `decoys.py` writes `decoys.json` and `DecoyIcons/`: what we do not count that looks like one of our templates.
 5. `python scanner_setup/templates/make_msg_pack.py`, then `pnpm run wasm` (the tables are compiled in).
-6. `bonus_chests.py` writes `frontend/Data/bonus_chests.json` ("Bonus chests" below), and `shop_chests.py` `frontend/Data/shop_chests.json` from `chests.json` ("Shop chests" below).
-7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`) and `equipment_icons.py` (the gear icons).
+6. `bonus_chests.py` writes `frontend/Data/bonus_chests.json` ("Bonus chests" below).
+7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`), `equipment_icons.py` (the gear icons) and `shop_items.py` ("Shop items" below).
 8. `python crates/market/tools/market_items.py` writes the market scanner's item art (`crates/market/items/`).
 9. Check: `pnpm scanner-check`, a suite `cmp` against the last reference run, `pnpm test:rust` (honing constants), and the pages that show the generated data.
 
@@ -56,7 +56,7 @@ Contents that differ by class sit in one column per class (each ending in `Id`) 
 
 The honing tables (`ItemEnhanceCommon`, `ItemQualityOption`, `ItemEnhanceMaterial`) are read by `scripts/game_files/honing.py`: see `Calculator core/Further learnings/Honing data in the game files.md`.
 
-**Which client.** Every generated file is from the client of 2026-11-18 (snapshot `scanner_setup/game_files/snapshots/2026-11-18/`). Older snapshots: `2026-10-19/` (with the tooling and `dump_all`) and `2026-10-26/`.
+**Which client.** The newest snapshot is `scanner_setup/game_files/snapshots/2026-12-08/` (archives of 2026-11-25), which `tables/` and `atlas/` are extracted from. It differs from 2026-11-18 only in a few `GameMsg` strings and one guide background, so the generated files from the 2026-11-18 client still hold and were not run again (its README lists the diff). Older snapshots: `2026-10-19/` (with the tooling and `dump_all`), `2026-10-26/` and `2026-11-18/`.
 
 ## The icons
 
@@ -122,9 +122,9 @@ After clearing a raid gate the game offers a chest of more of its rewards for go
 - **Item levels**: the `ContentsRequirement` row whose `PrimaryKey` is the gate's `ZoneEpicGate.ClassifyIndex` has the item level a difficulty asks for in `OptimalItemLevelMin`. Its `Name` is a short title, "Witch of Agony, Serca [Normal]", "Armoche [Hard]".
 - **`bonus_chests.py`** writes one choice per gate whose chest holds a material of `items.json` other than gold and silver (titles with " (Bound)" cut). Difficulties that sell the same chest for the same gold are one row, and one difficulty ("Normal / Solo"). A row is `id`, `group` (the raid), `title` ("Gate 1"), `difficulty`, `item_level`, `band` 0, `options` (`{}` and the contents with `Gold` negative, by label) and `others`, what else it holds as text. The materials are taken as char bound; their items are "(Bound)".
 
-## Shop chests
+## Shop items
 
-`python scanner_setup/game_files/shop_chests.py` (after `chests.py`; reads only `chests.json` and `items.json`) writes the chests that open, through any chests in them, to a material of `items.json` or gold: `{id: [title, select_one, [[what, amount, title]], "icon@rarity" or null]}` (the art in `ChestIcons/`), titles without spaces as the market scanner reads the shop, `what` a label, a chest id (only of a chest that is in the file) or null. It is what the Choices page's Shop tab opens the shop's offers with (`Choices.md`, "Shop"): by id from a parent, since a title can be several chests ("Great Destiny Leapstone Chest" is 20 or 10).
+`python scripts/game_files/shop_items.py` writes `frontend/Data/shop_items.json` (item id -> [English title, `icon@rarity` or null], from the `Item` row's `Name`, `Icon`/`IconIndex` and `Grade`) and the art as `public/Icons/Shop/<icon>.webp` (lossy, 64 or 128 px), for the Shop tab (`Choices.md`, "Shop"): the titles and icons of what is not a material, and each offer's own icon. The ids are every item id (1000 and over; currencies have Money ids below, and Crystal has no `Money` row) in the products and Mari's deals seen: the live `/shop/nae`, `/shop/euc` and `/mari`, the passes in `ignored/market/scans` (pull files) and `crates/market/packets/captures/packet_products.json`. Run it again when the shop or Mari list new things; an id it lacks shows the scanner's name, without an icon. On 2026-12-08: 219 items, 166 icons, all with art.
 
 ## Paradise
 

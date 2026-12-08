@@ -1,3 +1,8 @@
+<script lang="ts">
+// shared by every instance: closes the open card
+let close_current: (() => void) | null = null;
+</script>
+
 <script setup lang="ts">
 import {
   computed,
@@ -138,13 +143,24 @@ function outside(event: PointerEvent) {
   open.value = false;
 }
 const emit = defineEmits<{ closed: [] }>();
+function close() {
+  clearTimeout(timer);
+  open.value = false;
+}
+// one card on screen: opening one closes the last at once
 watch(open, (is_open) => {
-  if (is_open) return document.addEventListener("pointerdown", outside);
+  if (is_open) {
+    if (close_current !== close) close_current?.();
+    close_current = close;
+    return document.addEventListener("pointerdown", outside);
+  }
+  if (close_current === close) close_current = null;
   document.removeEventListener("pointerdown", outside);
   emit("closed");
 });
 onBeforeUnmount(() => {
   stay();
+  if (close_current === close) close_current = null;
   document.removeEventListener("pointerdown", outside);
 });
 defineExpose({ enter, leave, tap });

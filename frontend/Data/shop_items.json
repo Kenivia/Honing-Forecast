@@ -1,0 +1,878 @@
+{
+ "102072": [
+  "Stimulant (Bound)",
+  "battle_item_01_10@epic"
+ ],
+ "102291": [
+  "Atropine Potion (Bound)",
+  "battle_item_01_72@epic"
+ ],
+ "102917": [
+  "Splendid Elemental HP Potion (Bound)",
+  "battle_item_01_80@epic"
+ ],
+ "102924": [
+  "Splendid Dark Grenade (Bound)",
+  "battle_item_01_87@rare"
+ ],
+ "102928": [
+  "Splendid Sacred Bomb (Bound)",
+  "battle_item_01_91@rare"
+ ],
+ "102938": [
+  "Splendid Sacred Charm (Bound)",
+  "battle_item_01_101@rare"
+ ],
+ "120233": [
+  "Guild Honor Banner",
+  "shop_icon_772@rare"
+ ],
+ "127324": [
+  "Mount: Neon Gaming Chair",
+  "newvehicle_169@legendary"
+ ],
+ "127328": [
+  "Mount: Mint Rolly Bag",
+  "newvehicle_182@legendary"
+ ],
+ "127329": [
+  "Mount: Pink Rolly Bag",
+  "newvehicle_183@legendary"
+ ],
+ "127330": [
+  "Mount: Navy Rolly Bag",
+  "newvehicle_184@legendary"
+ ],
+ "127331": [
+  "Mount: Brown Rolly Bag",
+  "newvehicle_185@legendary"
+ ],
+ "127332": [
+  "Mount: Silver Rolly Bag",
+  "newvehicle_186@legendary"
+ ],
+ "150532": [
+  "Pet: Nickname Cocahni",
+  "newpet_171@epic"
+ ],
+ "150533": [
+  "Pet: Nickname Cahnico",
+  "newpet_172@epic"
+ ],
+ "157690": [
+  "Pet: Cabin Crew Corgi",
+  "newpet_161@epic"
+ ],
+ "157691": [
+  "Pet: Captain Corgi",
+  "newpet_162@epic"
+ ],
+ "157692": [
+  "Pet: Wanderer Corgi",
+  "newpet_163@epic"
+ ],
+ "157693": [
+  "Pet: Revelry Corgi",
+  "newpet_164@epic"
+ ],
+ "157694": [
+  "Pet: Security Guard Corgi",
+  "newpet_165@epic"
+ ],
+ "157730": [
+  "Hip Moko",
+  "newpet_176@epic"
+ ],
+ "157731": [
+  "Evergreen Hip Moko",
+  "newpet_177@epic"
+ ],
+ "157732": [
+  "Cherry Blossom Hip Moko",
+  "newpet_178@epic"
+ ],
+ "157733": [
+  "Aurora Hip Moko",
+  "newpet_179@epic"
+ ],
+ "6813701": [
+  "Trade Skill Tool Restoration Kit",
+  "use_8_76@uncommon"
+ ],
+ "6830402": [
+  "Basic Life Energy Potion",
+  "shop_icon_2843@rare"
+ ],
+ "6861512": [
+  "Abidos Fusion Material (Bound)",
+  "use_12_86@rare"
+ ],
+ "6861513": [
+  "Superior Abidos Fusion Material (Bound)",
+  "use_13_252@epic"
+ ],
+ "9104555": [
+  "Soaring Stone Engraving Setting Kit",
+  "use_13_225@ancient"
+ ],
+ "40110220": [
+  "Cloth",
+  "shop_icon_2190@legendary"
+ ],
+ "40110770": [
+  "Chest of 520 Crystals",
+  "shop_icon_44@epic"
+ ],
+ "40115500": [
+  "Yoz's Jar: Eternity",
+  "shop_icon_2192@legendary"
+ ],
+ "40115550": [
+  "Combat Lv. 50 Achievement Chest",
+  "shop_icon_309@epic"
+ ],
+ "40115551": [
+  "Combat Lv. 55 Achievement Chest",
+  "shop_icon_309@epic"
+ ],
+ "40115552": [
+  "Combat Lv. 60 Achievement Chest",
+  "shop_icon_309@epic"
+ ],
+ "40115553": [
+  "Combat Lv. 65 Achievement Chest",
+  "shop_icon_309@epic"
+ ],
+ "40115554": [
+  "Combat Lv. 70 Achievement Chest",
+  "shop_icon_309@epic"
+ ],
+ "40115555": [
+  "Item Lv. 1,500 Achievement Chest",
+  "shop_icon_44@epic"
+ ],
+ "40115556": [
+  "Item Lv. 1,600 Achievement Chest",
+  "shop_icon_44@epic"
+ ],
+ "40115580": [
+  "South Rimeria Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115581": [
+  "Rampar Basin Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115582": [
+  "Yan's Path Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115583": [
+  "Shae Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115584": [
+  "Illusion Maze of Kahn Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115585": [
+  "Nukman Valley Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115680": [
+  "Cadarum Isles Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115681": [
+  "Collapsed Temple of Sceptrum Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115682": [
+  "Port Bresa Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115683": [
+  "Cadarum Isles Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115684": [
+  "Horizon Cathedral Clear Chest",
+  "shop_icon_2240@epic"
+ ],
+ "40115685": [
+  "Chest of 650 Crystals",
+  "shop_icon_44@epic"
+ ],
+ "40620510": [
+  "Aura of Resonance Recov. Brew (30 d.)",
+  "shop_icon_2852@epic"
+ ],
+ "40620513": [
+  "Aura of Resonance Recovery Brew",
+  "shop_icon_2852@epic"
+ ],
+ "40620514": [
+  "Rest Bonus Recovery Brew (30 d.)",
+  "use_11_251@epic"
+ ],
+ "40620517": [
+  "Rest Bonus Recovery Brew",
+  "use_11_251@epic"
+ ],
+ "40621100": [
+  "Order Astrogem: Stability",
+  "use_13_138@epic"
+ ],
+ "40621101": [
+  "Order Astrogem: Solidity",
+  "use_13_139@epic"
+ ],
+ "40621102": [
+  "Order Astrogem: Immutability",
+  "use_13_102@epic"
+ ],
+ "40621103": [
+  "Chaos Astrogem: Corrosion",
+  "use_13_140@epic"
+ ],
+ "40621104": [
+  "Chaos Astrogem: Distortion",
+  "use_13_141@epic"
+ ],
+ "40621105": [
+  "Chaos Astrogem: Destruction",
+  "use_13_103@epic"
+ ],
+ "40621106": [
+  "Order Astrogem: Stability",
+  "use_13_138@epic"
+ ],
+ "40621107": [
+  "Order Astrogem: Solidity",
+  "use_13_139@epic"
+ ],
+ "40621108": [
+  "Order Astrogem: Immutability",
+  "use_13_102@epic"
+ ],
+ "40621109": [
+  "Chaos Astrogem: Corrosion",
+  "use_13_140@epic"
+ ],
+ "40621110": [
+  "Chaos Astrogem: Distortion",
+  "use_13_141@epic"
+ ],
+ "40621111": [
+  "Chaos Astrogem: Destruction",
+  "use_13_103@epic"
+ ],
+ "41110620": [
+  "Elysian Attempt +1 Exchange Ticket (Season 4)",
+  "use_13_239@common"
+ ],
+ "41110622": [
+  "Legendary Hell Key of Destiny Exchange Ticket (Season 4)",
+  "use_13_238@legendary"
+ ],
+ "41110623": [
+  "Epic Hell Key of Destiny Exchange Ticket (Season 4)",
+  "use_13_240@epic"
+ ],
+ "41110760": [
+  "10,000 Bound Gold Bars",
+  "use_13_34@legendary"
+ ],
+ "41110761": [
+  "20,000 Bound Gold Bars",
+  "use_13_35@relic"
+ ],
+ "61001340": [
+  "Destined Destruction/Guardian Selection Pouch",
+  "shop_icon_8893@epic"
+ ],
+ "61001341": [
+  "T4 Breath Selection Chest",
+  "shop_icon_8896@epic"
+ ],
+ "61001343": [
+  "Destiny Leapstone Chest",
+  "shop_icon_8899@epic"
+ ],
+ "61001344": [
+  "Abidos Fusion Material Chest",
+  "shop_icon_8900@epic"
+ ],
+ "61001402": [
+  "Abidos Fusion Material Chest",
+  "shop_icon_8900@rare"
+ ],
+ "61001479": [
+  "T4 Gem Chest (Lv. 3)",
+  "use_2_10@epic"
+ ],
+ "61001512": [
+  "Adventurer's Path Chest I",
+  "shop_icon_2244@ancient"
+ ],
+ "61001513": [
+  "Adventurer's Path Chest II",
+  "shop_icon_2244@ancient"
+ ],
+ "61001514": [
+  "Adventurer's Path Chest III",
+  "shop_icon_2244@ancient"
+ ],
+ "61001515": [
+  "Adventurer's Path Chest IV",
+  "shop_icon_2244@ancient"
+ ],
+ "61001516": [
+  "Adventurer's Path Chest V",
+  "shop_icon_2244@ancient"
+ ],
+ "61001517": [
+  "Artisan's Support Materials Selection Chest: Weapon",
+  "use_2_9@ancient"
+ ],
+ "61001518": [
+  "Artisan's Support Materials Selection Chest: Armor",
+  "use_2_9@ancient"
+ ],
+ "61001601": [
+  "Joyful Legendary - Epic Card Pack",
+  "shop_icon_5783@legendary"
+ ],
+ "61001602": [
+  "Joyful Legendary - Rare Card Pack",
+  "shop_icon_5784@legendary"
+ ],
+ "61001603": [
+  "Joyful Any Card Pack",
+  "shop_icon_5782@legendary"
+ ],
+ "61106380": [
+  "Joyful Legendary Card Pack",
+  "use_11_2@legendary"
+ ],
+ "61106390": [
+  "Longing Legendary Card Pack",
+  "use_10_252@legendary"
+ ],
+ "61106436": [
+  "Attack Epic Astrogem Selection Chest",
+  "use_14_43@epic"
+ ],
+ "61106437": [
+  "Support Epic Astrogem Selection Chest",
+  "use_14_43@epic"
+ ],
+ "61106469": [
+  "Fixed Epic Astrogem Selection Chest",
+  "use_14_44@epic"
+ ],
+ "61204260": [
+  "(NEW) Ebony Cube Entrance Ticket Selection Chest II",
+  "shop_icon_8993@legendary"
+ ],
+ "61204261": [
+  "Epic Astrogem Selection Chest",
+  "shop_icon_9963@epic"
+ ],
+ "61204574": [
+  "Stone of Soaring Engraving Setting Kit Chest",
+  "shop_icon_9@ancient"
+ ],
+ "61205072": [
+  "Crystallized Destiny Destruction Stone Pouch",
+  "use_14_11@rare"
+ ],
+ "61205073": [
+  "Crystallized Destiny Guardian Stone Pouch",
+  "use_14_12@rare"
+ ],
+ "61205074": [
+  "Great Destiny Leapstone Chest",
+  "use_14_10@rare"
+ ],
+ "61205075": [
+  "Superior Abidos Fusion Material Chest",
+  "use_14_13@epic"
+ ],
+ "61205078": [
+  "T4 Support Materials Selection Chest III",
+  "shop_icon_8896@epic"
+ ],
+ "61206320": [
+  "Neria Shirt Selection Chest",
+  "shop_icon_13@epic"
+ ],
+ "61206330": [
+  "Viva Soccer Cheer Skin Chest",
+  "shop_icon_13@epic"
+ ],
+ "61206331": [
+  "Gamer Cahni Pet Selection Chest",
+  "shop_icon_448@epic"
+ ],
+ "61206440": [
+  "Vestiges of the End Clear Celebration Chest (Normal)",
+  "use_14_63@legendary"
+ ],
+ "61206441": [
+  "Vestiges of the End Clear Celebration Chest (Normal): Level 1",
+  "use_14_63@legendary"
+ ],
+ "61206442": [
+  "Vestiges of the End Clear Celebration Chest (Normal): Level 2",
+  "use_14_63@legendary"
+ ],
+ "61206443": [
+  "Vestiges of the End Clear Celebration Chest (Hard)",
+  "use_14_64@relic"
+ ],
+ "61206444": [
+  "Vestiges of the End Clear Celebration Chest (Hard): Level 1",
+  "use_14_64@relic"
+ ],
+ "61206445": [
+  "Vestiges of the End Clear Celebration Chest (Hard): Level 2",
+  "use_14_64@relic"
+ ],
+ "61900527": [
+  "Rolly Bag Mount Selection Chest",
+  "shop_icon_419@legendary"
+ ],
+ "61900528": [
+  "Corgi Pet Selection Chest",
+  "shop_icon_448@epic"
+ ],
+ "61900529": [
+  "Firmamental Navigator Skin Selection Chest",
+  "shop_icon_13@epic"
+ ],
+ "61900530": [
+  "Sky Navigator Set",
+  "shop_icon_13@epic"
+ ],
+ "61900531": [
+  "Cloud Navigator Set",
+  "shop_icon_13@epic"
+ ],
+ "61900560": [
+  "Neria Set Selection Chest",
+  "shop_icon_13@epic"
+ ],
+ "61900564": [
+  "Urban Street Female Set",
+  "shop_icon_13@epic"
+ ],
+ "61900565": [
+  "Romantic Casual A Female Set",
+  "shop_icon_13@epic"
+ ],
+ "61900566": [
+  "Romantic Casual B Female Set",
+  "shop_icon_13@epic"
+ ],
+ "61900569": [
+  "Hip Moko Pet Selection Chest",
+  "shop_icon_448@epic"
+ ],
+ "62203401": [
+  "Entrance Ticket: Ebony Cube [1st Forbiddance]",
+  "use_11_139@legendary"
+ ],
+ "62203402": [
+  "Entrance Ticket: Ebony Cube [2nd Forbiddance]",
+  "use_11_140@legendary"
+ ],
+ "62203403": [
+  "Entrance Ticket: Ebony Cube [3rd Forbiddance]",
+  "use_11_141@legendary"
+ ],
+ "62203404": [
+  "Entrance Ticket: Ebony Cube [4th Forbiddance]",
+  "use_11_142@legendary"
+ ],
+ "62203405": [
+  "Entrance Ticket: Ebony Cube [5th Forbiddance]",
+  "use_11_143@legendary"
+ ],
+ "62203406": [
+  "Entrance Ticket: Ebony Cube [1st Unlock]",
+  "use_12_193@legendary"
+ ],
+ "62203407": [
+  "Entrance Ticket: Ebony Cube [2nd Unlock]",
+  "use_12_194@legendary"
+ ],
+ "62203408": [
+  "Entrance Ticket: Ebony Cube [3rd Unlock]",
+  "use_12_195@legendary"
+ ],
+ "62203409": [
+  "Entrance Ticket: Ebony Cube [4th Unlock]",
+  "use_12_196@legendary"
+ ],
+ "63210003": [
+  "Menelik's Tome",
+  "use_10_225@legendary"
+ ],
+ "63251010": [
+  "Relentless Legendary Card Pack I",
+  "use_10_252@legendary"
+ ],
+ "63251020": [
+  "Relentless Legendary Card Pack II",
+  "use_10_252@legendary"
+ ],
+ "63251030": [
+  "Spirit Legendary Card Pack I",
+  "use_10_252@legendary"
+ ],
+ "63251040": [
+  "Spirit Legendary Card Pack II",
+  "use_10_252@legendary"
+ ],
+ "63251050": [
+  "Wishful Legendary Card Pack",
+  "use_10_252@legendary"
+ ],
+ "63251060": [
+  "Epic Card Pack II",
+  "use_10_253@epic"
+ ],
+ "63251070": [
+  "Rare Card Pack II",
+  "use_10_254@rare"
+ ],
+ "63251080": [
+  "Uncommon Card Pack II",
+  "use_10_255@uncommon"
+ ],
+ "63251090": [
+  "Normal Card Pack II",
+  "use_11_1@common"
+ ],
+ "65031030": [
+  "Lv. 3 Doomfire Gem",
+  "use_12_98@epic"
+ ],
+ "65032030": [
+  "Lv. 3 Blazing Gem",
+  "use_12_108@epic"
+ ],
+ "66102016": [
+  "Destiny Destruction Stone (Bound)",
+  "use_12_88@common"
+ ],
+ "66102017": [
+  "Destiny Crystallized Destruction Stone (Bound)",
+  "use_13_249@common"
+ ],
+ "66102116": [
+  "Destiny Guardian Stone (Bound)",
+  "use_12_89@common"
+ ],
+ "66102117": [
+  "Destiny Crystallized Guardian Stone (Bound)",
+  "use_13_250@common"
+ ],
+ "66110025": [
+  "Destiny Leapstone (Bound)",
+  "use_12_85@rare"
+ ],
+ "66110026": [
+  "Great Destiny Leapstone (Bound)",
+  "use_13_251@rare"
+ ],
+ "66111031": [
+  "Lava's Breath (Bound)",
+  "use_12_171@epic"
+ ],
+ "66111032": [
+  "Glacier's Breath (Bound)",
+  "use_12_172@epic"
+ ],
+ "66112701": [
+  "Artisan's Metallurgy: Level 1 (Bound)",
+  "use_12_242@epic"
+ ],
+ "66112702": [
+  "Artisan's Tailoring: Level 1 (Bound)",
+  "use_12_243@epic"
+ ],
+ "66112703": [
+  "Artisan's Metallurgy: Level 2 (Bound)",
+  "use_12_244@legendary"
+ ],
+ "66112704": [
+  "Artisan's Tailoring: Level 2 (Bound)",
+  "use_12_245@legendary"
+ ],
+ "66112705": [
+  "Artisan's Metallurgy: Level 3 (Bound)",
+  "use_13_221@relic"
+ ],
+ "66112706": [
+  "Artisan's Tailoring: Level 3 (Bound)",
+  "use_13_222@relic"
+ ],
+ "66112707": [
+  "Artisan's Metallurgy: Level 4 (Bound)",
+  "use_13_223@ancient"
+ ],
+ "66112708": [
+  "Artisan's Tailoring: Level 4 (Bound)",
+  "use_13_224@ancient"
+ ],
+ "66130241": [
+  "Destiny Shard Pouch (S)",
+  "use_12_91@uncommon"
+ ],
+ "66130242": [
+  "Destiny Shard Pouch (M)",
+  "use_12_92@rare"
+ ],
+ "66130243": [
+  "Destiny Shard Pouch (L)",
+  "use_12_93@epic"
+ ],
+ "67300030": [
+  "Astrogem Processing Reset Ticket",
+  "use_13_201@legendary"
+ ],
+ "67401003": [
+  "Order Astrogem: Stability",
+  "use_13_104@epic"
+ ],
+ "67401103": [
+  "Order Astrogem: Solidity",
+  "use_13_105@epic"
+ ],
+ "67401203": [
+  "Order Astrogem: Immutability",
+  "use_13_106@epic"
+ ],
+ "67411303": [
+  "Chaos Astrogem: Corrosion",
+  "use_13_107@epic"
+ ],
+ "67411403": [
+  "Chaos Astrogem: Distortion",
+  "use_13_108@epic"
+ ],
+ "67411503": [
+  "Chaos Astrogem: Destruction",
+  "use_13_109@epic"
+ ],
+ "70500037": [
+  "Fargar's Beer",
+  "use_6_84@legendary"
+ ],
+ "70501000": [
+  "Pit-a-Pat Chest",
+  "all_quest_02_230@legendary"
+ ],
+ "70501001": [
+  "Sky Reflection Oil",
+  "all_quest_01_117@legendary"
+ ],
+ "70501002": [
+  "Chain War Chronicles",
+  "all_quest_01_155@legendary"
+ ],
+ "70501003": [
+  "Shy Wind Flower Pollen",
+  "all_quest_01_66@legendary"
+ ],
+ "70501004": [
+  "Angler's Fishing Pole",
+  "lifelevel_01_59@legendary"
+ ],
+ "70501005": [
+  "Fine Gramophone",
+  "all_quest_01_90@legendary"
+ ],
+ "70501006": [
+  "Vern's Founding Coin",
+  "all_quest_01_253@legendary"
+ ],
+ "70501007": [
+  "Sirius's Holy Book",
+  "all_quest_03_4@legendary"
+ ],
+ "70501008": [
+  "Red Moon Tears",
+  "use_6_231@legendary"
+ ],
+ "70501009": [
+  "Festival of Fire and Ice",
+  "all_quest_01_85@legendary"
+ ],
+ "70501010": [
+  "Sylvain Queens' Blessing",
+  "use_7_133@legendary"
+ ],
+ "70501011": [
+  "Oreha Viewing Stone",
+  "use_7_137@legendary"
+ ],
+ "70501012": [
+  "Necromancer's Records",
+  "use_9_212@legendary"
+ ],
+ "70501013": [
+  "Warm Earmuffs",
+  "use_10_110@legendary"
+ ],
+ "70501014": [
+  "Lucky Starflower",
+  "use_10_161@legendary"
+ ],
+ "70501015": [
+  "Voldisian Stone",
+  "use_11_135@legendary"
+ ],
+ "70501016": [
+  "Undying Flame",
+  "use_12_2@legendary"
+ ],
+ "70501017": [
+  "Broken Clay Doll",
+  "use_12_126@legendary"
+ ],
+ "70501018": [
+  "Glass Butterfly",
+  "use_12_233@legendary"
+ ],
+ "70503116": [
+  "Epic Rapport Selection Chest",
+  "shop_icon_17@epic"
+ ],
+ "70503117": [
+  "Legendary Rapport Selection Chest",
+  "shop_icon_17@legendary"
+ ],
+ "78100021": [
+  "Stronghold Action Energy (M)",
+  "townsystem_40@rare"
+ ],
+ "312000230": [
+  "Sky Navigator Headwear",
+  "shop_icon_10652@epic"
+ ],
+ "312000694": [
+  "Urban Street Headwear",
+  "shop_icon_10824@epic"
+ ],
+ "312005121": [
+  "Afro Soccer Hat",
+  "event_avatar_943@epic"
+ ],
+ "312010230": [
+  "Cloud Navigator Headwear",
+  "shop_icon_10656@epic"
+ ],
+ "312010694": [
+  "Romantic Casual Headwear",
+  "shop_icon_10827@epic"
+ ],
+ "322000230": [
+  "Sky Navigator Chestpiece",
+  "shop_icon_10653@epic"
+ ],
+ "322000694": [
+  "Urban Street Chestpiece",
+  "shop_icon_10825@epic"
+ ],
+ "322005120": [
+  "Graffiti Mokoko Relaxed Fit Chestpiece",
+  "shop_icon_10833@epic"
+ ],
+ "322005121": [
+  "Viva Soccer Cheer Chestpiece",
+  "event_avatar_944@epic"
+ ],
+ "322010230": [
+  "Cloud Navigator Chestpiece & Pants",
+  "shop_icon_10657@epic"
+ ],
+ "322010694": [
+  "Romantic Casual A Chestpiece",
+  "shop_icon_10829@epic"
+ ],
+ "322015120": [
+  "Graffiti Mokoko Regular Fit Chestpiece",
+  "shop_icon_10834@epic"
+ ],
+ "322020694": [
+  "Romantic Casual B Chestpiece",
+  "shop_icon_10828@epic"
+ ],
+ "322025120": [
+  "Mokoko Kit Relaxed Fit Chestpiece",
+  "shop_icon_10835@epic"
+ ],
+ "322030694": [
+  "Hip Mokoko Relaxed Fit Chestpiece",
+  "shop_icon_10831@epic"
+ ],
+ "322035120": [
+  "Mokoko Kit Regular Fit Chestpiece",
+  "shop_icon_10836@epic"
+ ],
+ "322040694": [
+  "Hip Mokoko Regular Fit Chestpiece",
+  "shop_icon_10832@epic"
+ ],
+ "322045120": [
+  "Poorly Made Illusory Horse Relaxed Fit Chestpiece",
+  "shop_icon_10837@epic"
+ ],
+ "322055120": [
+  "Poorly Made Illusory Horse Regular Fit Chestpiece",
+  "shop_icon_10838@epic"
+ ],
+ "322065120": [
+  "Goodkoko & Gokoko Relaxed Fit Chestpiece",
+  "shop_icon_10839@epic"
+ ],
+ "322075120": [
+  "Goodkoko & Gokoko Regular Fit Chestpiece",
+  "shop_icon_10840@epic"
+ ],
+ "332000230": [
+  "Sky Navigator Pants",
+  "shop_icon_10654@epic"
+ ],
+ "332000694": [
+  "Urban Street Pants",
+  "shop_icon_10826@epic"
+ ],
+ "332005121": [
+  "Viva Soccer Cheer Pants",
+  "event_avatar_945@epic"
+ ],
+ "332010694": [
+  "Romantic Casual Pants",
+  "shop_icon_10830@epic"
+ ],
+ "342000230": [
+  "Sky Navigator Facewear 1",
+  "shop_icon_10655@epic"
+ ],
+ "342005121": [
+  "Viva Soccer Facewear 1",
+  "event_avatar_948@epic"
+ ],
+ "342010230": [
+  "Cloud Navigator Facewear 1",
+  "shop_icon_10658@epic"
+ ],
+ "352005121": [
+  "Viva Soccer Facewear 2",
+  "event_avatar_949@epic"
+ ]
+}

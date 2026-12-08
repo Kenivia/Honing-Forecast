@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { nextTick, reactive } from "vue";
+import { defineComponent, h, nextTick, reactive, withDirectives } from "vue";
+import { vTip } from "@/Utils/Tip";
 import ChestPanels from "@/Components/Common/ChestPanels.vue";
 import ChestIcon from "@/Components/Common/ChestIcon.vue";
 import Popup from "@/Components/Common/Popup.vue";
@@ -189,6 +190,35 @@ describe("HoverTip", () => {
       w.unmount();
     }
     vi.useRealTimers();
+  });
+
+  it("opening a card closes the open one, even a sticky one in its grace", async () => {
+    vi.useFakeTimers();
+    const a = mount_tip(true);
+    const b = mount_tip(false);
+    await a.trigger("mouseenter");
+    vi.advanceTimersByTime(60);
+    await a.trigger("mouseleave");
+    await b.trigger("mouseenter");
+    vi.advanceTimersByTime(60);
+    await nextTick();
+    expect(document.body.querySelectorAll("[data-side]")).toHaveLength(1);
+    a.unmount();
+    b.unmount();
+    vi.useRealTimers();
+  });
+});
+
+describe("v-tip", () => {
+  it("throws when nested", () => {
+    const Nested = defineComponent(
+      () => () =>
+        withDirectives(
+          h("div", [withDirectives(h("span", "x"), [[vTip, "b"]])]),
+          [[vTip, "a"]],
+        ),
+    );
+    expect(() => mount(Nested)).toThrow("v-tip inside another v-tip");
   });
 });
 

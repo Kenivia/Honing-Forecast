@@ -11,7 +11,6 @@ import {
 import { storeToRefs } from "pinia";
 import { REGION_SLUGS, useRosterStore } from "@/Stores/RosterConfig";
 import { get_icon_bg, get_icon_path, rarity_bg } from "@/Utils/Helpers";
-import { chest_art } from "@/Utils/ChestArt";
 import type { InputColumn } from "@/Utils/InputColumn";
 import { worth_color, worth_text, type Choice } from "@/Utils/Choices";
 import {
@@ -27,7 +26,6 @@ import {
   resolve,
   royal_of,
   SHOP_REGIONS,
-  spaced,
   type MariDeal,
 } from "@/Utils/Shop";
 import { BUNDLES, bundle_price, CURRENCIES } from "@/Utils/ShopSettings";
@@ -109,8 +107,8 @@ const offers = computed(() => {
   if (!data.value) return [];
   const [shop, mari] = data.value;
   const deals = mari_deals(mari).map((deal) => ({
-    key: `mari/${deal.name}/${deal.quantity}/${deal.crystals}`,
-    title: `${spaced(deal.name)} x${deal.quantity.toLocaleString("en-US")}`,
+    key: `mari/${deal.name}/${deal.crystals}`,
+    title: deal.name,
     offer: mari_offer(deal),
     deal: deal as MariDeal | null,
   }));
@@ -118,7 +116,7 @@ const offers = computed(() => {
     .filter((offer) => offer.source === "shop")
     .map((offer) => ({
       key: `shop/${offer.name}/${offer.price}`,
-      title: spaced(offer.name),
+      title: offer.name,
       offer,
       deal: null,
     }));
@@ -334,12 +332,9 @@ const time_left = (until: number) => {
             >
               <span class="flex items-center gap-2 pl-1">
                 <img
-                  v-if="
-                    row.resolved.chest_art &&
-                    chest_art(row.resolved.chest_art.split('@')[0])
-                  "
-                  :src="chest_art(row.resolved.chest_art.split('@')[0])"
-                  :style="rarity_bg(row.resolved.chest_art.split('@')[1])"
+                  v-if="row.resolved.art"
+                  :src="`/Icons/Shop/${row.resolved.art.split('@')[0]}.webp`"
+                  :style="rarity_bg(row.resolved.art.split('@')[1])"
                   class="piece-icon generic-icon h-8 w-8 shrink-0"
                   alt=""
                 />
@@ -368,10 +363,7 @@ const time_left = (until: number) => {
                   </span>
                 </span>
               </span>
-              <span
-                class="flex flex-wrap items-center gap-x-3 gap-y-1"
-                v-tip="row.resolved.others.join('\n')"
-              >
+              <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span
                   v-for="(amount, label) in row.bag"
                   :key="label"
@@ -390,11 +382,9 @@ const time_left = (until: number) => {
                   v-for="(selection, index) in row.resolved.selections"
                   :key="selection.name"
                   class="selector"
-                  :aria-label="`${row.title} ${spaced(selection.name)}`"
+                  :aria-label="`${row.title} ${selection.name}`"
                   :value="row.picks[index]"
-                  v-tip="
-                    `${spaced(selection.name)} x${selection.count}: which to take`
-                  "
+                  v-tip="`${selection.name} x${selection.count}: which to take`"
                   @change="pick(row.key, row.picks, index, $event)"
                 >
                   <option
@@ -402,9 +392,23 @@ const time_left = (until: number) => {
                     :key="at"
                     :value="at"
                   >
-                    {{ selection.count }} × {{ spaced(choice.name) }}
+                    {{ selection.count }} × {{ choice.name }}
                   </option>
                 </select>
+                <span
+                  v-for="(other, at) in row.resolved.others"
+                  :key="`other${at}`"
+                  class="flex items-center gap-1 text-(--text-muted)"
+                >
+                  <img
+                    v-if="other.art"
+                    :src="`/Icons/Shop/${other.art[0]}.webp`"
+                    :style="rarity_bg(other.art[1])"
+                    class="piece-icon h-5 w-5"
+                    alt=""
+                  />
+                  {{ other.name }} x{{ other.count }}
+                </span>
               </span>
               <span class="flex flex-col text-right tabular-nums">
                 <span class="text-(--text-main)">

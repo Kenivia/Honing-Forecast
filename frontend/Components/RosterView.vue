@@ -459,7 +459,7 @@ function pick_class(name: string) {
             class="generic-button flex flex-row items-center gap-2"
             @click="pick_class(name)"
           >
-            <ClassIcon :class_name="name" />
+            <ClassIcon :class_name="name" no_tip />
             {{ name }}
           </button>
           <span v-if="!shown_classes.length" class="text-(--text-muted)"

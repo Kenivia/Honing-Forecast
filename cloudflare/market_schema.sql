@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS passes (
 
 INSERT INTO sqlite_sequence (name, seq) SELECT 'passes', 10000 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'passes');
 
--- Mari's Secret Shop, one row per 12 h period (UTC start; the same in every region): [{name, quantity, crystals}]
+-- Mari's Secret Shop, one row per 12 h period (UTC start; the same in every region): [{name, crystals, contents}]
+-- (contents as the shop products'; rows before 2026-12-08 are the GUI's [{name, quantity, crystals}], left out of GET /mari)
 CREATE TABLE IF NOT EXISTS mari (
   start TEXT PRIMARY KEY,
   body TEXT

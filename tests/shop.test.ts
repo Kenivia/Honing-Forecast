@@ -11,7 +11,6 @@ import {
   on_sale_until,
   resolve,
   royal_of,
-  spaced,
   type ShopOffer,
 } from "@/Utils/Shop";
 import { bundle_price, default_shop_settings } from "@/Utils/ShopSettings";
@@ -23,12 +22,15 @@ const check = (cond: boolean, name: string) => check_named(name, cond);
 const offer = (name: string) =>
   (OFFERS as ShopOffer[]).find((x) => x.name === name);
 
-// the game's chests win over the shop's cut-off rows (checked in game: leapstone chest 20, pouch 1,000)
-const vestiges = resolve(offer("(Normal)VestigesoftheEndClearPack").contents);
+// the game's chests as the scanner opens them (checked in game: leapstone chest 20, pouch 1,000); the Level 1 chest
+// holds a Level 2 with 50,000 gold more
+const vestiges = resolve(
+  offer("(Normal) Vestiges of the End Clear Pack").contents,
+);
 equal(
   vestiges.bag,
   {
-    Gold: 50000,
+    Gold: 100000,
     "Serca Red": 10000,
     "Serca Blue": 30000,
     "Serca Leaps": 200,
@@ -39,12 +41,12 @@ equal(
 );
 equal(
   vestiges.selections.map((x) => [x.name, x.count, x.picks.length]),
-  [["T4SupportMaterialsSelectionChestIII", 15, 2]],
+  [["T4 Support Materials Selection Chest III", 15, 2]],
   "Vestiges breath selection",
 );
 
 // a chest chain of four, each with the same two selection chests (Abidos chest of 15, checked in game)
-const path = resolve(offer("[Limited]Adventurer'sPath...").contents);
+const path = resolve(offer("[Limited] Adventurer's Path Package").contents);
 equal(path.bag, { Shards: 120000, Fusion: 600 }, "Adventurer's Path");
 equal(
   path.selections.map((x) => x.count),
@@ -53,7 +55,7 @@ equal(
 );
 
 // a chest name shared by chests of different sizes goes by what the shop listed under it
-const growth = resolve(offer("[Monthly]T4GrowthSupportPack").contents);
+const growth = resolve(offer("[Monthly] T4 Growth Support Pack").contents);
 equal(
   growth.bag,
   { Leaps: 400, Fusion: 300, Shards: 100000 },
@@ -70,39 +72,52 @@ equal(
   "the pick worth most at market prices",
 );
 equal(
-  resolve(offer("HarvestParadisePack").contents).bag,
+  resolve(offer("Harvest Paradise Pack").contents).bag,
   { Fusion: 2000 },
   "Harvest Paradise pack",
 );
-check(
-  !honing(resolve(offer("NeonGamerPack").contents)),
-  "cosmetics are hidden",
+const neon = resolve(offer("Neon Gamer Pack").contents);
+check(!honing(neon), "cosmetics are hidden");
+equal(
+  neon.others.map((x) => [x.name, x.count, x.art?.length]),
+  [
+    ["Mount: Neon Gaming Chair", 1, 2],
+    ["Gamer Cahni Pet Selection Chest", 1, 2],
+  ],
+  "what is no material (a selection of pets too), with its title and art by id",
 );
 
 // each offer's art: its first item that has some
 equal(
-  growth.chest_art?.split("@")[0],
+  growth.art?.split("@")[0],
   "shop_icon_8899",
   "a pack's art, a chest shared by title",
 );
-equal(
-  vestiges.chest_art?.split("@")[0],
-  "use_14_63",
-  "a pack's art, its chest",
-);
+equal(vestiges.art?.split("@")[0], "use_14_63", "a pack's art, its chest");
 
 // Mari's deals: once each since MARI_SINCE, on sale in the period that holds now
+// deals as the scanner decodes them: the shop's name, and what it holds with ids
+const pouches = {
+  name: "Destiny Shard Pouch (S) [10]",
+  crystals: 35,
+  contents: [
+    {
+      name: "Destiny Shard Pouch (S)",
+      id: 66130241,
+      count: 10,
+      contents: [{ name: "Destiny Shard", id: 18, count: 1000 }],
+    },
+  ],
+};
+const breath = {
+  name: "Lava's Breath (Bound) [10]",
+  crystals: 45,
+  contents: [{ name: "Lava's Breath (Bound)", id: 66111031, count: 10 }],
+};
 const deals = mari_deals({
-  "2026-11-01T06:00:00Z": [
-    { name: "DestinyLeapstone(Bound)", quantity: 1, crystals: 1 },
-  ],
-  "2026-12-06T06:00:00Z": [
-    { name: "DestinyShardPouch(S)", quantity: 10, crystals: 35 },
-    { name: "Lava'sBreath(Bound)", quantity: 10, crystals: 45 },
-  ],
-  "2026-12-06T18:00:00Z": [
-    { name: "DestinyShardPouch(S)", quantity: 10, crystals: 35 },
-  ],
+  "2026-11-01T06:00:00Z": [{ ...breath, name: "Old" }],
+  "2026-12-06T06:00:00Z": [pouches, breath],
+  "2026-12-06T18:00:00Z": [pouches],
 });
 equal(deals.length, 2, "deals before MARI_SINCE are left out, repeats once");
 const at = Date.parse("2026-12-07T01:00:00Z");
@@ -146,11 +161,6 @@ equal(
   bundle_price({ ...default_shop_settings(), currency: "GBP", price: 8 }),
   8,
   "a typed price",
-);
-equal(
-  spaced("DestinyShardPouch(S)"),
-  "Destiny Shard Pouch (S)",
-  "names spaced",
 );
 
 done();
