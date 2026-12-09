@@ -11,6 +11,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 - **No shadow prices.** They failed as the optimizer's guide, so honing blocks are costed by the full pipeline, never by per-material marginal prices.
 - **The cost distribution is the Monte Carlo `gold_samples`** (`crates/core/src/ui/gold_dist.rs`). The user may later look at doing it without sampling.
 - **Bracelets are out of scope**: they are removed in Part 2.
+- **Reframed later on 2026-12-09: maximise mean CP gain within budget B.** The answer is an ordered list of items (name not settled; "step" suggested): a honing upgrade, a sub-system upgrade, each with its own instructions (juice these taps; aim for this roll). The plan is frozen: it does not change with how earlier steps went. The two PoCs below predate this and score the chance of a target.
 
 ## Files
 
@@ -19,6 +20,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
 | `crates/core/src/combat_power/`, `crates/core/examples/cp_order.rs` | Prescribed-order proof of concept; `poc.py order-input` writes its input |
+| `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
 
 ## Honing-only proof of concept
 
@@ -106,9 +108,72 @@ Every cell is P(CP ≥ target). The full output also has mean CP, expected short
 - **Frozen plans assume every upgrade in reach is done.** Owned juice is spread over all 36 upgrades even when the budget reaches a few. The seeded match suggests this costs little here.
 - **Search cost grows with the order.** The search moves one upgrade at a time, so a step costs about n² evaluations. +1 to +25 over 8 slots (about 200 upgrades) needs the search narrowed to the part of the order the budget can reach.
 
+## Frozen plan loss
+
+`frozen_dp/`. How much a frozen plan (order and per-tap juice fixed in advance) loses against the exact adaptive policy, for today's honing. Run `cargo build --release` there, then:
+
+- `python prep.py synth` and `python prep.py real <real3 scenario>...` write inputs; `target/release/frozen-dp.exe results/input_<x>.json > results/<x>.jsonl`; `python prep.py report` gives `results/report.md`. Everything takes about 15 minutes; the full DP keeps an f32 ring of budget layers (about 2.6 GB at most) and reads actions from the pieces' tables.
+- `python prep.py owned`, `target/release/owned.exe results/input_owned.json > results/owned.jsonl`, `python prep.py owned-report` (20 s).
+
+### Model
+
+- **Mean CP within budget B**: maximise E[CP] where taps stop once the next one is unaffordable. An unfinished upgrade gives nothing, and leftover gold and artisan are worth nothing.
+- **`frozen-dp`: market prices only.** Nothing owned, no special leaps, no events. Tap cost (plus juice, plus the unlock on the first tap) is rounded to a unit of about 1/40 of the cheapest tap. Both sides use the same rounded costs, so the comparison is exact within the model.
+- **Policies, best first:**
+  - *full*: exact DP over budget × every piece's (level, failed taps capped at 10, artisan), any piece at any tap. The largest run is 12.8M joint states (W +19→+21, G and H +19→+20, unit 2000 gold, 3 minutes); 3 pieces at +21 took 3 minutes at 6.4M. Larger cases are skipped.
+  - *commit*: an upgrade once started is tapped until it succeeds or the budget stops it. Order and juice adapt to the budget.
+  - *commit+drop*: commit, plus abandoning the current upgrade for good (that piece is done for this budget). A real policy, so a lower bound on full; its state is commit's times a dropped-pieces mask, small even for 6 pieces.
+  - *order+juice*: the best frozen order, juice chosen from budget and tap state.
+  - *frozen*: order and per-tap juice fixed. Every interleaving of the pieces' levels is scored with least-mean-gold juice plans; the best 800 (all but one real set; all synthetic ones) are then tuned by coordinate ascent. Each step is the exact best juice plan of one upgrade given the others: a DP over (tap state, gold spent so far). E[CP] = CP₀ + Σᵢ ΔCPᵢ·P(spend through i ≤ B), by convolution. Each frozen plan is also replayed through the MDP solver as a check.
+  - *frozen/mean juice*: the best order with each upgrade's least-mean-gold juice plan, which is today's optimizer under market prices.
+  - *frozen+skip*: the frozen plans (CP-tuned and least-mean-gold) under a skip rule: when the current upgrade's next tap is unaffordable, drop that piece and go on down the order. Evaluated exactly; the plans are not re-tuned for the rule, so it is a lower bound.
+- **`owned`: two upgrades with owned materials** (leftovers worthless, the rest bought at market). The exact state is each upgrade's (taps, juiced taps, done), which fixes what has been used. It solves both objectives: the least mean gold to finish both (today's fixed goals) and mean CP within B. With nothing owned it reproduces `frozen-dp`.
+- **CP**: `honing_poc`'s model. Pieces not in the set sit at the set's average start level (+19 for synthetic sets).
+- **Sets**: 5 synthetic ones on Kenicards' NAE prices (W and G +19→+20/21/22, G and H +19→+21, W and G +23→+25). 13 real3 multi-piece Serca sets with their own prices: 2–8 upgrades from +12 to +25, no stock. Budgets are 0.1–1.5× the set's mean cost.
+
+### Results (`frozen_dp/results/report.md`, `owned_report.md`)
+
+Shares are of the best gain known. That is the full DP where it ran (9 synthetic and 6 real sets); elsewhere it is the best of commit, commit+drop and frozen+skip.
+
+- **Commit+drop is the adaptive optimum, for practical purposes.** It is within 0.005 points of full in all 105 cells where both ran, the 12.8M-state set included. Resuming a paused upgrade is worth nothing measurable. It is the reference to use where full cannot run.
+- **Commit alone is not a good stand-in for the optimum at small budgets.** It gets as little as 84.9% of full at 0.1× and 97.8% at 0.25×, against ≥ 98.8% at ≥ 0.5×. What it lacks is the drop: walking away from a weapon upgrade whose next tap is unaffordable.
+- **Fixed goals, least mean gold: freezing loses nothing at market prices, exactly.** Costs add up across upgrades, and inside one upgrade the path is fixed until it succeeds, so a per-tap plan already is the adaptive optimum.
+- **With owned stock (two upgrades), the adaptive policy saves 0 to 0.015%,** except G+H at +20 on Kenicards' stock, where it saves 6.6% (6k of 98k gold).
+  - **Why G+H.** The stock makes taps nearly free until it runs out, then they cost about 19k. Whether a bought breath (4.4k) is worth it flips at that point, and when the stock runs out depends on how many taps the first piece took. The adaptive policy knows that; a per-tap plan does not.
+  - **The gap needs both parts.** It is 0 with only one material owned (any of the five) and 0 with unlimited breath. It is 7.3% (12.5k) with no breath owned.
+  - **The 6.6% is large only because the denominator is small.** The set costs 2.07M at market, so 6k is 0.3% of that.
+- **CP within budget, frozen as specified (stop at the first unaffordable tap): ≥ 98.3% of the gain at budgets ≥ 0.5× the set's mean cost.** At small budgets the worst cells are:
+  - 97.4% at 0.25× (W +12–13, P +13);
+  - 84.8% (W +12–13, H +14–15), 88.8% (6 pieces at +12), 88.9% (W, G +19→+20), 91.4% (6 pieces at +15) and 91.7% at 0.1×.
+- **Those small-budget losses are mostly leftover budget.** At 0.1× the budget is a handful of taps, and a weapon tap costs 3–6 armour taps.
+  - Example, W and G +19→+20 at 207k: two juiced weapon taps (plus unlock) take 151k. The 56k left is two glove taps, which the frozen plan, stopped at the third weapon tap, never spends.
+  - The gains at these budgets are 3–8 CP, so wasting ~1 CP is 10–15%.
+  - The skip rule recovers it: 84.8 → 99.8, 88.8 → 100, 88.9 → 100, 91.4 → 100, 91.7 → 100 (0.1×).
+- **With the skip rule, a frozen plan gets ≥ 98.6% in every cell of every set**, and ≥ 99.1% at ≥ 0.5× the mean cost.
+- **The optimum can want a tap cap, not a whole upgrade.** Example: 6 pieces at +15 with 148k, where the stop rule gets 91.4%.
+  - A weapon tap is 73.7k at 4%, or 98.4k at 12% with breath and book. That is 57 CP per million gold, against 35 for a plain glove tap.
+  - The optimum is one fully juiced weapon tap, then gloves with the ~50k left: 7.38 of the optimum's 7.48 CP by hand. Gloves alone get 5.49.
+  - The stop rule cannot say "one weapon tap": after it fails, the next one is unaffordable and the plan stops. With the weapon last, there is rarely 98k left for it.
+  - The skip rule with the weapon first does exactly this. So does an explicit "at most N taps" instruction on a step, which a user can follow without counting gold.
+  - The same cell first read 91.4% even with the skip rule, because orders were ranked under the stop rule and the weapon-first order missed the top 12.
+- **Juice must be tuned for CP, not reused from the gold optimizer.** Without the skip rule, least-mean-gold juice loses up to 15 points against CP-tuned juice. The worst is W +12–13 and H +14–15 at 0.25× (217k): 83.9% against 98.9%. It is the same leftover effect.
+  - The least-gold plan uses both juices on every weapon tap, 56.7k each, so three fit in 217k.
+  - In the ~60% of runs where all three fail, the remaining 47k buys nothing.
+  - CP-tuned juice makes the taps fit the budget.
+- **With owned stock (two upgrades), CP within budget** gets ≥ 99% at ≥ 0.25× and 95.2% at 0.1× (W, G +20 on Kenicards' stock, frozen without skip).
+
+### Caveats
+
+- **A hard end makes the loss look larger than it is.** Leftover gold and artisan carry over to next week in the game, so the end-of-budget loss is smaller there.
+- **`frozen-dp` has no stock and no special leaps.** `owned` covers stock only for two upgrades.
+- **Both sides are bounds.** The frozen side is a lower bound: coordinate ascent finds local optima, the 8-upgrade real set tunes 800 of its 2520 orders, and skip plans are not tuned for the rule.
+- **Where full did not run, commit+drop stands in for the optimum.** It matched full everywhere it was checked, but no set of 4 or more pieces could be checked.
+- **The 3-piece pilot sets use coarse units:** 1000 and 2000 gold, against an armour tap of about 19k.
+- **The real3 sets come from the 2026-11-09 analytics pull.**
+
 ## Next
 
 - Measure the loss from the mean-optimal frozen plan inside a set, against plans tuned for the chance.
-- Re-planning: how much a policy that switches sets after each finished level beats the fixed set.
+- Re-planning: how much a policy that switches sets after each finished level beats the fixed set (for mean CP within a budget, see Frozen plan loss: little).
 - Sets for large ranges (+1 to +25 over 8 slots) when slots no longer start level. The dominance argument breaks there, so the enumeration needs a heuristic.
 - Other systems as suggestions with frozen plans (astrogem cutting, core boxes), combined with honing by convolving their CP gains.

@@ -51,7 +51,10 @@ KEY = ["region", "name", "ms"]
 @st.cache_data
 def load(mtime):
     c = sqlite3.connect(DB)
-    d = {t: pd.read_sql(f"select * from {t}", c) for t in ["seen", "profile", "piece", "gem", "stone", "file"]}
+    d = {t: pd.read_sql(f"select * from {t}", c) for t in ["seen", "piece", "gem", "stone", "file"]}
+    # roster ids as text: with nulls pandas makes them float64, which merges nearby ids
+    d["profile"] = pd.read_sql("select region, machine, ms, name, ilvl, cp, class, cast(roster as text) as roster "
+                               "from profile", c)
     for t in ["seen", "profile"]:
         d[t]["time"] = pd.to_datetime(d[t].ms, unit="ms", utc=True)
     d["seen"]["raid"] = d["seen"].content.map(RAIDS).fillna("other")
