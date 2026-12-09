@@ -30,6 +30,7 @@
     "pull-analytics": "node scripts/pull-analytics.mjs",
     "pull-lobby": "node scripts/pull-lobby.mjs",
     "pull-scans": "node scripts/pull-scans.mjs",
+    "lobby-stats": "pnpm run pull-lobby && cargo run --release -q -p hf-market --bin lobby_merge && python -m streamlit run scripts/lobby_stats/app.py",
     "analytics": "pnpm run pull-analytics && python -m streamlit run scripts/analytics/app.py",
     "market-dataset": "python scripts/market/dataset.py",
     "forecast": "python -m streamlit run research/forecasting/gui/app.py",
