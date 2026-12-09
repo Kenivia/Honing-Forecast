@@ -7,8 +7,8 @@ import { DurableObject } from "cloudflare:workers";
 
 // an agent that disconnected is reported once it stayed away this long
 const DOWN_MS = 2 * 60 * 1000;
-// a scanning agent whose log did not move for this long is reported as stuck
-const STUCK_MS = 20 * 60 * 1000;
+// a scanning agent whose log did not move for this long is reported as stuck (above the 25-min reads plus a GUI pass)
+const STUCK_MS = 40 * 60 * 1000;
 const ALARM_MS = 60 * 1000;
 const UPDATE = "update/market_agent.exe";
 const MAX_FILE = 20 << 20;
@@ -354,7 +354,9 @@ function describe(rec) {
   return [
     `**${rec.machine}**: ${s.state ?? "?"}${s.game ? "" : " (game not running)"}`,
     s.gap !== undefined &&
-      `gap: ${s.gap ? `${s.gap} min` : "none"}${s.next ? `, next round <t:${s.next}:R>` : ""}`,
+      (s.gap
+        ? `on ${s.duration ?? s.gap} min of every ${s.gap} min${s.next ? `, next start <t:${s.next}:R>` : ""}`
+        : "always on"),
     s.lobby !== undefined && `lobby monitor: ${s.lobby ? "on" : "off"}`,
     s.last_pass &&
       `last pass${s.last_pass_at ? ` (${ago(Date.parse(s.last_pass_at))})` : ""}: ${s.last_pass}`,
@@ -394,9 +396,14 @@ async function discordInteraction(req, env) {
   // only these reach an agent from Discord (it takes nothing else unsigned anyway)
   const cmd = { op: name };
   if (name === "gap") {
+    // the agent checks the rest (the duration from 1 to the gap)
     cmd.minutes = i.data.options?.find((o) => o.name === "minutes")?.value;
+    cmd.duration = i.data.options?.find((o) => o.name === "duration")?.value;
     if (!Number.isInteger(cmd.minutes) || cmd.minutes < 0 || cmd.minutes > 1440) {
       return say("Minutes must be a whole number from 0 to 1440.");
+    }
+    if (cmd.duration !== undefined && !Number.isInteger(cmd.duration)) {
+      return say("Duration must be a whole number of minutes.");
     }
   } else if (name === "lobby") {
     cmd.on = i.data.options?.find((o) => o.name === "on")?.value;

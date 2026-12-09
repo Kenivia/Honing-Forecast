@@ -35,15 +35,16 @@ const commands = [
 ].map(([name, description]) => ({ name, description, options: [machine] }));
 commands.push({
   name: "gap",
-  description: "Minutes between game openings, lobby monitor off (multiples of it, UTC; 0: kept open)",
+  description: "A start every <minutes> (UTC multiples; 0: always on), the game on <duration> min after each",
   options: [
-    { name: "minutes", description: "0 to 1440", type: 4, required: true, min_value: 0, max_value: 1440 },
+    { name: "minutes", description: "0 to 1440 (0: always on)", type: 4, required: true, min_value: 0, max_value: 1440 },
+    { name: "duration", description: "1 to the gap (default: as before)", type: 4, required: false, min_value: 1, max_value: 1440 },
     machine,
   ],
 });
 commands.push({
   name: "lobby",
-  description: "The lobby monitor beside the scans (the game kept open between rounds)",
+  description: "The lobby monitor while the game is on (read through nineveh)",
   options: [{ name: "on", description: "on or off", type: 5, required: true }, machine],
 });
 const r = await fetch(`${api}/applications/${app}/guilds/${channel.guild_id}/commands`, {
