@@ -193,9 +193,25 @@ def report():
     print("\n".join(lines))
 
 
+def order_input():
+    """Input for the prescribed-order PoC (crates/core/examples/cp_order.rs); cases match report.md cells."""
+    model = {"cp_now": CP_NOW, "start": NOW, "main_stat": [[MS[p](n) for n in range(CAP + 1)] for p in PIECES[:5]],
+             "weapon_power": [WP(n) for n in range(CAP + 1)], "main_stat_other": MS_OTHER, "weapon_power_other": WP_OTHER}
+    # seed: the best fixed set's levels in report.md, piece order
+    cases = [(2.42e6, 4700, [19, 19, 19, 19, 22, 21]), (4.94e6, 4750, [20, 20, 19, 20, 20, 22]),
+             (7.42e6, 4750, [21, 21, 20, 20, 22, 21]), (10.41e6, 4850, [21, 21, 21, 21, 21, 23]),
+             (23.84e6, 5000, [22, 22, 21, 22, 23, 25])]
+    OUT.mkdir(exist_ok=True)
+    (OUT / "order_input.json").write_text(json.dumps({
+        "payload": payload(), "model": model, "cap": CAP, "search_samples": 20_000, "eval_samples": 50_000,
+        "cases": [{"budget": b, "target": t, "seed": seed} for b, t, seed in cases]}))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
-    if cmd == "run":
+    if cmd == "order-input":
+        order_input()
+    elif cmd == "run":
         run(int(sys.argv[3]) if len(sys.argv) > 3 else None)
     elif cmd == "report":
         report()

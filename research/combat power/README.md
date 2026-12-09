@@ -18,6 +18,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
+| `crates/core/src/combat_power/`, `crates/core/examples/cp_order.rs` | Prescribed-order proof of concept; `poc.py order-input` writes its input |
 
 ## Honing-only proof of concept
 
@@ -55,6 +56,55 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 - **Each set's frozen plan is the mean-optimal one.** The plan that maximises the chance within a set may differ; how much is not measured.
 - **Noise.** Chances come from 100k samples per set (standard error about 0.1 point), and the optimizer is a seeded search. Gaps under about half a point between sets are noise.
 - **Today's tables.** Today's honing tables and CP route stand in for Part 2, where honing moves to slots (`AI notes/Part 2 update.md`, gap 10).
+
+## Prescribed-order proof of concept
+
+This flips the question. The budget is fixed, so the CP reached is what's random.
+
+- **The order.** A prescribed honing order (for example W20 G20 G21 S20 …) is followed until the cash spent passes the budget. An upgrade the budget runs out during gives nothing, and the order stops there.
+- **What comes out.** A distribution of the CP reached. It can be scored by mean CP, by the chance of reaching a target, or by expected shortfall below the target.
+- **Plans inside the order.** Juice plans are frozen from one optimizer run over every upgrade in reach: here 36 upgrades, +20..+25 on six pieces, solved in under a second.
+- **Special leaps** go to the order's upgrades from the front until they run out, as in the core's free tap model.
+- **Code.**
+  - `crates/core/src/combat_power/`: `CpModel` and `order.rs`.
+  - `order.rs` holds the sampler, which shares each upgrade's random draws across orders so that orders are compared on the same luck.
+  - It also holds a greedy start order (CP per market-price gold) and a local search that moves one upgrade at a time.
+- **Running it.** Run `python poc.py order-input`, then `cargo run --release -p hf-core --example cp_order -- "research/combat power/honing_poc/results/order_input.json"`.
+  - Searches use 20k samples, and the reported scores use 50k held-out ones.
+  - All five cases take about 45 s.
+
+### Results (`honing_poc/results/order_run.txt`)
+
+Cases are cells of the fixed-set report.
+
+| budget, target | greedy | mean-opt | chance-opt | shortfall-opt | best fixed set first | best set, fixed-set PoC |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2.42M, 4700 | 24.2% | 51.5% | 52.3% | 51.5% | 53.8% | 54.1% |
+| 4.94M, 4750 | 52.5% | 40.2% | 52.9% | 45.7% | 52.9% | 53.2% |
+| 7.42M, 4750 | 81.9% | 78.0% | 81.9% | 85.0% | 87.1% | 87.2% |
+| 10.41M, 4850 | 52.1% | 49.1% | 52.1% | 34.9% | 52.1% | 52.2% |
+| 23.84M, 5000 | 46.7% | 46.6% | 51.9% | 45.2% | 52.1% | 52.0% |
+
+Every cell is P(CP ≥ target). The full output also has mean CP, expected shortfall and the 5th, 50th and 95th percentiles.
+
+- **Frozen plans from one solve over every upgrade are fine.** An order that hones the best fixed set first matches that set's chance from the fixed-set PoC to within 0.3 points.
+  - So one optimizer run can serve every order and budget.
+  - After that, scoring an order is pure sampling: milliseconds at 20k samples.
+- **The objective matters.** The order that's best for mean CP can cost 13 points of chance (4.94M: 40% against 53%).
+  - Shortfall sits between the two.
+  - Mean CP moves by under 10 CP across all these orders, while the chance moves a lot. The probability metric is where the choice of order shows.
+- **The local search is the weak part.**
+  - At 7.42M it stops at 81.9%, while seeding it with the best set gives 87.1%. Chance is a step function, and moving one upgrade at a time rarely crosses a step.
+  - Better starts (seeds from sets, or the shortfall optimum) or block moves would fix this.
+- **For the chance of one target, an order is no better than the best fixed set.** It never beats the set here, because reaching the target only depends on the prefix up to it.
+  - What the order adds is the rest of the distribution: what happens after the target is reached, and how far short a player falls when unlucky.
+
+### Caveats
+
+- **Same stand-ins as the fixed-set PoC:** stat totals from Paroxysmal's page, and today's tables.
+- **No re-planning.** The order is fixed in advance and doesn't react to luck.
+- **Frozen plans assume every upgrade in reach is done.** Owned juice is spread over all 36 upgrades even when the budget reaches a few. The seeded match suggests this costs little here.
+- **Search cost grows with the order.** The search moves one upgrade at a time, so a step costs about n² evaluations. +1 to +25 over 8 slots (about 200 upgrades) needs the search narrowed to the part of the order the budget can reach.
 
 ## Next
 
