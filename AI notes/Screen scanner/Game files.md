@@ -12,7 +12,7 @@ Every generated file comes from the installed client, so a patch means running t
 4. `decoys.py` writes `decoys.json` and `DecoyIcons/`: what we do not count that looks like one of our templates.
 5. `python scanner_setup/templates/make_msg_pack.py`, then `pnpm run wasm` (the tables are compiled in).
 6. `bonus_chests.py` writes `frontend/Data/bonus_chests.json` ("Bonus chests" below).
-7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`), `equipment_icons.py` (the gear icons) and `shop_items.py` ("Shop items" below).
+7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`), `equipment_icons.py` (the gear icons), `shop_items.py` ("Shop items" below) and `combat_power.py` (`research/combat power/game_data.json`: the combat power coefficients of the ark grid from `BattlePoint`, cores, astrogems with their processing and fusion odds, gear stats by item level from `ItemLevelOption`; research input, nothing reads it yet).
 8. `python crates/market/tools/market_items.py` writes the market scanner's item art (`crates/market/items/`).
 9. Check: `pnpm scanner-check`, a suite `cmp` against the last reference run, `pnpm test:rust` (honing constants), and the pages that show the generated data.
 
