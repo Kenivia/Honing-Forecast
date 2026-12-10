@@ -21,6 +21,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
 | `crates/core/src/combat_power/`, `crates/core/examples/cp_order.rs` | Prescribed-order proof of concept; `poc.py order-input` writes its input |
 | `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
+| `gem_pack/` | Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; `results/` (gitignored) |
 
 ## Honing-only proof of concept
 
@@ -171,6 +172,22 @@ Shares are of the best gain known. That is the full DP where it ran (9 synthetic
 - **The 3-piece pilot sets use coarse units:** 1000 and 2000 gold, against an armour tap of about 19k.
 - **The real3 sets come from the 2026-11-09 analytics pull.**
 
+## Ark grid packing
+
+`gem_pack/`. Which packer to build the astrogem work on, judged on the in-game CP factor of the grid (core and node rows of EFTable_BattlePoint, DPS). `cargo build --release`, then `gem-pack check` (brute force) and `gem-pack bench [reps]` (writes nothing; redirect to `results/`).
+
+- **Airplaner** (github.com/Airplaner/lostark-arkgrid-gem-locator-v2, `src/lib/solver/`). Per core, list every gem set of up to 4 that fits the willpower and meets a minimum point goal. Per side (order, chaos), a branch and bound over the three cores, with bounds from how much a set's node levels can move the floored node factor. Then the exact cross product of the two sides' surviving packs. Its CP model matches the client table.
+  - With every goal at 0 and one bug fixed, it is exact: it matched brute force on 900 small pools.
+  - The bug: listing stops at the first gem whose leftover willpower is under 3, so later single-gem sets are dropped. Missed the optimum in 3-24% of mixed-grade pools (epic/legendary cores), by up to 0.5%. All relic/ancient: no effect.
+  - The default goals (17 for relic/ancient) usually have no answer at all, since random gems rarely put every core at 17; the app then asks the user to lower them.
+  - Time natively: median under 10 ms for the equipped 12 + up to 15 new gems per side, 46 ms with 30 new (max 0.25 s), 77 ms median for 60 fresh (max 0.7 s). JS is slower.
+- **loseii-style greedy** (rebuilt from ark-grid.md; their code is not public). Per core, an exact DP (gems, willpower, points) on core value plus node levels at a linear weight; cores filled one at a time, best of the 6 orders; 2 passes re-weighting at the result's levels. Without loseii's sub-17 tax (their damage model, not CP): mean loss 0.1-2.1% of the grid factor, worst 3-7%, exact in 5-57% of cases. Their tax makes it worse in CP. The losses come from the greedy fill (the first core takes points the others needed); the per-core DP is checked against brute force.
+- Gems for the tests are cut every turn (50% epic, 35% rare, 15% uncommon), effect pairs from the client's option groups. "Equipped" = the exact best 12 per side out of 40.
+- **Unequipped cut gems** (`gem-pack inventory [reps]`, `results/inventory100.md`). 100 accounts per setting cut 200 gems per side; the exact best 12 per side are equipped; then 5/10/20 new gems per side. Against repacking the whole inventory:
+  - Keeping only the equipped 24 loses on average 0.01-0.07% of CP (worst 2.2%), loses something in 24-65% of accounts, and keeps 75-89% of the gain the new gems are worth. The new gems are worth 0.08-0.5% on average for these large accounts.
+  - Exact prune: a gem with 12+ dominators on the same side (no worse on willpower cost, points and the three DPS stats) is never in an optimal grid; checked against the unpruned packer. It only removes ~40% (about 115 of 200 per side survive).
+  - Keeping the top 100 by fewest dominators lost nothing in all 900 runs. Top 50 and top 30 by that ranking are worse than keeping the equipped 24 (mean 0.05-0.7% and 0.8-4%), because they drop equipped gems: dominator count is a poor measure of promise.
+  - Exact packing of ~115 gems a side takes about a second natively; masks allow 256 gems a side.
 ## Next
 
 - Measure the loss from the mean-optimal frozen plan inside a set, against plans tuned for the chance.
