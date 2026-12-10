@@ -21,7 +21,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
 | `crates/core/src/combat_power/`, `crates/core/examples/cp_order.rs` | Prescribed-order proof of concept; `poc.py order-input` writes its input |
 | `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
-| `gem_pack/` | Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; `results/` (gitignored) |
+| `gem_pack/` | Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`); `results/` (gitignored) |
 
 ## Honing-only proof of concept
 
@@ -188,6 +188,32 @@ Shares are of the best gain known. That is the full DP where it ran (9 synthetic
   - Exact prune: a gem with 12+ dominators on the same side (no worse on willpower cost, points and the three DPS stats) is never in an optimal grid; checked against the unpruned packer. It only removes ~40% (about 115 of 200 per side survive).
   - Keeping the top 100 by fewest dominators lost nothing in all 900 runs. Top 50 and top 30 by that ranking are worse than keeping the equipped 24 (mean 0.05-0.7% and 0.8-4%), because they drop equipped gems: dominator count is a poor measure of promise.
   - Exact packing of ~115 gems a side takes about a second natively; masks allow 256 gems a side.
+## Cutting one gem (myopic, priced gold)
+
+`gem_pack/src/cut.rs`. `gem-pack cut-check` (exactness checks), `gem-pack cut-time [seeds]` (single-threaded timing, 4 min for 2), `gem-pack cut-prof` (one solve, then 20k gems played with the advice).
+
+- **Score per raw gem** = %CP gain (100·Δln of the grid factor, repacking the equipped 24 plus this gem exactly) − gold / G, G = gold per 1% CP. Stopping before the first process = leaving it raw (0).
+- **Mechanics** as `ignored/astrogem/cut/cut_dp.py`, plus the cost stack (user, 2026-12-10): n starts at 1, a process costs 900·2^(n−1) gold, 0 at n = 0; +100% adds a stack (no cap), −100% removes one and is not offered at 0. Rerolls free (the paid one included), at most 5 held (changes values by under 0.02%).
+- **Exact DP** over (4 levels, both effect slots, turns left, cost stacks, rerolls). After seeing the 4 options: process (mean of the 4 children − cost), reroll (same state, one reroll fewer) or stop. One solve covers a gem type (rarity, willpower cost, side) against one grid and G; every later decision is a lookup.
+- **What makes it fast** (all exact; `cut-check` compares with plain enumeration, the unmerged state space and full repacking):
+  - A 4-option draw's chance depends only on its 4 weights and the total: 8 weights, about 200 totals, so one 8⁴ table per total (32 KB) replaces a per-state list of up to 8855 subsets.
+  - E[max(X, K)] = K + E[(X − K)⁺] = E[X] + E[(K − X)⁺]: list only the draws on the smaller side, walking options in sorted value order with early breaks (about 30% of draws listed).
+  - States merged under swapping the two effects and swapping the two support options (rerolling an effect lands on one of the two options neither effect holds, so only which labels are held matters): 3.7× fewer.
+  - A state stops at once when the best gem it could still reach doesn't pay for the next process.
+  - Grid table: gem value is monotone, so a gem dominated by one that gains nothing gains nothing; evaluated best first. Plus the 12-dominator rule.
+- **Timing, natively, single thread** (`cut-time 2`, 12 accounts, 6 gem types, one real start each):
+  - Epic: median 0.24-0.51 s, max 0.70 s (≈200k states). Rare: 0.07-0.15 s. Uncommon: ~0.02 s.
+  - Grid table per gem type: median 0.04 s (best 24 of 40) / 0.39 s (best 24 of 200); once per account and gem type.
+  - Advice after the solve: 0.4 µs mean, under 0.2 ms max. Playing 20k gems with it reproduces the DP's value within noise.
+  - Memo: 20 MB dense (2250 gem classes × turns × rerolls × stacks); 215k states used.
+- **Simple rules** ("give up if points ≤ x after step n"), measured before the cost stack was modelled: they can't express rerolling, which is most of the exact policy's gain (always-process gets 40-60% less with free processing). Dropped by the user in favour of the exact DP.
+
+### Caveats
+
+- Myopic: each gem against today's grid alone, no other gems on hand or coming.
+- Synthetic accounts (always-process cuts); DPS only; the paid reroll counted as free.
+- WebAssembly is untested; typically 1.5-3× slower than native.
+
 ## Next
 
 - Measure the loss from the mean-optimal frozen plan inside a set, against plans tuned for the chance.

@@ -1061,10 +1061,12 @@ fn main() {
         Some("bench") => bench(&args[1..]),
         Some("inventory") => inventory(&args[1..]),
         Some("cut-check") => cut::check(),
-        Some("cut-time") => cut::timing(),
-        Some("cut") => cut::run(&args[1..]),
+        Some("cut-prof") => cut::prof(),
+        Some("cut-time") => cut::timing(&args[1..]),
+        Some("two") => cut::two::run(&args[1..]),
+        Some("two-check") => cut::two::check(),
         _ => println!(
-            "usage: gem-pack check | bench [reps] | inventory [reps] | cut-check | cut [reps]"
+            "usage: gem-pack check | bench [reps] | inventory [reps] | cut-check | cut-time [seeds] | two [seeds] | two-check"
         ),
     }
 }
