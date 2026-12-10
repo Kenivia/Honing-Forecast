@@ -11,6 +11,8 @@ import streamlit as st
 DB = Path(__file__).resolve().parents[2] / "ignored/market/lobbies/merged.sqlite"
 RAIDS = {130100: "Serca", 130200: "Belgardin", 100400: "Kazeros Act 3", 100500: "Kazeros Act 4",
          100600: "Kazeros Final Day", 60800: "Horizon Cathedral"}
+# lobby difficulty (PartyMatchingCategoryUniverse.TargetLevel); the abyssal dungeon names its levels 1-3
+DIFFS = {0: "Normal", 1: "Hard", 2: "Nightmare", 5: "Extreme"}
 # weapon Item.Category -> class (from the items' For<Class> flags)
 CLASSES = {10101: "Berserker", 10102: "Destroyer", 10103: "Gunlancer", 10104: "Sharpshooter", 10105: "Deadeye",
            10106: "Artillerist", 10107: "Deathblade", 10111: "Summoner", 10112: "Bard", 10113: "Scrapper",
@@ -326,13 +328,21 @@ with tab_p:
         px.histogram(per_roster, x="characters", color="region", barmode="group", color_discrete_map=REGION,
                      title="Characters seen per roster"),
     )
-    raid_ilvl = seen[["region", "name", "raid"]].drop_duplicates().merge(latest[["region", "name", "ilvl", "cp"]])
-    two(
-        px.box(raid_ilvl, x="raid", y="ilvl", color="region", color_discrete_map=REGION, points=False,
-               title="Item level by raid lobby"),
-        px.box(raid_ilvl, x="raid", y="cp", color="region", color_discrete_map=REGION, points=False,
-               title="Combat power by raid lobby"),
-    )
+    # each raid's difficulties side by side; lobbies seen before difficulty was recorded are "unknown"
+    def diff_name(content, lv):
+        if pd.isna(lv):
+            return "unknown"
+        return f"Level {int(lv) + 1}" if content == 60800 else DIFFS.get(int(lv), f"level {int(lv)}")
+
+    raid_ilvl = (seen[["region", "name", "raid", "content", "difficulty"]].drop_duplicates()
+                 .merge(latest[["region", "name", "ilvl", "cp"]]))
+    order = {r: i for i, r in enumerate(list(RAIDS.values()) + ["other"])}
+    raid_ilvl = raid_ilvl.assign(o=raid_ilvl.raid.map(order), dl=raid_ilvl.difficulty.fillna(99)).sort_values(["o", "dl"])
+    raid_ilvl["lobby"] = raid_ilvl.raid + "<br>" + [diff_name(c, v) for c, v in zip(raid_ilvl.content, raid_ilvl.difficulty)]
+    for y, what in [("ilvl", "Item level"), ("cp", "Combat power")]:
+        chart(px.box(raid_ilvl, x="lobby", y=y, color="region", color_discrete_map=REGION, points=False,
+                     title=f"{what} by raid lobby and difficulty", height=500)
+              .update_xaxes(title="", categoryorder="array", categoryarray=list(dict.fromkeys(raid_ilvl.lobby))))
 
 with tab_g:
     hon = piece.pivot_table(index="slot_name", columns="honing", values="name", aggfunc="size", fill_value=0)

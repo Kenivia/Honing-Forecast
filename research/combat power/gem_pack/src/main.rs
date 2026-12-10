@@ -8,6 +8,8 @@ use rayon::prelude::*;
 use std::collections::HashMap;
 use std::time::Instant;
 
+mod cut;
+
 const KS: [u32; 3] = [400, 700, 1000]; // attack, additional damage, boss damage (DPS)
 
 #[derive(Clone, Copy, Debug)]
@@ -1058,6 +1060,11 @@ fn main() {
         Some("check") => check(),
         Some("bench") => bench(&args[1..]),
         Some("inventory") => inventory(&args[1..]),
-        _ => println!("usage: gem-pack check | bench [reps]"),
+        Some("cut-check") => cut::check(),
+        Some("cut-time") => cut::timing(),
+        Some("cut") => cut::run(&args[1..]),
+        _ => println!(
+            "usage: gem-pack check | bench [reps] | inventory [reps] | cut-check | cut [reps]"
+        ),
     }
 }

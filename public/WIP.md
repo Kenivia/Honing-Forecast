@@ -20,6 +20,13 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 
 - get rid of the move at some point
 
+## CP
+
+- ~~shouldn't be that hard, hard part (for me) is the cp formula for other stuff~~
+
+- will probably use a hidden gold per cp derived from a given budget since the exact <= budget is kinda impossible at least for honing
+- ARK GRID AHH
+
 ## Forecast mode
 
 - ~~forecast mode UI~~ this is gonna hvae to be very pervasive
@@ -36,25 +43,6 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 
 - chaos dungeon detection (and maybe guardian also)
 - this is lowkey a loa log type job
-
-## PRICE LOGGING AKA MY OWN LOA BUDDY
-
-- materials set up (need to check how well it works)
-- gems also
-- accesories ready but maybe cannot be bothered
-- can potentially use different breakpoints from this
-- running remotely
-- merging data for UI
-- UI
-- lifeskill mats
-- mari shop offers?
-- currency exchange
-
-- KR prices
-
-## CP increase comparison
-
-- shouldn't be that hard, hard part (for me) is the cp formula for other stuff
 
 ## honing recording ?
 
@@ -89,6 +77,21 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 - make market fetcher fetch yesterday's average price instead of latest price* gonna postpone this until when I do my own price scraping, cant be bothered
 
 ## Done / cancelled
+
+~~PRICE LOGGING AKA MY OWN LOA BUDDY~~
+
+- ~~materials set up (need to check how well it works)~~
+- ~~gems also~~
+- ~~accesories ready but maybe cannot be bothered~~
+- ~~can potentially use different breakpoints from this~~
+- ~~running remotely~~
+- ~~merging data for UI~~
+- ~~UI~~
+- ~~lifeskill mats~~
+- ~~mari shop offers?~~
+- ~~ currency exchange~~
+
+- ~~KR prices~~
 
 - ~~fix streak issue? ~~
 - ~~unify hover tooltip and aria~~
