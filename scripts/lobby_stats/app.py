@@ -115,6 +115,16 @@ def chart(fig, table=None, top=40):
             st.dataframe(table, hide_index=True)
 
 
+def diff_name(content, lv):
+    if pd.isna(lv):
+        return "unknown"
+    return f"Level {int(lv) + 1}" if content == 60800 else DIFFS.get(int(lv), f"level {int(lv)}")
+
+
+def with_diff(df):
+    return df.assign(diff=[diff_name(c, v) for c, v in zip(df.content, df.difficulty)])
+
+
 def two(*figs):
     for col, f in zip(st.columns(len(figs)), figs):
         with col:
@@ -202,6 +212,28 @@ with tab_a:
                          "share": len(n & asked.get(r, set())) / max(len(n), 1)} for r, g in seen.groupby("region")])
     st.subheader("Coverage")
     st.dataframe(cov.style.format({"share": "{:.1%}"}), hide_index=True)
+
+    # lobby titles, normalised (lower case, trimmed, spaces collapsed); each lobby counts once per title it had
+    st.subheader("Lobby titles")
+    titled = with_diff(seen.dropna(subset="title1")[["region", "lobby", "raid", "content", "difficulty", "title1", "title2"]]
+                       .drop_duplicates())
+    c1, c2 = st.columns(2)
+    raid_f = c1.selectbox("Raid", ["All"] + [r for r in RAIDS.values() if r in set(titled.raid)])
+    if raid_f != "All":
+        titled = titled[titled.raid == raid_f]
+    diff_f = c2.selectbox("Difficulty", ["All"] + list(titled.sort_values("difficulty")["diff"].unique()))
+    if diff_f != "All":
+        titled = titled[titled["diff"] == diff_f]
+    st.caption(f"{titled[['region', 'lobby']].drop_duplicates().shape[0]:,} lobbies with titles recorded "
+               "(titles are recorded since 2026-12-10).")
+    for col, t, label in zip(st.columns(2), ["title1", "title2"], ["Title", "Second string"]):
+        n = titled[t].str.lower().str.strip().str.replace(r"\s+", " ", regex=True)
+        f = (titled.assign(t=n)[n != ""].drop_duplicates(["region", "lobby", "t"]).t.value_counts()
+             .rename_axis(label.lower()).reset_index(name="lobbies"))
+        f["share"] = f.lobbies / max(f.lobbies.sum(), 1)
+        with col:
+            st.markdown(f"**{label}**")
+            st.dataframe(f.style.format({"share": "{:.1%}"}), hide_index=True, height=500)
 
 def band(ilvl):
     return 0 if ilvl < 1640 else min(int(ilvl // 10 * 10), 1770)
@@ -329,16 +361,11 @@ with tab_p:
                      title="Characters seen per roster"),
     )
     # each raid's difficulties side by side; lobbies seen before difficulty was recorded are "unknown"
-    def diff_name(content, lv):
-        if pd.isna(lv):
-            return "unknown"
-        return f"Level {int(lv) + 1}" if content == 60800 else DIFFS.get(int(lv), f"level {int(lv)}")
-
     raid_ilvl = (seen[["region", "name", "raid", "content", "difficulty"]].drop_duplicates()
                  .merge(latest[["region", "name", "ilvl", "cp"]]))
     order = {r: i for i, r in enumerate(list(RAIDS.values()) + ["other"])}
     raid_ilvl = raid_ilvl.assign(o=raid_ilvl.raid.map(order), dl=raid_ilvl.difficulty.fillna(99)).sort_values(["o", "dl"])
-    raid_ilvl["lobby"] = raid_ilvl.raid + "<br>" + [diff_name(c, v) for c, v in zip(raid_ilvl.content, raid_ilvl.difficulty)]
+    raid_ilvl["lobby"] = raid_ilvl.raid + "<br>" + with_diff(raid_ilvl)["diff"]
     for y, what in [("ilvl", "Item level"), ("cp", "Combat power")]:
         chart(px.box(raid_ilvl, x="lobby", y=y, color="region", color_discrete_map=REGION, points=False,
                      title=f"{what} by raid lobby and difficulty", height=500)
