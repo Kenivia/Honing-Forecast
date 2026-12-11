@@ -30,9 +30,9 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
-| `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogem/` (gems, cores, packer and cutting DP, copied from `gem_pack/`, which keeps the experiments); `examples/switch.rs` and `examples/gems.rs`, whose inputs `poc.py switch-input` and `gems-input` write |
+| `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `examples/switch.rs` and `examples/gems.rs`, whose inputs `poc.py switch-input` and `gems-input` write |
 | `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
-| `gem_pack/` | Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`) the two-gem joint (`src/cut/two.rs`, `two_summary.py`) and lookahead candidates plus a paired simulator (`src/cut/two/look.rs`, `look_summary.py`; making it cheap in `src/cut/two/look/fast.rs`, `fast_summary.py`); an exact incremental packer (`src/pack.rs`); `results/` (gitignored) |
+| `gem_pack/` | Frozen experiments, kept for reference and not maintained (their own older copies of the packer and DP; fixes go to `crates/combat_power/src/astrogems/`). Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`) the two-gem joint (`src/cut/two.rs`, `two_summary.py`) and lookahead candidates plus a paired simulator (`src/cut/two/look.rs`, `look_summary.py`; making it cheap in `src/cut/two/look/fast.rs`, `fast_summary.py`); an exact incremental packer (`src/pack.rs`); `results/` (gitignored) |
 
 ## Honing-only proof of concept
 
@@ -200,9 +200,9 @@ Shares are of the best gain known. That is the full DP where it ran (9 synthetic
   - Keeping the top 100 by fewest dominators lost nothing in all 900 runs. Top 50 and top 30 by that ranking are worse than keeping the equipped 24 (mean 0.05-0.7% and 0.8-4%), because they drop equipped gems: dominator count is a poor measure of promise.
   - Exact packing of ~115 gems a side takes about a second natively; masks allow 256 gems a side.
 
-### Incremental packer (`src/pack.rs`)
+### Incremental packer (`crates/combat_power/src/astrogems/packer.rs`)
 
-Exact, built for adding gems one at a time; `terms()` (every grid table, so the cutting DP and the simulator) runs on it. The supplied grid's packer is built once; timings below start from it. Commands:
+The commands below are the frozen `gem_pack/` experiments, on its older copy (`gem_pack/src/pack.rs`). Exact, built for adding gems one at a time; `terms()` (every grid table, so the cutting DP and the simulator) runs on it. The supplied grid's packer is built once; timings below start from it. Commands:
 
 | Command | What it does | Output |
 | --- | --- | --- |
@@ -243,7 +243,7 @@ Exact, built for adding gems one at a time; `terms()` (every grid table, so the 
 
 ## Cutting one gem (myopic, priced gold)
 
-`gem_pack/src/cut.rs`. `gem-pack cut-check` (exactness checks), `gem-pack cut-time [seeds]` (single-threaded timing, 4 min for 2), `gem-pack cut-prof` (one solve, then 20k gems played with the advice).
+Live in `crates/combat_power/src/astrogems/cut.rs` (`Cutter`: solve once, then play draw by draw; `myopic_table`). The checks and timings below are the frozen `gem_pack/src/cut.rs`: `gem-pack cut-check` (exactness checks), `gem-pack cut-time [seeds]` (single-threaded timing, 4 min for 2), `gem-pack cut-prof` (one solve, then 20k gems played with the advice).
 
 - **Score per raw gem** = %CP gain (100·Δln of the grid factor, repacking the equipped 24 plus this gem exactly) − gold / G, G = gold per 1% CP. Stopping before the first process = leaving it raw (0).
 - **Mechanics** as `ignored/astrogem/cut/cut_dp.py`, plus the cost stack (user, 2026-12-10): n starts at 1, a process costs 900·2^(n−1) gold, 0 at n = 0; +100% adds a stack (no cap), −100% removes one and is not offered at 0. Rerolls free (the paid one included), at most 5 held (changes values by under 0.02%).
@@ -329,6 +329,8 @@ Exact, built for adding gems one at a time; `terms()` (every grid table, so the 
 ## Next
 
 Rough plans, not yet settled.
+
+- **Where to start.** The framework runs end to end (switch and gems tests) but doesn't yet show `Search` beating a fixed plan on gems: the gem order is decided near noise. Two items below unblock that: replace honing luck by its expectation, then add a lookahead `CutRule` (the pair table) so gem order and cutting interact through something other than noise.
 
 - **Plan search at G.** Maximise E[%CP(plan)] − E[gold(plan)] / G over whole plans: honing level sets, astrogem policies, later accessory rerolls.
   - Honing: candidate level sets as in the honing PoC (exact dominance when slots start level; large ranges, +1 to +25 over 8 slots, need a heuristic). Juice plans from one optimizer solve over every upgrade in reach, the chosen set re-solved at the end.

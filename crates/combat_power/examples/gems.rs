@@ -4,8 +4,8 @@
 //! 1. Each gem cut alone, sampled against its DP's exact value.
 //! 2. Every whole plan from the start, valued by inner plays.
 //! 3. The search policy (re-planned at every report) against fixed plans, on the same luck.
-use hf_combat_power::astrogem::cut::RARITY_NAMES;
-use hf_combat_power::astrogem::{account, configs};
+use hf_combat_power::astrogems::cut::RARITY_NAMES;
+use hf_combat_power::astrogems::{account, configs};
 use hf_combat_power::cp::CpModel;
 use hf_combat_power::policy::{Ordered, Search};
 use hf_combat_power::{Accessory, Action, CutRule, Grid, Uncut, World, mean_se, sampled, threads};

@@ -499,10 +499,10 @@ fn gem_of(base: usize, lv: [i32; 4], sl: [usize; 2]) -> Gem {
 // term[ti]: %CP gain of adding the finished gem (this base cost and side) to the equipped grid,
 // by the incremental packer
 fn terms(cores: &[Core; 6], eq: &[Vec<Gem>; 2], base: usize, side: usize) -> Vec<f64> {
-    terms_of(&super::pack::Pack::new(cores, eq, 0.0), base, side)
+    terms_of(&super::packer::Pack::new(cores, eq, 0.0), base, side)
 }
 
-fn terms_of(p: &super::pack::Pack, base: usize, side: usize) -> Vec<f64> {
+fn terms_of(p: &super::packer::Pack, base: usize, side: usize) -> Vec<f64> {
     let mut keys: Vec<Gem> = vec![];
     let mut seen = std::collections::HashSet::new();
     for i in 0..625 {
@@ -513,7 +513,7 @@ fn terms_of(p: &super::pack::Pack, base: usize, side: usize) -> Vec<f64> {
             }
         }
     }
-    let v = super::pack::gains(p, &keys, side);
+    let v = super::packer::gains(p, &keys, side);
     let of: HashMap<(u32, u32, [u32; 3]), f64> = keys
         .iter()
         .zip(&v)

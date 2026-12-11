@@ -7,13 +7,13 @@
 //! telescopes into one term a cut, each against the grid it started from) swapped for its DP's
 //! exact expectation at that grid. Each swapped term has mean zero given the grid, so the score
 //! stays unbiased and the gems' own luck drops out of it.
-pub mod astrogem;
+pub mod astrogems;
 pub mod cp;
 pub mod policy;
 
 use ahash::AHashMap;
-use astrogem::cut::{Cutter, myopic_table};
-use astrogem::{Core, Gem, grid_log};
+use astrogems::cut::{Cutter, myopic_table};
+use astrogems::{Core, Gem, grid_log};
 use cp::{CpModel, PIECES};
 use hf_core::eval::common::mix_hash;
 use hf_core::honing_utils::state_bundle::StateBundle;

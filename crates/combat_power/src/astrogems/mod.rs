@@ -1,7 +1,7 @@
-//! Astrogems on the ark grid (copied from research/combat power/gem_pack, which keeps the
-//! experiments): gems and cores, the exact incremental packer, and the one-gem cutting DP.
+//! Astrogems on the ark grid: gems and cores, the exact incremental packer (packer.rs) and the
+//! one-gem cutting DP (cut.rs). The live copy; research/combat power/gem_pack keeps the frozen experiments.
 pub mod cut;
-pub mod pack;
+pub mod packer;
 
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -234,7 +234,7 @@ pub fn account(cores: &[Core; 6], hist: usize, seed: u64) -> [Vec<Gem>; 2] {
     let mut rng = StdRng::seed_from_u64(seed * 7919 + hist as u64);
     let pool: [Vec<Gem>; 2] =
         [0, 1].map(|_| prune(&(0..hist).map(|_| random_gem(&mut rng)).collect::<Vec<_>>()));
-    let p = pack::Pack::new(cores, &pool, 0.0);
+    let p = packer::Pack::new(cores, &pool, 0.0);
     [0, 1].map(|h| {
         let m = p.best[h].m[0] | p.best[h].m[1] | p.best[h].m[2];
         (0..pool[h].len())
@@ -246,5 +246,5 @@ pub fn account(cores: &[Core; 6], hist: usize, seed: u64) -> [Vec<Gem>; 2] {
 
 /// ln of the grid's CP factor, every gem on hand (pruned exactly first)
 pub fn grid_log(cores: &[Core; 6], gems: &[Vec<Gem>; 2]) -> f64 {
-    pack::Pack::new(cores, &[prune(&gems[0]), prune(&gems[1])], 0.0).log
+    packer::Pack::new(cores, &[prune(&gems[0]), prune(&gems[1])], 0.0).log
 }
