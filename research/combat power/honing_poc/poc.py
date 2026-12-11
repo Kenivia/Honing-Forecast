@@ -4,6 +4,8 @@ chance of reaching a CP target within a gold budget, on Kenicards (Serca +19 eve
 
     python poc.py run [--limit N]     solve every candidate set (results/sets.jsonl, resumes)
     python poc.py report              tables in results/report.md
+    python poc.py switch-input ...    input for crates/combat_power/examples/switch.rs (see switch_input)
+    python poc.py gems-input ...      input for crates/combat_power/examples/gems.rs (see gems_input)
 """
 
 import itertools
@@ -193,24 +195,69 @@ def report():
     print("\n".join(lines))
 
 
-def order_input():
-    """Input for the prescribed-order PoC (crates/core/examples/cp_order.rs); cases match report.md cells."""
-    model = {"cp_now": CP_NOW, "start": NOW, "main_stat": [[MS[p](n) for n in range(CAP + 1)] for p in PIECES[:5]],
+def switch_input(args):
+    """Input for crates/combat_power/examples/switch.rs: Kenicards' prices, no special leaps, synthetic bound
+    stock (args: label=amount, acc_gold=, acc_pct=, gs=a,b), weapon +20, then more honing
+    (gloves=, weapon= levels) or an accessory."""
+    opts = dict(a.split("=", 1) for a in args)
+    pay = payload()
+    pay["special_budget"] = 0
+    pay["plans"] = [["Worthless", "Worthless", "Market"]]
+    for label, m in pay["materials"].items():
+        m["bound"] = float(opts.pop(label, 0))
+        m["roster"] = m["tradable"] = 0
+    model = {"start": NOW, "main_stat": [[MS[p](n) for n in range(CAP + 1)] for p in PIECES[:5]],
              "weapon_power": [WP(n) for n in range(CAP + 1)], "main_stat_other": MS_OTHER, "weapon_power_other": WP_OTHER}
-    # seed: the best fixed set's levels in report.md, piece order
-    cases = [(2.42e6, 4700, [19, 19, 19, 19, 22, 21]), (4.94e6, 4750, [20, 20, 19, 20, 20, 22]),
-             (7.42e6, 4750, [21, 21, 20, 20, 22, 21]), (10.41e6, 4850, [21, 21, 21, 21, 21, 23]),
-             (23.84e6, 5000, [22, 22, 21, 22, 23, 25])]
+    gloves, weapon = int(opts.pop("gloves", 3)), int(opts.pop("weapon", 1))
+    goals = [[START] * 4 + [g, w] for w in range(START, START + weapon + 1) for g in range(START, START + gloves + 1)]
+    acc = {"name": "acc", "gold": float(opts.pop("acc_gold", 1e5)), "pct": float(opts.pop("acc_pct", 0.1))}
+    gs = [float(x) for x in opts.pop("gs", "1e6").split(",")]
+    plays = int(opts.pop("plays", 2000))
+    map_taps = [int(x) for x in opts.pop("map", "").split(",") if x] or None
+    assert not opts, opts
     OUT.mkdir(exist_ok=True)
-    (OUT / "order_input.json").write_text(json.dumps({
-        "payload": payload(), "model": model, "cap": CAP, "search_samples": 20_000, "eval_samples": 50_000,
-        "cases": [{"budget": b, "target": t, "seed": seed} for b, t, seed in cases]}))
+    (OUT / "switch_input.json").write_text(json.dumps({
+        "payload": pay, "model": model, "accessories": [acc], "goals": goals, "piece_order": [5, 4, 0, 1, 2, 3],
+        "gs": gs, "plays": plays, "seed": 1, "map_taps": map_taps}))
+
+
+def gems_input(args):
+    """Input for crates/combat_power/examples/gems.rs: Kenicards' prices, no special leaps, every gold tradable,
+    synthetic bound stock (label=amount), honing goals (gloves=, weapon= levels above +19), accessories
+    (acc=name:gold:pct,...), a synthetic account (cores= 0 all ancient | 1 all relic | 2 mixed, hist=, account=)
+    and uncut gems (gems=name:rarity:base:side:sl0:sl1,...; rarity 0 epic | 1 rare | 2 uncommon), g=, plays=, inner=."""
+    opts = dict(a.split("=", 1) for a in args)
+    pay = payload()
+    pay["special_budget"] = 0
+    pay["plans"] = [["Worthless", "Worthless", "Market"]]
+    for label, m in pay["materials"].items():
+        m["bound"] = 0.0 if label == "Gold" else float(opts.pop(label, 0))
+        m["roster"] = m["tradable"] = 0
+    model = {"start": NOW, "main_stat": [[MS[p](n) for n in range(CAP + 1)] for p in PIECES[:5]],
+             "weapon_power": [WP(n) for n in range(CAP + 1)], "main_stat_other": MS_OTHER, "weapon_power_other": WP_OTHER}
+    gloves, weapon = int(opts.pop("gloves", 0)), int(opts.pop("weapon", 1))
+    goals = [[START] * 4 + [g, w] for w in range(START, START + weapon + 1) for g in range(START, START + gloves + 1)]
+    accs = [dict(zip(["name", "gold", "pct"], a.split(":"))) for a in opts.pop("acc", "").split(",") if a]
+    for a in accs:
+        a["gold"], a["pct"] = float(a["gold"]), float(a["pct"])
+    gems = []
+    for spec in opts.pop("gems", "A:1:0:0:0:1,B:1:0:0:0:1").split(","):
+        name, rarity, base, side, s0, s1 = spec.split(":")
+        gems.append({"name": name, "rarity": int(rarity), "base": int(base), "side": int(side), "sl": [int(s0), int(s1)]})
+    out = {"payload": pay, "model": model, "accessories": accs, "goals": goals, "uncut": gems, "seed": 1,
+           "g": float(opts.pop("g", 2e5)), "plays": int(opts.pop("plays", 200)), "inner": int(opts.pop("inner", 100)),
+           "cores": int(opts.pop("cores", 0)), "hist": int(opts.pop("hist", 40)), "account": int(opts.pop("account", 0))}
+    assert not opts, opts
+    OUT.mkdir(exist_ok=True)
+    (OUT / "gems_input.json").write_text(json.dumps(out))
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
-    if cmd == "order-input":
-        order_input()
+    if cmd == "gems-input":
+        gems_input(sys.argv[2:])
+    elif cmd == "switch-input":
+        switch_input(sys.argv[2:])
     elif cmd == "run":
         run(int(sys.argv[3]) if len(sys.argv) > 3 else None)
     elif cmd == "report":

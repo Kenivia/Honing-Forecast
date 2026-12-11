@@ -81,7 +81,7 @@ pub fn tap_map_generator<R: Rng>(count_limit: usize, prob_dist: &[f64], rng: &mu
 }
 
 /// the rows an upgrade uses anything of
-pub(crate) fn live_rows(upgrade: &Upgrade) -> Vec<usize> {
+pub fn live_rows(upgrade: &Upgrade) -> Vec<usize> {
     (0..upgrade.cost_dist.len())
         .filter(|&row| upgrade.cost_dist[row].support.iter().any(|x| *x != 0.0))
         .collect()
@@ -89,7 +89,7 @@ pub(crate) fn live_rows(upgrade: &Upgrade) -> Vec<usize> {
 
 /// What one outcome uses of every material: taps index the base supports, and for advanced
 /// honing juice and scroll index the juice ones.
-pub(crate) fn add_outcome(
+pub fn add_outcome(
     upgrade: &Upgrade,
     rows: &[usize],
     (taps, juice, scroll): (usize, usize, usize),
@@ -108,13 +108,13 @@ pub(crate) fn add_outcome(
     }
 }
 
-pub(crate) fn add_skipped(upgrade: &Upgrade, rows: &[usize], used: &mut [f64]) {
+pub fn add_skipped(upgrade: &Upgrade, rows: &[usize], used: &mut [f64]) {
     for &row in rows {
         used[row] += upgrade.cost_dist[row].access_min(true);
     }
 }
 
-pub(crate) fn spent(used: &[f64], bands: &[Vec<(f64, f64)>]) -> f64 {
+pub fn spent(used: &[f64], bands: &[Vec<(f64, f64)>]) -> f64 {
     -used
         .iter()
         .zip(bands)

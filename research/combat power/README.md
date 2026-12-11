@@ -4,14 +4,25 @@ Proofs of concept for "reach combat power (CP) X". Nothing here is a working mod
 
 Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/FINDINGS.md`; it moves here later.
 
-## Framing (decided with the user, 2026-12-09)
+## Framing (decided with the user, 2026-12-11)
 
-- **The user gives a gold budget and a CP target.** We show the chance of reaching the target within the budget, and maximise that chance. CP is a hard gate, so the chance is the right objective; a mean-gold objective cannot express "0.1% short fails as badly as 10%".
-- **Each system gets a suggestion with a frozen plan inside it**, and its cost and reward are modelled under that plan. Examples: a block of honing upgrades; cut these astrogems or leave them; buy core exchange boxes.
-- **No shadow prices.** They failed as the optimizer's guide, so honing blocks are costed by the full pipeline, never by per-material marginal prices.
-- **The cost distribution is the Monte Carlo `gold_samples`** (`crates/core/src/ui/gold_dist.rs`). The user may later look at doing it without sampling.
-- **Bracelets are out of scope**: they are removed in Part 2.
-- **Reframed later on 2026-12-09: maximise mean CP gain within budget B.** The answer is an ordered list of items (name not settled; "step" suggested): a honing upgrade, a sub-system upgrade, each with its own instructions (juice these taps; aim for this roll). The plan is frozen: it does not change with how earlier steps went. The two PoCs below predate this and score the chance of a target.
+- **The knob is G, gold per 1% CP.** Every system maximises E[%CP gain] − E[gold cost] / G.
+  - CP is a per-part product, so %CP (100·Δln CP) adds up across systems. With gold priced at G, systems separate, apart from owned stock inside honing and gems competing for the grid.
+  - Sweeping G traces the curve of expected CP gain against expected gold; G is its slope.
+  - A budget maps to G by a 1-D search (E[spend] = B, or a spend quantile). The budget is then met in expectation, not guaranteed.
+  - Why not a hard budget: the frozen-plan losses and the cost of exact policies (Frozen plan loss) come mostly from the hard end, where unspent gold is worth nothing. In the game it carries over to next week.
+- **G is not a shadow price.** Per-material marginal prices failed as the optimizer's guide, so honing is costed by the full pipeline. G is the exchange rate between the objective's two terms, searched directly.
+- **All gold is tradable gold** (user, 2026-12-11). The user chooses how much gold they have; that amount sets G, and so how much the plan is willing to spend. Bound and roster-bound gold get no special treatment: the exact pool state is too costly for the gem DP and a per-pool price approximation was not good enough. Honing gets this from its input (no bound gold), not from code.
+- **Honing materials stay inside the honing pipeline.** They are owned in the same three bands, and tradable ones can be sold; the leftover valuation already covers both. Only gold crosses systems, at face value.
+- **Roster-bound and tradable stock is per character.** A user who doesn't want a character to use some of it leaves it out of that character's state; no roster-wide planning.
+- **Only whole plans are scored.** A plan's figures are E[gold] and E[%CP] of the whole plan, evaluated together (stock, CP coupling and gem interactions all make steps depend on each other). No per-step figure (a step's cost per 1% CP, an increment over a prefix) is used in any computation or shown to the user.
+- **Honing at a fixed G needs no tap caps.** At market prices a frozen least-mean-gold plan is exactly optimal for fixed goals (Frozen plan loss). What remains is which set of levels to do, chosen as a whole plan, levels of one piece in sequence.
+- **Astrogems** use the cutting DP at G. Lookahead across uncut gems is the open problem (Cutting two gems).
+- **Re-planning is the product's loop.** The user enters their state, gets the next steps, does them and reports back. A plan only has to hold until the next report.
+- **The policy outputs the order and each step's instructions** (juice plan, how to cut), looking at the whole state and the whole plan; that is the lookahead. For now an exhaustive search over every order on small cases; heuristics, likely a learned (neural) policy, later.
+- **The cost distribution is the Monte Carlo `gold_samples`** (`crates/core/src/ui/gold_dist.rs`) for now.
+- **Out of scope:** bracelets (removed in Part 2); the exchange of honing materials for astrogems (small); raid extra boxes (for now).
+- **The PoCs below were built for a hard budget** (chance of a target within B, or mean CP within B). Their findings on plan shapes and frozen-plan loss still hold.
 
 ## Files
 
@@ -19,7 +30,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
-| `crates/core/src/combat_power/`, `crates/core/examples/cp_order.rs` | Prescribed-order proof of concept; `poc.py order-input` writes its input |
+| `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogem/` (gems, cores, packer and cutting DP, copied from `gem_pack/`, which keeps the experiments); `examples/switch.rs` and `examples/gems.rs`, whose inputs `poc.py switch-input` and `gems-input` write |
 | `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
 | `gem_pack/` | Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`) the two-gem joint (`src/cut/two.rs`, `two_summary.py`) and lookahead candidates plus a paired simulator (`src/cut/two/look.rs`, `look_summary.py`; making it cheap in `src/cut/two/look/fast.rs`, `fast_summary.py`); an exact incremental packer (`src/pack.rs`); `results/` (gitignored) |
 
@@ -60,54 +71,54 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 - **Noise.** Chances come from 100k samples per set (standard error about 0.1 point), and the optimizer is a seeded search. Gaps under about half a point between sets are noise.
 - **Today's tables.** Today's honing tables and CP route stand in for Part 2, where honing moves to slots (`AI notes/Part 2 update.md`, gap 10).
 
-## Prescribed-order proof of concept
+## Policy scorer
 
-This flips the question. The budget is fixed, so the CP reached is what's random.
+`crates/combat_power/`. Scores a policy (any rule picking the next step, with its instructions, from the state) by the objective: E[%CP] − E[gold] / G.
 
-- **The order.** A prescribed honing order (for example W20 G20 G21 S20 …) is followed until the cash spent passes the budget. An upgrade the budget runs out during gives nothing, and the order stops there.
-- **What comes out.** A distribution of the CP reached. It can be scored by mean CP, by the chance of reaching a target, or by expected shortfall below the target.
-- **Plans inside the order.** Juice plans are frozen from one optimizer run over every upgrade in reach: here 36 upgrades, +20..+25 on six pieces, solved in under a second.
-- **Special leaps** go to the order's upgrades from the front until they run out, as in the core's free tap model.
-- **Code.**
-  - `crates/core/src/combat_power/`: `CpModel` and `order.rs`.
-  - `order.rs` holds the sampler, which shares each upgrade's random draws across orders so that orders are compared on the same luck.
-  - It also holds a greedy start order (CP per market-price gold) and a local search that moves one upgrade at a time.
-- **Running it.** Run `python poc.py order-input`, then `cargo run --release -p hf-core --example cp_order -- "research/combat power/honing_poc/results/order_input.json"`.
-  - Searches use 20k samples, and the reported scores use 50k held-out ones.
-  - All five cases take about 45 s.
+- **State:** honing levels, accessories bought, every material used so far by row (gold included), the gems still uncut and every gem on hand by side. Special leaps are left out: the next patch removes them.
+- **Steps:** `Hone` carries its upgrade with the juice plan baked into its cost supports; `Accessory` is a deterministic upgrade bought with gold; `Cut(gem, rule)` cuts an uncut gem, `Myopic` being the exact one-gem DP against the grid as it is when the cut starts, gold at 1/G. One cut is one step: the DP decides draw by draw inside it.
+- **Scoring is whole-play only.** A play ends with %CP from the final state (honing route + accessories + 100·Δln of the grid factor, exact packer) and the gold value of everything used, through the starting bands, so every step draws on what the earlier ones left. No step is ever costed alone.
+  - `exact`: every outcome enumerated (honing and accessories; cuts are only sampled).
+  - `sampled`: plays split across threads. Luck is keyed by the step's identity (an upgrade's piece and level; a gem, then its turn and draw), so policies that order steps differently still see the same luck for the same upgrade or gem.
+  - **Expectation-replaced score:** the grid's gain telescopes into one term a cut, each against the grid it started from; each cut's realized gain − gold / G is swapped for its DP's exact expectation there. Unbiased, and the gems' own luck drops out (a single gem's replaced score is its DP value with no noise). Exact only because gold is valued linearly (all tradable).
+- **Policies** (`policy.rs`):
+  - `Ordered`: steps in order with their instructions; never looks at luck.
+  - `Replan`: honing and accessories only; at every report values every whole plan from the state as it is (the goal list must hold supersets of what is done), each solved by the site's optimizer from the remaining stock, and takes the first step of the best. Honing goes piece by piece in a given order, then accessories.
+  - `Search`: at every report, every whole plan (a honing goal with juice solved jointly from the state's stock, any open accessories and gems) in every order the pieces' levels allow, each valued by inner plays from the state (replaced score, luck shared across plans); takes the first step of the best. Exact ties (steps that don't interact) go to cuts first. Exhaustive: only small cases.
+  - Both re-planners cache decisions by state.
+- **Reports come between upgrades and between cuts only.** Finer reports are open (Next).
+- **Cost:** one honing whole-plan solve is about 0.15 s for one to four upgrades. A cut's DP is 0.25 s (rare) or 0.03 s (uncommon) plus its grid table; solved cuts are shared by plays at the same grid (32 kept, about 20 MB each). With two gems on one side the second gem needs a solve per outcome of the first, which dominates the search.
 
-### Results (`honing_poc/results/order_run.txt`)
+### The switch test (`examples/switch.rs`, `results/switch_run.txt`)
 
-Cases are cells of the fixed-set report.
+`python poc.py switch-input plays=10000 gloves=0 weapon=2 gs=3.5e5 acc_pct=0.12 "Serca Fusion=10000" "Serca Red=110000" "Gold=220000" "Serca Blue=800000" "Lava's Breath=5000" "Glacier's Breath=5000" "Serca Leaps=10000" "Shards=1e7" "Silver=1e8"`, then `target/release/examples/switch.exe "research/combat power/honing_poc/results/switch_input.json"` (10 s).
 
-| budget, target | greedy | mean-opt | chance-opt | shortfall-opt | best fixed set first | best set, fixed-set PoC |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2.42M, 4700 | 24.2% | 51.5% | 52.3% | 51.5% | 53.8% | 54.1% |
-| 4.94M, 4750 | 52.5% | 40.2% | 52.9% | 45.7% | 52.9% | 53.2% |
-| 7.42M, 4750 | 81.9% | 78.0% | 81.9% | 85.0% | 87.1% | 87.2% |
-| 10.41M, 4850 | 52.1% | 49.1% | 52.1% | 34.9% | 52.1% | 52.2% |
-| 23.84M, 5000 | 46.7% | 46.6% | 51.9% | 45.2% | 52.1% | 52.0% |
+- **Setting:** Kenicards' NAE prices, Serca +19, no special leaps. Synthetic bound stock, leftovers worthless: 110k red (W20's mean is 72k, W21's 77k), 220k bound gold, everything else plentiful. An accessory: 100k gold for 0.12%. G = 350k.
+- **Why it switches:** red is the weapon's own material and bound gold pays both the weapon's fee and the accessory, so luck on W20 decides what is left of both. Bought from tradable gold the accessory costs 833k per 1%, over G, so it is worth buying only with bound gold. W21 is worth it only while red is left.
+- **Re-planned choice after W20:**
+  - 1-5 taps (15%): W21, no accessory: red is left, and W21's fee takes the bound gold.
+  - 6-20 taps (41%): bail out to the accessory: red is gone, bound gold still covers it.
+  - 21+ taps (43%): stop: bound gold is gone too.
+- **Scores** (10k paired plays): re-plan 0.600 ± 0.012; the best fixed plan (W20, or W20 + accessory) 0.505. Re-planning gains 0.095 ± 0.006 (19%).
+- **Checks:** the best fixed plan scored exactly (every outcome) matches the optimizer's evaluator to the gold (217,876 both); sampled is within 1 SE.
+- **This needs a kink.** With every material at market price, luck on one upgrade can't change the next one's value; owned stock and the bound gold pools are what make re-planning pay.
+- **Its input uses bound gold,** which the product no longer distinguishes (all gold is tradable). The test still stands as a check that re-planning reacts to luck; with all gold tradable the kink has to come from owned stock alone.
 
-Every cell is P(CP ≥ target). The full output also has mean CP, expected shortfall and the 5th, 50th and 95th percentiles.
+### The gems test (`examples/gems.rs`, `results/gems_run.txt`)
 
-- **Frozen plans from one solve over every upgrade are fine.** An order that hones the best fixed set first matches that set's chance from the fixed-set PoC to within 0.3 points.
-  - So one optimizer run can serve every order and budget.
-  - After that, scoring an order is pure sampling: milliseconds at 20k samples.
-- **The objective matters.** The order that's best for mean CP can cost 13 points of chance (4.94M: 40% against 53%).
-  - Shortfall sits between the two.
-  - Mean CP moves by under 10 CP across all these orders, while the chance moves a lot. The probability metric is where the choice of order shows.
-- **The local search is the weak part.**
-  - At 7.42M it stops at 81.9%, while seeding it with the best set gives 87.1%. Chance is a step function, and moving one upgrade at a time rarely crosses a step.
-  - Better starts (seeds from sets, or the shortfall optimum) or block moves would fix this.
-- **For the chance of one target, an order is no better than the best fixed set.** It never beats the set here, because reaching the target only depends on the prefix up to it.
-  - What the order adds is the rest of the distribution: what happens after the target is reached, and how far short a player falls when unlucky.
+`python poc.py gems-input weapon=1 plays=200 inner=100 g=5e5 acc=acc:50000:0.12 gems=A:1:0:0:0:1,B:2:0:0:0:1 "Serca Red=110000" "Serca Blue=800000" "Lava's Breath=5000" "Glacier's Breath=5000" "Serca Leaps=10000" "Shards=1e7" "Serca Fusion=10000" "Silver=1e8"`, then `target/release/examples/gems.exe "research/combat power/honing_poc/results/gems_input.json"` (5.5 min on 16 threads).
 
-### Caveats
+- **Setting:** the switch test's stock without bound gold; W20 as the only honing goal; an accessory (50k for 0.12%); all-ancient cores, synthetic mid account (best 24 of 40 a side); uncut A (rare) and B (uncommon), same type and side. G = 500k.
+- **Checks:** each gem cut alone, sampled, matches its DP value (A 0.673 ± 0.103 against 0.647; B 0.258 ± 0.066 against 0.199); replaced it is the DP value exactly.
+- **Search:** 65 whole plans from the start (96 s at 100 inner plays): everything, in any order with A before B, ties at 1.301 ± 0.089 (honing and the accessory don't interact with gems, and luck is keyed by identity). The re-planned search scores 1.386 ± 0.060 over 200 plays against 1.349 for the best fixed plan (gain 0.038 ± 0.025, not significant). It took B before A after re-planning from the state after the accessory, though A first ranked best from the start: with 100 inner plays the gem order is still decided near noise.
+- **Before the replaced score**, at G = 200k, 100 inner plays gave plan values ± 0.17 against order differences of about 0.03, and re-planning scored 0.055 ± 0.028 below the fixed plan: decisions made on noise.
 
-- **Same stand-ins as the fixed-set PoC:** stat totals from Paroxysmal's page, and today's tables.
-- **No re-planning.** The order is fixed in advance and doesn't react to luck.
-- **Frozen plans assume every upgrade in reach is done.** Owned juice is spread over all 36 upgrades even when the budget reaches a few. The seeded match suggests this costs little here.
-- **Search cost grows with the order.** The search moves one upgrade at a time, so a step costs about n² evaluations. +1 to +25 over 8 slots (about 200 upgrades) needs the search narrowed to the part of the order the budget can reach.
+## Prescribed order (removed)
+
+A hard-budget PoC that followed a fixed honing order until the gold ran out (in git history before the policy scorer). Two findings still hold:
+
+- Juice frozen from one optimizer solve over every upgrade in reach is as good as solving each set alone: within 0.3 points of chance.
+- A local search that moves one upgrade at a time stalls (81.9% against 87.1% seeded): use block moves or good seeds.
 
 ## Frozen plan loss
 
@@ -317,7 +328,15 @@ Exact, built for adding gems one at a time; `terms()` (every grid table, so the 
 
 ## Next
 
-- Measure the loss from the mean-optimal frozen plan inside a set, against plans tuned for the chance.
-- Re-planning: how much a policy that switches sets after each finished level beats the fixed set (for mean CP within a budget, see Frozen plan loss: little).
-- Sets for large ranges (+1 to +25 over 8 slots) when slots no longer start level. The dominance argument breaks there, so the enumeration needs a heuristic.
-- Other systems as suggestions with frozen plans (astrogem cutting, core boxes), combined with honing by convolving their CP gains.
+Rough plans, not yet settled.
+
+- **Plan search at G.** Maximise E[%CP(plan)] − E[gold(plan)] / G over whole plans: honing level sets, astrogem policies, later accessory rerolls.
+  - Honing: candidate level sets as in the honing PoC (exact dominance when slots start level; large ranges, +1 to +25 over 8 slots, need a heuristic). Juice plans from one optimizer solve over every upgrade in reach, the chosen set re-solved at the end.
+  - Astrogems: the cutting DP at G.
+- **G from the user's gold.** The mapping from the gold amount chosen to G (E[spend] = gold, or a spend quantile).
+- **A policy that scales.** `Search` enumerates every order and values each by simulation. Heuristics for order and instructions (information first; nested plans, where the first k steps are the best whole plan at some smaller G), and later a learned policy, are to be scored against it on small cases.
+- **Less noise in the scorer.** Honing luck is still realized in every play; replacing it by its expectation given the state (the evaluator's mean) would remove it as the replaced score does for cuts. Lookahead cut rules (end tables that know later gems) plug in as new `CutRule`s.
+- **Astrogem lookahead for many uncut gems.** The learned continuation value is shelved; the pair approximation and the paired simulator are the tools for now. Accuracy matters at small gains as much as large ones.
+- **The cost of G against a hard budget**: on the `frozen_dp` sets, the best plan at the G whose expected spend is B, against the hard-budget optimum.
+- **Finer reports.** Bailing out partway through an upgrade (a report after each tap, or every few taps): the state would carry the current upgrade's taps and artisan, and the policy would be asked between taps.
+- **What the user sees.** Steps with their instructions (juice plan, cutting advice), without per-step cost or CP figures. Open: how the user picks G (directly, from a budget, or on a curve of whole plans), and which plan-level figures to show.

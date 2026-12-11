@@ -1,16 +1,13 @@
-//! Proof of concept for a fixed budget (research/combat power/README.md): hone along a prescribed
-//! order until the gold runs out, and score the combat power that leaves. Juice and special leap
-//! plans are frozen from one optimizer run over every upgrade in reach.
-pub mod order;
-
+//! Today's honing route to CP: honing level → main stat or weapon power (client `ItemLevelOption`),
+//! base attack = sqrt(main stat · weapon power / 6), so ln CP moves by half of each total's ln.
 use serde::Deserialize;
 
-/// CP is proportional to base attack, sqrt(main stat * weapon power / 6).
+pub const PIECES: usize = 6;
+
 #[derive(Deserialize, Clone)]
 pub struct CpModel {
-    pub cp_now: f64,
     /// current level of helmet, shoulder, chest, pants, gloves, weapon
-    pub start: [usize; 6],
+    pub start: [usize; PIECES],
     /// main stat by level of each armour piece, in that order
     pub main_stat: [Vec<f64>; 5],
     pub weapon_power: Vec<f64>,
@@ -20,13 +17,14 @@ pub struct CpModel {
 }
 
 impl CpModel {
-    fn log_cp(&self, levels: &[usize; 6]) -> f64 {
+    fn log_cp(&self, levels: &[usize; PIECES]) -> f64 {
         let ms = self.main_stat_other + (0..5).map(|p| self.main_stat[p][levels[p]]).sum::<f64>();
         let wp = self.weapon_power_other + self.weapon_power[levels[5]];
         0.5 * (ms.ln() + wp.ln())
     }
 
-    pub fn cp(&self, levels: &[usize; 6]) -> f64 {
-        self.cp_now * (self.log_cp(levels) - self.log_cp(&self.start)).exp()
+    /// %CP over the start, 100·Δln CP
+    pub fn pct(&self, levels: &[usize; PIECES]) -> f64 {
+        100.0 * (self.log_cp(levels) - self.log_cp(&self.start))
     }
 }

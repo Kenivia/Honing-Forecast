@@ -1,5 +1,4 @@
 pub mod advanced_honing;
-pub mod combat_power;
 pub mod constants;
 pub mod eval;
 pub mod helpers;
