@@ -1184,6 +1184,7 @@ dependencies = [
  "ahash",
  "hf-core",
  "rand 0.9.5",
+ "rayon",
  "serde",
  "serde_json",
 ]

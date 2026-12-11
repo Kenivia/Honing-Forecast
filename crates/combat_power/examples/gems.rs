@@ -8,7 +8,7 @@ use hf_combat_power::astrogems::cut::RARITY_NAMES;
 use hf_combat_power::astrogems::{account, configs};
 use hf_combat_power::cp::CpModel;
 use hf_combat_power::policy::{Ordered, Search};
-use hf_combat_power::{Accessory, Action, CutRule, Grid, Uncut, World, mean_se, sampled, threads};
+use hf_combat_power::{Accessory, Action, CutRule, Grid, Uncut, World, mean_se, sampled};
 use hf_core::payload::Payload;
 use serde::Deserialize;
 use std::time::Instant;
@@ -76,16 +76,16 @@ fn main() {
         let clock = Instant::now();
         let value = world
             .cutter(&start, k, CutRule::Myopic)
-            .lock()
+            .get()
             .unwrap()
             .value;
         let solve = clock.elapsed().as_secs_f64();
         let plan = Ordered {
             steps: vec![Action::Cut(k, CutRule::Myopic)],
         };
-        let s = sampled(&world, &plan, &start, input.plays, input.seed, threads());
+        let s = sampled(&world, &plan, &start, input.plays, input.seed);
         let (m, se) = mean_se(&s.scores(input.g));
-        let (r, rse) = mean_se(&s.replaced(input.g));
+        let (r, rse) = mean_se(&s.replaced(input.g, true));
         println!(
             "  {}: DP {value:+.4}, sampled {m:+.4} ± {se:.4}, replaced {r:+.4} ± {rse:.4} (solve {solve:.2}s)",
             input.uncut[k].name
@@ -94,7 +94,7 @@ fn main() {
 
     let search = Search::new(input.goals.clone(), input.inner, input.seed + 7);
     let clock = Instant::now();
-    let plans = search.plans(&world, &start, threads());
+    let plans = search.plans(&world, &start);
     println!(
         "\n2. {} whole plans from the start ({} inner plays each, {:.1}s), value = E[%CP] - E[gold]/G:",
         plans.len(),
@@ -120,8 +120,8 @@ fn main() {
     }
 
     let clock = Instant::now();
-    let re = sampled(&world, &search, &start, input.plays, input.seed, threads());
-    let re_scores = re.replaced(input.g);
+    let re = sampled(&world, &search, &start, input.plays, input.seed);
+    let re_scores = re.replaced(input.g, true);
     let (m, se) = mean_se(&re_scores);
     let (rm, rse) = mean_se(&re.scores(input.g));
     println!(
@@ -134,8 +134,7 @@ fn main() {
         let plan = Ordered {
             steps: p.steps.clone(),
         };
-        let s =
-            sampled(&world, &plan, &start, input.plays, input.seed, threads()).replaced(input.g);
+        let s = sampled(&world, &plan, &start, input.plays, input.seed).replaced(input.g, true);
         let (m, se) = mean_se(&s);
         let diff: Vec<f64> = re_scores.iter().zip(&s).map(|(a, b)| a - b).collect();
         let (d, dse) = mean_se(&diff);

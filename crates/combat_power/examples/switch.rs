@@ -4,9 +4,7 @@
 //! first step, and fixed plans against re-planning on the same luck.
 use hf_combat_power::cp::CpModel;
 use hf_combat_power::policy::{Ordered, Replan};
-use hf_combat_power::{
-    Accessory, Action, Outcome, Policy, World, exact, mean_se, sampled, threads,
-};
+use hf_combat_power::{Accessory, Action, Outcome, Policy, World, exact, mean_se, sampled};
 use hf_core::payload::Payload;
 use hf_core::ui::gold_dist::{add_outcome, live_rows};
 use serde::Deserialize;
@@ -159,13 +157,12 @@ fn main() {
             .iter()
             .map(|c| {
                 let plan = c.fixed();
-                let scores =
-                    sampled(&world, &plan, &start, input.plays, input.seed, threads()).scores(g);
+                let scores = sampled(&world, &plan, &start, input.plays, input.seed).scores(g);
                 (plan_name(&world, &c.goal, c.accessories), plan, scores)
             })
             .collect();
         fixed.sort_by(|a, b| mean_se(&b.2).0.total_cmp(&mean_se(&a.2).0));
-        let re = sampled(&world, &replan, &start, input.plays, input.seed, threads());
+        let re = sampled(&world, &replan, &start, input.plays, input.seed);
         let re_scores = re.scores(g);
         println!(
             "scores over {} plays ({:.1}s):",

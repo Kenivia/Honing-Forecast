@@ -1,7 +1,7 @@
 //! Policies to score: a fixed ordered plan, re-planning honing and accessories, and a search
 //! over every whole plan in every order.
 use crate::cp::PIECES;
-use crate::{Action, CutRule, Policy, State, World, mean_se, par_map, sampled};
+use crate::{Action, CutRule, Policy, State, World, mean_se, par_map, play};
 use ahash::AHashMap;
 use hf_core::eval::common::mix_hash;
 use hf_core::honing_utils::state_bundle::StateBundle;
@@ -173,6 +173,12 @@ impl Candidate {
 }
 
 impl Policy for Replan {
+    fn prepare(&self, world: &World, states: &[State]) {
+        par_map(states, |s| {
+            self.choose(world, s);
+        });
+    }
+
     fn next(&self, world: &World, state: &State) -> Action {
         self.choose(world, state).fixed().next(world, state)
     }
@@ -187,14 +193,19 @@ pub struct Scored {
 
 /// At every report, every whole plan from the state: a honing goal (juice solved jointly from the
 /// state's stock), any accessories and gems still open, in every order the pieces' levels allow.
-/// Each is valued by `inner` plays of it from the state (expectation-replaced), luck shared across
-/// plans; the first step
+/// Each is valued by `inner` plays of it from the state (cuts expectation-replaced, honing too
+/// unless `hone_mean` is turned off), luck shared across plans; the first step
 /// of the best is taken (a stable sort: the first listed wins a tie). Exhaustive, so only for small
 /// cases.
+/// states valued together (their plans are held in memory), and the inner plays in one work item
+const BATCH: usize = 256;
+const BLOCK: usize = 16;
+
 pub struct Search {
     pub goals: Vec<[usize; PIECES]>,
     pub inner: usize,
     pub seed: u64,
+    pub hone_mean: bool,
     cache: Mutex<AHashMap<u64, Vec<Action>>>,
 }
 
@@ -204,21 +215,30 @@ impl Search {
             goals,
             inner,
             seed,
+            hone_mean: true,
             cache: Mutex::default(),
         }
     }
 
-    /// every whole plan from `state`, best first, valued over `threads` threads
-    pub fn plans(&self, world: &World, state: &State, threads: usize) -> Vec<Scored> {
-        let mut honing: Vec<Vec<Upgrade>> = vec![vec![]];
+    /// every whole plan from `state`, best first
+    pub fn plans(&self, world: &World, state: &State) -> Vec<Scored> {
+        self.evaluate(world, std::slice::from_ref(state))
+            .swap_remove(0)
+    }
+
+    /// the honing goals still open from `state`
+    fn open(&self, state: &State) -> Vec<[usize; PIECES]> {
         let mut seen = vec![state.levels];
         for goal in &self.goals {
-            if (0..PIECES).any(|p| goal[p] < state.levels[p]) || seen.contains(goal) {
-                continue;
+            if (0..PIECES).all(|p| goal[p] >= state.levels[p]) && !seen.contains(goal) {
+                seen.push(*goal);
             }
-            seen.push(*goal);
-            honing.push(solved(payload_at(world, state, goal, 0.0)).upgrade_arr);
         }
+        seen.split_off(1)
+    }
+
+    /// every plan from `state`, given the solved upgrades of each honing goal
+    fn list(&self, world: &World, state: &State, honing: &[Vec<Upgrade>]) -> Vec<Ordered> {
         let accs = (0..world.accessories.len())
             .filter(|&a| !state.has(a))
             .map(Action::Accessory);
@@ -227,7 +247,7 @@ impl Search {
             .map(|g| Action::Cut(g, CutRule::Myopic));
         let others: Vec<Action> = accs.chain(gems).collect();
         let mut plans = Vec::new();
-        for ups in &honing {
+        for ups in honing {
             for mask in 0..1u32 << others.len() {
                 // listed first, so exact ties (steps that don't interact) go to cuts first
                 let mut items: Vec<Action> = (0..others.len())
@@ -243,24 +263,64 @@ impl Search {
                 );
             }
         }
-        let seed = mix_hash(self.seed, state.key());
-        let mut out = par_map(&plans, threads, |steps| {
-            let plan = Ordered {
-                steps: steps.clone(),
-            };
-            let scores = sampled(world, &plan, state, self.inner, seed, 1).replaced(world.g);
-            let (value, se) = mean_se(&scores);
-            Scored {
-                steps: steps.clone(),
-                value,
-                se,
-            }
+        plans.into_iter().map(|steps| Ordered { steps }).collect()
+    }
+
+    /// every whole plan from each state, best first; the best is cached
+    fn evaluate(&self, world: &World, states: &[State]) -> Vec<Vec<Scored>> {
+        let solves: Vec<(usize, [usize; PIECES])> = (0..states.len())
+            .flat_map(|s| self.open(&states[s]).into_iter().map(move |g| (s, g)))
+            .collect();
+        let mut honing: Vec<Vec<Vec<Upgrade>>> = vec![vec![vec![]]; states.len()];
+        let solved = par_map(&solves, |(s, goal)| {
+            solved(payload_at(world, &states[*s], goal, 0.0)).upgrade_arr
         });
-        out.sort_by(|a, b| b.value.total_cmp(&a.value));
-        self.cache
-            .lock()
-            .unwrap()
-            .insert(state.key(), out[0].steps.clone());
+        for ((s, _), ups) in solves.iter().zip(solved) {
+            honing[*s].push(ups);
+        }
+        let pairs: Vec<(&State, &Vec<Vec<Upgrade>>)> = states.iter().zip(&honing).collect();
+        let plans: Vec<Vec<Ordered>> = par_map(&pairs, |(s, h)| self.list(world, s, h));
+        // blocks of one plan's inner plays, so threads on one plan are on different plays
+        let mut items = Vec::new();
+        for (s, ps) in plans.iter().enumerate() {
+            let seed = mix_hash(self.seed, states[s].key());
+            for p in ps {
+                for at in (0..self.inner).step_by(BLOCK) {
+                    items.push((s, seed, p, at));
+                }
+            }
+        }
+        let mut scores = par_map(&items, |&(s, seed, p, at)| {
+            (at..self.inner.min(at + BLOCK))
+                .map(|i| {
+                    let (pct, gold, cut, hone, _) = play(world, p, &states[s], seed, i as u64);
+                    pct - gold / world.g + cut + if self.hone_mean { hone } else { 0.0 }
+                })
+                .collect::<Vec<f64>>()
+        })
+        .into_iter();
+        let blocks = self.inner.div_ceil(BLOCK);
+        let mut out = Vec::new();
+        for (state, ps) in states.iter().zip(&plans) {
+            let mut scored: Vec<Scored> = ps
+                .iter()
+                .map(|p| {
+                    let (value, se) =
+                        mean_se(&scores.by_ref().take(blocks).flatten().collect::<Vec<_>>());
+                    Scored {
+                        steps: p.steps.clone(),
+                        value,
+                        se,
+                    }
+                })
+                .collect();
+            // float rounding must not break exact ties
+            let rounded = |p: &Scored| (p.value * 1e9).round();
+            scored.sort_by(|a, b| rounded(b).total_cmp(&rounded(a)));
+            let best = scored[0].steps.clone();
+            self.cache.lock().unwrap().insert(state.key(), best);
+            out.push(scored);
+        }
         out
     }
 
@@ -268,11 +328,22 @@ impl Search {
         if let Some(c) = self.cache.lock().unwrap().get(&state.key()) {
             return c.clone();
         }
-        self.plans(world, state, 1).swap_remove(0).steps
+        self.plans(world, state).swap_remove(0).steps
     }
 }
 
 impl Policy for Search {
+    fn prepare(&self, world: &World, states: &[State]) {
+        let new: Vec<State> = {
+            let cache = self.cache.lock().unwrap();
+            let new = states.iter().filter(|s| !cache.contains_key(&s.key()));
+            new.cloned().collect()
+        };
+        for batch in new.chunks(BATCH) {
+            self.evaluate(world, batch);
+        }
+    }
+
     fn next(&self, world: &World, state: &State) -> Action {
         Ordered {
             steps: self.choose(world, state),

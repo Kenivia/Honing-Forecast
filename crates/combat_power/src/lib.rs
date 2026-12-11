@@ -6,12 +6,14 @@
 //! expectation-replaced score: every cut's realized %CP gain minus gold / G (the grid's gain
 //! telescopes into one term a cut, each against the grid it started from) swapped for its DP's
 //! exact expectation at that grid. Each swapped term has mean zero given the grid, so the score
-//! stays unbiased and the gems' own luck drops out of it.
+//! stays unbiased and the gems' own luck drops out of it. Honing can be replaced the same way: each
+//! upgrade's gold term swapped for its mean over its tap distribution from the state it started at.
 pub mod astrogems;
 pub mod cp;
+pub mod fixed;
 pub mod policy;
 
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 use astrogems::cut::{Cutter, myopic_table};
 use astrogems::{Core, Gem, grid_log};
 use cp::{CpModel, PIECES};
@@ -22,9 +24,10 @@ use hf_core::ui::gold_dist::{add_outcome, live_rows, spent};
 use hf_core::upgrade::Upgrade;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
+use rayon::prelude::*;
 use serde::Deserialize;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// A deterministic upgrade bought with gold, for a fixed %CP.
 #[derive(Deserialize, Clone)]
@@ -71,7 +74,19 @@ pub enum CutRule {
     Myopic,
 }
 
-const MAX_CUTTERS: usize = 32;
+/// a solved cut, with the plays already made of it by seed (plans compared on the same luck repeat them)
+pub struct Solved {
+    pub value: f64,
+    plays: Mutex<(Cutter, AHashMap<u64, (Option<Gem>, f64)>)>,
+}
+
+impl Solved {
+    fn play(&self, seed: u64) -> (Option<Gem>, f64) {
+        let mut p = self.plays.lock().unwrap();
+        let (cutter, done) = &mut *p;
+        *done.entry(seed).or_insert_with(|| cutter.play(seed))
+    }
+}
 
 pub struct World {
     /// the character: prices, owned stock, valuation plan; no upgrades, no special leaps
@@ -83,8 +98,10 @@ pub struct World {
     pub g: f64,
     pub gold_row: usize,
     bands: Vec<Vec<(f64, f64)>>,
+    /// solved cuts kept, about 20 MB each
+    pub max_cutters: usize,
     /// solved cuts by (grid, gem, rule)
-    cutters: Mutex<AHashMap<(u64, usize, CutRule), Arc<Mutex<Cutter>>>>,
+    cutters: Mutex<AHashMap<(u64, usize, CutRule), Arc<OnceLock<Solved>>>>,
 }
 
 impl World {
@@ -107,6 +124,7 @@ impl World {
             accessories,
             grid,
             g,
+            max_cutters: 32,
             cutters: Mutex::default(),
         }
     }
@@ -152,30 +170,30 @@ impl World {
         self.pct(s) - self.gold(s) / self.g
     }
 
-    /// the solved cut of gem `gem` from state `s`, shared by every play at the same grid
-    pub fn cutter(&self, s: &State, gem: usize, rule: CutRule) -> Arc<Mutex<Cutter>> {
+    /// the solved cut of gem `gem` from state `s`, shared by every play at the same grid and
+    /// solved once, however many threads ask
+    pub fn cutter(&self, s: &State, gem: usize, rule: CutRule) -> Arc<OnceLock<Solved>> {
         let key = (hash(&s.grid), gem, rule);
-        if let Some(c) = self.cutters.lock().unwrap().get(&key) {
-            return c.clone();
-        }
-        let grid = self.grid.as_ref().unwrap();
-        let u = &grid.uncut[gem];
-        let term = match rule {
-            CutRule::Myopic => myopic_table(&grid.cores, &s.grid, u.base, u.side),
+        let slot = {
+            let mut cache = self.cutters.lock().unwrap();
+            if cache.len() >= self.max_cutters && !cache.contains_key(&key) {
+                cache.clear();
+            }
+            cache.entry(key).or_default().clone()
         };
-        let c = Arc::new(Mutex::new(Cutter::new(
-            term,
-            u.base,
-            u.rarity,
-            u.sl,
-            1.0 / self.g,
-        )));
-        let mut cache = self.cutters.lock().unwrap();
-        if cache.len() >= MAX_CUTTERS {
-            cache.clear();
-        }
-        cache.insert(key, c.clone());
-        c
+        slot.get_or_init(|| {
+            let grid = self.grid.as_ref().unwrap();
+            let u = &grid.uncut[gem];
+            let term = match rule {
+                CutRule::Myopic => myopic_table(&grid.cores, &s.grid, u.base, u.side),
+            };
+            let cutter = Cutter::new(term, u.base, u.rarity, u.sl, 1.0 / self.g);
+            Solved {
+                value: cutter.value,
+                plays: Mutex::new((cutter, AHashMap::new())),
+            }
+        });
+        slot
     }
 
     /// how `action` ends from `s`, its luck fixed by `seed`
@@ -188,7 +206,7 @@ impl World {
             Action::Accessory(_) => Outcome::Fixed,
             Action::Cut(gem, rule) => {
                 let cutter = self.cutter(s, *gem, *rule);
-                let mut cutter = cutter.lock().unwrap();
+                let cutter = cutter.get().unwrap();
                 let (fin, gold) = cutter.play(seed);
                 Outcome::Cut(fin, gold, cutter.value)
             }
@@ -300,6 +318,8 @@ pub enum Outcome {
 
 pub trait Policy: Sync {
     fn next(&self, world: &World, state: &State) -> Action;
+    /// decides these distinct states ahead of `next`, in parallel
+    fn prepare(&self, _: &World, _: &[State]) {}
 }
 
 fn draw(upgrade: &Upgrade, u: f64) -> usize {
@@ -336,28 +356,34 @@ pub fn exact(world: &World, policy: &dyn Policy, state: &State) -> (f64, f64) {
     out
 }
 
-/// One play from `from`: step s of play `index` draws its luck from (seed, index, s's identity).
-/// Returns (%CP, gold, replaced score - realized score, steps taken).
-pub fn play(
-    world: &World,
-    policy: &dyn Policy,
-    from: &State,
-    seed: u64,
-    index: u64,
-) -> (f64, f64, f64, Vec<String>) {
-    let mut state = from.clone();
-    let mut steps = Vec::new();
-    let mut swap = 0.0;
-    loop {
-        let action = policy.next(world, &state);
-        if let Action::Stop = action {
-            break;
+/// A play under way.
+struct Run {
+    state: State,
+    swap: f64,
+    hone_swap: f64,
+    steps: Vec<String>,
+    live: bool,
+}
+
+impl Run {
+    fn new(from: &State) -> Run {
+        Run {
+            state: from.clone(),
+            swap: 0.0,
+            hone_swap: 0.0,
+            steps: Vec::new(),
+            live: true,
         }
-        let o = world.sample(
-            &state,
-            &action,
-            mix_hash(mix_hash(seed, index), action.id()),
-        );
+    }
+
+    /// the policy's next step; `seed` is the play's own
+    fn step(&mut self, world: &World, policy: &dyn Policy, seed: u64) {
+        let action = policy.next(world, &self.state);
+        if let Action::Stop = action {
+            self.live = false;
+            return;
+        }
+        let o = world.sample(&self.state, &action, mix_hash(seed, action.id()));
         let shown = match &o {
             Outcome::Taps(t) => format!("({t})"),
             Outcome::Cut(Some(g), gold, _) => {
@@ -366,24 +392,61 @@ pub fn play(
             Outcome::Cut(None, gold, _) => format!("(raw {:.0}k)", gold / 1e3),
             Outcome::Fixed => String::new(),
         };
-        steps.push(format!("{}{shown}", world.name(&action)));
-        let next = world.apply(&state, &action, &o);
+        self.steps.push(format!("{}{shown}", world.name(&action)));
+        let next = world.apply(&self.state, &action, &o);
         if let Outcome::Cut(_, gold, value) = o {
             let grid = world.grid.as_ref().unwrap();
-            let gain =
-                100.0 * (grid_log(&grid.cores, &next.grid) - grid_log(&grid.cores, &state.grid));
-            swap += value - (gain - gold / world.g);
+            let gain = 100.0
+                * (grid_log(&grid.cores, &next.grid) - grid_log(&grid.cores, &self.state.grid));
+            self.swap += value - (gain - gold / world.g);
         }
-        state = next;
+        if let Action::Hone(u) = &action {
+            let mean: f64 = (0..u.normal_dist.len())
+                .filter(|&i| u.normal_dist[i] > 0.0)
+                .map(|i| {
+                    let end = world.apply(&self.state, &action, &Outcome::Taps(i));
+                    u.normal_dist[i] * world.gold(&end)
+                })
+                .sum();
+            self.hone_swap += (world.gold(&next) - mean) / world.g;
+        }
+        self.state = next;
     }
-    (world.pct(&state), world.gold(&state), swap, steps)
+
+    fn end(self, world: &World) -> (f64, f64, f64, f64, Vec<String>) {
+        let s = &self.state;
+        (
+            world.pct(s),
+            world.gold(s),
+            self.swap,
+            self.hone_swap,
+            self.steps,
+        )
+    }
+}
+
+/// One play from `from`: step s of play `index` draws its luck from (seed, index, s's identity).
+/// Returns (%CP, gold, replaced score - realized score for cuts, then for honing, steps taken).
+pub fn play(
+    world: &World,
+    policy: &dyn Policy,
+    from: &State,
+    seed: u64,
+    index: u64,
+) -> (f64, f64, f64, f64, Vec<String>) {
+    let mut run = Run::new(from);
+    while run.live {
+        run.step(world, policy, mix_hash(seed, index));
+    }
+    run.end(world)
 }
 
 pub struct Sampled {
     /// per play (%CP, gold)
     pub plays: Vec<(f64, f64)>,
-    /// per play, replaced score - realized score
+    /// per play, replaced score - realized score, for cuts and for honing
     pub swaps: Vec<f64>,
+    pub hone_swaps: Vec<f64>,
     pub steps: Vec<Vec<String>>,
 }
 
@@ -393,63 +456,52 @@ impl Sampled {
         self.plays.iter().map(|&(c, gold)| c - gold / g).collect()
     }
 
-    /// expectation-replaced for every cut
-    pub fn replaced(&self, g: f64) -> Vec<f64> {
+    /// expectation-replaced for every cut, and for every upgrade if `honing`
+    pub fn replaced(&self, g: f64, honing: bool) -> Vec<f64> {
+        let h = if honing { 1.0 } else { 0.0 };
         let s = self.scores(g);
-        s.iter().zip(&self.swaps).map(|(a, b)| a + b).collect()
+        (0..s.len())
+            .map(|i| s[i] + self.swaps[i] + h * self.hone_swaps[i])
+            .collect()
     }
 }
 
-/// `n` plays from `from`, over `threads` threads
-pub fn sampled(
-    world: &World,
-    policy: &dyn Policy,
-    from: &State,
-    n: usize,
-    seed: u64,
-    threads: usize,
-) -> Sampled {
-    let runs = par_map(&(0..n).collect::<Vec<_>>(), threads, |&i| {
-        play(world, policy, from, seed, i as u64)
-    });
+/// `n` plays from `from`, in parallel and in step: the distinct states reached are decided together
+/// before every step, so no state is decided twice
+pub fn sampled(world: &World, policy: &dyn Policy, from: &State, n: usize, seed: u64) -> Sampled {
+    let mut runs: Vec<Run> = (0..n).map(|_| Run::new(from)).collect();
+    while runs.iter().any(|r| r.live) {
+        let mut seen = AHashSet::new();
+        let states: Vec<State> = runs
+            .iter()
+            .filter(|r| r.live && seen.insert(r.state.key()))
+            .map(|r| r.state.clone())
+            .collect();
+        policy.prepare(world, &states);
+        runs.par_iter_mut()
+            .enumerate()
+            .with_max_len(8)
+            .filter(|(_, r)| r.live)
+            .for_each(|(i, r)| r.step(world, policy, mix_hash(seed, i as u64)));
+    }
     let mut out = Sampled {
         plays: Vec::with_capacity(n),
         swaps: Vec::with_capacity(n),
+        hone_swaps: Vec::with_capacity(n),
         steps: Vec::with_capacity(n),
     };
-    for (pct, gold, swap, steps) in runs {
+    for (pct, gold, swap, hone_swap, steps) in runs.into_iter().map(|r| r.end(world)) {
         out.plays.push((pct, gold));
         out.swaps.push(swap);
+        out.hone_swaps.push(hone_swap);
         out.steps.push(steps);
     }
     out
 }
 
-/// f over items, in order, split across up to `threads` threads
-pub fn par_map<T: Sync, R: Send>(
-    items: &[T],
-    threads: usize,
-    f: impl Fn(&T) -> R + Sync,
-) -> Vec<R> {
-    let chunk = items.len().div_ceil(threads.max(1)).max(1);
-    if threads <= 1 || items.len() <= 1 {
-        return items.iter().map(f).collect();
-    }
-    let f = &f;
-    std::thread::scope(|scope| {
-        let handles: Vec<_> = items
-            .chunks(chunk)
-            .map(|part| scope.spawn(move || part.iter().map(f).collect::<Vec<R>>()))
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().unwrap())
-            .collect()
-    })
-}
-
-pub fn threads() -> usize {
-    std::thread::available_parallelism().map_or(1, |t| t.get())
+/// f over items, results in order, handed to the threads one at a time
+pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    items.par_iter().with_max_len(1).map(&f).collect()
 }
 
 /// (mean, standard error)

@@ -5,6 +5,7 @@ chance of reaching a CP target within a gold budget, on Kenicards (Serca +19 eve
     python poc.py run [--limit N]     solve every candidate set (results/sets.jsonl, resumes)
     python poc.py report              tables in results/report.md
     python poc.py switch-input ...    input for crates/combat_power/examples/switch.rs (see switch_input)
+    python poc.py replan-input ...    the same, plus inners=a,b and optional gems (as gems-input), for examples/replan.rs
     python poc.py gems-input ...      input for crates/combat_power/examples/gems.rs (see gems_input)
 """
 
@@ -195,7 +196,7 @@ def report():
     print("\n".join(lines))
 
 
-def switch_input(args):
+def switch_input(args, out="switch_input.json"):
     """Input for crates/combat_power/examples/switch.rs: Kenicards' prices, no special leaps, synthetic bound
     stock (args: label=amount, acc_gold=, acc_pct=, gs=a,b), weapon +20, then more honing
     (gloves=, weapon= levels) or an accessory."""
@@ -214,11 +215,18 @@ def switch_input(args):
     gs = [float(x) for x in opts.pop("gs", "1e6").split(",")]
     plays = int(opts.pop("plays", 2000))
     map_taps = [int(x) for x in opts.pop("map", "").split(",") if x] or None
+    inners = [int(x) for x in opts.pop("inners", "100").split(",")]
+    gems = []
+    for spec in filter(None, opts.pop("gems", "").split(",")):
+        name, rarity, base, side, s0, s1 = spec.split(":")
+        gems.append({"name": name, "rarity": int(rarity), "base": int(base), "side": int(side), "sl": [int(s0), int(s1)]})
+    grid = {"uncut": gems, "cores": int(opts.pop("cores", 0)), "hist": int(opts.pop("hist", 40)), "account": int(opts.pop("account", 0)),
+            "max_cutters": int(opts.pop("max_cutters", 32))}
     assert not opts, opts
     OUT.mkdir(exist_ok=True)
-    (OUT / "switch_input.json").write_text(json.dumps({
+    (OUT / out).write_text(json.dumps({
         "payload": pay, "model": model, "accessories": [acc], "goals": goals, "piece_order": [5, 4, 0, 1, 2, 3],
-        "gs": gs, "plays": plays, "seed": 1, "map_taps": map_taps}))
+        "gs": gs, "plays": plays, "seed": 1, "map_taps": map_taps, "inners": inners, **grid}))
 
 
 def gems_input(args):
@@ -258,6 +266,8 @@ if __name__ == "__main__":
         gems_input(sys.argv[2:])
     elif cmd == "switch-input":
         switch_input(sys.argv[2:])
+    elif cmd == "replan-input":
+        switch_input(sys.argv[2:], "replan_input.json")
     elif cmd == "run":
         run(int(sys.argv[3]) if len(sys.argv) > 3 else None)
     elif cmd == "report":
