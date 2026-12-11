@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 mod cut;
+mod pack;
 
 const KS: [u32; 3] = [400, 700, 1000]; // attack, additional damage, boss damage (DPS)
 
@@ -1059,14 +1060,96 @@ fn main() {
     match args.first().map(|s| s.as_str()) {
         Some("check") => check(),
         Some("bench") => bench(&args[1..]),
+        Some("airplaner-prof") => pack_prof(),
+        Some("pack-check") => pack::check(),
+        Some("pack-chain") => pack::chain(),
+        Some("pair-time") => cut::two::look::fast::pair_time(),
+        Some("pack-use") => cut::two::look::fast::pack_use(),
+        Some("pack-prof") => pack::prof(&args[1..]),
         Some("inventory") => inventory(&args[1..]),
         Some("cut-check") => cut::check(),
         Some("cut-prof") => cut::prof(),
         Some("cut-time") => cut::timing(&args[1..]),
         Some("two") => cut::two::run(&args[1..]),
         Some("two-check") => cut::two::check(),
+        Some("look") => cut::two::look::run(&args[1..]),
+        Some("look-sim") => cut::two::look::sim(&args[1..]),
+        Some("sim-noise") => cut::two::look::noise(&args[1..]),
+        Some("anchors") => cut::two::look::anchors(&args[1..]),
+        Some("baseline") => cut::two::look::baseline(&args[1..]),
+        Some("fast-prof") => cut::two::look::fast::prof(&args[1..]),
         _ => println!(
-            "usage: gem-pack check | bench [reps] | inventory [reps] | cut-check | cut-time [seeds] | two [seeds] | two-check"
+            "usage: gem-pack check | bench [reps] | inventory [reps] | cut-check | cut-time [seeds] | two [seeds] | two-check | look [seeds] | look-sim [plays] | sim-noise [plays] [max gems] | anchors [seeds] | baseline <gems> <plays> <G> [scenario] | fast-prof [all] | airplaner-prof | pack-check | pack-prof [tol] | pack-use | pair-time | pack-chain"
         ),
+    }
+}
+
+// where Airplaner's time goes: per stage, on equipped grids plus k new gems per side
+fn pack_prof() {
+    for (name, cores) in configs() {
+        for k in [1usize, 2, 15, 30, 100] {
+            let mut t = [0.0f64; 3];
+            let (mut nsets, mut nlist, mut ngems) = (0usize, 0usize, 0usize);
+            let reps = 200u64;
+            for seed in 0..reps {
+                let mut rng = StdRng::seed_from_u64(seed * 31 + k as u64);
+                let mut gems = equipped(&cores, &pool(&mut rng, 40));
+                for h in 0..2 {
+                    gems[h].extend((0..k).map(|_| random_gem(&mut rng)));
+                    gems[h] = prune(&gems[h]);
+                    ngems += gems[h].len();
+                }
+                let t0 = Instant::now();
+                let gssl: Vec<Vec<GS>> = (0..6)
+                    .map(|c| possible_sets(&cores[c], &gems[c / 3], 0, true))
+                    .collect();
+                let mut maxl = [0u32; 3];
+                for gss in &gssl {
+                    for s in 0..3 {
+                        maxl[s] += gss.iter().map(|g| g.st[s]).max().unwrap_or(0);
+                    }
+                }
+                let maps: Maps = [0, 1, 2].map(|s| score_map(KS[s], maxl[s]));
+                let mut gssl = gssl;
+                for gss in gssl.iter_mut() {
+                    nsets += gss.len();
+                    for g in gss.iter_mut() {
+                        let (lo, hi) = bounds(&maps, g.st, (g.cc + 10000.0) / 10000.0);
+                        g.mins = lo;
+                        g.maxs = hi;
+                    }
+                }
+                let t1 = Instant::now();
+                let chaos = gssl.split_off(3);
+                let lists = [best_packs(gssl, &maps), best_packs(chaos, &maps)];
+                let t2 = Instant::now();
+                let mut best = 0.0f64;
+                for a in &lists[0] {
+                    for b in &lists[1] {
+                        best = best.max(grid(a, b));
+                    }
+                }
+                nlist += lists[0].len() + lists[1].len();
+                let t3 = Instant::now();
+                assert!(
+                    (best / airplaner(&cores, &gems, false, true).score - 1.0).abs() < 1e-12
+                        || lists[0].is_empty()
+                        || lists[1].is_empty()
+                );
+                t[0] += (t1 - t0).as_secs_f64();
+                t[1] += (t2 - t1).as_secs_f64();
+                t[2] += (t3 - t2).as_secs_f64();
+            }
+            let r = reps as f64;
+            println!(
+                "{name:12} equipped + {k:3} per side ({:.0} gems per side after prune): sets {:.3} ms ({:.0} sets over 6 cores), side B&B {:.3} ms, cross {:.3} ms ({:.0} side packs kept)",
+                ngems as f64 / r / 2.0,
+                t[0] / r * 1e3,
+                nsets as f64 / r,
+                t[1] / r * 1e3,
+                t[2] / r * 1e3,
+                nlist as f64 / r
+            );
+        }
     }
 }

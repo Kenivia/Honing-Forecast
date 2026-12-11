@@ -21,7 +21,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
 | `crates/core/src/combat_power/`, `crates/core/examples/cp_order.rs` | Prescribed-order proof of concept; `poc.py order-input` writes its input |
 | `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
-| `gem_pack/` | Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`); `results/` (gitignored) |
+| `gem_pack/` | Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`) the two-gem joint (`src/cut/two.rs`, `two_summary.py`) and lookahead candidates plus a paired simulator (`src/cut/two/look.rs`, `look_summary.py`; making it cheap in `src/cut/two/look/fast.rs`, `fast_summary.py`); an exact incremental packer (`src/pack.rs`); `results/` (gitignored) |
 
 ## Honing-only proof of concept
 
@@ -188,6 +188,48 @@ Shares are of the best gain known. That is the full DP where it ran (9 synthetic
   - Exact prune: a gem with 12+ dominators on the same side (no worse on willpower cost, points and the three DPS stats) is never in an optimal grid; checked against the unpruned packer. It only removes ~40% (about 115 of 200 per side survive).
   - Keeping the top 100 by fewest dominators lost nothing in all 900 runs. Top 50 and top 30 by that ranking are worse than keeping the equipped 24 (mean 0.05-0.7% and 0.8-4%), because they drop equipped gems: dominator count is a poor measure of promise.
   - Exact packing of ~115 gems a side takes about a second natively; masks allow 256 gems a side.
+
+### Incremental packer (`src/pack.rs`)
+
+Exact, built for adding gems one at a time; `terms()` (every grid table, so the cutting DP and the simulator) runs on it. The supplied grid's packer is built once; timings below start from it. Commands:
+
+| Command | What it does | Output |
+| --- | --- | --- |
+| `gem-pack pack-check` | Against brute force and Airplaner | `results/pack_check.txt` |
+| `pack-chain` | 30-gem `with` chains against Airplaner | `pack_chain.txt` |
+| `pack-prof [tol]` | Times against Airplaner | `pack_prof.txt` |
+| `pack-use` | Grid tables against the old `terms_old()`, and the `pair` matrix against Airplaner | `pack_use.txt` |
+| `pair-time` | `pair` time and error by tolerance | `pair_time.txt` |
+| `airplaner-prof` | Where Airplaner's time goes: ~80% in its per-side branch and bound | — |
+
+- **Bound:** ln(node factor) lies under its concave hull over integer levels, so the line touching the hull at the current stat totals caps it. With that line, a layout's cap is a sum of per-core set values (ln core factor + slope · stats).
+  - Tangent point: the additive optimum's totals, up to 4 re-sorts.
+  - Branch and bound in the additive value. A side's completion is capped by the best disjoint pair of its other two cores.
+  - Every layout whose cap beats the best exact score is scored exactly.
+  - Identical cores (sun/moon, the two chaos cores on all-ancient and all-relic grids) list one of each mirrored pair, and a new gem goes in the first of identical cores only.
+  - One layout is kept per side summary (stat totals, core factor), since near-identical gems tie.
+- **`Pack`:**
+  - `new(cores, gems, tol)`: per-core set lists by value (u128 masks, < 128 gems a side: prune first), shared through `Arc` with packers built from it. Also holds the optimum, and side layouts down to a small margin below the bar.
+  - `gain(g, side)`: exact %CP of adding g. It only searches layouts holding g, via core sets grouped by point total (the rise from g is fixed within a group, so each group stops at its first miss). Each set's best completion is cached in the lists, shared by every gain on that packer.
+  - `with(g, side)`: the packer for grid + g. It merges the sets holding g into side g's lists and keeps the tangent. Optimum, side bests and stored layouts come from the layouts holding g.
+  - `gains(pack, keys, side)`: a grid table with the usual dominance skip.
+  - tol > 0 bounds the loss by tol (ln units). At 1e-4 `pair` is 15-35% faster and a mean B gain moves by ≤ 1e-3 %CP; at 1e-5 nothing changes. `pair` uses 1e-4 (`fast::TOL`); grid tables for the DP stay exact.
+- **Exact:**
+  - 0 differences on 900 brute-force pools and 4800 Airplaner grids (equipped + 0-30, fresh 40/60, three core sets) for full solves, one-gem gains and `with`.
+  - 0 differences on 4500 steps of 30-gem `with` chains. The bound's gap grows from ~6e-5 to ~1.2e-4 over a chain, so the tangent needs no moving yet.
+  - Tables equal `terms_old()` to 1e-14. The simulator reproduces `baseline 5 ... mid` play for play (4e-15).
+- **Speed** (one thread; first number new, second Airplaner):
+
+  | Case | Build from scratch | `with` | `gain` |
+  | --- | --- | --- | --- |
+  | Equipped + 0, ancient / relic / mixed | 0.37 / 0.14 / 0.09 vs 0.52 / 0.19 / 0.07 ms | 52 / 25 / 17 µs | 12 / 3 / 2 µs |
+  | Equipped + 30, ancient | 15 vs 34 ms | 0.64 ms | 0.24 ms |
+
+  - Grid table: mid accounts 153 → 2.4 ms (ancient), 164 → 1.6 ms (relic), 14 → 1.3 ms (mixed). Strong accounts 869 → 32 ms, 437 → 13 ms, 38 → 1.9 ms.
+  - `pair` (900 A keys × the distinct finishes among 50 B samples, same type, 200k), mid accounts: 0.97 s (ancient), 0.18 s (relic), 0.11 s (mixed); Airplaner 3.4-28 s. Strong accounts: 0.88 s, 2.9 s (relic, 39 distinct Bs), 0.11 s.
+  - Where `pair` time goes (ancient mid): `with` 4%. The rest is the gains on each new grid: half finding the best layout holding B (each grid's completion cache starts empty), half collecting the near-ties that must be scored exactly.
+- **Open:** an exact two-gem search from the supplied grid (layouts holding A and B, with the base's warm caches) would avoid rebuilding caches per A. Full builds from scratch are only 1-2× faster than Airplaner, but they are only needed once per supplied grid.
+
 ## Cutting one gem (myopic, priced gold)
 
 `gem_pack/src/cut.rs`. `gem-pack cut-check` (exactness checks), `gem-pack cut-time [seeds]` (single-threaded timing, 4 min for 2), `gem-pack cut-prof` (one solve, then 20k gems played with the advice).
@@ -210,9 +252,68 @@ Shares are of the best gain known. That is the full DP where it ran (9 synthetic
 
 ### Caveats
 
-- Myopic: each gem against today's grid alone, no other gems on hand or coming.
+- Myopic: each gem against today's grid alone, no other gems on hand or coming (see two gems below for what that costs).
 - Synthetic accounts (always-process cuts); DPS only; the paid reroll counted as free.
 - WebAssembly is untested; typically 1.5-3× slower than native.
+
+## Cutting two gems (lookahead)
+
+`gem_pack/src/cut/two.rs`. `gem-pack two-check` (eval mode against the DP; 40k pairs played against the joint and myopic values, 10 min), `gem-pack two [seeds]` (writes `results/two.csv` and `two.log`; 5.5 h on 16 threads for 2), `python gem_pack/two_summary.py` → `results/two.md`.
+
+- **Setting** (user, 2026-12-10): A is cut to the end (or left raw), then B; A's decisions may use knowing B comes next. Rarity of both is known; start effects assumed known, plus a check of planning with B's averaged.
+- **Exact joint:** a finished A is worth its own gain plus B's exact DP value against the grid holding it. B is solved once per distinct grid table a finished A gives it: 12-593 tables per case (an A worth nothing alone can still change B's table; an A with 12 equipped dominators can't). About 200 s per case on 16 threads.
+- **Baseline:** myopic A (the one-gem DP), then B solved exactly against the grid holding the A it got. Scored exactly by the DP's eval mode: the second value channel (gold otherwise) carries the policy's score under another end table.
+- **Start effects up to symmetry:** 4 classes, chances 2/4/4/2 of 12.
+- **Results** (`results/two.md`; 12 accounts × 4 pair kinds × both orders × 4 G, all 16 start combinations; % of the joint gain):
+  - Gems on different sides: nothing (0.00%); they only share the near-linear node factors.
+  - Mid accounts (best 24 of 40), same type: myopic loses 7% (free), 9% (1M), 14% (200k), 80% (50k); worst cases to 93-100%. Same side, different type: 1.3-3.3%. Rare then epic, same type: like same type.
+  - Strong accounts (best 24 of 200): gains are small (≤ 0.04 %CP) and myopic loses ≤ 0.1%.
+  - Choosing the better order instead of a fixed one: mean ≤ 0.4% except at 50k (1-8%); the worse order loses up to 52% in single cases.
+  - A planning against B's start effects averaged (rarity only): mean ≤ 0.03%, worst 4% (cases gaining > 0.02 %CP). A universal per-rarity lookahead is viable.
+- **Reading:** lookahead is worth a lot whenever gems compete for the same cores, and 2 gems is the low end: with 20-30 uncut the bar rises further. The exact joint costs minutes, so the product needs an approximation, checked against this.
+
+### Cheap lookahead candidates and the paired simulator
+
+`gem_pack/src/cut/two/look.rs`. `gem-pack look [seeds]` (exact scoring → `results/look.csv`, 2 h for 2), `python gem_pack/look_summary.py` → `results/look.md`; `gem-pack look-sim [plays]` (simulator against exact, `results/look_sim.txt`).
+
+- **Candidates** for A's end table: A's own gain plus what B then adds, minus what B adds to a raw A (without that offset A processes just to collect B's value). B's finished gems are 20k samples under B's myopic policy against today's grid, start effects averaged.
+  - *subst*: A and B rivals for one place, E[(t_B − t_A)⁺] (same side only).
+  - *pair*: the pair packed exactly, B's policy held fixed. Needs B's table per finished A, so as slow as the joint's tables (not its B solves).
+  - *pairpos*: pair, packing only an A and a B that each gain alone.
+- **Exact scoring** (12 accounts, same type and same side, both orders, free / 200k / 50k; % of joint gain lost, mid accounts):
+  - subst is no better than myopic, often worse.
+  - pair: ≤ 0.2% at free and 200k (recovers 98-100% of myopic's gap), but 1.2% (same side) and 49% (same type) at 50k: when gold is dear, B's own adaptation (stopping early behind a good A) matters.
+  - pairpos recovers only 30-67%: a finished A that gains nothing alone still changes B's value (two gems reaching a core point step together), so those pairs can't be skipped. It is also slow: median ~5-20 s, max 186 s single thread.
+  - Strong accounts: everything within 0.5%, gains are tiny.
+- **Paired simulator** (any number of gems): each gem's draw randomness keyed by (play, gem, turn, draw at that turn), so policies share luck; plays at the same grid share one solve. It also reports the *expectation-replaced* score: per gem, its exact expected gain against the grid it starts from minus expected gold (eval mode), summed; each replaced term has mean zero given that grid, so it is unbiased, and luck only enters through the grid. Both match the exact values on the 2-gem cases (`results/look_sim.txt`, `look_sim_cv.txt`).
+- **Noise and cost** (`gem-pack sim-noise [plays] [max gems]`, `results/sim_noise.txt`, `sim_noise_cv.txt`; myopic, G 200k, random raw gems; sd/mean per play, realized → expectation-replaced):
+  - Mid account: 2 gems 1.5 → 0.01; 5 gems 1.8 → 0.8; 10 gems 1.2 → 0.7; 30 gems 0.33 → 0.54. The raw gems differ from the baselines, which give lower values at 5 gems.
+  - Strong account: 2-10 gems ~6 → 0.0-0.55; 30 gems 2.0.
+  - Plays for a standard error of 1% of the gain ≈ (sd/mean / 0.01)²: ~5k for 10 gems (mid, replaced). Paired differences of two policies are only slightly less noisy (2-gem same type: 0.0051 vs 0.0057).
+  - Cost 0.4-8 CPU-s per gem solve, rising with gems cut because each grid table repacks the growing bench (no prune yet); about 1-2 h on 16 threads per policy for one 10-gem scenario at 1% precision.
+- **Simulator details:** the bench is pruned (12 dominators, exact) before every repack. With many gems the replaced score can be noisier than the realized one (30 gems, mid: 0.54 vs 0.29): a lucky gem also raises the bar for later ones, so luck partly cancels in the realized score. Both are unbiased, so use `realized − c·(realized − replaced)` with c fitted from the plays; keep both per play.
+- **Reference runs** (`gem_pack/queue.sh`, ~8-9 h on 16 threads, log in `results/queue.log`):
+  - `gem-pack anchors [seeds]`: exact 2-gem anchors (12 accounts; same type, same side, rare + epic, rare + rare; both orders where the kinds differ; G free / 1M / 200k / 50k). `results/anchors/<file>.bin` holds A's grid table and the joint end table per B start class (5 × 10000 f64 LE); `index.csv` has each start pair's exact joint, myopic and averaged-B value and vb0. A candidate table W scores as `solve(a, start i, W, eval = table j) + vb0`: seconds per case, no B solves.
+  - `gem-pack baseline <gems> <plays> <G> [scenario]`: myopic N-gem runs (scenarios mid, mid mixed, strong; 5, 10, 30 gems; G 200k, plus 10 gems free on mid). Per play realized and replaced score in `results/baseline/n<N>_<G>.csv`; raw gems in `scenarios.csv`. A later policy run with the same raw gems and simulator seed (`BASE_SEED`) shares the luck play by play.
+  - The pair name "same type, rare + epic" holds a comma: parse index.csv by joining the middle fields.
+- **Making `pair` cheap** (`gem-pack fast-prof [all]`, `src/cut/two/look/fast.rs`, mid accounts by default, ~50 min; `python gem_pack/fast_summary.py` → `results/fast.md`): per anchor case B's gain against eq + A is packed for every A key × sampled B key (900 × ~900, 8-28 s on 16 threads, 0.2-0.6 ms per pack on all-ancient grids). Variants read off it are scored exactly against the anchors. Same seeds as `look`, and `pair` reproduces `look.csv`.
+  - % of joint lost, same type at free / 1M / 200k (myopic 7 / 9 / 14%): pair 0.03 / 0.04 / 0.23; 200 B samples 0.08 / 0.07 / 0.41; 50 samples 0.16 / 0.30 / 0.56; 20 samples 0.30 / 0.48 / 1.2; skip B gaining 0 alone 0.18 / 0.20 / 0.50; skip A gaining 0 alone 2.1 / 3.5 / 4.3; top 40 B by chance 0.5 / 0.6 / 1.5. Rare + epic and rare + rare follow the same pattern; same side: every B reduction stays ≤ 0.3%.
+  - B can be cut to tens of samples. A can't: an A that gains nothing alone still changes B's gain (pairs reaching a core point together), so all 900 A keys need packing. The packs for 50 samples are about 40k per decision (~10-20 s single thread on mid grids with Airplaner, 0.1-1 s with the incremental packer).
+  - At 50k pair itself recovers only 39% (same type), 14% (rare + epic) and 2% (rare + rare) of myopic's gap: B's policy has to react to A there.
+- **Anchor results** (start classes weighted 2/4/4/2; % of joint gain myopic loses, mid accounts, free / 1M / 200k / 50k):
+  - Same type, epic + epic: 7-7.3 / 8.5-9.5 / 11-17 / 63-94. Rare + epic: 5-7 / 7-11 / 10-27 / 70-96. Rare + rare: 4-7 / 6-13 / 10-38 / 80-99 (smallest gains, ~0.1 %CP, so the biggest share lost). Same side: 0.8-1.6 / 1.2-2.2 / 2.3-4.2 / 1.4-4.7.
+  - Strong accounts ≤ 0.13% everywhere; at 50k nothing gains.
+  - Averaged B start ≤ 0.05% except rare + rare at 50k (0.2-0.5% of a tiny gain).
+- **Baseline results** (myopic; mean %CP gain ± SE, using the fitted-c score; sd/mean per play realized → fitted-c):
+
+  | Scenario | 5 gems (3000) | 10 gems (1500) | 30 gems (500) | 10 gems free |
+  | --- | --- | --- | --- | --- |
+  | mid | 0.1446 ± 0.0007 (1.8 → 0.26) | 0.743 ± 0.016 (1.5 → 0.82) | 3.32 ± 0.05 (0.42 → 0.33) | 1.048 ± 0.016 (1.1 → 0.60) |
+  | mid mixed | 0.3788 ± 0.0017 (1.7 → 0.24) | 1.217 ± 0.008 (0.9 → 0.24) | 2.636 ± 0.031 (0.6 → 0.26) | |
+  | strong | 0.0088 ± 0.0000 (7.9 → 0.00) | 0.0430 ± 0.0001 (2.8 → 0.07) | 0.108 ± 0.002 (2.1 → 0.32) | |
+
+  - c fits ≈ 1 (the replaced score alone) everywhere except mid 30 gems (c 0.36). Realized − replaced is within 1.7 SE of zero in every run.
+  - Wall time on 16 threads: mid 5 / 10 / 30 gems 11 / 18 / 73 min, strong 30 gems 79 min. Mid mixed and strong at few gems are faster (more gems pruned or left raw).
 
 ## Next
 

@@ -506,10 +506,42 @@ fn gem_of(base: usize, lv: [i32; 4], sl: [usize; 2]) -> Gem {
     }
 }
 
-// term[ti]: %CP gain of adding the finished gem (this base cost and side) to the equipped grid.
-// Value is monotone in the gem, so a gem dominated by one that gains nothing gains nothing:
-// evaluated best first, those are skipped.
+// term[ti]: %CP gain of adding the finished gem (this base cost and side) to the equipped grid,
+// by the incremental packer
 fn terms(cores: &[Core; 6], eq: &[Vec<Gem>; 2], base: usize, side: usize) -> Vec<f64> {
+    terms_of(&crate::pack::Pack::new(cores, eq, 0.0), base, side)
+}
+
+fn terms_of(p: &crate::pack::Pack, base: usize, side: usize) -> Vec<f64> {
+    let mut keys: Vec<Gem> = vec![];
+    let mut seen = std::collections::HashSet::new();
+    for i in 0..625 {
+        for sl in slot_pairs() {
+            let g = gem_of(base, lv_of(i), sl);
+            if seen.insert((g.req, g.pt, g.st)) {
+                keys.push(g);
+            }
+        }
+    }
+    let v = crate::pack::gains(p, &keys, side);
+    let of: HashMap<(u32, u32, [u32; 3]), f64> = keys
+        .iter()
+        .zip(&v)
+        .map(|(g, &x)| ((g.req, g.pt, g.st), x))
+        .collect();
+    let mut t = vec![0.0; 10000];
+    for i in 0..625 {
+        for sl in slot_pairs() {
+            let g = gem_of(base, lv_of(i), sl);
+            t[ti(lv_of(i), sl)] = of[&(g.req, g.pt, g.st)];
+        }
+    }
+    t
+}
+
+// terms() by Airplaner, one repack per gem. Value is monotone in the gem, so a gem dominated by
+// one that gains nothing gains nothing: evaluated best first, those are skipped.
+fn terms_old(cores: &[Core; 6], eq: &[Vec<Gem>; 2], base: usize, side: usize) -> Vec<f64> {
     let g0 = airplaner(cores, eq, false, true).score;
     let key = |g: &Gem| (g.req, g.pt, g.st);
     let mut gems: Vec<Gem> = vec![];

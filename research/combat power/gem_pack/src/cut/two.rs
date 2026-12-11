@@ -5,6 +5,8 @@
 use super::*;
 use std::io::Write;
 
+pub mod look;
+
 type Key = (u32, u32, [u32; 3]);
 
 fn key(g: &Gem) -> Key {
