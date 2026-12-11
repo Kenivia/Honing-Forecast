@@ -73,3 +73,6 @@ cloudflare/relay/.wrangler/
 *.cpuprofile
 *.7z
 *.zip
+
+# run logs
+research/**/*.out
