@@ -6,8 +6,10 @@
 //! expectation-replaced score: every cut's realized %CP gain minus gold / G (the grid's gain
 //! telescopes into one term a cut, each against the grid it started from) swapped for its DP's
 //! exact expectation at that grid. Each swapped term has mean zero given the grid, so the score
-//! stays unbiased and the gems' own luck drops out of it. Honing can be replaced the same way: each
-//! upgrade's gold term swapped for its mean over its tap distribution from the state it started at.
+//! stays unbiased and the gems' own luck drops out of it. Honing can be replaced the same way: the
+//! change each upgrade makes to the score so far, or to `World::control`'s value of the state,
+//! swapped for its mean over the ways the step can end.
+//! An upgrade is done for at most a number of taps; a piece bailed out of is left for good.
 pub mod astrogems;
 pub mod cp;
 pub mod fixed;
@@ -17,7 +19,9 @@ use ahash::{AHashMap, AHashSet};
 use astrogems::cut::{Cutter, myopic_table};
 use astrogems::{Core, Gem, grid_log};
 use cp::{CpModel, PIECES};
+use fixed::Fixed;
 use hf_core::eval::common::mix_hash;
+use hf_core::honing_utils::materials::{GOLD_LABEL, OneMaterial};
 use hf_core::honing_utils::state_bundle::StateBundle;
 use hf_core::payload::Payload;
 use hf_core::ui::gold_dist::{add_outcome, live_rows, spent};
@@ -98,6 +102,8 @@ pub struct World {
     pub g: f64,
     pub gold_row: usize,
     bands: Vec<Vec<(f64, f64)>>,
+    /// values states for honing's replaced score, far less noisy than the score so far
+    pub control: Option<Arc<Fixed>>,
     /// solved cuts kept, about 20 MB each
     pub max_cutters: usize,
     /// solved cuts by (grid, gem, rule)
@@ -105,8 +111,10 @@ pub struct World {
 }
 
 impl World {
+    /// Gold is overwritten: none owned, at face value, so it costs the same however much is spent
+    /// and only it joins honing to the other systems. How much the user has only sets G.
     pub fn new(
-        payload: Payload,
+        mut payload: Payload,
         model: CpModel,
         accessories: Vec<Accessory>,
         grid: Option<Grid>,
@@ -114,16 +122,25 @@ impl World {
     ) -> World {
         assert!(payload.upgrade_info.is_empty() && payload.special_budget == 0);
         assert!(accessories.len() <= 32);
+        let gold = OneMaterial {
+            bound: 0.0,
+            roster: 0.0,
+            tradable: 0.0,
+            taxed_price: 1.0,
+            market_price: 1.0,
+        };
+        payload.materials.insert(GOLD_LABEL.into(), gold).unwrap();
         let sb = StateBundle::from_payload(payload.clone());
         let prep = &sb.prep_output;
         World {
-            gold_row: prep.table.row(hf_core::honing_utils::materials::GOLD_LABEL),
+            gold_row: prep.table.row(GOLD_LABEL),
             bands: prep.bands[prep.optimizer_plan].clone(),
             payload,
             model,
             accessories,
             grid,
             g,
+            control: None,
             max_cutters: 32,
             cutters: Mutex::default(),
         }
@@ -136,6 +153,7 @@ impl World {
     pub fn start(&self) -> State {
         State {
             levels: self.model.start,
+            dropped: 0,
             accessories: 0,
             used: vec![0.0; self.rows()],
             uncut: self
@@ -199,9 +217,12 @@ impl World {
     /// how `action` ends from `s`, its luck fixed by `seed`
     pub fn sample(&self, s: &State, action: &Action, seed: u64) -> Outcome {
         match action {
-            Action::Hone(upgrade) => {
+            Action::Hone(upgrade, cap) => {
                 let u: f64 = SmallRng::seed_from_u64(seed).random();
-                Outcome::Taps(draw(upgrade, u))
+                match draw(upgrade, u) {
+                    taps if taps <= *cap => Outcome::Taps(taps),
+                    _ => Outcome::Bail,
+                }
             }
             Action::Accessory(_) => Outcome::Fixed,
             Action::Cut(gem, rule) => {
@@ -214,10 +235,44 @@ impl World {
         }
     }
 
+    /// every way a step can end, with its chance (cuts are only sampled)
+    pub fn outcomes(&self, action: &Action) -> Vec<(f64, Outcome)> {
+        match action {
+            Action::Hone(u, cap) => {
+                let dist = &u.normal_dist;
+                let n = dist.len().min(cap.saturating_add(1));
+                let mut out: Vec<(f64, Outcome)> = (0..n)
+                    .filter(|&i| dist[i] > 0.0)
+                    .map(|i| (dist[i], Outcome::Taps(i)))
+                    .collect();
+                let left: f64 = dist[n..].iter().sum();
+                if left > 0.0 {
+                    out.push((left, Outcome::Bail));
+                }
+                out
+            }
+            Action::Accessory(_) => vec![(1.0, Outcome::Fixed)],
+            Action::Cut(..) | Action::Stop => unreachable!(),
+        }
+    }
+
+    /// honing's part of what a state is worth, for its replaced score
+    fn worth(&self, s: &State) -> f64 {
+        match &self.control {
+            Some(f) => f.worth(self, s),
+            None => self.model.pct(&s.levels) - self.gold(s) / self.g,
+        }
+    }
+
     pub fn apply(&self, s: &State, action: &Action, outcome: &Outcome) -> State {
         let mut next = s.clone();
         match (action, outcome) {
-            (Action::Hone(upgrade), Outcome::Taps(taps)) => {
+            (Action::Hone(upgrade, cap), Outcome::Bail) => {
+                add_outcome(upgrade, &live_rows(upgrade), (*cap, 0, 0), &mut next.used);
+                next.dropped |= 1 << upgrade.piece_index;
+            }
+            (Action::Hone(upgrade, _), Outcome::Taps(taps)) => {
+                assert!(s.dropped >> upgrade.piece_index & 1 == 0);
                 add_outcome(upgrade, &live_rows(upgrade), (*taps, 0, 0), &mut next.used);
                 next.levels[upgrade.piece_index] = upgrade.upgrade_index + 1;
             }
@@ -239,7 +294,7 @@ impl World {
 
     pub fn name(&self, action: &Action) -> String {
         match action {
-            Action::Hone(u) => format!("{}{}", NAMES[u.piece_index], u.upgrade_index + 1),
+            Action::Hone(u, _) => format!("{}{}", NAMES[u.piece_index], u.upgrade_index + 1),
             Action::Accessory(a) => self.accessories[*a].name.clone(),
             Action::Cut(g, _) => self.grid.as_ref().unwrap().uncut[*g].name.clone(),
             Action::Stop => "stop".into(),
@@ -258,6 +313,8 @@ fn hash<T: Hash>(x: &T) -> u64 {
 #[derive(Clone, Debug)]
 pub struct State {
     pub levels: [usize; PIECES],
+    /// bit p: piece p bailed out of
+    pub dropped: u32,
     /// bit a: accessory a bought
     pub accessories: u32,
     /// every material used so far, by row
@@ -275,15 +332,30 @@ impl State {
 
     pub fn key(&self) -> u64 {
         let used: Vec<u64> = self.used.iter().map(|x| x.to_bits()).collect();
-        hash(&(self.levels, self.accessories, used, self.uncut, &self.grid))
+        let key = hash(&(self.levels, self.accessories, used, self.uncut, &self.grid));
+        match self.dropped {
+            0 => key,
+            d => mix_hash(key, d as u64),
+        }
+    }
+
+    /// whether a honing goal can still be reached: nothing undone, nothing more on dropped pieces
+    pub fn reaches(&self, goal: &[usize; PIECES]) -> bool {
+        (0..PIECES).all(|p| {
+            goal[p] == self.levels[p] || (goal[p] > self.levels[p] && self.dropped >> p & 1 == 0)
+        })
     }
 }
 
-/// One step with its instructions: an upgrade with its juice plan baked into its cost supports,
-/// an accessory, or a gem with how to cut it.
+/// a tap cap that never bails out
+pub const FINISH: usize = usize::MAX;
+
+/// One step with its instructions: an upgrade with its juice by tap (its `state`, baked into its
+/// distribution and cost supports) for at most a number of taps, an accessory, or a gem with how
+/// to cut it.
 #[derive(Clone)]
 pub enum Action {
-    Hone(Box<Upgrade>),
+    Hone(Box<Upgrade>, usize),
     Accessory(usize),
     Cut(usize, CutRule),
     Stop,
@@ -293,15 +365,18 @@ impl Action {
     /// what the step's luck is keyed by
     fn id(&self) -> u64 {
         match self {
-            Action::Hone(u) => 1 + (u.piece_index * 64 + u.upgrade_index) as u64,
+            Action::Hone(u, _) => 1 + (u.piece_index * 64 + u.upgrade_index) as u64,
             Action::Cut(g, _) => 1000 + *g as u64,
             _ => 0,
         }
     }
 
+    /// done, or given up on
     pub fn done(&self, s: &State) -> bool {
         match self {
-            Action::Hone(u) => s.levels[u.piece_index] > u.upgrade_index,
+            Action::Hone(u, _) => {
+                s.levels[u.piece_index] > u.upgrade_index || s.dropped >> u.piece_index & 1 == 1
+            }
             Action::Accessory(a) => s.has(*a),
             Action::Cut(g, _) => s.uncut >> g & 1 == 0,
             Action::Stop => true,
@@ -310,7 +385,10 @@ impl Action {
 }
 
 pub enum Outcome {
+    /// done at this tap
     Taps(usize),
+    /// the tap cap reached without success
+    Bail,
     /// the finished gem (None: left raw), the gold spent, and the DP's expected gain - gold / G
     Cut(Option<Gem>, f64, f64),
     Fixed,
@@ -338,17 +416,11 @@ fn draw(upgrade: &Upgrade, u: f64) -> usize {
 /// accessories (cuts are only sampled)
 pub fn exact(world: &World, policy: &dyn Policy, state: &State) -> (f64, f64) {
     let action = policy.next(world, state);
-    let outcomes: Vec<(f64, Outcome)> = match &action {
-        Action::Stop => return (world.pct(state), world.gold(state)),
-        Action::Hone(u) => (0..u.normal_dist.len())
-            .filter(|&i| u.normal_dist[i] > 0.0)
-            .map(|i| (u.normal_dist[i], Outcome::Taps(i)))
-            .collect(),
-        Action::Accessory(_) => vec![(1.0, Outcome::Fixed)],
-        Action::Cut(..) => panic!("cuts are only sampled"),
-    };
+    if let Action::Stop = action {
+        return (world.pct(state), world.gold(state));
+    }
     let mut out = (0.0, 0.0);
-    for (p, o) in outcomes {
+    for (p, o) in world.outcomes(&action) {
         let (pct, gold) = exact(world, policy, &world.apply(state, &action, &o));
         out.0 += p * pct;
         out.1 += p * gold;
@@ -386,6 +458,7 @@ impl Run {
         let o = world.sample(&self.state, &action, mix_hash(seed, action.id()));
         let shown = match &o {
             Outcome::Taps(t) => format!("({t})"),
+            Outcome::Bail => "(bail)".into(),
             Outcome::Cut(Some(g), gold, _) => {
                 format!("({}w{}p{:?} {:.0}k)", g.req, g.pt, g.st, gold / 1e3)
             }
@@ -400,15 +473,11 @@ impl Run {
                 * (grid_log(&grid.cores, &next.grid) - grid_log(&grid.cores, &self.state.grid));
             self.swap += value - (gain - gold / world.g);
         }
-        if let Action::Hone(u) = &action {
-            let mean: f64 = (0..u.normal_dist.len())
-                .filter(|&i| u.normal_dist[i] > 0.0)
-                .map(|i| {
-                    let end = world.apply(&self.state, &action, &Outcome::Taps(i));
-                    u.normal_dist[i] * world.gold(&end)
-                })
+        if let Action::Hone(..) = &action {
+            let mean: f64 = (world.outcomes(&action).iter())
+                .map(|(p, o)| p * world.worth(&world.apply(&self.state, &action, o)))
                 .sum();
-            self.hone_swap += (world.gold(&next) - mean) / world.g;
+            self.hone_swap += mean - world.worth(&next);
         }
         self.state = next;
     }

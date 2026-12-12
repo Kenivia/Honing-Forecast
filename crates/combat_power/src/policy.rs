@@ -1,7 +1,9 @@
 //! Policies to score: a fixed ordered plan, re-planning honing and accessories, and a search
-//! over every whole plan in every order.
+//! over every whole plan in every order (both finish every upgrade they start), and `Ahead`, which
+//! chooses juice and tap caps by looking one step ahead.
 use crate::cp::PIECES;
-use crate::{Action, CutRule, Policy, State, World, mean_se, par_map, play};
+use crate::fixed::{Cache, Fixed, Player};
+use crate::{Action, CutRule, FINISH, Policy, State, World, mean_se, par_map, play};
 use ahash::AHashMap;
 use hf_core::eval::common::mix_hash;
 use hf_core::honing_utils::state_bundle::StateBundle;
@@ -12,7 +14,7 @@ use hf_core::probe::Probe;
 use hf_core::upgrade::Upgrade;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// Steps with their instructions, in order; never looks at luck.
 #[derive(Clone)]
@@ -86,7 +88,7 @@ pub struct Candidate {
     pub upgrades: Vec<Upgrade>,
 }
 
-/// At every report, values every whole plan from the state as it is (stock and gold pools already
+/// At every report, values every whole plan from the state as it is (stock already
 /// drawn on) and takes the first step of the best: honing piece by piece in `piece_order`, then
 /// accessories.
 pub struct Replan {
@@ -111,7 +113,7 @@ impl Replan {
         let n = world.accessories.len();
         let mut out = Vec::new();
         for goal in &self.goals {
-            if (0..PIECES).any(|p| goal[p] < state.levels[p]) {
+            if !state.reaches(goal) {
                 continue;
             }
             for mask in (0..1u32 << n).filter(|m| m & state.accessories == 0) {
@@ -162,7 +164,7 @@ impl Candidate {
         let ups = self
             .upgrades
             .iter()
-            .map(|u| Action::Hone(Box::new(u.clone())));
+            .map(|u| Action::Hone(Box::new(u.clone()), FINISH));
         let accs = (0..32)
             .filter(|a| self.accessories >> a & 1 == 1)
             .map(Action::Accessory);
@@ -181,6 +183,56 @@ impl Policy for Replan {
 
     fn next(&self, world: &World, state: &State) -> Action {
         self.choose(world, state).fixed().next(world, state)
+    }
+}
+
+/// The best honing policy so far, and the one to beat: accessories worth their gold, then gems in
+/// order, then `player` on `fixed` (`Player::Juiced(true)`: the upgrade, juice by tap and tap cap
+/// with the best mean value of the state they leave). Gold is linear, so honing interacts with
+/// nothing else.
+pub struct Ahead {
+    pub fixed: Arc<Fixed>,
+    player: Player,
+    cache: Cache,
+}
+
+impl Ahead {
+    pub fn new(fixed: Arc<Fixed>, player: Player) -> Ahead {
+        Ahead {
+            fixed,
+            player,
+            cache: Cache::default(),
+        }
+    }
+}
+
+impl Policy for Ahead {
+    fn prepare(&self, world: &World, states: &[State]) {
+        par_map(states, |s| {
+            self.next(world, s);
+        });
+    }
+
+    fn next(&self, world: &World, state: &State) -> Action {
+        let acc = (world.accessories.iter().enumerate())
+            .find(|(i, a)| !state.has(*i) && a.pct > a.gold / world.g);
+        if let Some((i, _)) = acc {
+            return Action::Accessory(i);
+        }
+        if state.uncut > 0 {
+            return Action::Cut(state.uncut.trailing_zeros() as usize, CutRule::Myopic);
+        }
+        let f = &self.fixed;
+        // gold spent so far shifts every choice alike
+        let mut at = f.at(world, state);
+        at.flat = 0.0;
+        match self.cache.next(f, &self.player, &at, &mut Vec::new()) {
+            None => Action::Stop,
+            Some(s) => {
+                let u = f.with_juice(s.piece, state.levels[s.piece], &s.how.juice);
+                Action::Hone(Box::new(u), s.cap)
+            }
+        }
     }
 }
 
@@ -230,7 +282,7 @@ impl Search {
     fn open(&self, state: &State) -> Vec<[usize; PIECES]> {
         let mut seen = vec![state.levels];
         for goal in &self.goals {
-            if (0..PIECES).all(|p| goal[p] >= state.levels[p]) && !seen.contains(goal) {
+            if state.reaches(goal) && !seen.contains(goal) {
                 seen.push(*goal);
             }
         }
@@ -254,7 +306,10 @@ impl Search {
                     .filter(|k| mask >> k & 1 == 1)
                     .map(|k| others[k].clone())
                     .collect();
-                items.extend(ups.iter().map(|u| Action::Hone(Box::new(u.clone()))));
+                items.extend(
+                    ups.iter()
+                        .map(|u| Action::Hone(Box::new(u.clone()), FINISH)),
+                );
                 orders(
                     &items,
                     &mut vec![],
@@ -362,10 +417,10 @@ fn orders(items: &[Action], cur: &mut Vec<Action>, used: &mut [bool], out: &mut 
         if used[i] {
             continue;
         }
-        if let Action::Hone(u) = &items[i] {
+        if let Action::Hone(u, _) = &items[i] {
             let waits = (0..items.len()).any(|j| {
                 !used[j]
-                    && matches!(&items[j], Action::Hone(v)
+                    && matches!(&items[j], Action::Hone(v, _)
                         if v.piece_index == u.piece_index && v.upgrade_index < u.upgrade_index)
             });
             if waits {

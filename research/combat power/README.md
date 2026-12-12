@@ -12,7 +12,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
   - A budget maps to G by a 1-D search (E[spend] = B, or a spend quantile). The budget is then met in expectation, not guaranteed.
   - Why not a hard budget: the frozen-plan losses and the cost of exact policies (Frozen plan loss) come mostly from the hard end, where unspent gold is worth nothing. In the game it carries over to next week.
 - **G is not a shadow price.** Per-material marginal prices failed as the optimizer's guide, so honing is costed by the full pipeline. G is the exchange rate between the objective's two terms, searched directly.
-- **All gold is tradable gold** (user, 2026-12-11). The user chooses how much gold they have; that amount sets G, and so how much the plan is willing to spend. Bound and roster-bound gold get no special treatment: the exact pool state is too costly for the gem DP and a per-pool price approximation was not good enough. Honing gets this from its input (no bound gold), not from code.
+- **All gold is tradable gold** (user, 2026-12-11). The user chooses how much gold they have; that amount sets G, and so how much the plan is willing to spend. Bound and roster-bound gold get no special treatment: the exact pool state is too costly for the gem DP and a per-pool price approximation was not good enough. `World::new` enforces it: whatever gold the input has, honing sees none owned, at face value.
 - **Honing materials stay inside the honing pipeline.** They are owned in the same three bands, and tradable ones can be sold; the leftover valuation already covers both. Only gold crosses systems, at face value.
 - **Roster-bound and tradable stock is per character.** A user who doesn't want a character to use some of it leaves it out of that character's state; no roster-wide planning.
 - **Only whole plans are scored.** A plan's figures are E[gold] and E[%CP] of the whole plan, evaluated together (stock, CP coupling and gem interactions all make steps depend on each other). No per-step figure (a step's cost per 1% CP, an increment over a prefix) is used in any computation or shown to the user.
@@ -30,8 +30,8 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
-| `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `examples/switch.rs`, `examples/replan.rs` and `examples/gems.rs`, whose inputs `poc.py switch-input`, `replan-input` and `gems-input` write |
-| `policy_tuning/` | Scenarios for tuning honing policies on their results: `gen.py`, `results/` (gitignored); run by `crates/combat_power/examples/pilot.rs` on `src/fixed.rs` |
+| `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `src/fixed.rs` (fast honing-only world: juice and tap caps, plan values); `examples/ahead.rs` and `examples/pilot.rs` on `policy_tuning/` scenarios; `examples/replan.rs` and `examples/gems.rs`, whose inputs `poc.py replan-input` and `gems-input` write |
+| `policy_tuning/` | Scenarios for tuning honing policies on their results: `gen.py`, `summary.py` (pools runs), `results/` (gitignored); run by `crates/combat_power/examples/pilot.rs` on `src/fixed.rs` |
 | `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
 | `gem_pack/` | Frozen experiments, kept for reference and not maintained (their own older copies of the packer and DP; fixes go to `crates/combat_power/src/astrogems/`). Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`) the two-gem joint (`src/cut/two.rs`, `two_summary.py`) and lookahead candidates plus a paired simulator (`src/cut/two/look.rs`, `look_summary.py`; making it cheap in `src/cut/two/look/fast.rs`, `fast_summary.py`); an exact incremental packer (`src/pack.rs`); `results/` (gitignored) |
 
@@ -76,42 +76,36 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 
 `crates/combat_power/`. Scores a policy (any rule picking the next step, with its instructions, from the state) by the objective: E[%CP] − E[gold] / G.
 
-- **State:** honing levels, accessories bought, every material used so far by row (gold included), the gems still uncut and every gem on hand by side. Special leaps are left out: the next patch removes them.
-- **Steps:** `Hone` carries its upgrade with the juice plan baked into its cost supports; `Accessory` is a deterministic upgrade bought with gold; `Cut(gem, rule)` cuts an uncut gem, `Myopic` being the exact one-gem DP against the grid as it is when the cut starts, gold at 1/G. One cut is one step: the DP decides draw by draw inside it.
+- **State:** honing levels, pieces bailed out of, accessories bought, every material used so far by row (gold included), the gems still uncut and every gem on hand by side. Special leaps are left out: the next patch removes them.
+- **Steps:** `Hone` carries its upgrade with its juice by tap baked into its cost supports, and a tap cap (`FINISH`: none); reaching the cap drops the piece for good (`Outcome::Bail`); `Accessory` is a deterministic upgrade bought with gold; `Cut(gem, rule)` cuts an uncut gem, `Myopic` being the exact one-gem DP against the grid as it is when the cut starts, gold at 1/G. One cut is one step: the DP decides draw by draw inside it.
 - **Scoring is whole-play only.** A play ends with %CP from the final state (honing route + accessories + 100·Δln of the grid factor, exact packer) and the gold value of everything used, through the starting bands, so every step draws on what the earlier ones left. No step is ever costed alone.
   - `exact`: every outcome enumerated (honing and accessories; cuts are only sampled).
   - `sampled`: plays split across threads. Luck is keyed by the step's identity (an upgrade's piece and level; a gem, then its turn and draw), so policies that order steps differently still see the same luck for the same upgrade or gem.
   - **Expectation-replaced score:** the grid's gain telescopes into one term a cut, each against the grid it started from; each cut's realized gain − gold / G is swapped for its DP's exact expectation there. Unbiased, and the gems' own luck drops out (a single gem's replaced score is its DP value with no noise). Exact only because gold is valued linearly (all tradable).
-  - **Honing replaced too** (`replaced(g, true)`): each upgrade's gold term swapped for its mean over its tap distribution through the bands, from the state it started at (stock and gold drawn as realized). Unbiased for any policy; a plan's last upgrade then adds no noise at all. Microseconds a step.
+  - **Honing replaced too** (`replaced(g, true)`): each upgrade's change to the score so far swapped for its mean over the ways the step can end, from the state it started at (stock and gold drawn as realized). With `World::control` set to a `Fixed`, its value of the state is used instead of the score so far: a third of the noise on two upgrades, far less on more. Unbiased for any policy; a plan's last upgrade then adds no noise at all. Microseconds a step.
 - **Policies** (`policy.rs`):
   - `Ordered`: steps in order with their instructions; never looks at luck.
   - `Replan`: honing and accessories only; at every report values every whole plan from the state as it is (the goal list must hold supersets of what is done), each solved by the site's optimizer from the remaining stock, and takes the first step of the best. Honing goes piece by piece in a given order, then accessories.
   - `Search`: at every report, every whole plan (a honing goal with juice solved jointly from the state's stock, any open accessories and gems) in every order the pieces' levels allow, each valued by inner plays from the state (replaced score, honing included unless `hone_mean` is off; luck shared across plans); takes the first step of the best. Ties (steps that don't interact; values equal to 1e-9) go to cuts first, which matters for cost: honing first means valuing every gem order again from each tap outcome. Exhaustive: only small cases.
-  - Both re-planners cache decisions by state.
+  - Both re-planners cache decisions by state, finish every upgrade they start, and plan nothing more on a piece bailed out of.
+  - **`Ahead`: the one to beat.** Accessories worth their gold, then gems in order (myopic), then honing by any `fixed.rs` player; `Player::Juiced(true)` is juice taps (Tuning a policy on its results). One optimizer solve in all, about 10 ms a decision. Gold is linear, so honing interacts with nothing else.
 - **Parallelism** (rayon): `sampled` advances all plays in step and has the policy `prepare` the distinct states reached before each step, so no state or gem solve is computed twice; `Search` hands out blocks of 16 inner plays. A new policy that is costly per state should implement `prepare`.
-- **Reports come between upgrades and between cuts only,** and every upgrade started is finished; `fixed.rs` has tap caps (Tuning a policy on its results).
+- **Reports come between upgrades and between cuts only.** An upgrade's juice by tap and cap are fixed when it starts, which loses nothing (all it can tell is that it failed again).
 - **Cost:** one honing whole-plan solve is about 0.15 s for one to four upgrades. A cut's DP is 0.25 s (rare) or 0.03 s (uncommon) plus its grid table; solved cuts are shared by plays at the same grid (`World::max_cutters` kept, 32 by default, about 20 MB each) and keep the plays already made of them by seed. With two gems on one side the second gem needs a solve per outcome of the first, which dominates the search.
 
-### The switch test (`examples/switch.rs`, `results/switch_run.txt`)
+### The bail-out check (`examples/ahead.rs`, `policy_tuning/results/ahead_pairs.txt`)
 
-`python poc.py switch-input plays=10000 gloves=0 weapon=2 gs=3.5e5 acc_pct=0.12 "Serca Fusion=10000" "Serca Red=110000" "Gold=220000" "Serca Blue=800000" "Lava's Breath=5000" "Glacier's Breath=5000" "Serca Leaps=10000" "Shards=1e7" "Silver=1e8"`, then `target/release/examples/switch.exe "research/combat power/honing_poc/results/switch_input.json"` (10 s).
+`target/release/examples/ahead.exe "research/combat power/policy_tuning/results/pairs.json" 2000` (20 s): `Ahead` with every outcome enumerated by `exact`, on the 60 two-upgrade scenarios.
 
-- **Setting:** Kenicards' NAE prices, Serca +19, no special leaps. Synthetic bound stock, leftovers worthless: 110k red (W20's mean is 72k, W21's 77k), 220k bound gold, everything else plentiful. An accessory: 100k gold for 0.12%. G = 350k.
-- **Why it switches:** red is the weapon's own material and bound gold pays both the weapon's fee and the accessory, so luck on W20 decides what is left of both. Bought from tradable gold the accessory costs 833k per 1%, over G, so it is worth buying only with bound gold. W21 is worth it only while red is left.
-- **Re-planned choice after W20:**
-  - 1-5 taps (15%): W21, no accessory: red is left, and W21's fee takes the bound gold.
-  - 6-20 taps (41%): bail out to the accessory: red is gone, bound gold still covers it.
-  - 21+ taps (43%): stop: bound gold is gone too.
-- **Scores** (10k paired plays): re-plan 0.600 ± 0.012; the best fixed plan (W20, or W20 + accessory) 0.505. Re-planning gains 0.095 ± 0.006 (19%).
-- **Checks:** the best fixed plan scored exactly (every outcome) matches the optimizer's evaluator to the gold (217,876 both); sampled is within 1 SE.
-- **This needs a kink.** With every material at market price, luck on one upgrade can't change the next one's value; owned stock and the bound gold pools are what make re-planning pay.
-- **Its input uses bound gold,** which the product no longer distinguishes (all gold is tradable). The test still stands as a check that re-planning reacts to luck; with all gold tradable the kink has to come from owned stock alone.
+- **Optimum (juice free, pieces resumable) − `Ahead`: 0.00011 ± 0.00004 %CP** over the 37 solvable, 0.0013 at worst; `Ahead` is 0.0136 over the best fixed plan.
+- **Sampled plays agree with the enumeration.** Mean standard error at 2000 plays: realized 0.0028, replaced 0.00024, replaced with `control` 0.00008.
+- **On the re-plan test's stock** (1000 plays), `Ahead` gains 0.280 ± 0.007 over the best fixed plan at G 700k, where exact re-planning without bail-outs gains 0.129 ± 0.005, and 0.142 ± 0.003 against 0.072 ± 0.004 at G 1M. `examples/replan.rs` now reports it last.
 
 ### The gems test (`examples/gems.rs`, `results/gems_run.txt`)
 
 `python poc.py gems-input weapon=1 plays=200 inner=100 g=5e5 acc=acc:50000:0.12 gems=A:1:0:0:0:1,B:2:0:0:0:1 "Serca Red=110000" "Serca Blue=800000" "Lava's Breath=5000" "Glacier's Breath=5000" "Serca Leaps=10000" "Shards=1e7" "Serca Fusion=10000" "Silver=1e8"`, then `target/release/examples/gems.exe "research/combat power/honing_poc/results/gems_input.json"` (5.5 min on 16 threads).
 
-- **Setting:** the switch test's stock without bound gold; W20 as the only honing goal; an accessory (50k for 0.12%); all-ancient cores, synthetic mid account (best 24 of 40 a side); uncut A (rare) and B (uncommon), same type and side. G = 500k.
+- **Setting:** Kenicards' NAE prices, Serca +19, no special leaps. Synthetic bound stock, leftovers worthless: 110k red (W20's mean is 72k), everything else plentiful. W20 as the only honing goal; an accessory (50k for 0.12%); all-ancient cores, synthetic mid account (best 24 of 40 a side); uncut A (rare) and B (uncommon), same type and side. G = 500k.
 - **Checks:** each gem cut alone, sampled, matches its DP value (A 0.673 ± 0.103 against 0.647; B 0.258 ± 0.066 against 0.199); replaced it is the DP value exactly.
 - **Search:** 65 whole plans from the start (96 s at 100 inner plays): everything, in any order with A before B, ties at 1.301 ± 0.089 (honing and the accessory don't interact with gems, and luck is keyed by identity). The re-planned search scores 1.386 ± 0.060 over 200 plays against 1.349 for the best fixed plan (gain 0.038 ± 0.025, not significant). It took B before A after re-planning from the state after the accessory, though A first ranked best from the start: with 100 inner plays the gem order is still decided near noise.
 - **Before the replaced score**, at G = 200k, 100 inner plays gave plan values ± 0.17 against order differences of about 0.03, and re-planning scored 0.055 ± 0.028 below the fixed plan: decisions made on noise.
@@ -136,7 +130,7 @@ The same input with 1000 plays, one Avon node (48 cores) per inner count, seed 1
 
 `python poc.py replan-input plays=10000 gloves=0 weapon=3 gs=5e5,7e5,1e6 acc_pct=0.12 inners=25,100,400,1600 "Serca Fusion=10000" "Serca Red=110000" "Serca Blue=800000" "Lava's Breath=5000" "Glacier's Breath=5000" "Serca Leaps=10000" "Shards=1e7" "Silver=1e8"`, then `target/release/examples/replan.exe "research/combat power/honing_poc/results/replan_input.json"` (13 min on 16 threads).
 
-- **Setting:** the switch test with all gold tradable: owned red 110k (leftovers worthless) is the only kink. Goals up to W22, the 100k / 0.12% accessory. W21 is worth it only while owned red is left, so W20's luck decides it: `Replan` goes on to W21 after 28% of W20's outcomes at G = 500k and 50% at 700k; at 1M it always does W21 and the later choices depend on luck. W22 is never chosen.
+- **Setting:** Kenicards' NAE prices, Serca +19, no special leaps. Synthetic bound stock, leftovers worthless: owned red 110k (W20's mean is 72k, W21's 77k) is the only kink, everything else plentiful. With every material at market price, luck on one upgrade couldn't change the next one's value. Goals up to W22, the 100k / 0.12% accessory. W21 is worth it only while owned red is left, so W20's luck decides it: `Replan` goes on to W21 after 28% of W20's outcomes at G = 500k and 50% at 700k; at 1M it always does W21 and the later choices depend on luck. W22 is never chosen.
 - **Policies, on the same luck:** `Replan` (plans valued exactly by the optimizer) as the reference; `Search` at 25-1600 inner plays, with and without honing replaced; the best fixed plan. Scores are replaced (honing included) for every policy; realized scores agree within noise.
 
 | Gain over the best fixed plan | G 500k | G 700k | G 1M |
@@ -178,31 +172,47 @@ The same input with 1000 plays, one Avon node (48 cores) per inner count, seed 1
 
 ## Tuning a policy on its results
 
-The idea (user, 2026-12-11): judge and improve a policy by experiment, as Stockfish does, not by its distance from the optimum. The policy may see G and use other weights, or another model, by G. Pilot on honing: `python policy_tuning/gen.py`, then `target/release/examples/pilot.exe "research/combat power/policy_tuning/results/<tune|large>.json" <plays> <scenarios also run with juice re-solved> <random weights tried>`. `tune.json 1000 0 400` (1.5 min) and `large.json 100 0 200` (1 min) give the figures below (`results/pilot_bail.txt`, `pilot_bail_large.txt`).
+The idea (user, 2026-12-11): judge and improve a policy by experiment, as Stockfish does, not by its distance from the optimum. The policy may see G and use other weights, or another model, by G. On honing: `python policy_tuning/gen.py`, then `target/release/examples/pilot.exe "research/combat power/policy_tuning/results/<set>.json" <plays> <scenarios also run with juice re-solved by Replan> <random weights tried> <juice sets>`, then `policy_tuning/summary.py` on its output. `tune.json 1000 0 0 3` takes 5 min (`results/juice_tune.txt`), `held.json 1000` 1.5 min, `pairs.json 300` 20 s. `large.json 100` needs more memory than this PC has free at once: run it 5 scenarios at a time (4 min).
 
-- **Scenarios:** real Serca states (analytics, `real3`, 2026-11-09 pull), 2-3 pieces and 3-6 upgrades kept, stock cut to those upgrades' share of demand, prices and stock jittered, G log-uniform 200k-1M. 150 tuning ones from the "dev" rosters (12), 100 held out from the "test" rosters (19), not run yet. `large`: 40 from the tuning rosters with 7-9 upgrades.
-- **`src/fixed.rs`:** honing only, each upgrade's juice fixed by one solve over everything in reach. A plan's expected gold is then one function per material of what was used so far, tabulated once (about 7 s for 150 scenarios); every plan from a state is valued in microseconds, to 2e-6 %CP of full enumeration.
+- **Scenarios:** real Serca states (analytics, `real3`, 2026-11-09 pull), 2-3 pieces and 3-6 upgrades kept, stock cut to those upgrades' share of demand, prices and stock jittered, G log-uniform 200k-1M. 150 tuning ones from the "dev" rosters (12), 100 held out from the "test" rosters (19). `large`: 40 from the tuning rosters with 7-9 upgrades. `pairs`: 60 from them with 2 upgrades, small enough to solve exactly with juice free.
+- **`src/fixed.rs`:** honing only. Whole plans keep juice solved beforehand, so a plan's expected gold is one function per material of what was used so far, tabulated once; every plan from a state is valued in microseconds, to 1e-5 %CP of full enumeration. Plans can share one juice solve over everything in reach, or also have each goal's own (a solve per goal).
 - **Control variate:** the best fixed plan's value V(s) is known at every state, so each step's realized change of V is swapped for its mean. Unbiased for any policy; noise per play falls from 0.37 to 0.007 %CP. This replaces the honing mean wherever V is cheap.
-- **Bailing out is a tap cap.** With juice fixed, all that is learnt inside an upgrade is that it failed again, so stopping part way is a cap chosen when the upgrade starts ("at most N taps"), and the best cap comes from one pass back over its taps (`Fixed::capped`). A piece bailed out of is left for good.
-- **Policies,** finishing every upgrade started: A, the first step of the best fixed plan (as `Replan` and `Search`); B, the step with the best mean of V over its outcomes. With bail-outs: A taps, A asked again after every tap; B taps, B with the best cap for each step; D taps, the same two steps ahead. C: V plus weighted corrections (soft maximum over plans, curvature of the costs still ahead, stock left unused), every weight moving with ln G.
-- **Optimum** (`Fixed::optimum`): every state solved, any piece at any tap, pieces resumable. Possible for 70 of the 150 scenarios (most with up to 4 upgrades).
+- **An instruction is a juice list and a tap cap.** All that is learnt inside an upgrade is that it failed again, so its best juice by tap and its cap ("at most N taps") are both known when it starts; no report is needed inside it. A piece bailed out of is left for good.
+- **The juice pass (`Fixed::juiced`) chooses both exactly** for the state, in one pass back over (taps, breaths, books): the artisan and what was used depend on nothing else. 2,000-12,000 nodes an upgrade (+12 to +25), each ended one of two ways and valued by the best whole plan from there. `Fixed::capped` chooses only the cap, on a given juice list.
+- **Policies.** V is the best fixed plan's value.
+  - Finishing every upgrade: A, the first step of the best fixed plan (as `Replan` and `Search`); B, the step with the best mean of V over its outcomes.
+  - With bail-outs: A taps, A asked again after every tap; B taps, B with the best cap; D taps, the same two steps ahead.
+  - Goal juice: B taps where V and the steps may also use each goal's own juice solve. **Juice taps: B with the juice pass.** "No caps": the same finishing every upgrade.
+  - C: V plus weighted corrections (soft maximum over plans, curvature of the costs still ahead, stock left unused), every weight moving with ln G.
+- **Optimum** (`Fixed::optimum`): every state solved, any piece at any tap, pieces resumable, juice fixed or free. Within 1e8 states: 68 of the 150 tuning scenarios with juice fixed, 37 of the 60 pairs with it free.
 
-| Mean %CP over the best fixed plan | 3-6 upgrades (150) | 7-9 upgrades (40) |
-| --- | --- | --- |
-| Value of the best fixed plan | 0.48 | 0.60 |
-| A | 0.0077 ± 0.0019 | 0.0103 ± 0.0030 |
-| B | 0.0078 ± 0.0019 | 0.0106 ± 0.0030 |
-| A taps | 0.0086 ± 0.0020 | 0.0122 ± 0.0033 |
-| **B taps** | **0.0252 ± 0.0048** | **0.0300 ± 0.0083** |
-| D taps | 0.0252 ± 0.0048 | 0.0303 ± 0.0083 |
+| Mean %CP over the best fixed plan (juice solved once) | Tuning, 3-6 upgrades (150) | Held out (100) | 7-9 upgrades (40) |
+| --- | --- | --- | --- |
+| Value of the best fixed plan | 0.48 | 0.32 | 0.60 |
+| A | 0.0077 ± 0.0019 | 0.0069 ± 0.0024 | 0.0103 ± 0.0030 |
+| B | 0.0078 ± 0.0019 | 0.0071 ± 0.0024 | 0.0106 ± 0.0030 |
+| A taps | 0.0086 ± 0.0020 | 0.0077 ± 0.0025 | 0.0122 ± 0.0034 |
+| B taps | 0.0252 ± 0.0048 | 0.0159 ± 0.0048 | 0.0303 ± 0.0084 |
+| D taps | 0.0252 ± 0.0048 | 0.0160 ± 0.0048 | 0.0307 ± 0.0085 |
+| Goal juice, no caps | 0.0241 ± 0.0044 | 0.0161 ± 0.0032 | 0.0444 ± 0.0160 |
+| Goal juice | 0.0417 ± 0.0066 | 0.0268 ± 0.0055 | 0.0640 ± 0.0195 |
+| Juice pass, no caps | 0.0264 ± 0.0047 | 0.0177 ± 0.0033 | 0.0470 ± 0.0169 |
+| **Juice taps** | **0.0485 ± 0.0080** | **0.0308 ± 0.0066** | **0.0745 ± 0.0246** |
 
 - **Bail-outs triple what re-planning gains, and only looking ahead finds them.** B taps − A is 0.0175 ± 0.0039 (up to 0.29 in one scenario). Being allowed to bail out without planning for it (A taps) adds 0.0009. The value is in starting upgrades not worth finishing, because the first taps are cheap on owned stock: a plan that must finish never starts them.
 - **Without bail-outs, looking ahead adds nothing** (B − A 0.0001).
 - **It matters more at low G:** B taps − A is 0.035 at G 200-342k, 0.013 at 342-585k, 0.005 at 585k-1M. Gains are concentrated: 58 of 150 scenarios gain over 0.001, and 10 of the 51 with nothing worth doing get something.
-- **B taps is at the optimum where it is known:** optimum − B taps is 0.0002 ± 0.0001 over the 70 (worst 0.007), and a second step adds nothing (0.0003 in large cases). Pausing a piece to come back to it is worth no more than that.
-- **Tuning has nothing left to win in honing's steps:** no random weights (400, and 200 on large) beat B taps. The held-out scenarios have not been run.
-- **Juice is the open part.** It is solved for finishing everything in reach, not for a capped attempt. Without bail-outs, `Replan` with juice re-solved at every state beat A by 0.0070 ± 0.0046 over 8 scenarios (up to 0.018 ± 0.002); that mixes juice solved for the goal chosen with juice reacting to the stock left.
-- **Not covered:** gems, juice chosen together with the cap, artisan kept on abandoned pieces (worth 0 here, kept in the game), more than 9 upgrades. `lib.rs` (`World`, `Replan`, `Search`) still finishes every upgrade.
+- **B taps is at the optimum where it is known:** optimum − B taps is 0.0002 ± 0.0001 over the 68 (worst 0.007), and a second step adds nothing (0.0003 in large cases). Pausing a piece to come back to it is worth no more than that.
+- **Weights have nothing to add to B taps:** none of 400 random ones (200 on large) beat it.
+- **Choosing juice with lookahead about doubles the gain again.** Juice taps − B taps is 0.0233 ± 0.0048 on the tuning set and 0.0149 ± 0.0031 held out (the policy picked beforehand; run again once, unchanged, to correct a gold price of 0 in 5 scenarios), and worse by over 0.001 in none of the 290 scenarios. It needs no extra solves.
+  - **Most of it is juice fitting the goal.** One solve over everything in reach spreads owned breaths over upgrades that will not be done. Goal juice alone gets 0.0109 ± 0.0027 of the 0.0149 held out. `Replan` already solves each goal alone, so this part is the weakness of one shared solve, not new over `Replan`.
+  - **Choosing it exactly, with the cap, adds 0.0041 ± 0.0014** held out (0.0067 ± 0.0016 tuning) over goal juice with caps; without caps the pass adds only 0.0016 ± 0.0004.
+  - **Caps stay worth as much with good juice:** 0.0131 ± 0.0054 held out (0.0221 ± 0.0049 tuning). This is the fair figure for what `Replan` and `Search` miss.
+  - **Concentrated, and larger at low G:** held out, 0.032 at G 200-342k and about 0.009 above; five scenarios hold 43% of it. The median gain is 0.0005.
+  - **What changes:** typically breath on every tap of a capped weapon attempt instead of breath and book on fewer, or owned breaths put on one upgrade instead of shared out.
+- **Juice taps is at the optimum where it is known:** 0.00011 ± 0.00004 below it over 37 pairs, every outcome enumerated (the bail-out check); B taps is 0.0051 ± 0.0019 below. Only two upgrades could be checked.
+- **Better juice for the plans behind V adds next to nothing** to juice taps: each goal's own 0.0001 ± 0.0002, sets solved with half or all of the stock gone 0.0002 more. One solve is enough.
+- **Not covered:** gems, artisan kept on abandoned pieces (worth 0 here, kept in the game), more than 9 upgrades. In the framework juice taps is `Ahead`.
 
 ## Prescribed order (removed)
 
@@ -421,7 +431,11 @@ Live in `crates/combat_power/src/astrogems/cut.rs` (`Cutter`: solve once, then p
 
 Rough plans, not yet settled.
 
-- **Where to start.** The two experiments below; gem cutting first (proposed, not yet drafted or agreed).
+- **Where to start.** A better policy algorithm, scored in `crates/combat_power` against `Ahead`. Where there is room, and where there isn't:
+  - **Not in honing's steps on small cases.** One step of lookahead with exact juice and cap is at the optimum on two upgrades; with juice fixed, a second step adds nothing up to 9 upgrades. Larger cases with juice free have no exact reference.
+  - **Scale.** `Fixed` tabulates every (levels done, goal) pair: up to 72 goals here (about 170 MB, seconds to build), far from 8 slots over many levels. The need is a cheap value of a state; given one, `Fixed::juiced` gives the instructions. One juice solve behind the values is enough.
+  - **Gems.** `Ahead` cuts them in order and myopically; honing doesn't interact with them while gold is linear, so gem cutting is its own problem (experiment 1 below).
+  - **How to compare:** `sampled` on the same seed, `replaced(g, true)`, `World::control` set. Add the accounts' real states from newer analytics data when it arrives; all of today's has been used.
 
 ### Experiments still to run
 
@@ -431,16 +445,13 @@ Rough plans, not yet settled.
 - **How to score:** the two-gem anchors (`gem_pack/results/anchors`) score an end table in seconds without luck, but cover only 12 accounts; the 5-30 gem baselines give whole plays on shared luck. Tune on some accounts, judge on others, with the bar set beforehand.
 - **To settle first:** the accounts. The gem work uses synthetic ones; whether the analytics data holds real grids has not been checked.
 
-**2. Juice chosen together with the tap cap.** Juice is solved for finishing every upgrade in reach, also in capped attempts, so the gain from bailing out is probably understated.
-- **Separate the two effects first** (without caps, 8 scenarios, together 0.0070 ± 0.0046): juice solved for the goal chosen, and juice reacting to the stock left.
-- **Then choose each tap's juice in the same backward pass as the cap** (`Fixed::capped`). What an upgrade has used then depends on which taps were juiced, not only on how many were made, so the state grows; a small set of juice plans per upgrade to pick from is the cheap version.
-
-**Smaller gaps:** artisan left on an abandoned piece is worth 0 here but kept in the game; the 100 held-out honing scenarios are unused, kept for the first policy actually tuned; tap caps are only in `fixed.rs`, not in `World` / `Replan` / `Search`.
+**Smaller gaps:** artisan left on an abandoned piece is worth 0 here but kept in the game; `Replan` and `Search` respect bail-outs but never propose one. The held-out honing scenarios have been used once; more analytics data is expected.
 
 ### What the honing experiments taught
 
 - **Check what the rules allow before judging a policy.** Lookahead looked worthless only because every upgrade had to be finished.
 - **Agreement between two planners of the same kind proves nothing about either.** `Search` matched `Replan` 100%, yet the policy they share (A) gets a third of the gain that tap caps allow on real accounts.
+- **Check that the baseline is fair before crediting a new idea.** Most of the juice pass's gain over B taps was the shared juice solve being poor, which `Replan` never had.
 - **Test on realistic states.** Hand-made stock put re-planning at 0.04-0.14 %CP; real accounts average 0.008, concentrated in a few.
 - **Use a good value function as the control variate.** It cut noise per play about 50-fold, so policies compare in seconds here without Avon.
 - **Solve small cases exactly when it is cheap:** not as the goal, but it says when to stop improving.
@@ -455,5 +466,5 @@ Rough plans, not yet settled.
 - **Less noise in the scorer.** Honing replacement is in and on by default. What noise remains comes from the stock a plan's earlier upgrades leave its later ones, and from gem order. Lookahead cut rules (end tables that know later gems) plug in as new `CutRule`s.
 - **Astrogem lookahead for many uncut gems.** The learned continuation value is shelved; the pair approximation and the paired simulator are the tools for now. Accuracy matters at small gains as much as large ones.
 - **The cost of G against a hard budget**: on the `frozen_dp` sets, the best plan at the G whose expected spend is B, against the hard-budget optimum.
-- **Finer reports.** Bailing out part way is worth it (above) and needs no report after each tap: the step says "at most N taps". Still to do in `lib.rs`'s `Action::Hone`.
+- **Finer reports.** Not needed inside an upgrade: the step gives the juice by tap and "at most N taps".
 - **What the user sees.** Steps with their instructions (juice plan, cutting advice), without per-step cost or CP figures. Open: how the user picks G (directly, from a budget, or on a curve of whole plans), and which plan-level figures to show.

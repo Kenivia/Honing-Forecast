@@ -2,7 +2,7 @@
 Scenarios for the policy tuning experiment (../README.md "Tuning a policy on its results").
 
     python gen.py     results/tune.json (150), results/held.json (100) and results/large.json (40, from the tuning
-                      rosters: 3-5 pieces, 7-9 upgrades)
+                      rosters: 3-5 pieces, 7-9 upgrades), results/pairs.json (60, tuning rosters, 2 upgrades)
 
 Each is a real Serca state (analytics, real3) with 2-3 of its pieces and 3-6 upgrades kept, its stock cut to
 those upgrades' share of demand, prices and stock jittered, and G log-uniform. Tuning scenarios come from the
@@ -78,6 +78,9 @@ def scenario(rng, name, chars, pieces=(2, 3), ups=(3, 6)):
         share = mine[k] / every[k] if every[k] else 0.0
         stock = 0.0 if k == "Gold" else share * math.exp(rng.gauss(0, 0.3))
         price = math.exp(rng.gauss(0, 0.15)) if k not in ("Gold", "Silver") else 1.0
+        # World overwrites gold the same way
+        if k == "Gold":
+            m = {**m, "taxed_price": 1.0, "market_price": 1.0}
         out[k] = {"bound": m["bound"] * stock, "roster": m["roster"] * stock, "tradable": m["tradable"] * stock,
                   "taxed_price": m["taxed_price"] * price, "market_price": m["market_price"] * price}
     average = round(sum(start.values()) / len(start))
@@ -98,7 +101,8 @@ if __name__ == "__main__":
     by_split = states()
     (HERE / "results").mkdir(exist_ok=True)
     for file, split, n, seed, shape in [("tune", "dev", 150, 1, {}), ("held", "test", 100, 2, {}),
-                                        ("large", "dev", 40, 3, {"pieces": (3, 4, 5), "ups": (7, 9)})]:
+                                        ("large", "dev", 40, 3, {"pieces": (3, 4, 5), "ups": (7, 9)}),
+                                        ("pairs", "dev", 60, 4, {"pieces": (1, 2), "ups": (2, 2)})]:
         rng, chars = random.Random(seed), by_split[split]
         if file == "large":
             chars = {k: [s for s in v if len(s[0]) >= 5 and max(s[0].values()) <= 22] for k, v in chars.items()}

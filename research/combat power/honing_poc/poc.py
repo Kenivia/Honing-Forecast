@@ -4,8 +4,7 @@ chance of reaching a CP target within a gold budget, on Kenicards (Serca +19 eve
 
     python poc.py run [--limit N]     solve every candidate set (results/sets.jsonl, resumes)
     python poc.py report              tables in results/report.md
-    python poc.py switch-input ...    input for crates/combat_power/examples/switch.rs (see switch_input)
-    python poc.py replan-input ...    the same, plus inners=a,b and optional gems (as gems-input), for examples/replan.rs
+    python poc.py replan-input ...    input for crates/combat_power/examples/replan.rs (see replan_input)
     python poc.py gems-input ...      input for crates/combat_power/examples/gems.rs (see gems_input)
 """
 
@@ -196,16 +195,16 @@ def report():
     print("\n".join(lines))
 
 
-def switch_input(args, out="switch_input.json"):
-    """Input for crates/combat_power/examples/switch.rs: Kenicards' prices, no special leaps, synthetic bound
-    stock (args: label=amount, acc_gold=, acc_pct=, gs=a,b), weapon +20, then more honing
-    (gloves=, weapon= levels) or an accessory."""
+def replan_input(args):
+    """Input for crates/combat_power/examples/replan.rs: Kenicards' prices, no special leaps, synthetic bound
+    stock (label=amount), honing goals (gloves=, weapon= levels above +19), an accessory (acc_gold=, acc_pct=),
+    gs=a,b, plays=, inners=a,b and optional gems (as gems_input)."""
     opts = dict(a.split("=", 1) for a in args)
     pay = payload()
     pay["special_budget"] = 0
     pay["plans"] = [["Worthless", "Worthless", "Market"]]
     for label, m in pay["materials"].items():
-        m["bound"] = float(opts.pop(label, 0))
+        m["bound"] = 0.0 if label == "Gold" else float(opts.pop(label, 0))
         m["roster"] = m["tradable"] = 0
     model = {"start": NOW, "main_stat": [[MS[p](n) for n in range(CAP + 1)] for p in PIECES[:5]],
              "weapon_power": [WP(n) for n in range(CAP + 1)], "main_stat_other": MS_OTHER, "weapon_power_other": WP_OTHER}
@@ -214,7 +213,6 @@ def switch_input(args, out="switch_input.json"):
     acc = {"name": "acc", "gold": float(opts.pop("acc_gold", 1e5)), "pct": float(opts.pop("acc_pct", 0.1))}
     gs = [float(x) for x in opts.pop("gs", "1e6").split(",")]
     plays = int(opts.pop("plays", 2000))
-    map_taps = [int(x) for x in opts.pop("map", "").split(",") if x] or None
     inners = [int(x) for x in opts.pop("inners", "100").split(",")]
     gems = []
     for spec in filter(None, opts.pop("gems", "").split(",")):
@@ -224,9 +222,9 @@ def switch_input(args, out="switch_input.json"):
             "max_cutters": int(opts.pop("max_cutters", 32))}
     assert not opts, opts
     OUT.mkdir(exist_ok=True)
-    (OUT / out).write_text(json.dumps({
+    (OUT / "replan_input.json").write_text(json.dumps({
         "payload": pay, "model": model, "accessories": [acc], "goals": goals, "piece_order": [5, 4, 0, 1, 2, 3],
-        "gs": gs, "plays": plays, "seed": 1, "map_taps": map_taps, "inners": inners, **grid}))
+        "gs": gs, "plays": plays, "seed": 1, "inners": inners, **grid}))
 
 
 def gems_input(args):
@@ -264,10 +262,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "gems-input":
         gems_input(sys.argv[2:])
-    elif cmd == "switch-input":
-        switch_input(sys.argv[2:])
     elif cmd == "replan-input":
-        switch_input(sys.argv[2:], "replan_input.json")
+        replan_input(sys.argv[2:])
     elif cmd == "run":
         run(int(sys.argv[3]) if len(sys.argv) > 3 else None)
     elif cmd == "report":

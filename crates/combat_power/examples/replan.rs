@@ -4,16 +4,19 @@
 //! Per G: the reference (gems cut first in order, then `Replan`, plans valued exactly by the
 //! optimizer; exact because gems and honing don't interact with all gold tradable), `Search` at
 //! each inner play count with and without honing replaced by its mean, and fixed plans, on the
-//! same luck, with how often each play takes the same steps (any order) as the reference.
+//! same luck, with how often each play takes the same steps (any order) as the reference. Last,
+//! `Ahead`, which may also bail out.
 //! Scores are expectation-replaced (cuts and honing) for every policy: unbiased, less noise.
 use hf_combat_power::astrogems::{account, configs};
 use hf_combat_power::cp::CpModel;
-use hf_combat_power::policy::{Ordered, Replan, Search};
+use hf_combat_power::fixed::{Fixed, Player};
+use hf_combat_power::policy::{Ahead, Ordered, Replan, Search};
 use hf_combat_power::{
     Accessory, Action, CutRule, Grid, Policy, State, Uncut, World, mean_se, sampled,
 };
 use hf_core::payload::Payload;
 use serde::Deserialize;
+use std::sync::Arc;
 use std::time::Instant;
 
 #[derive(Deserialize)]
@@ -174,6 +177,10 @@ fn main() {
                 report(&name, &search, clock);
             }
         }
+        let clock = Instant::now();
+        let top = std::array::from_fn(|p| input.goals.iter().map(|g| g[p]).max().unwrap());
+        let fixed = Arc::new(Fixed::new(&world, top, false, &[]));
+        report("Ahead", &Ahead::new(fixed, Player::Juiced(true)), clock);
         let mut paths: Vec<Vec<String>> = ref_sets.iter().take(400).cloned().collect();
         paths.sort();
         paths.dedup();
