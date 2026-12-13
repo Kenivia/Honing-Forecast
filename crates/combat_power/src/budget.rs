@@ -1,0 +1,723 @@
+//! Honing under a hard gold budget (research/combat_power_hard_budget/README.md): the most mean
+//! %CP without ever making a tap the gold left can't pay for.
+//! The base policies are whole plans: upgrades in order, each with its juice by tap and a tap cap; a
+//! piece is dropped at its cap or once its next tap is unaffordable, and the plan goes on. A plan is
+//! valued from any state by playing it on fixed luck, each upgrade's success swapped for its
+//! chance. A library of plans is tuned once; at every report `Budget::next` takes the step, with
+//! the best juice and cap for the state, that leaves the best plan's value highest.
+//! Gold left over, and the artisan of unfinished upgrades, can be worth something (`settle`).
+use crate::cp::PIECES;
+use crate::fixed::{At, Fixed, Ladder, Player};
+use crate::{FINISH, State, World};
+use ahash::AHashMap;
+use hf_core::eval::common::mix_hash;
+use rand::rngs::SmallRng;
+use rand::seq::SliceRandom;
+use rand::{Rng, SeedableRng};
+use std::sync::{Arc, Mutex};
+
+const ROWS: usize = 12;
+/// a state past the budget
+const NEVER: f64 = -1e30;
+/// up to this many ways through an upgrade are each valued; more are interpolated
+const EXACT: usize = 150;
+
+/// use of each curved row, then gold of the others
+type Use = [f64; ROWS];
+
+fn plus(a: &Use, b: &Use) -> Use {
+    std::array::from_fn(|i| a[i] + b[i])
+}
+
+#[derive(Clone, Copy)]
+pub struct Spot {
+    pub done: usize,
+    /// bit p: piece p bailed out of
+    pub dropped: u32,
+    used: Use,
+    /// what the artisan left on dropped pieces is worth
+    kept: f64,
+}
+
+/// an upgrade on one juice list, by taps made (index 0: one tap)
+pub struct How {
+    /// chance of success by this tap
+    cum: Vec<f64>,
+    used: Vec<Use>,
+    kept: Vec<f64>,
+    pub juice: Vec<u8>,
+}
+
+#[derive(Clone)]
+pub struct Task {
+    pub piece: usize,
+    /// levels done before it
+    pub level: usize,
+    pub cap: usize,
+    pub how: Arc<How>,
+}
+
+pub type Plan = Vec<Task>;
+
+/// Stratified luck of every upgrade, [piece][level][play].
+pub struct Luck {
+    n: usize,
+    u: Vec<Vec<Vec<f64>>>,
+}
+
+pub struct Budget<'a> {
+    f: &'a Fixed,
+    pub purse: f64,
+    /// %CP a gold left over is worth
+    pub left: f64,
+    /// (row, from, rise in price)
+    kinks: Vec<(usize, f64, f64)>,
+    /// worth of the artisan at every node, [piece][level]
+    kept: Vec<Vec<Vec<f64>>>,
+}
+
+impl<'a> Budget<'a> {
+    /// `f` from a `World::budgeted`, `purse` all the gold that can be spent
+    pub fn new(f: &'a Fixed, purse: f64) -> Budget<'a> {
+        let n = f.rows.len();
+        assert!(n < ROWS);
+        let mut kinks = vec![(n, 0.0, 1.0)];
+        for (r, row) in f.rows.iter().enumerate() {
+            let mut before = 0.0;
+            for &(from, price) in &row.bands {
+                if price != before {
+                    kinks.push((r, from, price - before));
+                }
+                before = price;
+            }
+        }
+        let kept = (f.ladders.iter())
+            .map(|ls| ls.iter().map(|l| vec![0.0; l.nodes.len()]).collect())
+            .collect();
+        Budget {
+            f,
+            purse,
+            left: 0.0,
+            kinks,
+            kept,
+        }
+    }
+
+    /// Gold left over is worth `gold` of `rate` (%CP per gold), and an unfinished upgrade's artisan
+    /// `artisan` of what it adds to finishing the upgrade at market prices and that rate.
+    pub fn settle(mut self, rate: f64, gold: f64, artisan: f64) -> Budget<'a> {
+        self.left = rate * gold;
+        for p in 0..PIECES {
+            for (k, l) in self.f.ladders[p].iter().enumerate() {
+                let price = |m: &(Vec<f64>, f64)| -> f64 {
+                    let rows = self.f.rows.iter().zip(&m.0);
+                    m.1 + rows.map(|(r, u)| r.price * u).sum::<f64>()
+                };
+                let (tap, juice) = (price(&l.cost), [price(&l.juice[0]), price(&l.juice[1])]);
+                // least mean gold to finish from each node
+                let mut c = vec![0.0; l.nodes.len()];
+                for i in (0..c.len()).rev() {
+                    let ways = l.taps(i).map(|(m, p, to)| {
+                        let j: f64 = (0..2).map(|k| (m >> k & 1) as f64 * juice[k]).sum();
+                        tap + j + (1.0 - p) * c[to]
+                    });
+                    let best = ways.fold(f64::INFINITY, f64::min);
+                    c[i] = if best.is_finite() { best } else { 0.0 };
+                }
+                let at = |x: usize| self.f.gain[x * self.f.strides[p]];
+                let worth = |c: f64| (at(k + 1) - at(k) - rate * c).max(0.0);
+                let fresh = worth(price(&l.unlock) + c[0]);
+                self.kept[p][k] = c.iter().map(|&c| artisan * (worth(c) - fresh)).collect();
+                self.kept[p][k][0] = 0.0;
+            }
+        }
+        self
+    }
+
+    /// nothing owned: every material at one price
+    pub fn bare(&self) -> bool {
+        self.f.rows.is_empty()
+    }
+
+    pub fn spent(&self, s: &Spot) -> f64 {
+        self.cash(&s.used)
+    }
+
+    fn cash(&self, u: &Use) -> f64 {
+        (self.kinks.iter())
+            .map(|&(r, from, rise)| rise * (u[r] - from).max(0.0))
+            .sum()
+    }
+
+    pub fn begin(&self) -> Spot {
+        Spot {
+            done: 0,
+            dropped: 0,
+            used: [0.0; ROWS],
+            kept: 0.0,
+        }
+    }
+
+    /// what a play that ends here is worth
+    pub fn end(&self, s: &Spot) -> f64 {
+        self.f.gain[s.done] + s.kept + self.left * (self.purse - self.spent(s))
+    }
+
+    pub fn pct(&self, s: &Spot) -> f64 {
+        self.f.gain[s.done]
+    }
+
+    fn pack(&self, (used, flat): (Vec<f64>, f64)) -> Use {
+        let mut out = [0.0; ROWS];
+        out[..used.len()].copy_from_slice(&used);
+        out[used.len()] = flat;
+        out
+    }
+
+    fn ladder(&self, piece: usize, level: usize) -> &Ladder {
+        &self.f.ladders[piece][level]
+    }
+
+    /// an upgrade on a juice list (bit k of entry t: juice k on tap t + 1; none past its end)
+    pub fn task(&self, piece: usize, level: usize, juice: &[u8], cap: usize) -> Task {
+        let l = self.ladder(piece, level);
+        let (o, nodes) = l.list(juice);
+        let mut sum = 0.0;
+        let mut cum: Vec<f64> = (o.p.iter())
+            .map(|p| {
+                sum += p;
+                sum
+            })
+            .collect();
+        *cum.last_mut().unwrap() = 1.0;
+        Task {
+            piece,
+            level,
+            cap,
+            how: Arc::new(How {
+                cum,
+                used: nodes.iter().map(|&i| self.pack(l.used(i))).collect(),
+                kept: nodes.iter().map(|&i| self.kept[piece][level][i]).collect(),
+                juice: o.juice,
+            }),
+        }
+    }
+
+    /// taps of a step the gold left can pay for, up to its cap
+    pub fn reach(&self, used: &Use, t: &Task) -> usize {
+        let n = t.cap.min(t.how.used.len());
+        let fits = |i: usize| self.cash(&plus(used, &t.how.used[i])) <= self.purse + 1e-6;
+        if n == 0 || fits(n - 1) {
+            return n;
+        }
+        let (mut lo, mut hi) = (0, n - 1);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if fits(mid) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
+    }
+
+    /// the state after a step that gets `taps` taps and succeeds at the `i + 1`th, if it is one of them
+    fn apply(&self, s: &Spot, t: &Task, taps: usize, i: usize) -> Spot {
+        let mut s = *s;
+        if i < taps {
+            s.done += self.f.strides[t.piece];
+            s.used = plus(&s.used, &t.how.used[i]);
+        } else {
+            s.dropped |= 1 << t.piece;
+            if taps > 0 {
+                s.used = plus(&s.used, &t.how.used[taps - 1]);
+                s.kept += t.how.kept[taps - 1];
+            }
+        }
+        s
+    }
+
+    fn open(&self, s: &Spot, t: &Task) -> bool {
+        self.f.boxes[s.done][t.piece] == t.level && s.dropped >> t.piece & 1 == 0
+    }
+
+    /// mean worth of following a plan from a state
+    pub fn value(&self, plan: &Plan, s: &Spot, luck: &Luck) -> f64 {
+        let mut out = 0.0;
+        for play in 0..luck.n {
+            let mut s = *s;
+            for t in plan {
+                if !self.open(&s, t) {
+                    continue;
+                }
+                let taps = self.reach(&s.used, t);
+                if taps == 0 {
+                    s.dropped |= 1 << t.piece;
+                    continue;
+                }
+                let p = t.how.cum[taps - 1];
+                let up = self.f.gain[s.done + self.f.strides[t.piece]] - self.f.gain[s.done];
+                out += p * up + (1.0 - p) * t.how.kept[taps - 1];
+                let u = luck.u[t.piece][t.level][play];
+                s = self.apply(&s, t, taps, t.how.cum.partition_point(|&c| c <= u));
+            }
+            out += self.left * (self.purse - self.spent(&s));
+        }
+        self.f.gain[s.done] + s.kept + out / luck.n as f64
+    }
+
+    pub fn luck(&self, n: usize, seed: u64) -> Luck {
+        let mut rng = SmallRng::seed_from_u64(seed);
+        let mut one = || {
+            let mut q: Vec<f64> = (0..n)
+                .map(|i| (i as f64 + rng.random::<f64>()) / n as f64)
+                .collect();
+            q.shuffle(&mut rng);
+            q
+        };
+        Luck {
+            n,
+            u: (self.f.ladders.iter())
+                .map(|ls| ls.iter().map(|_| one()).collect())
+                .collect(),
+        }
+    }
+
+    /// every juice list a plan may use for an upgrade: none, all, and those solved for least gold
+    fn menu(&self) -> Vec<Vec<Vec<Task>>> {
+        let sets = |p: usize, k: usize| self.f.sets.iter().map(move |s| s[p][k].juice.clone());
+        (0..PIECES)
+            .map(|p| {
+                (0..self.f.ladders[p].len())
+                    .map(|k| {
+                        let mut out: Vec<Task> = vec![];
+                        let all = (0..4u8).map(|m| vec![m; 400]);
+                        for juice in sets(p, k).chain(all) {
+                            let t = self.task(p, k, &juice, FINISH);
+                            if out.iter().all(|x| x.how.juice != t.how.juice) {
+                                out.push(t);
+                            }
+                        }
+                        out
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Plans to start from: every upgrade, ordered by CP per gold, by each piece first, or as the
+    /// best fixed plan at ten prices has it first, with each way of using juice.
+    fn seeds(&self, menu: &[Vec<Vec<Task>>]) -> Vec<Plan> {
+        let f = self.f;
+        let ups: Vec<(usize, usize)> = (0..PIECES)
+            .flat_map(|p| (0..f.ladders[p].len()).map(move |k| (p, k)))
+            .collect();
+        let market = |p: usize, k: usize| -> f64 {
+            let t = &menu[p][k][0];
+            let mut before = 0.0;
+            (t.how.cum.iter().zip(&t.how.used))
+                .map(|(&c, u)| {
+                    let q = c - before;
+                    before = c;
+                    let rows = f.rows.iter().zip(u).map(|(r, u)| r.price * u);
+                    q * (u[f.rows.len()] + rows.sum::<f64>())
+                })
+                .sum()
+        };
+        let rate = |&(p, k): &(usize, usize)| {
+            (f.gain[(k + 1) * f.strides[p]] - f.gain[k * f.strides[p]]) / market(p, k)
+        };
+        let mut by_rate = ups.clone();
+        by_rate.sort_by(|a, b| rate(b).total_cmp(&rate(a)));
+        let mut orders = vec![by_rate.clone()];
+        let mut first = |early: &dyn Fn(&(usize, usize)) -> bool| {
+            let (mut a, b): (Vec<_>, Vec<_>) = by_rate.iter().partition(|u| early(u));
+            a.extend(b);
+            if !orders.contains(&a) {
+                orders.push(a);
+            }
+        };
+        for p in 0..PIECES {
+            first(&|u| u.0 == p);
+            first(&|u| u.0 != p);
+        }
+        for i in 0..10 {
+            let g = f.with_g(5e4 * 100f64.powf(i as f64 / 9.0));
+            let at = self.at(&self.begin());
+            let goal = g.plans[g.best(&at, &mut vec![]).plan].0;
+            first(&|u| u.1 < f.boxes[goal][u.0]);
+        }
+        let widest = menu.iter().flatten().map(|m| m.len()).max().unwrap();
+        (orders.into_iter())
+            .flat_map(|o| {
+                (0..widest).map(move |j| {
+                    let plan: Plan = (o.iter())
+                        .map(|&(p, k)| menu[p][k][j.min(menu[p][k].len() - 1)].clone())
+                        .collect();
+                    straight(plan)
+                })
+            })
+            .collect()
+    }
+
+    /// Hill climbing on a plan: moves a step, or changes its juice or its cap.
+    fn climb(
+        &self,
+        s: &Spot,
+        mut plan: Plan,
+        menu: &[Vec<Vec<Task>>],
+        tries: usize,
+        luck: &Luck,
+        rng: &mut SmallRng,
+    ) -> Plan {
+        let mut value = self.value(&plan, s, luck);
+        const CAPS: [usize; 13] = [0, 1, 2, 3, 4, 5, 6, 8, 11, 15, 20, 30, FINISH];
+        for _ in 0..tries {
+            let mut next = plan.clone();
+            let i = rng.random_range(0..next.len());
+            match rng.random_range(0..3) {
+                0 => {
+                    let t = next.remove(i);
+                    next.insert(rng.random_range(0..=next.len()), t);
+                    next = straight(next);
+                }
+                1 => {
+                    let m = &menu[next[i].piece][next[i].level];
+                    next[i].how = m[rng.random_range(0..m.len())].how.clone();
+                }
+                _ => next[i].cap = CAPS[rng.random_range(0..CAPS.len())],
+            }
+            let v = self.value(&next, s, luck);
+            if v > value + 1e-7 {
+                (plan, value) = (next, v);
+            }
+        }
+        plan
+    }
+
+    /// Plans to switch between: tuned for the whole purse (first) and for shares of it, then the
+    /// seeds they came from.
+    pub fn library(&self, tries: usize, seed: u64) -> Vec<Plan> {
+        let menu = self.menu();
+        let seeds = self.seeds(&menu);
+        let luck = self.luck(256, mix_hash(seed, 1));
+        let mut rng = SmallRng::seed_from_u64(seed);
+        let mut out = vec![];
+        for share in [1.0, 0.7, 0.5, 0.35, 0.2, 0.1] {
+            let mut s = self.begin();
+            s.used[self.f.rows.len()] = (1.0 - share) * self.purse;
+            let mut best: Vec<(f64, &Plan)> = (seeds.iter())
+                .map(|p| (self.value(p, &s, &luck), p))
+                .collect();
+            best.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let mut tuned: Vec<(f64, Plan)> = (best.iter().take(3))
+                .map(|b| self.climb(&s, b.1.clone(), &menu, tries, &luck, &mut rng))
+                .map(|p| (self.value(&p, &s, &luck), p))
+                .collect();
+            tuned.sort_by(|a, b| b.0.total_cmp(&a.0));
+            out.extend(tuned.into_iter().map(|t| t.1));
+        }
+        out.extend(seeds);
+        out
+    }
+
+    /// The next step: of every open piece's upgrade, with the best juice and cap, the one that
+    /// leaves the best of the `keep` plans best from here highest. None: stop.
+    pub fn next(&self, library: &[Plan], s: &Spot, keep: usize, luck: &Luck) -> Option<Task> {
+        let mut top: Vec<(f64, &Plan)> = (library.iter())
+            .map(|p| (self.value(p, s, luck), p))
+            .collect();
+        top.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // plans that do the same from here
+        top.dedup_by(|a, b| a.0 == b.0);
+        top.truncate(keep);
+        let v = |t: &Spot| {
+            (top.iter())
+                .map(|p| self.value(p.1, t, luck))
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        let mut best = (None, self.end(s) + 1e-9);
+        for p in 0..PIECES {
+            let k = self.f.boxes[s.done][p];
+            if s.dropped >> p & 1 == 1 || k >= self.f.ladders[p].len() {
+                continue;
+            }
+            let l = self.ladder(p, k);
+            let (win, bail) = self.ends(l, s, (p, k), &v, EXACT);
+            let (pick, stop, q) = l.choose(&win, Some(&bail));
+            if q > best.1 {
+                let juice = l.walk(|i| pick[i]).0.juice;
+                let cap = l.cap(&juice, &stop);
+                best = (Some(self.task(p, k, &juice, cap)), q);
+            }
+        }
+        best.0
+    }
+
+    /// what every node of an upgrade is worth done and dropped; `v` is asked at no more than
+    /// `exact` nodes, or on a grid of taps and shares of them juiced
+    fn ends(
+        &self,
+        l: &Ladder,
+        s: &Spot,
+        (p, k): (usize, usize),
+        v: &dyn Fn(&Spot) -> f64,
+        exact: usize,
+    ) -> (Vec<f64>, Vec<f64>) {
+        let n = l.nodes.len();
+        let [unlock, cost] = [&l.unlock, &l.cost].map(|x| self.pack(x.clone()));
+        let juice = [0, 1].map(|j| self.pack(l.juice[j].clone()));
+        let at = |taps: f64, j: [f64; 2], win: bool| {
+            let use_of = |i: usize| {
+                s.used[i] + unlock[i] + taps * cost[i] + j[0] * juice[0][i] + j[1] * juice[1][i]
+            };
+            Spot {
+                done: s.done + if win { self.f.strides[p] } else { 0 },
+                dropped: s.dropped | if win { 0 } else { 1 << p },
+                used: std::array::from_fn(use_of),
+                kept: s.kept,
+            }
+        };
+        let of = |i: usize| {
+            let x = &l.nodes[i];
+            (x.taps as f64, x.juiced.map(|j| j as f64))
+        };
+        let fits: Vec<usize> = (1..n)
+            .filter(|&i| self.spent(&at(of(i).0, of(i).1, true)) <= self.purse + 1e-6)
+            .collect();
+        let (mut win, mut bail) = (vec![NEVER; n], vec![NEVER; n]);
+        let kept = &self.kept[p][k];
+        if fits.len() <= exact {
+            for &i in &fits {
+                let (t, j) = of(i);
+                win[i] = v(&at(t, j, true));
+                bail[i] = v(&at(t, j, false)) + kept[i];
+            }
+            return (win, bail);
+        }
+        let most = fits.iter().map(|&i| l.nodes[i].taps).max().unwrap();
+        let mut taps: Vec<usize> = vec![1];
+        while *taps.last().unwrap() < most {
+            let t = *taps.last().unwrap();
+            taps.push((t + 1).max(t * 5 / 4).min(most));
+        }
+        let shares = l.rates.map(|r| {
+            if r > 0 {
+                vec![0.0, 0.5, 1.0]
+            } else {
+                vec![0.0]
+            }
+        });
+        let (a, b) = (shares[0].len(), shares[1].len());
+        let mut grid = vec![[0.0; 2]; taps.len() * a * b];
+        for (i, g) in grid.iter_mut().enumerate() {
+            let t = taps[i / (a * b)] as f64;
+            let j = [shares[0][i / b % a] * t, shares[1][i % b] * t];
+            *g = [v(&at(t, j, true)), v(&at(t, j, false))];
+        }
+        for &i in &fits {
+            let (t, j) = of(i);
+            let hi = taps.partition_point(|&x| x < l.nodes[i].taps);
+            let lo = hi.saturating_sub(1);
+            let w = if hi == lo {
+                0.0
+            } else {
+                (t - taps[lo] as f64) / (taps[hi] - taps[lo]) as f64
+            };
+            let cell = |share: f64, n: usize| {
+                let x = share * (n - 1) as f64;
+                let c = (x as usize).min(n.saturating_sub(2));
+                (c, x - c as f64)
+            };
+            let ((x, wx), (y, wy)) = (cell(j[0] / t, a), cell(j[1] / t, b));
+            let mut out = [0.0; 2];
+            for (ti, wt) in [(lo, 1.0 - w), (hi, w)] {
+                for (xi, wx) in [(x, 1.0 - wx), (x + 1, wx)] {
+                    for (yi, wy) in [(y, 1.0 - wy), (y + 1, wy)] {
+                        let w = wt * wx * wy;
+                        if w > 0.0 {
+                            let g = grid[(ti * a + xi) * b + yi];
+                            out = [out[0] + w * g[0], out[1] + w * g[1]];
+                        }
+                    }
+                }
+            }
+            win[i] = out[0];
+            bail[i] = out[1] + kept[i];
+        }
+        (win, bail)
+    }
+
+    /// the state as the G framework has it
+    fn at(&self, s: &Spot) -> At {
+        let n = self.f.rows.len();
+        At {
+            done: s.done,
+            dropped: s.dropped,
+            used: s.used[..n].to_vec(),
+            flat: s.used[n],
+        }
+    }
+
+    /// the next step of a policy at a fixed G (`g` from `Fixed::with_g`), which knows no budget
+    pub fn priced(&self, g: &Fixed, s: &Spot) -> Option<Task> {
+        let step = Player::Juiced(true).next(g, &self.at(s), &mut vec![])?;
+        let level = self.f.boxes[s.done][step.piece];
+        Some(self.task(step.piece, level, &step.how.juice, step.cap))
+    }
+
+    /// the optimum: any piece at any tap, pieces resumable, no worth for artisan
+    pub fn optimum(&self, most: usize) -> Option<f64> {
+        self.f.optimum_by(true, most, |pct, gold| {
+            if gold > self.purse + 1e-6 {
+                NEVER
+            } else {
+                pct + self.left * (self.purse - gold)
+            }
+        })
+    }
+
+    /// The optimum where nothing is owned and a dropped piece stays dropped: gold left is cut to
+    /// steps of purse / `grid`, down, so a little under it.
+    pub fn drop_optimum(&self, grid: usize) -> f64 {
+        use rayon::prelude::*;
+        assert!(self.bare());
+        let unit = self.purse / grid as f64;
+        let n = self.f.gain.len();
+        // [done][dropped][gold spent, in units, rounded up]
+        let mut v: Vec<Vec<Vec<f64>>> = vec![vec![vec![]; 1 << PIECES]; n];
+        for done in (0..n).rev() {
+            for dropped in (0..1u32 << PIECES).rev() {
+                if (0..PIECES).any(|p| dropped >> p & 1 == 1 && self.f.ladders[p].is_empty()) {
+                    continue;
+                }
+                let row: Vec<f64> = (0..=grid)
+                    .into_par_iter()
+                    .map(|x| {
+                        let mut s = self.begin();
+                        (s.done, s.dropped, s.used[0]) = (done, dropped, x as f64 * unit);
+                        let look = |t: &Spot| {
+                            let x = (t.used[0] / unit - 1e-6).ceil() as usize;
+                            let row = &v[t.done][t.dropped as usize];
+                            row.get(x).copied().unwrap_or(self.f.gain[t.done])
+                        };
+                        let open = (0..PIECES).filter(|&p| {
+                            dropped >> p & 1 == 0 && self.f.boxes[done][p] < self.f.ladders[p].len()
+                        });
+                        open.map(|p| {
+                            let k = self.f.boxes[done][p];
+                            let l = self.ladder(p, k);
+                            let (win, bail) = self.ends(l, &s, (p, k), &look, usize::MAX);
+                            l.choose(&win, Some(&bail)).2
+                        })
+                        .fold(self.end(&s), f64::max)
+                    })
+                    .collect();
+                v[done][dropped as usize] = row;
+            }
+        }
+        v[0][0][0]
+    }
+
+    /// a plan as the scorer's steps
+    pub fn steps(&self, plan: &Plan) -> crate::policy::Ordered {
+        let steps = plan.iter().map(|t| {
+            let level = self.f.start[t.piece] + t.level;
+            let u = self.f.with_juice(t.piece, level, &t.how.juice);
+            crate::Action::Hone(Box::new(u), t.cap)
+        });
+        crate::policy::Ordered {
+            steps: steps.collect(),
+        }
+    }
+
+    /// a plan's exact %CP by the scorer, every outcome enumerated
+    pub fn check(&self, world: &World, plan: &Plan) -> f64 {
+        let start: State = world.start();
+        crate::exact(world, &self.steps(plan), &start).0
+    }
+}
+
+/// a plan with every piece's levels in order
+fn straight(mut plan: Plan) -> Plan {
+    for p in 0..PIECES {
+        let at: Vec<usize> = (0..plan.len()).filter(|&i| plan[i].piece == p).collect();
+        let mut own: Plan = at.iter().map(|&i| plan[i].clone()).collect();
+        own.sort_by_key(|t| t.level);
+        for (i, t) in at.into_iter().zip(own) {
+            plan[i] = t;
+        }
+    }
+    plan
+}
+
+pub struct Play {
+    /// with the luck the control plan's value predicts taken out
+    pub score: f64,
+    pub realized: f64,
+    pub pct: f64,
+    pub spent: f64,
+    pub steps: usize,
+}
+
+/// decisions already made, by state
+#[derive(Default)]
+pub struct Made(Mutex<AHashMap<u64, Option<Task>>>);
+
+impl Budget<'_> {
+    /// One play of a policy; luck as `fixed::play` keys it. `control` is any plan.
+    pub fn play(
+        &self,
+        policy: &dyn Fn(&Spot) -> Option<Task>,
+        made: &Made,
+        (control, luck): (&Plan, &Luck),
+        seed: u64,
+        index: u64,
+    ) -> Play {
+        let mut s = self.begin();
+        let (mut out, mut steps) = (0.0, 0);
+        loop {
+            let mut key = mix_hash(s.done as u64, s.dropped as u64);
+            for x in s.used {
+                key = mix_hash(key, x.to_bits());
+            }
+            let known = made.0.lock().unwrap().get(&key).cloned();
+            let task = known.unwrap_or_else(|| {
+                let t = policy(&s);
+                made.0.lock().unwrap().insert(key, t.clone());
+                t
+            });
+            let Some(t) = task else {
+                break;
+            };
+            assert!(self.open(&s, &t));
+            let id = (t.piece * 64 + t.level) as u64;
+            let u: f64 = SmallRng::seed_from_u64(mix_hash(mix_hash(seed, index), id)).random();
+            let taps = self.reach(&s.used, &t);
+            let next = self.apply(&s, &t, taps, t.how.cum.partition_point(|&c| c <= u));
+            let mut mean = 0.0;
+            let mut before = 0.0;
+            for i in 0..taps {
+                let p = t.how.cum[i] - before;
+                before = t.how.cum[i];
+                mean += p * self.value(control, &self.apply(&s, &t, taps, i), luck);
+            }
+            if before < 1.0 {
+                let end = self.apply(&s, &t, taps, usize::MAX);
+                mean += (1.0 - before) * self.value(control, &end, luck);
+            }
+            out += mean - self.value(control, &next, luck);
+            s = next;
+            steps += 1;
+        }
+        let realized = self.end(&s);
+        Play {
+            score: realized + out,
+            realized,
+            pct: self.pct(&s),
+            spent: self.spent(&s),
+            steps,
+        }
+    }
+}

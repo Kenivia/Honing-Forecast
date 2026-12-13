@@ -11,7 +11,10 @@
 //! change each upgrade makes to the score so far, or to `World::control`'s value of the state,
 //! swapped for its mean over the ways the step can end.
 //! An upgrade is done for at most a number of taps; a piece bailed out of is left for good.
+//! `World::budgeted` is the same world under a hard gold budget (honing and accessories): bound gold
+//! is owned, a tap past the budget is never made, and the score is %CP.
 pub mod astrogems;
+pub mod budget;
 pub mod cp;
 pub mod fixed;
 pub mod floor;
@@ -123,6 +126,8 @@ pub struct World {
     pub grid: Option<Grid>,
     /// gold per 1% CP
     pub g: f64,
+    /// most gold that can be spent: the budget and what the owned stock would sell for
+    pub purse: Option<f64>,
     pub gold_row: usize,
     bands: Vec<Vec<(f64, f64)>>,
     /// values states for honing's replaced score, far less noisy than the score so far
@@ -147,17 +152,45 @@ impl World {
     /// Gold is overwritten: none owned, at face value, so it costs the same however much is spent
     /// and only it joins honing to the other systems. How much the user has only sets G.
     pub fn new(
-        mut payload: Payload,
+        payload: Payload,
         model: CpModel,
         accessories: Vec<Accessory>,
         grid: Option<Grid>,
         g: f64,
     ) -> World {
+        World::with_gold(payload, model, accessories, grid, g, [0.0; 2])
+    }
+
+    /// Under a hard budget of tradable gold: the payload's bound and roster-bound gold is spent
+    /// first, and pays for everything but accessories.
+    pub fn budgeted(
+        payload: Payload,
+        model: CpModel,
+        accessories: Vec<Accessory>,
+        budget: f64,
+    ) -> World {
+        let gold = payload.materials.get(GOLD_LABEL).unwrap();
+        let bound = [gold.bound, gold.roster];
+        let mut out = World::with_gold(payload, model, accessories, None, f64::INFINITY, bound);
+        let stock: Vec<f64> = out.bands.iter().map(|b| b.last().unwrap().0).collect();
+        let sells = spent(&stock, &out.bands) - spent(&vec![0.0; out.rows()], &out.bands);
+        out.purse = Some(budget + sells);
+        out
+    }
+
+    fn with_gold(
+        mut payload: Payload,
+        model: CpModel,
+        accessories: Vec<Accessory>,
+        grid: Option<Grid>,
+        g: f64,
+        [bound, roster]: [f64; 2],
+    ) -> World {
         assert!(payload.upgrade_info.is_empty() && payload.special_budget == 0);
         assert!(accessories.len() <= 32);
         let gold = OneMaterial {
-            bound: 0.0,
-            roster: 0.0,
+            bound,
+            roster,
             tradable: 0.0,
             taxed_price: 1.0,
             market_price: 1.0,
@@ -173,6 +206,7 @@ impl World {
             accessories,
             grid,
             g,
+            purse: None,
             control: None,
             ways: OnceLock::new(),
             tables: Vec::new(),
@@ -194,6 +228,7 @@ impl World {
             dropped: 0,
             accessories: 0,
             used: vec![0.0; self.rows()],
+            traded: 0.0,
             uncut: self.grid.as_ref().map_or(0, |g| (1 << g.uncut.len()) - 1),
             grid: self
                 .grid
@@ -216,7 +251,23 @@ impl World {
 
     /// gold value of everything used so far
     pub fn gold(&self, s: &State) -> f64 {
-        spent(&s.used, &self.bands) - spent(&vec![0.0; self.rows()], &self.bands)
+        s.traded + spent(&s.used, &self.bands) - spent(&vec![0.0; self.rows()], &self.bands)
+    }
+
+    /// the tap cap, or the most taps the purse has gold for
+    fn reach(&self, s: &State, u: &Upgrade, cap: usize) -> usize {
+        let Some(purse) = self.purse else {
+            return cap;
+        };
+        let most = u.normal_dist.iter().rposition(|&p| p > 0.0).unwrap();
+        let live = live_rows(u);
+        let fits = |taps: usize| {
+            let mut next = s.clone();
+            add_outcome(u, &live, (taps, 0, 0), &mut next.used);
+            self.gold(&next) <= purse + 1e-6
+        };
+        let taps: Vec<usize> = (1..=most.min(cap)).collect();
+        taps.partition_point(|&t| fits(t))
     }
 
     pub fn score(&self, s: &State) -> f64 {
@@ -283,8 +334,9 @@ impl World {
         match action {
             Action::Hone(upgrade, cap) => {
                 let u: f64 = SmallRng::seed_from_u64(seed).random();
+                let cap = self.reach(s, upgrade, *cap);
                 match draw(upgrade, u) {
-                    taps if taps <= *cap => Outcome::Taps(taps),
+                    taps if taps <= cap => Outcome::Taps(taps),
                     _ => Outcome::Bail,
                 }
             }
@@ -305,11 +357,11 @@ impl World {
     }
 
     /// every way a step can end, with its chance (cuts are only sampled)
-    pub fn outcomes(&self, action: &Action) -> Vec<(f64, Outcome)> {
+    pub fn outcomes(&self, s: &State, action: &Action) -> Vec<(f64, Outcome)> {
         match action {
             Action::Hone(u, cap) => {
                 let dist = &u.normal_dist;
-                let n = dist.len().min(cap.saturating_add(1));
+                let n = dist.len().min(self.reach(s, u, *cap).saturating_add(1));
                 let mut out: Vec<(f64, Outcome)> = (0..n)
                     .filter(|&i| dist[i] > 0.0)
                     .map(|i| (dist[i], Outcome::Taps(i)))
@@ -337,7 +389,10 @@ impl World {
         let mut next = s.clone();
         match (action, outcome) {
             (Action::Hone(upgrade, cap), Outcome::Bail) => {
-                add_outcome(upgrade, &live_rows(upgrade), (*cap, 0, 0), &mut next.used);
+                let taps = self.reach(s, upgrade, *cap);
+                if taps > 0 {
+                    add_outcome(upgrade, &live_rows(upgrade), (taps, 0, 0), &mut next.used);
+                }
                 next.dropped |= 1 << upgrade.piece_index;
             }
             (Action::Hone(upgrade, _), Outcome::Taps(taps)) => {
@@ -346,8 +401,9 @@ impl World {
                 next.levels[upgrade.piece_index] = upgrade.upgrade_index + 1;
             }
             (Action::Accessory(a), Outcome::Fixed) => {
-                next.used[self.gold_row] += self.accessories[*a].gold;
+                next.traded += self.accessories[*a].gold;
                 next.accessories |= 1 << a;
+                assert!(self.purse.is_none_or(|p| self.gold(&next) <= p + 1e-6));
             }
             (Action::Cut(gem, _), Outcome::Cut(cut, _)) => {
                 next.used[self.gold_row] += cut.gold;
@@ -388,6 +444,8 @@ pub struct State {
     pub accessories: u32,
     /// every material used so far, by row
     pub used: Vec<f64>,
+    /// gold spent on trading with players, which bound gold can't pay
+    pub traded: f64,
     /// bit k: gem k still uncut
     pub uncut: u64,
     /// every gem on hand, by side
@@ -401,7 +459,15 @@ impl State {
 
     pub fn key(&self) -> u64 {
         let used: Vec<u64> = self.used.iter().map(|x| x.to_bits()).collect();
-        let key = hash(&(self.levels, self.accessories, used, self.uncut, &self.grid));
+        let traded = self.traded.to_bits();
+        let key = hash(&(
+            self.levels,
+            self.accessories,
+            used,
+            traded,
+            self.uncut,
+            &self.grid,
+        ));
         match self.dropped {
             0 => key,
             d => mix_hash(key, d as u64),
@@ -489,7 +555,7 @@ pub fn exact(world: &World, policy: &dyn Policy, state: &State) -> (f64, f64) {
         return (world.pct(state), world.gold(state));
     }
     let mut out = (0.0, 0.0);
-    for (p, o) in world.outcomes(&action) {
+    for (p, o) in world.outcomes(state, &action) {
         let (pct, gold) = exact(world, policy, &world.apply(state, &action, &o));
         out.0 += p * pct;
         out.1 += p * gold;
@@ -540,7 +606,7 @@ impl Run {
             self.swap += swap;
         }
         if let Action::Hone(..) = &action {
-            let mean: f64 = (world.outcomes(&action).iter())
+            let mean: f64 = (world.outcomes(&self.state, &action).iter())
                 .map(|(p, o)| p * world.worth(&world.apply(&self.state, &action, o)))
                 .sum();
             self.hone_swap += mean - world.worth(&next);

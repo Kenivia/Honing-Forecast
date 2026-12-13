@@ -11,6 +11,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
   - Sweeping G traces the curve of expected CP gain against expected gold; G is its slope.
   - A budget maps to G by a 1-D search (E[spend] = B, or a spend quantile). The budget is then met in expectation, not guaranteed.
   - Why not a hard budget: the frozen-plan losses and the cost of exact policies (Frozen plan loss) come mostly from the hard end, where unspent gold is worth nothing. In the game it carries over to next week.
+  - A hard budget is being built beside this in `research/combat_power_hard_budget/README.md`; honing under it works (`crates/combat_power/src/budget.rs`).
 - **The default G is the account's cheapest improvement** (user, 2026-12-12): the lowest gold per 1% CP over honing with the bound and roster-bound materials owned, its lowest gem, and later other systems (The default G). It is a lower bound: the user raises it to open the systems that cost more, and so do the experiments.
 - **G is not a shadow price.** Per-material marginal prices failed as the optimizer's guide, so honing is costed by the full pipeline. G is the exchange rate between the objective's two terms, searched directly.
 - **All gold is tradable gold** (user, 2026-12-11). The user chooses how much gold they have; that amount sets G, and so how much the plan is willing to spend. Bound and roster-bound gold get no special treatment: the exact pool state is too costly for the gem DP and a per-pool price approximation was not good enough. `World::new` enforces it: whatever gold the input has, honing sees none owned, at face value.
@@ -263,6 +264,15 @@ The idea (user, 2026-12-11): judge and improve a policy by experiment, as Stockf
 - **A least profit of 3k gives what players do** (epics only, or nearly) up to about 400k, except on a weak grid. An epic there is worth 5-20k, a rare under 1k (7k on the weak grid), an uncommon about nothing.
 - **A week of gems is small next to the rest:** 0.2-0.3 %CP (0.8 on the weak grid) for 30-130k gold, against 3.5 %CP for 790k from taking the vambrace to +15 (233k per 1%, the cheapest step of the three +10 characters).
 - 16 plays a setting: differences of a few hundredths of a %CP between neighbours are noise.
+
+### Where the time goes
+
+One character at one G, one play, one thread (2026-12-13). Honing was timed on the user's PC, astrogems on Avon (cores about a third slower): 24 single plays, 4 characters, G 200k / 400k / 1.2M, least profit 0 and 3k. Logs, the timed copy of the code and `an.py` (the summary) are in `avon-run/paths-timing/` (gitignored).
+
+- **Honing:** 14-20 s to cost every piece to every level (52-62 optimizer solves, once per character, any G), 0.3-2 s to plan at a G, under 0.25 s for all the choices of a play.
+- **Astrogems:** 87 s on average (49-130), 43 gems. 81% is repacking the grid for the end tables (`packer::gains` 72%, `Pack::new` 9%), 18% the cutting DP. Setup (`World::ways`) is 14%; then 2.4 / 1.7 / 1.6 s an epic / rare / uncommon, as each gem needs 13 tables (the grid, and with 12 samples of the later gems). Uncommons are half of it.
+- **60% goes to gems that never get a tap.** `min_profit` hardly helps: a gem is skipped only once its tables and DP are done.
+- **16 plays together cost about 13 times one:** their grids soon differ, so little is shared.
 
 ## Prescribed order (removed)
 
@@ -560,6 +570,8 @@ Rough plans, not yet settled.
 
 ### Further plans
 
+- **Faster gem cutting** (put off by the user, 2026-12-13; figures in Where the time goes). First, skip a hopeless gem before its tables are made, by a cheap upper bound on what it could earn: up to 60% saved, with the same decisions if the bound is safe (check that they are identical). Then fewer repacks a gem: fewer than 12 samples (4, 12 and 40 showed no reliable difference), or tables shared by gems of one base cost and side; both approximate, so test them.
+- **One next step across systems** (after the speed work). Honing, skill gems and astrogems are decided apart, and the paths page orders the systems only for display. Ranking each system's next move together matters when the gold runs out before the plan does.
 - **Plan search at G.** Maximise E[%CP(plan)] − E[gold(plan)] / G over whole plans: honing level sets, astrogem policies, later accessory rerolls.
   - Honing: candidate level sets as in the honing PoC (exact dominance when slots start level; large ranges, +1 to +25 over 8 slots, need a heuristic). Juice plans from one optimizer solve over every upgrade in reach, the chosen set re-solved at the end.
   - Astrogems: the cutting DP at G.

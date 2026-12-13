@@ -32,9 +32,9 @@ const ORDER: [usize; PIECES] = [6, 5, 4, 0, 1, 2, 3];
 pub struct Outcomes {
     pub p: Vec<f64>,
     /// use of each curved row, by outcome
-    used: Vec<Vec<f64>>,
+    pub(crate) used: Vec<Vec<f64>>,
     /// gold of the rows at one price, by outcome
-    flat: Vec<f64>,
+    pub(crate) flat: Vec<f64>,
     /// juice by tap: bit k is the level's k-th juice
     pub juice: Vec<u8>,
 }
@@ -42,9 +42,9 @@ pub struct Outcomes {
 const NONE: u32 = u32::MAX;
 
 /// an upgrade after `taps` failed taps, `juiced` of them with each juice
-struct Node {
-    taps: usize,
-    juiced: [usize; 2],
+pub(crate) struct Node {
+    pub taps: usize,
+    pub juiced: [usize; 2],
     /// MAX where only a certain tap leads
     artisan: i64,
     /// the node after one more tap, by juice used on it
@@ -52,14 +52,14 @@ struct Node {
 }
 
 /// every way through one upgrade, its nodes in order of taps
-struct Ladder {
+pub(crate) struct Ladder {
     tap: Tap,
-    nodes: Vec<Node>,
-    rates: [i64; 2],
+    pub nodes: Vec<Node>,
+    pub rates: [i64; 2],
     /// (use of each curved row, gold of the others)
-    unlock: (Vec<f64>, f64),
-    cost: (Vec<f64>, f64),
-    juice: [(Vec<f64>, f64); 2],
+    pub unlock: (Vec<f64>, f64),
+    pub cost: (Vec<f64>, f64),
+    pub juice: [(Vec<f64>, f64); 2],
 }
 
 impl Ladder {
@@ -102,7 +102,7 @@ impl Ladder {
     }
 
     /// the same upgrade on one juice list only
-    fn path(&self, juice: &[u8]) -> Ladder {
+    pub fn path(&self, juice: &[u8]) -> Ladder {
         let mut out = Ladder {
             nodes: vec![],
             unlock: self.unlock.clone(),
@@ -120,7 +120,7 @@ impl Ladder {
     }
 
     /// (juice, chance, node after) of every tap open at a node
-    fn taps(&self, i: usize) -> impl Iterator<Item = (u8, f64, usize)> {
+    pub fn taps(&self, i: usize) -> impl Iterator<Item = (u8, f64, usize)> {
         let n = &self.nodes[i];
         (0..4u8)
             .filter(|&m| n.to[m as usize] != NONE)
@@ -136,7 +136,7 @@ impl Ladder {
     }
 
     /// what a node has used
-    fn used(&self, i: usize) -> (Vec<f64>, f64) {
+    pub fn used(&self, i: usize) -> (Vec<f64>, f64) {
         let n = &self.nodes[i];
         if n.taps == 0 {
             return (vec![0.0; self.cost.0.len()], 0.0);
@@ -157,10 +157,29 @@ impl Ladder {
 
     /// the outcomes of one tap choice per node
     fn follow(&self, pick: &[u8]) -> Outcomes {
+        self.walk(|i| pick[i]).0
+    }
+
+    /// the outcomes of a juice list, without the juices this upgrade has no use for; and the node
+    /// after each tap
+    pub fn list(&self, juice: &[u8]) -> (Outcomes, Vec<usize>) {
+        self.walk(|i| {
+            let wanted = juice.get(self.nodes[i].taps).copied().unwrap_or(0);
+            let open = |m: u8| self.nodes[i].to[m as usize] != NONE;
+            [wanted, wanted & 1, wanted & 2, 0]
+                .into_iter()
+                .find(|&m| open(m))
+                .unwrap()
+        })
+    }
+
+    pub fn walk(&self, pick: impl Fn(usize) -> u8) -> (Outcomes, Vec<usize>) {
         let mut o = Outcomes::default();
+        let mut nodes = vec![];
         let (mut i, mut left) = (0, 1.0);
         loop {
-            let (mask, p, to) = self.taps(i).find(|t| t.0 == pick[i]).unwrap();
+            let (mask, p, to) = self.taps(i).find(|t| t.0 == pick(i)).unwrap();
+            nodes.push(to);
             let (used, flat) = self.used(to);
             o.p.push(left * p);
             o.used.push(used);
@@ -168,49 +187,88 @@ impl Ladder {
             o.juice.push(mask);
             left *= 1.0 - p;
             if p == 1.0 {
-                return o;
+                return (o, nodes);
             }
             i = to;
         }
     }
+
+    /// The best tap at every node, whether it is better to bail out there (`bail`, if given), and
+    /// the value from the start, given what each node is worth done and bailed out of.
+    pub fn choose(&self, win: &[f64], bail: Option<&[f64]>) -> (Vec<u8>, Vec<bool>, f64) {
+        let n = self.nodes.len();
+        let (mut on, mut pick, mut stop) = (vec![0.0; n], vec![0u8; n], vec![false; n]);
+        for i in (0..n).rev() {
+            let mut best = f64::NEG_INFINITY;
+            for (mask, chance, to) in self.taps(i) {
+                let x = chance * win[to] + (1.0 - chance) * on[to];
+                if x > best + 1e-12 {
+                    (best, pick[i]) = (x, mask);
+                }
+            }
+            if let Some(bail) = bail
+                && i > 0
+                && best > f64::NEG_INFINITY
+                && bail[i] > best + 1e-12
+            {
+                (best, stop[i]) = (bail[i], true);
+            }
+            // a node only a certain tap leads to is never gone on from
+            on[i] = if best.is_finite() { best } else { 0.0 };
+        }
+        (pick, stop, on[0])
+    }
+
+    /// taps made before stopping, on the way `choose` goes
+    pub fn cap(&self, juice: &[u8], stop: &[bool]) -> usize {
+        let mut i = 0;
+        for &mask in juice {
+            if stop[i] {
+                return self.nodes[i].taps;
+            }
+            i = self.nodes[i].to[mask as usize] as usize;
+        }
+        juice.len()
+    }
 }
 
 /// expected gold of one curved row, for every (levels done, goal) and amount used so far
-struct Row {
+pub(crate) struct Row {
     /// the last band's start: past it every unit costs `price`
-    last: f64,
-    price: f64,
+    pub last: f64,
+    pub price: f64,
     /// [done][grid][plan]
     table: Vec<Vec<f32>>,
     /// mean further use, [done][plan]
     mean: Vec<Vec<f64>>,
-    bands: Vec<(f64, f64)>,
+    pub bands: Vec<(f64, f64)>,
 }
 
+#[derive(Clone)]
 pub struct Fixed {
     pub g: f64,
     /// in reach, with their juice
     pub upgrades: Vec<Upgrade>,
     pub start: [usize; PIECES],
     sizes: [usize; PIECES],
-    strides: [usize; PIECES],
+    pub(crate) strides: [usize; PIECES],
     /// levels done per piece, by index
-    boxes: Vec<[usize; PIECES]>,
+    pub(crate) boxes: Vec<[usize; PIECES]>,
     /// %CP over the start
-    gain: Vec<f64>,
+    pub(crate) gain: Vec<f64>,
     /// whole plans: (goal, juice set). The first are every goal in order on set 0
-    plans: Vec<(usize, usize)>,
+    pub(crate) plans: Vec<(usize, usize)>,
     /// juice solved beforehand, [set][piece][levels done]; set 0 for everything in reach
-    sets: Vec<Vec<Vec<Arc<Outcomes>>>>,
+    pub(crate) sets: Vec<Vec<Vec<Arc<Outcomes>>>>,
     /// [piece][levels done], the different juice lists in `sets`
     menu: Vec<Vec<Vec<Arc<Outcomes>>>>,
-    ladders: Vec<Vec<Ladder>>,
+    pub(crate) ladders: Arc<Vec<Vec<Ladder>>>,
     /// rows whose price changes with use
     curved: Vec<usize>,
     info: JuiceInfo,
-    rows: Vec<Row>,
+    pub(crate) rows: Arc<Vec<Row>>,
     /// mean gold of the flat rows, [done][plan]
-    flat: Vec<Vec<f64>>,
+    flat: Arc<Vec<Vec<f64>>>,
 }
 
 #[derive(Clone)]
@@ -251,9 +309,24 @@ impl Fixed {
         cap
     }
 
+    /// the same world at another G; juice solves and tables don't depend on it
+    pub fn with_g(&self, g: f64) -> Fixed {
+        Fixed { g, ..self.clone() }
+    }
+
     /// The optimum: any piece at any tap, pieces resumable, every state solved; juice free, or as
     /// in set 0. None when there are more than `most` states.
     pub fn optimum(&self, free: bool, most: usize) -> Option<f64> {
+        self.optimum_by(free, most, |pct, gold| pct - gold / self.g)
+    }
+
+    /// the optimum where a play ends worth `end` of its %CP and gold
+    pub fn optimum_by(
+        &self,
+        free: bool,
+        most: usize,
+        end: impl Fn(f64, f64) -> f64,
+    ) -> Option<f64> {
         let ups: Vec<(usize, usize)> = (0..PIECES)
             .flat_map(|p| (0..self.ladders[p].len()).map(move |l| (p, l)))
             .collect();
@@ -304,7 +377,7 @@ impl Fixed {
             let gold: f64 = (self.rows.iter().zip(&used))
                 .map(|(r, &u)| cost(u, &r.bands))
                 .sum();
-            let mut best = self.gain[done] - (flat + gold) / self.g;
+            let mut best = end(self.gain[done], flat + gold);
             for k in 0..ups.len() {
                 if at[k].1 || !open(k) {
                     continue;
@@ -351,21 +424,22 @@ impl Fixed {
             plans: (0..n).map(|b| (b, 0)).collect(),
             sets: vec![],
             menu: vec![],
-            ladders: vec![],
+            ladders: Arc::default(),
             // the other rows fold into gold
             curved: (0..world.rows())
                 .filter(|&r| world.bands[r].len() > 1)
                 .collect(),
-            rows: vec![],
-            flat: vec![],
+            rows: Arc::default(),
+            flat: Arc::default(),
         };
-        out.ladders = (0..PIECES)
+        let ladders = (0..PIECES)
             .map(|p| {
                 (start[p]..top[p])
                     .map(|l| out.ladder(world, upgrade(&out.upgrades, p, l)))
                     .collect()
             })
             .collect();
+        out.ladders = Arc::new(ladders);
         out.add_set(world, &out.upgrades.clone(), &top, 0..0);
         if goals {
             for b in 1..n - 1 {
@@ -386,11 +460,11 @@ impl Fixed {
         out.menu = (0..PIECES)
             .map(|p| (0..sizes[p] - 1).map(|l| out.lists(p, l)).collect())
             .collect();
-        out.flat = out.means(|o, i| o.flat[i]);
-        for (k, &r) in out.curved.clone().iter().enumerate() {
-            let row = out.tabulate(k, world.bands[r].clone());
-            out.rows.push(row);
-        }
+        out.flat = Arc::new(out.means(|o, i| o.flat[i]));
+        let rows = (out.curved.iter().enumerate())
+            .map(|(k, &r)| out.tabulate(k, world.bands[r].clone()))
+            .collect();
+        out.rows = Arc::new(rows);
         out
     }
 
@@ -795,46 +869,25 @@ impl Fixed {
         v: &mut dyn FnMut(&At) -> f64,
     ) -> (Step, f64) {
         let n = l.nodes.len();
-        let (mut win, mut on) = (vec![0.0; n], vec![0.0; n]);
-        let (mut pick, mut stop) = (vec![0u8; n], vec![false; n]);
-        for i in (0..n).rev() {
-            let mut best = f64::NEG_INFINITY;
-            for (mask, chance, to) in l.taps(i) {
-                let x = chance * win[to] + (1.0 - chance) * on[to];
-                if x > best + 1e-12 {
-                    (best, pick[i]) = (x, mask);
-                }
+        let (mut win, mut bail) = (vec![0.0; n], vec![0.0; n]);
+        for i in 1..n {
+            let (used, flat) = l.used(i);
+            let mut at = At {
+                done: s.done + self.strides[p],
+                dropped: s.dropped,
+                used: s.used.iter().zip(&used).map(|(a, b)| a + b).collect(),
+                flat: s.flat + flat,
+            };
+            win[i] = v(&at);
+            if caps && l.taps(i).next().is_some() {
+                (at.done, at.dropped) = (s.done, s.dropped | 1 << p);
+                bail[i] = v(&at);
             }
-            if i > 0 {
-                let (used, flat) = l.used(i);
-                let mut at = At {
-                    done: s.done + self.strides[p],
-                    dropped: s.dropped,
-                    used: s.used.iter().zip(&used).map(|(a, b)| a + b).collect(),
-                    flat: s.flat + flat,
-                };
-                win[i] = v(&at);
-                if caps && best > f64::NEG_INFINITY {
-                    (at.done, at.dropped) = (s.done, s.dropped | 1 << p);
-                    let bail = v(&at);
-                    if bail > best + 1e-12 {
-                        (best, stop[i]) = (bail, true);
-                    }
-                }
-            }
-            // a node only a certain tap leads to is never gone on from
-            on[i] = if best.is_finite() { best } else { 0.0 };
         }
+        let (pick, stop, value) = l.choose(&win, caps.then_some(&bail[..]));
         let how = Arc::new(l.follow(&pick));
-        let (mut i, mut cap) = (0, how.p.len());
-        for &mask in &how.juice {
-            if stop[i] {
-                cap = l.nodes[i].taps;
-                break;
-            }
-            i = l.nodes[i].to[mask as usize] as usize;
-        }
-        (Step { piece: p, cap, how }, on[0])
+        let cap = l.cap(&how.juice, &stop);
+        (Step { piece: p, cap, how }, value)
     }
 
     /// Whole-plan features of a state, in %CP, that the best fixed plan's value leaves out:
@@ -878,7 +931,7 @@ fn upgrade(ups: &[Upgrade], p: usize, level: usize) -> &Upgrade {
 }
 
 /// gold value of having used this much
-fn cost(u: f64, bands: &[(f64, f64)]) -> f64 {
+pub(crate) fn cost(u: f64, bands: &[(f64, f64)]) -> f64 {
     let mut out = 0.0;
     for (i, &(from, price)) in bands.iter().enumerate() {
         let to = bands.get(i + 1).map_or(f64::INFINITY, |b| b.0);
