@@ -618,6 +618,8 @@ pub struct Cutter {
     worth: Option<Vec<f64>>,
     /// expected worth minus gold · price, from the root
     pub value: f64,
+    /// expected gold, where no `worth` is given
+    pub gold: f64,
 }
 
 impl Cutter {
@@ -650,6 +652,7 @@ impl Cutter {
             price,
             reroll,
             memo,
+            gold: if worth.is_some() { f64::NAN } else { scored },
             worth,
             value,
         }
@@ -666,7 +669,14 @@ impl Cutter {
     /// One cut played with the advice, each draw keyed by (seed, turn, draw at that turn), so the
     /// same gem has the same luck whatever comes before it; gold at gold prices.
     pub fn play(&mut self, seed: u64) -> Cut {
+        self.trail(seed).0
+    }
+
+    /// The same, and for every payment the gold spent by then, and the gem and its worth if the cut
+    /// had stopped before it.
+    pub fn trail(&mut self, seed: u64) -> (Cut, Vec<(f64, Option<Gem>, f64)>) {
         let base = self.base;
+        let mut pays = vec![];
         let mut out = Cut::default();
         let fin = self.with(|e, sl, r0| {
             let (mut s, mut t, mut k) = (([1; 4], sl, 1, r0), e.turns, 0u64);
@@ -693,10 +703,14 @@ impl Cutter {
                     if bought {
                         out.bought = true;
                         out.gold += e.reroll;
+                        pays.push((out.gold, Some(ti(s.0, s.1))));
                     }
                     continue;
                 }
-                out.gold += gold(s.2);
+                if s.2 > 0 {
+                    out.gold += gold(s.2);
+                    pays.push((out.gold, (t != e.turns).then(|| ti(s.0, s.1))));
+                }
                 out.taps += 1;
                 let (ks, m) = kids(sb.ops[drawn[rng.random_range(0..4)]], s);
                 s = ks[rng.random_range(0..m)];
@@ -705,8 +719,12 @@ impl Cutter {
             }
         });
         out.gem = fin.map(|i| gem_at(base, i).unwrap());
-        out.worth = fin.map_or(0.0, |i| self.worth.as_ref().unwrap_or(&self.term)[i]);
-        out
+        let term = self.worth.as_ref().unwrap_or(&self.term);
+        let worth = |i: Option<usize>| i.map_or(0.0, |i| term[i]);
+        out.worth = worth(fin);
+        let pays = (pays.into_iter())
+            .map(|(gold, i)| (gold, i.map(|i| gem_at(base, i).unwrap()), worth(i)));
+        (out, pays.collect())
     }
 }
 
@@ -730,4 +748,129 @@ pub fn table_log(
 /// the myopic end table: %CP of adding each finished gem of this base cost to `side` of the grid
 pub fn myopic_table(cores: &[Core; 6], grid: &[Vec<Gem>; 2], base: usize, side: usize) -> Vec<f64> {
     terms(cores, &[prune(&grid[0]), prune(&grid[1])], base, side)
+}
+
+/// The best cut of a gem under a hard budget: by units of `unit` gold left, the most mean value when
+/// ending with gem `i` and `y` units is worth `term[i] + after[y]` (raw: `after[y]`).
+pub fn budgeted(
+    term: &[f64],
+    rarity: usize,
+    sl: [usize; 2],
+    reroll: usize,
+    unit: f64,
+    after: &[f64],
+) -> Vec<f64> {
+    use rayon::prelude::*;
+    type Layer = HashMap<(u32, usize, usize), (St, Vec<f64>)>;
+    let cls = &classes().0;
+    let (turns, free, _) = RARITIES[rarity];
+    let key = |s: &St| (cls[ti(s.0, s.1)], s.2, s.3);
+    // an equal state may be there already, its effects the other way around
+    let add = |l: &mut Layer, s: St| {
+        l.entry(key(&s)).or_insert((s, vec![]));
+    };
+    // nothing within reach beats stopping
+    let ub = upper(term, turns);
+    let over = |s: &St, d: usize| {
+        ub[turns - d][ti(s.0, s.1)] <= if d == 0 { 0.0 } else { term[ti(s.0, s.1)] }
+    };
+    // every state after each number of processes
+    let mut layers: Vec<Layer> = vec![Layer::new()];
+    add(&mut layers[0], ([1; 4], sl, 1, free + RC));
+    for d in 0..turns {
+        let mut next = Layer::new();
+        for (s, _) in layers[d].values().filter(|x| !over(&x.0, d)) {
+            for &op in &sub(s.0, s.2 > 0, d + 1 == turns).ops {
+                let (ks, m) = kids(op, *s);
+                for k in &ks[..m] {
+                    let mut k = *k;
+                    loop {
+                        add(&mut next, k);
+                        match rerolled(k.3) {
+                            Some((r, _)) => k.3 = r,
+                            None => break,
+                        }
+                    }
+                }
+            }
+        }
+        layers.push(next);
+    }
+    let fin = |s: &St, y: usize| term[ti(s.0, s.1)] + after[y];
+    for (s, v) in layers[turns].values_mut() {
+        *v = (0..after.len()).map(|y| fin(s, y)).collect();
+    }
+    for d in (0..turns).rev() {
+        let (a, b) = layers.split_at_mut(d + 1);
+        let (layer, next) = (&mut a[d], &b[0]);
+        for r in 0..2 * RC {
+            let todo: Vec<St> = (layer.values().map(|x| x.0)).filter(|s| s.3 == r).collect();
+            let done: Vec<Vec<f64>> = (todo.par_iter())
+                .map(|s| {
+                    if over(s, d) {
+                        let stop = |y| if d == 0 { after[y] } else { fin(s, y) };
+                        return (0..after.len()).map(stop).collect();
+                    }
+                    let sb = sub(s.0, s.2 > 0, d + 1 == turns);
+                    let pay = (gold(s.2) / unit).round() as usize;
+                    let ops: Vec<([&Vec<f64>; 2], usize)> = (sb.ops.iter())
+                        .map(|&op| {
+                            let (ks, m) = kids(op, *s);
+                            (ks.map(|k| &next[&key(&k)].1), m)
+                        })
+                        .collect();
+                    let again = (rerolled(r).filter(|_| d > 0))
+                        .map(|(r, bought)| (&layer[&(key(s).0, s.2, r)].1, bought));
+                    (0..after.len())
+                        .map(|y| {
+                            let mut keep = if d == 0 { after[y] } else { fin(s, y) };
+                            if let Some((v, bought)) = again {
+                                let c = if bought { reroll } else { 0 };
+                                if y >= c {
+                                    keep = keep.max(v[y - c]);
+                                }
+                            }
+                            if y < pay {
+                                return keep;
+                            }
+                            let mut kv = [(0.0, 0.0); 24];
+                            for (o, (v, m)) in kv.iter_mut().zip(&ops) {
+                                o.0 = v[..*m].iter().map(|v| v[y - pay]).sum::<f64>() / *m as f64;
+                            }
+                            expect(sb, &kv[..ops.len()], 0.0, 0.0, (keep, 0.0)).0
+                        })
+                        .collect()
+                })
+                .collect();
+            for (s, v) in todo.iter().zip(done) {
+                layer.get_mut(&key(s)).unwrap().1 = v;
+            }
+        }
+        layers.truncate(d + 1);
+    }
+    layers.remove(0).into_values().next().unwrap().1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// with gold worth the same throughout and plenty of it, a budget changes nothing
+    #[test]
+    fn budgeted_matches_priced() {
+        let (_, cores) = configs()[1];
+        let term = myopic_table(&cores, &account(&cores, 40, 1), 1, 0);
+        let price = 1.0 / 4e5;
+        let after: Vec<f64> = (0..1200).map(|y| y as f64 * 900.0 * price).collect();
+        for rarity in [2, 1] {
+            let v = budgeted(&term, rarity, [0, 1], 11, 900.0, &after);
+            let c = Cutter::new(term.clone(), None, 1, rarity, [0, 1], price, 9900.0);
+            let gain = v[1199] - after[1199];
+            assert!(
+                (gain - c.value).abs() < 1e-9,
+                "{rarity}: {gain} {}",
+                c.value
+            );
+        }
+    }
 }

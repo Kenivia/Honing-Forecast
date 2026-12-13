@@ -5,7 +5,10 @@
 //! valued from any state by playing it on fixed luck, each upgrade's success swapped for its
 //! chance. A library of plans is tuned once; at every report `Budget::next` takes the step, with
 //! the best juice and cap for the state, that leaves the best plan's value highest.
-//! Gold left over, and the artisan of unfinished upgrades, can be worth something (`settle`).
+//! Gold left over, and the artisan of unfinished upgrades, can be worth something (`settle`), as can
+//! the gems still to cut with it (`rest`, from `gems`).
+pub mod gems;
+
 use crate::cp::PIECES;
 use crate::fixed::{At, Fixed, Ladder, Player};
 use crate::{FINISH, State, World};
@@ -70,10 +73,100 @@ pub struct Budget<'a> {
     pub purse: f64,
     /// %CP a gold left over is worth
     pub left: f64,
+    /// gold that can't be traded
+    bound: f64,
     /// (row, from, rise in price)
     kinks: Vec<(usize, f64, f64)>,
     /// worth of the artisan at every node, [piece][level]
     kept: Vec<Vec<Vec<f64>>>,
+    /// %CP the gold left over still buys once honing is over, by amount
+    pub rest: Curve,
+}
+
+/// A concave increasing function of gold, from (0, 0), flat past its last point.
+#[derive(Clone, Default, Debug)]
+pub struct Curve {
+    x: Vec<f64>,
+    y: Vec<f64>,
+}
+
+impl Curve {
+    /// straight lines through some points, not concave: only `at` can be asked
+    pub fn through(points: &[(f64, f64)]) -> Curve {
+        Curve {
+            x: points.iter().map(|p| p.0).collect(),
+            y: points.iter().map(|p| p.1 - points[0].1).collect(),
+        }
+    }
+
+    /// the concave hull of some points, less its value at 0
+    pub fn hull(mut points: Vec<(f64, f64)>) -> Curve {
+        points.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
+        let mut out: Vec<(f64, f64)> = vec![];
+        for p in points {
+            if out.last().is_some_and(|l| p.1 <= l.1) {
+                continue;
+            }
+            while out.len() > 1 {
+                let (a, b) = (out[out.len() - 2], out[out.len() - 1]);
+                if (b.1 - a.1) * (p.0 - b.0) > (p.1 - b.1) * (b.0 - a.0) {
+                    break;
+                }
+                out.pop();
+            }
+            out.push(p);
+        }
+        let y0 = out.first().map_or(0.0, |p| p.1);
+        Curve {
+            x: out.iter().map(|p| p.0).collect(),
+            y: out.iter().map(|p| p.1 - y0).collect(),
+        }
+    }
+
+    pub fn at(&self, x: f64) -> f64 {
+        let i = self.x.partition_point(|&a| a < x);
+        if i == 0 {
+            return 0.0;
+        }
+        match self.x.get(i) {
+            None => self.y[i - 1],
+            Some(&b) => {
+                let (a, ya) = (self.x[i - 1], self.y[i - 1]);
+                ya + (self.y[i] - ya) * (x - a) / (b - a)
+            }
+        }
+    }
+
+    /// the gold past which no more is added
+    pub fn most(&self) -> f64 {
+        self.x.last().copied().unwrap_or(0.0)
+    }
+
+    /// what the last gold of `x` adds
+    pub fn slope(&self, x: f64) -> f64 {
+        let i = self.x.partition_point(|&a| a < x).max(1);
+        if i >= self.x.len() {
+            return 0.0;
+        }
+        (self.y[i] - self.y[i - 1]) / (self.x[i] - self.x[i - 1])
+    }
+
+    /// the most two curves give together, the gold split between them
+    pub fn join(&self, other: &Curve) -> Curve {
+        let pieces = |c: &Curve| -> Vec<(f64, f64)> {
+            (1..c.x.len())
+                .map(|i| (c.x[i] - c.x[i - 1], c.y[i] - c.y[i - 1]))
+                .collect()
+        };
+        let mut all = [pieces(self), pieces(other)].concat();
+        all.sort_by(|a, b| (b.1 / b.0).total_cmp(&(a.1 / a.0)));
+        let (mut x, mut y) = (vec![0.0], vec![0.0]);
+        for (dx, dy) in all {
+            x.push(x.last().unwrap() + dx);
+            y.push(y.last().unwrap() + dy);
+        }
+        Curve { x, y }
+    }
 }
 
 impl<'a> Budget<'a> {
@@ -98,8 +191,10 @@ impl<'a> Budget<'a> {
             f,
             purse,
             left: 0.0,
+            bound: kinks.iter().find(|k| k.0 == f.gold).unwrap().1,
             kinks,
             kept,
+            rest: Curve::default(),
         }
     }
 
@@ -160,7 +255,41 @@ impl<'a> Budget<'a> {
 
     /// what a play that ends here is worth
     pub fn end(&self, s: &Spot) -> f64 {
-        self.f.gain[s.done] + s.kept + self.left * (self.purse - self.spent(s))
+        self.f.gain[s.done] + s.kept + self.over(s)
+    }
+
+    /// what the gold left is worth
+    fn over(&self, s: &Spot) -> f64 {
+        self.left * (self.purse - self.spent(s)) + self.rest.at(self.gold(s))
+    }
+
+    /// gold spent on anything that isn't trading
+    pub fn pay(&self, s: &mut Spot, gold: f64) {
+        s.used[self.f.gold] += gold;
+    }
+
+    /// the most %CP a plan of `library` makes, by the gold left of what is left at `s`
+    pub fn by_gold(
+        &self,
+        library: &[Plan],
+        s: &Spot,
+        luck: &Luck,
+        points: usize,
+    ) -> Vec<(f64, f64)> {
+        let all = self.gold(s);
+        let at = |i: usize| {
+            let x = all * i as f64 / points as f64;
+            let mut t = *s;
+            self.pay(&mut t, all - x);
+            let v = library.iter().map(|p| self.value(p, &t, luck));
+            (x, v.fold(f64::NEG_INFINITY, f64::max))
+        };
+        (0..=points).map(at).collect()
+    }
+
+    /// gold that can still be spent on anything that isn't trading
+    pub fn gold(&self, s: &Spot) -> f64 {
+        (self.bound - s.used[self.f.gold]).max(0.0) + self.purse - self.spent(s)
     }
 
     pub fn pct(&self, s: &Spot) -> f64 {
@@ -262,7 +391,7 @@ impl<'a> Budget<'a> {
                 let u = luck.u[t.piece][t.level][play];
                 s = self.apply(&s, t, taps, t.how.cum.partition_point(|&c| c <= u));
             }
-            out += self.left * (self.purse - self.spent(&s));
+            out += self.over(&s);
         }
         self.f.gain[s.done] + s.kept + out / luck.n as f64
     }
@@ -578,46 +707,80 @@ impl<'a> Budget<'a> {
         })
     }
 
-    /// The optimum where nothing is owned and a dropped piece stays dropped: gold left is cut to
-    /// steps of purse / `grid`, down, so a little under it.
-    pub fn drop_optimum(&self, grid: usize) -> f64 {
+    /// The optimum where nothing is owned and a dropped piece stays dropped, with gems that don't
+    /// affect each other (end table, rarity, start effects; an extra reroll at 11 x 900 gold) cut
+    /// between any two upgrades; by gold, in `grid` steps up to the purse. Honing's gold is rounded up to purse / `grid` (a little under it)
+    /// or down (a little over); with gems, purse / `grid` must divide 900.
+    pub fn drop_optimum(
+        &self,
+        grid: usize,
+        gems: &[(Vec<f64>, usize, [usize; 2])],
+        up: bool,
+    ) -> Vec<f64> {
         use rayon::prelude::*;
         assert!(self.bare());
         let unit = self.purse / grid as f64;
         let n = self.f.gain.len();
-        // [done][dropped][gold spent, in units, rounded up]
-        let mut v: Vec<Vec<Vec<f64>>> = vec![vec![vec![]; 1 << PIECES]; n];
-        for done in (0..n).rev() {
-            for dropped in (0..1u32 << PIECES).rev() {
-                if (0..PIECES).any(|p| dropped >> p & 1 == 1 && self.f.ladders[p].is_empty()) {
-                    continue;
-                }
-                let row: Vec<f64> = (0..=grid)
-                    .into_par_iter()
-                    .map(|x| {
-                        let mut s = self.begin();
-                        (s.done, s.dropped, s.used[0]) = (done, dropped, x as f64 * unit);
-                        let look = |t: &Spot| {
-                            let x = (t.used[0] / unit - 1e-6).ceil() as usize;
-                            let row = &v[t.done][t.dropped as usize];
-                            row.get(x).copied().unwrap_or(self.f.gain[t.done])
-                        };
-                        let open = (0..PIECES).filter(|&p| {
-                            dropped >> p & 1 == 0 && self.f.boxes[done][p] < self.f.ladders[p].len()
-                        });
-                        open.map(|p| {
-                            let k = self.f.boxes[done][p];
-                            let l = self.ladder(p, k);
-                            let (win, bail) = self.ends(l, &s, (p, k), &look, usize::MAX);
-                            l.choose(&win, Some(&bail)).2
+        let reroll = (9900.0 / unit).round() as usize;
+        // [gems cut][done][dropped][gold left, in units]
+        let mut all: Vec<Vec<Vec<Vec<f64>>>> = vec![];
+        for cut in (0..1usize << gems.len()).rev() {
+            let mut v: Vec<Vec<Vec<f64>>> = vec![vec![vec![]; 1 << PIECES]; n];
+            for done in (0..n).rev() {
+                for dropped in (0..1u32 << PIECES).rev() {
+                    let shut = |p: usize| self.f.boxes[done][p] >= self.f.ladders[p].len();
+                    if (0..PIECES).any(|p| dropped >> p & 1 == 1 && shut(p)) {
+                        continue;
+                    }
+                    let mut row: Vec<f64> = (0..=grid)
+                        .into_par_iter()
+                        .map(|y| {
+                            let mut s = self.begin();
+                            s.done = done;
+                            s.dropped = dropped;
+                            s.used[0] = self.purse - y as f64 * unit;
+                            let look = |t: &Spot| {
+                                let y = (self.purse - t.used[0]) / unit;
+                                let y = if up {
+                                    (y + 1e-6).floor()
+                                } else {
+                                    (y - 1e-6).ceil()
+                                };
+                                let mut d = t.dropped;
+                                for p in 0..PIECES {
+                                    if self.f.boxes[t.done][p] >= self.f.ladders[p].len() {
+                                        d &= !(1 << p);
+                                    }
+                                }
+                                v[t.done][d as usize][y.max(0.0) as usize]
+                            };
+                            let open = (0..PIECES).filter(|&p| dropped >> p & 1 == 0 && !shut(p));
+                            open.map(|p| {
+                                let k = self.f.boxes[done][p];
+                                let l = self.ladder(p, k);
+                                let (win, bail) = self.ends(l, &s, (p, k), &look, usize::MAX);
+                                l.choose(&win, Some(&bail)).2
+                            })
+                            .fold(self.end(&s), f64::max)
                         })
-                        .fold(self.end(&s), f64::max)
-                    })
-                    .collect();
-                v[done][dropped as usize] = row;
+                        .collect();
+                    for (i, (term, rarity, sl)) in gems.iter().enumerate() {
+                        if cut >> i & 1 == 0 {
+                            // masks are done from all cut down
+                            let after = &all[(1 << gems.len()) - 1 - (cut | 1 << i)];
+                            let after = &after[done][dropped as usize];
+                            let with = crate::astrogems::cut::budgeted(
+                                term, *rarity, *sl, reroll, unit, after,
+                            );
+                            row = row.iter().zip(with).map(|(a, b)| a.max(b)).collect();
+                        }
+                    }
+                    v[done][dropped as usize] = row;
+                }
             }
+            all.push(v);
         }
-        v[0][0][0]
+        all.pop().unwrap().swap_remove(0).swap_remove(0)
     }
 
     /// a plan as the scorer's steps
@@ -659,6 +822,7 @@ pub struct Play {
     pub pct: f64,
     pub spent: f64,
     pub steps: usize,
+    pub end: Spot,
 }
 
 /// decisions already made, by state
@@ -669,13 +833,14 @@ impl Budget<'_> {
     /// One play of a policy; luck as `fixed::play` keys it. `control` is any plan.
     pub fn play(
         &self,
+        from: &Spot,
         policy: &dyn Fn(&Spot) -> Option<Task>,
         made: &Made,
         (control, luck): (&Plan, &Luck),
         seed: u64,
         index: u64,
     ) -> Play {
-        let mut s = self.begin();
+        let mut s = *from;
         let (mut out, mut steps) = (0.0, 0);
         loop {
             let mut key = mix_hash(s.done as u64, s.dropped as u64);
@@ -718,6 +883,7 @@ impl Budget<'_> {
             pct: self.pct(&s),
             spent: self.spent(&s),
             steps,
+            end: s,
         }
     }
 }

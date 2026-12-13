@@ -78,7 +78,7 @@ fn main() {
                     Some(b.task(t.piece, t.level, &t.how.juice, t.cap))
                 };
                 let ps: Vec<_> = (0..plays as u64)
-                    .map(|k| b.play(&policy, &made, (&plan, &luck), i as u64, k))
+                    .map(|k| b.play(&b.begin(), &policy, &made, (&plan, &luck), i as u64, k))
                     .collect();
                 let (m, se) = mean_se(&ps.iter().map(|p| p.score).collect::<Vec<_>>());
                 let spent = ps.iter().map(|p| p.spent).sum::<f64>() / plays as f64;
@@ -133,13 +133,16 @@ fn main() {
             out.insert("plan_exact".into(), json!(b.check(&w, &plan)));
         }
         if f.upgrades.len() <= 5 && b.bare() {
-            out.insert("drop_optimum".into(), json!(b.drop_optimum(500)));
+            out.insert(
+                "drop_optimum".into(),
+                json!(b.drop_optimum(500, &[], true)[500]),
+            );
         }
         let mut run = |name: String, policy: &dyn Fn(&Spot) -> Option<Task>, n: usize| -> f64 {
             let clock = Instant::now();
             let made = Made::default();
             let ps: Vec<_> = (0..n as u64)
-                .map(|k| b.play(policy, &made, (&plan, &luck), i as u64, k))
+                .map(|k| b.play(&b.begin(), policy, &made, (&plan, &luck), i as u64, k))
                 .collect();
             let (m, se) = mean_se(&ps.iter().map(|p| p.score).collect::<Vec<_>>());
             let (r, r_se) = mean_se(&ps.iter().map(|p| p.realized).collect::<Vec<_>>());

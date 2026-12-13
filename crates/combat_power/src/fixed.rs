@@ -265,6 +265,8 @@ pub struct Fixed {
     pub(crate) ladders: Arc<Vec<Vec<Ladder>>>,
     /// rows whose price changes with use
     curved: Vec<usize>,
+    /// where gold is among them, or their number: with the flat rows
+    pub(crate) gold: usize,
     info: JuiceInfo,
     pub(crate) rows: Arc<Vec<Row>>,
     /// mean gold of the flat rows, [done][plan]
@@ -412,6 +414,9 @@ impl Fixed {
             .iter()
             .map(|b| world.model.pct(&std::array::from_fn(|p| start[p] + b[p])))
             .collect();
+        let curved: Vec<usize> = (0..world.rows())
+            .filter(|&r| world.bands[r].len() > 1)
+            .collect();
         let mut out = Fixed {
             g: world.g,
             info: first.prep_output.juice_info.clone(),
@@ -426,9 +431,8 @@ impl Fixed {
             menu: vec![],
             ladders: Arc::default(),
             // the other rows fold into gold
-            curved: (0..world.rows())
-                .filter(|&r| world.bands[r].len() > 1)
-                .collect(),
+            gold: (curved.iter().position(|&r| r == world.gold_row)).unwrap_or(curved.len()),
+            curved,
             rows: Arc::default(),
             flat: Arc::default(),
         };
