@@ -11,13 +11,15 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
   - Sweeping G traces the curve of expected CP gain against expected gold; G is its slope.
   - A budget maps to G by a 1-D search (E[spend] = B, or a spend quantile). The budget is then met in expectation, not guaranteed.
   - Why not a hard budget: the frozen-plan losses and the cost of exact policies (Frozen plan loss) come mostly from the hard end, where unspent gold is worth nothing. In the game it carries over to next week.
+- **The default G is the account's cheapest improvement** (user, 2026-12-12): the lowest gold per 1% CP over honing with the bound and roster-bound materials owned, its lowest gem, and later other systems (The default G). It is a lower bound: the user raises it to open the systems that cost more, and so do the experiments.
 - **G is not a shadow price.** Per-material marginal prices failed as the optimizer's guide, so honing is costed by the full pipeline. G is the exchange rate between the objective's two terms, searched directly.
 - **All gold is tradable gold** (user, 2026-12-11). The user chooses how much gold they have; that amount sets G, and so how much the plan is willing to spend. Bound and roster-bound gold get no special treatment: the exact pool state is too costly for the gem DP and a per-pool price approximation was not good enough. `World::new` enforces it: whatever gold the input has, honing sees none owned, at face value.
 - **Honing materials stay inside the honing pipeline.** They are owned in the same three bands, and tradable ones can be sold; the leftover valuation already covers both. Only gold crosses systems, at face value.
 - **Roster-bound and tradable stock is per character.** A user who doesn't want a character to use some of it leaves it out of that character's state; no roster-wide planning.
-- **Only whole plans are scored.** A plan's figures are E[gold] and E[%CP] of the whole plan, evaluated together (stock, CP coupling and gem interactions all make steps depend on each other). No per-step figure (a step's cost per 1% CP, an increment over a prefix) is used in any computation or shown to the user.
+- **Only whole plans are scored.** A plan's figures are E[gold] and E[%CP] of the whole plan, evaluated together (stock, CP coupling and gem interactions all make steps depend on each other). No per-step figure (a step's cost per 1% CP, an increment over a prefix) is used in any computation or shown to the user, except to set the default G.
 - **Honing at a fixed G needs no tap caps.** At market prices a frozen least-mean-gold plan is exactly optimal for fixed goals (Frozen plan loss). What remains is which set of levels to do, chosen as a whole plan, levels of one piece in sequence.
 - **Astrogems** use the cutting DP at G. Lookahead across uncut gems is the open problem (Cutting two gems).
+- **No future gems are expected** (user, 2026-12-12): a plan uses the uncut gems owned now. Forecasting income will later just overwrite the owned amounts. Income is about 4-5 epics a week (user), uncommon : rare : epic about 6 : 2.5 : 1; the true rates are unknown. Gems left uncut can be fused or put in a random box (about 10 a try); worth nothing for now.
 - **Re-planning is the product's loop.** The user enters their state, gets the next steps, does them and reports back. A plan only has to hold until the next report.
 - **The policy outputs the order and each step's instructions** (juice plan, how to cut), looking at the whole state and the whole plan; that is the lookahead. For now an exhaustive search over every order on small cases; heuristics, likely a learned (neural) policy, later.
 - **The cost distribution is the Monte Carlo `gold_samples`** (`crates/core/src/ui/gold_dist.rs`) for now.
@@ -30,8 +32,11 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
-| `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `src/fixed.rs` (fast honing-only world: juice and tap caps, plan values); `examples/ahead.rs` and `examples/pilot.rs` on `policy_tuning/` scenarios; `examples/replan.rs` and `examples/gems.rs`, whose inputs `poc.py replan-input` and `gems-input` write |
+| `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `src/lookahead.rs` (end tables that know the later gems, `NextGem`, the exact two-gem joint); `src/fixed.rs` (fast honing-only world: juice and tap caps, plan values); `examples/ahead.rs` and `examples/pilot.rs` on `policy_tuning/` scenarios; `examples/anchors.rs` (the live packer and DP against the exact two-gem anchors, 3 min for `40`); `examples/replan.rs` and `examples/gems.rs`, whose inputs `poc.py replan-input` and `gems-input` write |
 | `policy_tuning/` | Scenarios for tuning honing policies on their results: `gen.py`, `summary.py` (pools runs), `results/` (gitignored); run by `crates/combat_power/examples/pilot.rs` on `src/fixed.rs` |
+| `gem_tuning/accounts.py` | Honing, gems, prices and borrowed bound stock of the characters behind `gen.py`'s grids, for the default G (`crates/combat_power/src/floor.rs`, `examples/floor.rs`) |
+| `paths/` | Paths of a few whole 1770 characters, and the page that shows them: `gen.py` (input), `crates/combat_power/examples/paths.rs`, `page.py` (data), `page/index.html`, `results/` (gitignored) |
+| `gem_tuning/` | Gem cutting rules on real DPS grids: `gen.py` (scenarios), `queue.sh` (the 9-hour run of `crates/combat_power/examples/gem_tuning.rs`), `summary.py`, `results/` (gitignored) |
 | `frozen_dp/` | Exact adaptive DPs against frozen plans, for mean CP within a budget and for least mean gold: `src/main.rs`, `src/bin/owned.rs`, `prep.py`, `results/` (gitignored) |
 | `gem_pack/` | Frozen experiments, kept for reference and not maintained (their own older copies of the packer and DP; fixes go to `crates/combat_power/src/astrogems/`). Ark grid packers compared in CP: Airplaner's branch and bound, a loseii-style greedy, brute force; the exact one-gem cutting DP (`src/cut.rs`) the two-gem joint (`src/cut/two.rs`, `two_summary.py`) and lookahead candidates plus a paired simulator (`src/cut/two/look.rs`, `look_summary.py`; making it cheap in `src/cut/two/look/fast.rs`, `fast_summary.py`); an exact incremental packer (`src/pack.rs`); `results/` (gitignored) |
 
@@ -49,7 +54,7 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
   - Honing level n gives item level 1675 + 5n, which gives that piece's weapon power or main stat (client `ItemLevelOption`).
   - Base attack = √(main stat · weapon power / 6) · (1 + bonus%). This is checked against Paroxysmal's lostark.bible page to 5 digits.
   - So ln CP moves by ½ Δln(main stat total) + ½ Δln(weapon power total).
-  - The parts of the totals that honing does not give (main stat 219k, weapon power 50k) come from Paroxysmal's page. They are a stand-in for Kenicards' own.
+  - The parts of the totals that honing does not give (main stat 219k, weapon power 50k) come from Paroxysmal's page and include its +25 vambrace. The current model has the vambrace apart and Kenicards' own totals (The default G).
 - **Sets.** Weapon +19..+25, times armour levels +19..+25 (3,234 sets). Armour levels are non-increasing in each piece's main stat per level: gloves > shoulders > helmet > pants > chest.
   - This loses nothing, because armour pieces share cost tables and here all start at +19. Moving a level from a weaker piece to a stronger one keeps the cost the same and raises CP.
   - Each set is solved by the site's optimizer for mean cash, then sampled 100k times.
@@ -77,18 +82,18 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 `crates/combat_power/`. Scores a policy (any rule picking the next step, with its instructions, from the state) by the objective: E[%CP] − E[gold] / G.
 
 - **State:** honing levels, pieces bailed out of, accessories bought, every material used so far by row (gold included), the gems still uncut and every gem on hand by side. Special leaps are left out: the next patch removes them.
-- **Steps:** `Hone` carries its upgrade with its juice by tap baked into its cost supports, and a tap cap (`FINISH`: none); reaching the cap drops the piece for good (`Outcome::Bail`); `Accessory` is a deterministic upgrade bought with gold; `Cut(gem, rule)` cuts an uncut gem, `Myopic` being the exact one-gem DP against the grid as it is when the cut starts, gold at 1/G. One cut is one step: the DP decides draw by draw inside it.
+- **Steps:** `Hone` carries its upgrade with its juice by tap baked into its cost supports, and a tap cap (`FINISH`: none); reaching the cap drops the piece for good (`Outcome::Bail`); `Accessory` is a deterministic upgrade bought with gold; `Cut(gem, rule)` cuts an uncut gem with the exact one-gem DP, gold at 1/G, against an end table: `CutRule::One` (the default, `lookahead.rs`) counts what the gems still to come add, each cut one fixed way worked out at the world's start (`World::ways`, 12 samples); `Myopic` is the grid as it is when the cut starts; `Table(i)` is `World::tables[i]`, any function of the grid and the gems still uncut. One cut is one step: the DP decides draw by draw inside it, and a gem can't be paused (the game allows it). `Uncut::free` gems (roster-bound: silver, ignored) cost no gold.
 - **Scoring is whole-play only.** A play ends with %CP from the final state (honing route + accessories + 100·Δln of the grid factor, exact packer) and the gold value of everything used, through the starting bands, so every step draws on what the earlier ones left. No step is ever costed alone.
   - `exact`: every outcome enumerated (honing and accessories; cuts are only sampled).
   - `sampled`: plays split across threads. Luck is keyed by the step's identity (an upgrade's piece and level; a gem, then its turn and draw), so policies that order steps differently still see the same luck for the same upgrade or gem.
-  - **Expectation-replaced score:** the grid's gain telescopes into one term a cut, each against the grid it started from; each cut's realized gain − gold / G is swapped for its DP's exact expectation there. Unbiased, and the gems' own luck drops out (a single gem's replaced score is its DP value with no noise). Exact only because gold is valued linearly (all tradable).
+  - **Expectation-replaced score:** the grid's gain telescopes into one term a cut, each against the grid it started from; each cut's realized gain − gold / G is swapped for its DP's exact expectation there. Unbiased, and the gems' own luck drops out (a single gem's replaced score is its DP value with no noise). Exact only because gold is valued linearly (all tradable). The gain is valued by the rule's own table, or for every rule by `World::gem_control`'s: set it to a lookahead table when comparing rules, which also takes out the luck that reaches later gems.
   - **Honing replaced too** (`replaced(g, true)`): each upgrade's change to the score so far swapped for its mean over the ways the step can end, from the state it started at (stock and gold drawn as realized). With `World::control` set to a `Fixed`, its value of the state is used instead of the score so far: a third of the noise on two upgrades, far less on more. Unbiased for any policy; a plan's last upgrade then adds no noise at all. Microseconds a step.
 - **Policies** (`policy.rs`):
   - `Ordered`: steps in order with their instructions; never looks at luck.
   - `Replan`: honing and accessories only; at every report values every whole plan from the state as it is (the goal list must hold supersets of what is done), each solved by the site's optimizer from the remaining stock, and takes the first step of the best. Honing goes piece by piece in a given order, then accessories.
   - `Search`: at every report, every whole plan (a honing goal with juice solved jointly from the state's stock, any open accessories and gems) in every order the pieces' levels allow, each valued by inner plays from the state (replaced score, honing included unless `hone_mean` is off; luck shared across plans); takes the first step of the best. Ties (steps that don't interact; values equal to 1e-9) go to cuts first, which matters for cost: honing first means valuing every gem order again from each tap outcome. Exhaustive: only small cases.
   - Both re-planners cache decisions by state, finish every upgrade they start, and plan nothing more on a piece bailed out of.
-  - **`Ahead`: the one to beat.** Accessories worth their gold, then gems in order (myopic), then honing by any `fixed.rs` player; `Player::Juiced(true)` is juice taps (Tuning a policy on its results). One optimizer solve in all, about 10 ms a decision. Gold is linear, so honing interacts with nothing else.
+  - **`Ahead`: the one to beat.** Accessories worth their gold, then gems in order (`CutRule::One`), then honing by any `fixed.rs` player; `Player::Juiced(true)` is juice taps (Tuning a policy on its results). One optimizer solve in all, about 10 ms a decision. Gold is linear, so honing interacts with nothing else.
 - **Parallelism** (rayon): `sampled` advances all plays in step and has the policy `prepare` the distinct states reached before each step, so no state or gem solve is computed twice; `Search` hands out blocks of 16 inner plays. A new policy that is costly per state should implement `prepare`.
 - **Reports come between upgrades and between cuts only.** An upgrade's juice by tap and cap are fixed when it starts, which loses nothing (all it can tell is that it failed again).
 - **Cost:** one honing whole-plan solve is about 0.15 s for one to four upgrades. A cut's DP is 0.25 s (rare) or 0.03 s (uncommon) plus its grid table; solved cuts are shared by plays at the same grid (`World::max_cutters` kept, 32 by default, about 20 MB each) and keep the plays already made of them by seed. With two gems on one side the second gem needs a solve per outcome of the first, which dominates the search.
@@ -213,6 +218,51 @@ The idea (user, 2026-12-11): judge and improve a policy by experiment, as Stockf
 - **Juice taps is at the optimum where it is known:** 0.00011 ± 0.00004 below it over 37 pairs, every outcome enumerated (the bail-out check); B taps is 0.0051 ± 0.0019 below. Only two upgrades could be checked.
 - **Better juice for the plans behind V adds next to nothing** to juice taps: each goal's own 0.0001 ± 0.0002, sets solved with half or all of the stock gone 0.0002 more. One solve is enough.
 - **Not covered:** gems, artisan kept on abandoned pieces (worth 0 here, kept in the game), more than 9 upgrades. In the framework juice taps is `Ahead`.
+
+## The default G
+
+`crates/combat_power/src/floor.rs`: each system makes offers (a step, its mean gold, its %CP), and the default G is the cheapest offer's gold per 1% CP; `ladder` sorts them, so the next ones say where a higher G starts to pay. `python gem_tuning/accounts.py prices`, `accounts.py`, then `target/release/examples/floor.exe <set>_accounts.json <set>_floor.json` (about a minute) and `accounts.py report`.
+
+- **Honing:** each piece's next level, the vambrace's next level and next two milestones (5, 10, 15, 20, 25, every level up to it as one step), or next ten advanced levels (Aegir), solved alone from the whole stock. Bound and roster-bound materials cost nothing, the rest is bought at market price; gold is at face value. One step is enough: larger plans share the stock, so they cost at least as much per 1% CP (the cheapest of 75 plans was a single step on all 14 Serca accounts tried).
+- **Gems:** the CP table gives each gem its own factor (type 22: +3.84% at level 5, +0.64% a level, +7.04% at 10), and the base attack bonus (0.3 / 0.45 / 0.6 / 0.8 / 1.0 / 1.2% at 5-10) adds to the other base attack. One level is about 0.73-0.78 %CP. Priced as the cheaper of buying a higher level (selling the old gem at 5% tax unless bound) and fusing three of its level, which costs no gold but the gems: two more, or three for a bound gem, as bound and tradable gems don't fuse (user). Today in NAE, gold per 1% CP from a tradable gem of level 6 / 7 / 8 / 9: 83k / 232k / 693k / 1.83M; from a bound level 7: 344k.
+- **Accounts:** the characters behind the gem cutting grids, with the honing and gems of their profiles (`accounts.py`, gitignored results). Profiles don't show owned materials: each gets the bound and roster-bound stock of a real saved state of the same tier, of any character within 5 honing levels (the user expects a wide spread).
+
+| Quartiles, thousands (333 characters) | 1700 | 1740 | 1760 | 1780 |
+| --- | --- | --- | --- | --- |
+| **Default G** | 42 / 119 / 168 | 57 / 115 / 283 | 122 / 232 / 358 | 693 / 1,009 / 2,621 |
+| Set by a gem | 29% | 12% | 24% | 26% |
+| Cheapest gem | 254 / 341 / 342 | 341 / 342 / 688 | 342 / 690 / 693 | 693 / 1,831 / 1,836 |
+| Cheapest honing | 42 / 121 / 206 | 57 / 115 / 296 | 132 / 257 / 563 | 755 / 1,141 / 2,970 |
+| Cheapest honing, no stock | 231 / 298 / 359 | 312 / 391 / 574 | 568 / 710 / 1,184 | 2,775 / 3,125 / 3,212 |
+
+- **The stock owned matters most:** without it honing costs 2-5 times as much per 1% CP, and it is the part that is guessed here.
+- **A maxed account** (+25 and level 10 gems everywhere: 10 of the 333) gets the price of the last armour level with nothing owned (user): 8.3M.
+- **CP from stats:** base attack = (√(main stat · weapon power / 6) + the vambrace's flat attack) · (1 + attack %). The vambrace gives main stat, weapon power, flat attack and 1% attack each at +10, +15 and +20 (`gear.vambrace` in `game_data.json`, plus 10,500 main stat and 3,500 weapon power at +0). Checked: Paroxysmal's page (+25) needs the flat term, exactly; Kenicards' (+0) fits without it.
+- **Approximate:** the main stat (105k) and weapon power (18k) that neither honing nor the vambrace gives are Kenicards' (lostark.bible, 2026-12-09), for every account. A main stat % bonus (9% at most) is not modelled. The vambrace's limit breaks need raid drops, taken as owned. Left out: the Aegir to Serca change, empty gem slots, honing on Esther weapons, tradable materials owned.
+- **In the gem cutting runs** (at default Gs worked out without the vambrace, which were higher: median 380k at 1760): the job `floor` of `gem_tuning.rs` plays at 1, 1.5 and 2 times each account's default G, the range to explore above it (user), with 10 and 30 gems; results in experiment 1 below.
+- **Cutting gems is cheaper than the default G on weak grids:** with 30 gems at 1 times the default G it costs about 50k gold per 1% CP on average at 1700 and 1740, and 170k at 1760 and 1780 (held-out half). It does not set G: the uncut gems run out, and the DP already spends on each until the next 1% CP costs G.
+
+## Paths of a 1770 character
+
+`paths/`: what `Ahead` and the cheapest skill gem steps do for four whole characters at 8 values of G, 3 least profits and 5 levels of luck, shown on a page (claude.ai/artifact/JzJfFkDhjFtDZE2TnYU7jE, the user's, private). Run `python gen.py`, `paths.exe results/input.json honing results/honing.json 2000 15`, the same with `gems results/gems.jsonl 16 15` (2 h; resumes), then `python page.py` and publish `results/page/`.
+
+- **Characters:** +19 on all six pieces. Kenicards with its own stock (vambrace +0 on 2026-12-09), and a strong, a typical and a weak real grid with the vambrace at +10 and the median saved stock.
+- **Uncut gems:** one made-up week, 5 epic, 11 rare, 27 uncommon, the same for all. Skipped gems are worth 0.
+- **Least profit** (`World::min_profit`): a gem whose solved value is below it is left raw without a look, for the hassle of cutting (players rarely cut uncommons or rares). It is checked against the value before the first options are seen.
+
+| Gems that get at least one tap, epic / rare / uncommon | 200k | 400k | 600k | 1.2M |
+| --- | --- | --- | --- | --- |
+| Kenicards, no least profit | 74 / 9 / 1% | 94 / 41 / 5% | 100 / 57 / 11% | 100 / 70 / 29% |
+| Typical grid, no least profit | 61 / 2 / 0% | 85 / 22 / 1% | 94 / 34 / 2% | 100 / 58 / 9% |
+| Weak grid, no least profit | 95 / 57 / 9% | 100 / 73 / 28% | 100 / 83 / 42% | 100 / 88 / 55% |
+| Kenicards, 3k | 60 / 1 / 0% | 80 / 3 / 0% | 100 / 30 / 1% | 100 / 62 / 12% |
+| Typical grid, 3k | 39 / 0 / 0% | 59 / 0 / 0% | 80 / 12 / 0% | 100 / 32 / 0% |
+| Weak grid, 3k | 80 / 21 / 0% | 100 / 60 / 5% | 100 / 65 / 19% | 100 / 79 / 39% |
+
+- **Paying for the reroll is what keeps uncommons raw:** at 400k with it free, 24% of them got a tap over 32 characters.
+- **A least profit of 3k gives what players do** (epics only, or nearly) up to about 400k, except on a weak grid. An epic there is worth 5-20k, a rare under 1k (7k on the weak grid), an uncommon about nothing.
+- **A week of gems is small next to the rest:** 0.2-0.3 %CP (0.8 on the weak grid) for 30-130k gold, against 3.5 %CP for 790k from taking the vambrace to +15 (233k per 1%, the cheapest step of the three +10 characters).
+- 16 plays a setting: differences of a few hundredths of a %CP between neighbours are noise.
 
 ## Prescribed order (removed)
 
@@ -349,6 +399,7 @@ Live in `crates/combat_power/src/astrogems/cut.rs` (`Cutter`: solve once, then p
 - **Score per raw gem** = %CP gain (100·Δln of the grid factor, repacking the equipped 24 plus this gem exactly) − gold / G, G = gold per 1% CP. Stopping before the first process = leaving it raw (0).
 - **Mechanics** as `ignored/astrogem/cut/cut_dp.py`, plus the cost stack (user, 2026-12-10): n starts at 1, a process costs 900·2^(n−1) gold, 0 at n = 0; +100% adds a stack (no cap), −100% removes one and is not offered at 0. Rerolls free (the paid one included), at most 5 held (changes values by under 0.02%).
 - **Exact DP** over (4 levels, both effect slots, turns left, cost stacks, rerolls). After seeing the 4 options: process (mean of the 4 children − cost), reroll (same state, one reroll fewer) or stop. One solve covers a gem type (rarity, willpower cost, side) against one grid and G; every later decision is a lookup.
+- **The extra reroll costs 10k gold in the live code** (`cut::REROLL`, `World::reroll`; a stand-in from the user, the crystal price is not known). Free rerolls are 2 / 1 / 0 for epic / rare / uncommon; one more can be bought once they are used. The frozen code below has it for free.
 - **What makes it fast** (all exact; `cut-check` compares with plain enumeration, the unmerged state space and full repacking):
   - A 4-option draw's chance depends only on its 4 weights and the total: 8 weights, about 200 totals, so one 8⁴ table per total (32 KB) replaces a per-state list of up to 8855 subsets.
   - E[max(X, K)] = K + E[(X − K)⁺] = E[X] + E[(K − X)⁺]: list only the draws on the smaller side, walking options in sorted value order with early breaks (about 30% of draws listed).
@@ -407,6 +458,8 @@ Live in `crates/combat_power/src/astrogems/cut.rs` (`Cutter`: solve once, then p
 - **Reference runs** (`gem_pack/queue.sh`, ~8-9 h on 16 threads, log in `results/queue.log`):
   - `gem-pack anchors [seeds]`: exact 2-gem anchors (12 accounts; same type, same side, rare + epic, rare + rare; both orders where the kinds differ; G free / 1M / 200k / 50k). `results/anchors/<file>.bin` holds A's grid table and the joint end table per B start class (5 × 10000 f64 LE); `index.csv` has each start pair's exact joint, myopic and averaged-B value and vb0. A candidate table W scores as `solve(a, start i, W, eval = table j) + vb0`: seconds per case, no B solves.
   - `gem-pack baseline <gems> <plays> <G> [scenario]`: myopic N-gem runs (scenarios mid, mid mixed, strong; 5, 10, 30 gems; G 200k, plus 10 gems free on mid). Per play realized and replaced score in `results/baseline/n<N>_<G>.csv`; raw gems in `scenarios.csv`. A later policy run with the same raw gems and simulator seed (`BASE_SEED`) shares the luck play by play.
+  - The anchors' accounts are in `results/anchors/accounts.json`: the live crate's `account()` draws other accounts from the same seeds (`rand` 0.9, not 0.8).
+  - The `myopic` and `averaged` columns break ties in favour of processing, which real play does not: `myopic` is up to 0.024 %CP too high at free, 0.003 elsewhere. `Cutter::new` with the joint table as `worth` gives the right value. `joint` is right.
   - The pair name "same type, rare + epic" holds a comma: parse index.csv by joining the middle fields.
 - **Making `pair` cheap** (`gem-pack fast-prof [all]`, `src/cut/two/look/fast.rs`, mid accounts by default, ~50 min; `python gem_pack/fast_summary.py` → `results/fast.md`): per anchor case B's gain against eq + A is packed for every A key × sampled B key (900 × ~900, 8-28 s on 16 threads, 0.2-0.6 ms per pack on all-ancient grids). Variants read off it are scored exactly against the anchors. Same seeds as `look`, and `pair` reproduces `look.csv`.
   - % of joint lost, same type at free / 1M / 200k (myopic 7 / 9 / 14%): pair 0.03 / 0.04 / 0.23; 200 B samples 0.08 / 0.07 / 0.41; 50 samples 0.16 / 0.30 / 0.56; 20 samples 0.30 / 0.48 / 1.2; skip B gaining 0 alone 0.18 / 0.20 / 0.50; skip A gaining 0 alone 2.1 / 3.5 / 4.3; top 40 B by chance 0.5 / 0.6 / 1.5. Rare + epic and rare + rare follow the same pattern; same side: every B reduction stays ≤ 0.3%.
@@ -434,16 +487,65 @@ Rough plans, not yet settled.
 - **Where to start.** A better policy algorithm, scored in `crates/combat_power` against `Ahead`. Where there is room, and where there isn't:
   - **Not in honing's steps on small cases.** One step of lookahead with exact juice and cap is at the optimum on two upgrades; with juice fixed, a second step adds nothing up to 9 upgrades. Larger cases with juice free have no exact reference.
   - **Scale.** `Fixed` tabulates every (levels done, goal) pair: up to 72 goals here (about 170 MB, seconds to build), far from 8 slots over many levels. The need is a cheap value of a state; given one, `Fixed::juiced` gives the instructions. One juice solve behind the values is enough.
-  - **Gems.** `Ahead` cuts them in order and myopically; honing doesn't interact with them while gold is linear, so gem cutting is its own problem (experiment 1 below).
+  - **Gems.** `Ahead` cuts them in order, each with the later ones in mind (`CutRule::One`, about 3% over myopic; experiment 1 below); honing doesn't interact with them while gold is linear, so gem cutting is its own problem. `Search` still lists myopic cuts: its plans leave gems out, which `One` does not expect.
   - **How to compare:** `sampled` on the same seed, `replaced(g, true)`, `World::control` set. Add the accounts' real states from newer analytics data when it arrives; all of today's has been used.
 
 ### Experiments still to run
 
-**1. Gem cutting, tuned on results.** Where tuning has room: cutting each gem as if it were the last loses 7-14% of the two-gem gain at most G and about 80% at 50k (same type, mid accounts; Cutting two gems).
-- **What to tune:** the end table the cutting DP is solved against (`myopic_table`, a new `CutRule`), i.e. the value of each finished gem: its own gain plus weighted corrections for the gems still to cut. Weights move with ln G, or separate models by G range; test one against the other.
-- **What is known:** a hand-made correction (`subst`) was no better than myopic; the pair table recovers nearly all at free-200k but only 39% at 50k, because the next gem's policy has to react; a finished gem that gains nothing alone still changes what the next one is worth. The inputs are the hard part.
-- **How to score:** the two-gem anchors (`gem_pack/results/anchors`) score an end table in seconds without luck, but cover only 12 accounts; the 5-30 gem baselines give whole plays on shared luck. Tune on some accounts, judge on others, with the bar set beforehand.
-- **To settle first:** the accounts. The gem work uses synthetic ones; whether the analytics data holds real grids has not been checked.
+**0. Lookahead with the paid reroll.** The gains of experiment 1 were all measured with the extra reroll free and not run again since it costs 10k.
+
+**1. Gem cutting with lookahead.** Bailing out inside a gem is already exact (the DP can stop at every draw); what is missing is cutting a gem with the later ones in mind. The end table is the finished gem's value with them: for one fixed way of cutting the later gems, the mean over their sampled finishes of the grid table with those finishes in it, less their gold; then the best over a library of such ways, less the same for a raw gem.
+- **Prototype, two gems** (mid accounts, two of the 16 start pairs, % of the joint gain lost, played on shared luck). The library: B cut myopically, left raw, and cut against the grid holding each of 18 As (6 each from A's policy at this price, at free gold, and from the resulting table), 300 samples each.
+
+  | Same type: epic + epic / rare + rare / rare and epic | 200k | 50k |
+  | --- | --- | --- |
+  | Myopic | 13 / 20 / 16 | 83 / 92 / 87 |
+  | B cut one fixed way (`pair`) | 0.2 / 0.2 / 0.4 | 42 / 87 / 65 |
+  | Library | 0.0 / 0.0 / 0.1 | 7.5 / 6.6 / 0.1 |
+
+  - At 50k neither gem pays alone, but two reaching a core point together do. A library built only from As cut at the real price misses most of it (31 / 81 / 49 lost); the As cut as if gold were free find it.
+  - Sampling B's finishes and taking one grid table per finish gives `pair` in 0.2-0.6 s (median), instead of packing every A against every B.
+  - The library was chosen on these accounts after the first one failed: check it on others.
+- **Prototype, many gems** (one synthetic mid account per core set, 100-200 plays, a cheaper library of three ways fixed at the start, 20 samples). Gain over myopic: 5 gems +0.05 / +0.03 / +0.00 %CP at 200k and +0.14 / +0.09 at 50k (ancient / relic / mixed; mixed not run); 10 gems +0.09 / +0.09 / +0.05 (± 0.07 / 0.05 / 0.01) and +0.21 / +0.12 / +0.01 (± 0.07 / 0.03 / 0.004). The library is not clearly better than one fixed way here.
+- **Cost:** 0.6-1.1 s a decision with 16 threads busy, half of it the DP itself, plus 2-3 s of setup on 16 threads. Noise per play on the ancient and relic accounts falls from 1.1-2.4 to 0.05-0.2 with the lookahead table as the control.
+- **On real DPS grids** (`gem_tuning/queue.sh`, 15 h at 15 threads, read with `python gem_tuning/summary.py`): 66 characters of the tuning half, 2-6 plays each. Every rule plays the same luck and is valued by the same lookahead table (12 samples). Uncut gems are made up: cost, side and start effects uniform, 50 / 35 / 15% epic / rare / uncommon, or 10 / 35 / 55 ("poor"). ± is one standard error across characters.
+
+  | What `one` adds to myopic, %CP (% of myopic's score) | 1700 | 1740 | 1760 | 1780 | All |
+  | --- | --- | --- | --- | --- | --- |
+  | 10 gems, 200k | +0.081 ± 0.027 (6%) | +0.022 ± 0.011 (7%) | -0.000 (0%) | +0.000 (1%) | +0.027 ± 0.009 (6.0 ± 1.4%) |
+  | 10 gems, 50k | +0.103 ± 0.043 (13%) | +0.030 ± 0.031 (50%) | 0 | 0 | +0.034 ± 0.014 (16 ± 6%) |
+  | 10 gems, 200k, poor | +0.037 ± 0.023 (5%) | +0.006 ± 0.005 (3%) | +0.000 (1%) | +0.000 (2%) | +0.011 ± 0.006 (4.7 ± 2.5%) |
+  | 20 gems, 200k | +0.055 ± 0.051 (3%) | +0.047 ± 0.024 (8%) | +0.008 ± 0.008 (4%) | +0.001 (6%) | +0.027 ± 0.014 (4.4 ± 2.1%) |
+  | 30 gems, 200k | +0.118 ± 0.043 (6%) | +0.042 ± 0.012 (5%) | -0.000 ± 0.008 (0%) | +0.002 (4%) | +0.040 ± 0.012 (4.9 ± 0.9%) |
+
+  - **Lookahead adds about 5% to what myopic cutting earns at 200k.** In %CP nearly all of it is on weak grids (1700, 1740), mostly because cutting gems adds little to a strong one at all (myopic at 30 gems: 2.07 %CP at 1700, 0.04 at 1780): compare bands by the %. In % the strong bands (1760 and 1780 together) still gain less at 10 gems, 200k (-0.1 ± 0.8 against 6.2 ± 1.4); at 20 and 30 gems they are too noisy to tell (4.0 ± 2.2, 0.3 ± 2.1). It is concentrated: the median character gains almost nothing, and three hold half of the gain at 10 gems, 200k.
+  - **The same at each account's own G** (job `floor`: 48 characters, 12 a band, 4 plays with 10 gems and 2 with 30; here ± is two standard errors). What `one` adds, as a % of myopic's score:
+
+    | Grids, gems | 1× default G | 1.5× | 2× |
+    | --- | --- | --- | --- |
+    | 1700 and 1740, 10 | 9.6 ± 7.8 | 5.5 ± 3.9 | 6.5 ± 4.3 |
+    | 1700 and 1740, 30 | 6.5 ± 3.4 | 6.6 ± 1.7 | 5.5 ± 1.7 |
+    | 1760 and 1780, 10 | -0.2 ± 0.9 | -0.4 ± 1.0 | -0.2 ± 1.6 |
+    | 1760 and 1780, 30 | 1.0 ± 1.6 | 0.0 ± 1.7 | 0.6 ± 1.7 |
+
+    The multiple hardly matters (the size of the gain is better read from the held-out check below). In %CP with 30 gems: +0.09 to +0.10 on the weak bands, at most +0.003 on the strong ones. `one` spends about the same gold as myopic.
+  - **`one` is enough** (later gems cut one fixed way, worked out once at the start), and takes as long as myopic. With two gems solved exactly (`pairs`, 55 characters; % of the best value lost, epics): myopic 2.1 / 2.8 / 7.1 at 1M / 200k / 50k, `one` 0.1 / 0.2 / 2.6, library 0.0 / 0.1 / 0.2. With 5-10 gems the library is not better than `one` at 4 times the time.
+  - **No gain found** (standard errors 0.001-0.007 %CP) from epics first or last, the next gem chosen by value (`NextGem`, 5 gems, 10 times the time), 4 or 40 samples, or working the ways out again at every state (`fresh`).
+  - **Gaps:** character 36, the slowest (about 56 times the median) and the biggest gainer at 10 gems, 200k, is missing from `pairs`, `many` and `floor`, as are the last ones in line; `many` has 2 plays a character.
+- **The check on the held-out half** (job `final`, run once): all 334 characters at their own default G, 10 gems (4 plays) and 30 gems (2 plays), `CutRule::One` against myopic. The bar, set before the run (2026-12-12), in ± two standard errors, every character counting once: on the weak bands (1700 and 1740 together) the gain is above 0 at both 10 and 30 gems; on the strong ones (1760 and 1780) no reliable loss at either. The gains to quote come from this run.
+
+  | What `One` adds, ± two standard errors | 10 gems | 30 gems |
+  | --- | --- | --- |
+  | 1700 and 1740 (131) | +0.015 ± 0.008 (4.3 ± 1.8%) | +0.026 ± 0.017 (3.1 ± 1.8%) |
+  | 1760 and 1780 (203) | +0.0010 ± 0.0006 (0.8 ± 0.5%) | +0.0075 ± 0.0026 (2.4 ± 0.7%) |
+  | All (334) | +0.007 ± 0.003 (3.1 ± 1.2%) | +0.015 ± 0.007 (2.9 ± 1.2%) |
+
+  - **Passed, at about 3%, not the 5% of the tuning half** (48-66 characters there). With 30 gems strong grids gain about as much in % as weak ones; with 10 they gain less.
+  - **Concentrated:** the best tenth of the weak grids hold 84% (10 gems) and 95% (30 gems) of their gain; the median weak grid gains 0.003 %CP with 30 gems.
+  - It takes as long as myopic and spends no more gold (30 gems: 69k against 72k). 4.4 h at 15 threads. The held-out half is now used.
+- **Pending:** pausing a half-cut gem for another (allowed in the game, not in the framework; resuming was worth almost nothing in honing); supports.
+- **Accounts:** the equipped grids of 907 real characters (item level 1680 to 1790+), kept in `crates/market` (its own repo; see its notes). `gen.py` keeps the 667 with six cores and no support core, half of them held out, in bands from 1700, 1740, 1760 and 1780; a Chaos Star core whose CP goes through weapon power is scored as a regular Chaos core. Uncut and spare gems are not known, so those stay synthetic. About a quarter are supports, whose effects the CP model here lacks. DPS grids from 1720 up have the willpower cost and points of the strong synthetic accounts (mean cost 3.8-4.2, points 4.3-4.9; strong 3.8-4.3 and 4.0-4.6, mid 4.2-5.0 and 3.2-4.2) but, below 1780, the DPS effect levels of the mid ones (3.4-4.3).
+- **Left out:** fusion (leftover gems are worth 0 here; three fuse into one), silver.
 
 **Smaller gaps:** artisan left on an abandoned piece is worth 0 here but kept in the game; `Replan` and `Search` respect bail-outs but never propose one. The held-out honing scenarios have been used once; more analytics data is expected.
 
@@ -461,7 +563,7 @@ Rough plans, not yet settled.
 - **Plan search at G.** Maximise E[%CP(plan)] − E[gold(plan)] / G over whole plans: honing level sets, astrogem policies, later accessory rerolls.
   - Honing: candidate level sets as in the honing PoC (exact dominance when slots start level; large ranges, +1 to +25 over 8 slots, need a heuristic). Juice plans from one optimizer solve over every upgrade in reach, the chosen set re-solved at the end.
   - Astrogems: the cutting DP at G.
-- **G from the user's gold.** The mapping from the gold amount chosen to G (E[spend] = gold, or a spend quantile).
+- **G from the user's gold.** The mapping from the gold amount chosen to G (E[spend] = gold, or a spend quantile), starting from the default G.
 - **A policy that scales.** `Search` enumerates every order and values each by simulation. Heuristics for order and instructions (information first; nested plans, where the first k steps are the best whole plan at some smaller G), and later a learned policy, are to be scored against it on small cases.
 - **Less noise in the scorer.** Honing replacement is in and on by default. What noise remains comes from the stock a plan's earlier upgrades leave its later ones, and from gem order. Lookahead cut rules (end tables that know later gems) plug in as new `CutRule`s.
 - **Astrogem lookahead for many uncut gems.** The learned continuation value is shelved; the pair approximation and the paired simulator are the tools for now. Accuracy matters at small gains as much as large ones.

@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 
 const GRID: usize = 1025;
 /// order among steps the plan values can't tell apart
-const ORDER: [usize; PIECES] = [5, 4, 0, 1, 2, 3];
+const ORDER: [usize; PIECES] = [6, 5, 4, 0, 1, 2, 3];
 
 /// What an upgrade uses and how likely it is to succeed, by taps made (index 0: one tap).
 #[derive(Default)]

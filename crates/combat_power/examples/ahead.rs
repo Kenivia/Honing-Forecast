@@ -1,7 +1,7 @@
 //! Checks `Ahead` (juice by tap and tap caps) inside the framework on small honing scenarios: every
 //! outcome enumerated, against the optimum with juice free, and against sampled plays.
 //! args: scenarios JSON from policy_tuning/gen.py (pairs), plays
-use hf_combat_power::cp::CpModel;
+use hf_combat_power::cp::{CpModel, six};
 use hf_combat_power::fixed::{Fixed, Player};
 use hf_combat_power::policy::Ahead;
 use hf_combat_power::{World, exact, mean_se, par_map, sampled};
@@ -30,7 +30,7 @@ fn main() {
     let rows = pool.install(|| {
         par_map(&scenarios, |s| {
             let mut w = World::new(s.payload.clone(), s.model.clone(), vec![], None, s.g);
-            let f = Arc::new(Fixed::new(&w, s.top, false, &[]));
+            let f = Arc::new(Fixed::new(&w, six(s.top), false, &[]));
             let base = f.worth(&w, &w.start());
             let best = f.optimum(true, 100_000_000);
             let policy = Ahead::new(f.clone(), Player::Juiced(true));

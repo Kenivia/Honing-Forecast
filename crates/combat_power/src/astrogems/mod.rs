@@ -5,12 +5,13 @@ pub mod packer;
 
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 const KS: [u32; 3] = [400, 700, 1000]; // attack, additional damage, boss damage (DPS)
 
 /// willpower cost, points, the three DPS stats (attack, additional damage, boss damage)
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Gem {
     pub req: u32,
     pub pt: u32,
@@ -229,7 +230,8 @@ pub fn prune(gems: &[Gem]) -> Vec<Gem> {
 
 // best `keep` by fewest dominators, then by stat total
 
-/// a synthetic account: the exact best grid out of `hist` random gems a side
+/// a synthetic account: the exact best grid out of `hist` random gems a side. Not the two-gem
+/// anchors' accounts (another `rand` version drew those): they are in gem_pack/results/anchors/accounts.json
 pub fn account(cores: &[Core; 6], hist: usize, seed: u64) -> [Vec<Gem>; 2] {
     let mut rng = StdRng::seed_from_u64(seed * 7919 + hist as u64);
     let pool: [Vec<Gem>; 2] =

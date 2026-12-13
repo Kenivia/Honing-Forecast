@@ -21,6 +21,7 @@ GEM_GRADES = {1: "uncommon", 2: "rare", 3: "epic", 4: "legendary", 5: "relic", 6
 OUTCOMES = {0: "nothing", 2: "willpower", 3: "order", 4: "effect", 5: "change_effect", 6: "cost", 7: "reroll"}
 MONEY = {1: "silver", 2: "gold"}
 GEAR_SETS = {"lower": 11159000, "upper": 12159000}  # weapon LevelOptionId; armour is +11..15 (str), +21..25 (dex), +31..35 (int)
+VAMBRACE = 11675026  # QualityOptionId of every Serca vambrace
 ARMOUR = {1: "helmet", 2: "chest", 3: "pants", 4: "gloves", 5: "shoulders"}
 
 
@@ -133,6 +134,9 @@ def gear():
     for name, weapon in GEAR_SETS.items():
         out[name] = {"weapon_power": by_level(weapon, "MaxDam")}
         out[name]["main_stat"] = {piece: by_level(weapon + 10 + i, "Str") for i, piece in ARMOUR.items()}
+    levels = rows("ItemQualityOption", f"where PrimaryKey = {VAMBRACE} order by SecondaryKey")
+    # main stat and weapon power on top of the piece's own 10,500 and 3,500, and flat base attack, by honing level
+    out["vambrace"] = {k: [r[c] for r in levels] for k, c in (("main_stat", "Agi"), ("weapon_power", "MaxDam"), ("flat", "BaseDamageAddend"))}
     return out
 
 

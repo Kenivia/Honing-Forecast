@@ -5,18 +5,21 @@
 //! that order steps differently still compare on the same luck. Each play also has an
 //! expectation-replaced score: every cut's realized %CP gain minus gold / G (the grid's gain
 //! telescopes into one term a cut, each against the grid it started from) swapped for its DP's
-//! exact expectation at that grid. Each swapped term has mean zero given the grid, so the score
-//! stays unbiased and the gems' own luck drops out of it. Honing can be replaced the same way: the
+//! exact expectation at that grid. The gain may be valued by any end table instead (a rule's own, or
+//! `World::gem_control`'s), which also takes out the luck that reaches later gems. Each swapped term
+//! has mean zero given the grid, so the score stays unbiased. Honing can be replaced the same way: the
 //! change each upgrade makes to the score so far, or to `World::control`'s value of the state,
 //! swapped for its mean over the ways the step can end.
 //! An upgrade is done for at most a number of taps; a piece bailed out of is left for good.
 pub mod astrogems;
 pub mod cp;
 pub mod fixed;
+pub mod floor;
+pub mod lookahead;
 pub mod policy;
 
 use ahash::{AHashMap, AHashSet};
-use astrogems::cut::{Cutter, myopic_table};
+use astrogems::cut::{Cut, Cutter, REROLL, myopic_table};
 use astrogems::{Core, Gem, grid_log};
 use cp::{CpModel, PIECES};
 use fixed::Fixed;
@@ -26,6 +29,7 @@ use hf_core::honing_utils::state_bundle::StateBundle;
 use hf_core::payload::Payload;
 use hf_core::ui::gold_dist::{add_outcome, live_rows, spent};
 use hf_core::upgrade::Upgrade;
+use lookahead::{Kind, SAMPLES, Way, table, ways};
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
@@ -42,7 +46,8 @@ pub struct Accessory {
 }
 
 /// An uncut astrogem: base willpower cost (index into OPTS), side (0 order, 1 chaos), rarity
-/// (0 epic, 1 rare, 2 uncommon) and start effects (slots into OPTS[base]).
+/// (0 epic, 1 rare, 2 uncommon), start effects (slots into OPTS[base]) and whether it costs no gold
+/// (roster-bound: silver, ignored).
 #[derive(Deserialize, Clone)]
 pub struct Uncut {
     pub name: String,
@@ -50,6 +55,8 @@ pub struct Uncut {
     pub side: usize,
     pub rarity: usize,
     pub sl: [usize; 2],
+    #[serde(default)]
+    pub free: bool,
 }
 
 /// The ark grid: its cores, the gems on hand at the start, and the gems still to cut.
@@ -62,7 +69,7 @@ pub struct Grid {
 
 impl Grid {
     pub fn new(cores: [Core; 6], start: [Vec<Gem>; 2], uncut: Vec<Uncut>) -> Grid {
-        assert!(uncut.len() <= 32);
+        assert!(uncut.len() < 64);
         Grid {
             log0: grid_log(&cores, &start),
             cores,
@@ -72,20 +79,36 @@ impl Grid {
     }
 }
 
-/// How to cut a gem. Myopic: the exact DP against the grid as it is when the cut starts, gold at 1/G.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// How to cut a gem: the exact DP, gold at 1/G, against an end table. One (the default): with the
+/// gems still to come, each cut one fixed way worked out at the world's start (`lookahead`). Myopic:
+/// the grid as it is when the cut starts. Table: `World::tables` by index.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
 pub enum CutRule {
+    #[default]
+    One,
     Myopic,
+    Table(usize),
 }
+
+/// %CP each finished gem is worth, against leaving it raw (0), from the state and the gem about to be
+/// cut. May look at the whole state's grid and uncut gems, nothing else in it (solved cuts are shared
+/// by those), and must not use rayon inside (other threads wait on it).
+pub type EndTable = Box<dyn Fn(&World, &State, usize) -> Vec<f64> + Send + Sync>;
 
 /// a solved cut, with the plays already made of it by seed (plans compared on the same luck repeat them)
 pub struct Solved {
+    /// expected worth - gold / G, by the rule's own table or `World::gem_control`'s
     pub value: f64,
-    plays: Mutex<(Cutter, AHashMap<u64, (Option<Gem>, f64)>)>,
+    /// expected to earn less than `World::min_profit`: left raw without a look
+    pub skip: bool,
+    plays: Mutex<(Cutter, AHashMap<u64, Cut>)>,
 }
 
 impl Solved {
-    fn play(&self, seed: u64) -> (Option<Gem>, f64) {
+    fn play(&self, seed: u64) -> Cut {
+        if self.skip {
+            return Cut::default();
+        }
         let mut p = self.plays.lock().unwrap();
         let (cutter, done) = &mut *p;
         *done.entry(seed).or_insert_with(|| cutter.play(seed))
@@ -104,10 +127,20 @@ pub struct World {
     bands: Vec<Vec<(f64, f64)>>,
     /// values states for honing's replaced score, far less noisy than the score so far
     pub control: Option<Arc<Fixed>>,
-    /// solved cuts kept, about 20 MB each
+    /// how `CutRule::One` takes the later gems to be cut
+    ways: OnceLock<Vec<Way>>,
+    /// end tables to cut by
+    pub tables: Vec<EndTable>,
+    /// values every cut for its replaced score, whatever its rule: far less noise between rules
+    pub gem_control: Option<CutRule>,
+    /// gold of a gem's extra reroll
+    pub reroll: f64,
+    /// gold a cut must be expected to earn, after its cost, to be worth the bother
+    pub min_profit: f64,
+    /// solved cuts kept, about 40 MB each
     pub max_cutters: usize,
-    /// solved cuts by (grid, gem, rule)
-    cutters: Mutex<AHashMap<(u64, usize, CutRule), Arc<OnceLock<Solved>>>>,
+    /// solved cuts by (grid, uncut gems if a table sees them, gem, rule)
+    cutters: Mutex<AHashMap<(u64, u64, usize, CutRule), Arc<OnceLock<Solved>>>>,
 }
 
 impl World {
@@ -141,6 +174,11 @@ impl World {
             grid,
             g,
             control: None,
+            ways: OnceLock::new(),
+            tables: Vec::new(),
+            gem_control: None,
+            reroll: REROLL,
+            min_profit: 0.0,
             max_cutters: 32,
             cutters: Mutex::default(),
         }
@@ -156,10 +194,7 @@ impl World {
             dropped: 0,
             accessories: 0,
             used: vec![0.0; self.rows()],
-            uncut: self
-                .grid
-                .as_ref()
-                .map_or(0, |g| ((1u64 << g.uncut.len()) - 1) as u32),
+            uncut: self.grid.as_ref().map_or(0, |g| (1 << g.uncut.len()) - 1),
             grid: self
                 .grid
                 .as_ref()
@@ -188,10 +223,37 @@ impl World {
         self.pct(s) - self.gold(s) / self.g
     }
 
-    /// the solved cut of gem `gem` from state `s`, shared by every play at the same grid and
-    /// solved once, however many threads ask
+    /// what `CutRule::One` cuts by, worked out on first use (0.2-0.6 s a gem)
+    pub fn ways(&self) -> &[Way] {
+        (self.ways).get_or_init(|| ways(self, &self.start(), Kind::One, SAMPLES))
+    }
+
+    fn end_table(&self, s: &State, gem: usize, rule: CutRule) -> Vec<f64> {
+        let grid = self.grid.as_ref().unwrap();
+        let u = &grid.uncut[gem];
+        match rule {
+            CutRule::Myopic => myopic_table(&grid.cores, &s.grid, u.base, u.side),
+            CutRule::One => table(self, s, gem, self.ways()).0,
+            CutRule::Table(i) => self.tables[i](self, s, gem),
+        }
+    }
+
+    /// what gold costs gem `gem`, in %CP
+    pub fn price(&self, gem: usize) -> f64 {
+        if self.grid.as_ref().unwrap().uncut[gem].free {
+            0.0
+        } else {
+            1.0 / self.g
+        }
+    }
+
+    /// the solved cut of gem `gem` from state `s`, shared by every play at the same grid (and gems
+    /// to come, if a table sees them) and solved once, however many threads ask
     pub fn cutter(&self, s: &State, gem: usize, rule: CutRule) -> Arc<OnceLock<Solved>> {
-        let key = (hash(&s.grid), gem, rule);
+        let control = self.gem_control.unwrap_or(rule);
+        let blind = rule == CutRule::Myopic && control == CutRule::Myopic;
+        let uncut = if blind { 0 } else { s.uncut };
+        let key = (hash(&s.grid), uncut, gem, rule);
         let slot = {
             let mut cache = self.cutters.lock().unwrap();
             if cache.len() >= self.max_cutters && !cache.contains_key(&key) {
@@ -200,14 +262,16 @@ impl World {
             cache.entry(key).or_default().clone()
         };
         slot.get_or_init(|| {
-            let grid = self.grid.as_ref().unwrap();
-            let u = &grid.uncut[gem];
-            let term = match rule {
-                CutRule::Myopic => myopic_table(&grid.cores, &s.grid, u.base, u.side),
-            };
-            let cutter = Cutter::new(term, u.base, u.rarity, u.sl, 1.0 / self.g);
+            let u = &self.grid.as_ref().unwrap().uncut[gem];
+            let term = self.end_table(s, gem, rule);
+            let worth = (control != rule).then(|| self.end_table(s, gem, control));
+            let price = self.price(gem);
+            let cutter = Cutter::new(term, worth, u.base, u.rarity, u.sl, price, self.reroll);
+            assert!(self.min_profit == 0.0 || control == rule);
+            let skip = cutter.value < self.min_profit * price;
             Solved {
-                value: cutter.value,
+                value: if skip { 0.0 } else { cutter.value },
+                skip,
                 plays: Mutex::new((cutter, AHashMap::new())),
             }
         });
@@ -228,8 +292,13 @@ impl World {
             Action::Cut(gem, rule) => {
                 let cutter = self.cutter(s, *gem, *rule);
                 let cutter = cutter.get().unwrap();
-                let (fin, gold) = cutter.play(seed);
-                Outcome::Cut(fin, gold, cutter.value)
+                let mut cut = cutter.play(seed);
+                let price = self.price(*gem);
+                let free = self.grid.as_ref().unwrap().uncut[*gem].free;
+                if free {
+                    cut.gold = 0.0;
+                }
+                Outcome::Cut(cut, cutter.value - (cut.worth - cut.gold * price))
             }
             Action::Stop => unreachable!(),
         }
@@ -280,11 +349,11 @@ impl World {
                 next.used[self.gold_row] += self.accessories[*a].gold;
                 next.accessories |= 1 << a;
             }
-            (Action::Cut(gem, _), Outcome::Cut(fin, gold, _)) => {
-                next.used[self.gold_row] += gold;
+            (Action::Cut(gem, _), Outcome::Cut(cut, _)) => {
+                next.used[self.gold_row] += cut.gold;
                 next.uncut &= !(1 << gem);
-                if let Some(g) = fin {
-                    next.grid[self.grid.as_ref().unwrap().uncut[*gem].side].push(*g);
+                if let Some(g) = cut.gem {
+                    next.grid[self.grid.as_ref().unwrap().uncut[*gem].side].push(g);
                 }
             }
             _ => unreachable!(),
@@ -302,7 +371,7 @@ impl World {
     }
 }
 
-pub const NAMES: [&str; 6] = ["H", "S", "C", "P", "G", "W"];
+pub const NAMES: [&str; PIECES] = ["H", "S", "C", "P", "G", "W", "V"];
 
 fn hash<T: Hash>(x: &T) -> u64 {
     let mut h = DefaultHasher::new();
@@ -320,7 +389,7 @@ pub struct State {
     /// every material used so far, by row
     pub used: Vec<f64>,
     /// bit k: gem k still uncut
-    pub uncut: u32,
+    pub uncut: u64,
     /// every gem on hand, by side
     pub grid: [Vec<Gem>; 2],
 }
@@ -389,8 +458,8 @@ pub enum Outcome {
     Taps(usize),
     /// the tap cap reached without success
     Bail,
-    /// the finished gem (None: left raw), the gold spent, and the DP's expected gain - gold / G
-    Cut(Option<Gem>, f64, f64),
+    /// and the DP's expected worth - gold / G less what came out
+    Cut(Cut, f64),
     Fixed,
 }
 
@@ -459,19 +528,16 @@ impl Run {
         let shown = match &o {
             Outcome::Taps(t) => format!("({t})"),
             Outcome::Bail => "(bail)".into(),
-            Outcome::Cut(Some(g), gold, _) => {
-                format!("({}w{}p{:?} {:.0}k)", g.req, g.pt, g.st, gold / 1e3)
-            }
-            Outcome::Cut(None, gold, _) => format!("(raw {:.0}k)", gold / 1e3),
+            Outcome::Cut(c, _) => match c.gem {
+                Some(g) => format!("({}w{}p{:?} {:.0}k)", g.req, g.pt, g.st, c.gold / 1e3),
+                None => "(raw)".into(),
+            },
             Outcome::Fixed => String::new(),
         };
         self.steps.push(format!("{}{shown}", world.name(&action)));
         let next = world.apply(&self.state, &action, &o);
-        if let Outcome::Cut(_, gold, value) = o {
-            let grid = world.grid.as_ref().unwrap();
-            let gain = 100.0
-                * (grid_log(&grid.cores, &next.grid) - grid_log(&grid.cores, &self.state.grid));
-            self.swap += value - (gain - gold / world.g);
+        if let Outcome::Cut(_, swap) = o {
+            self.swap += swap;
         }
         if let Action::Hone(..) = &action {
             let mean: f64 = (world.outcomes(&action).iter())

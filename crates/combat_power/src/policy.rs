@@ -187,7 +187,7 @@ impl Policy for Replan {
 }
 
 /// The best honing policy so far, and the one to beat: accessories worth their gold, then gems in
-/// order, then `player` on `fixed` (`Player::Juiced(true)`: the upgrade, juice by tap and tap cap
+/// order, each with the later ones in mind (`CutRule::One`), then `player` on `fixed` (`Player::Juiced(true)`: the upgrade, juice by tap and tap cap
 /// with the best mean value of the state they leave). Gold is linear, so honing interacts with
 /// nothing else.
 pub struct Ahead {
@@ -220,7 +220,7 @@ impl Policy for Ahead {
             return Action::Accessory(i);
         }
         if state.uncut > 0 {
-            return Action::Cut(state.uncut.trailing_zeros() as usize, CutRule::Myopic);
+            return Action::Cut(state.uncut.trailing_zeros() as usize, CutRule::One);
         }
         let f = &self.fixed;
         // gold spent so far shifts every choice alike
@@ -294,7 +294,7 @@ impl Search {
         let accs = (0..world.accessories.len())
             .filter(|&a| !state.has(a))
             .map(Action::Accessory);
-        let gems = (0..32)
+        let gems = (0..64)
             .filter(|g| state.uncut >> g & 1 == 1)
             .map(|g| Action::Cut(g, CutRule::Myopic));
         let others: Vec<Action> = accs.chain(gems).collect();

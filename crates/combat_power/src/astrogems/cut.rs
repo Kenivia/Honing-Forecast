@@ -2,13 +2,19 @@
 // 24 plus this gem, minus gold / G. After seeing the 4 options: process, reroll or stop.
 // Mechanics as ignored/astrogem/cut/cut_dp.py except the cost stack: n starts at 1, a process
 // costs 900 * 2^(n-1) gold (0 at n = 0), +100% adds a stack, -100% removes one (not offered at 0).
+// One extra reroll can be bought, once the free ones are used up.
 use super::*;
 use std::sync::{Mutex, OnceLock};
 
-const RC: usize = 6; // rerolls held, capped
+const RC: usize = 6; // free rerolls held, capped; a state's r is these, + RC while the extra one can be bought
 const NN: usize = 10; // cost stacks 0..=9 (at most 8 increases in 9 turns)
-// turns, rerolls (the paid one treated as free)
-const RARITIES: [(usize, usize, &str); 3] = [(9, 3, "epic"), (7, 2, "rare"), (5, 1, "uncommon")];
+// a process must beat stopping by this: at price 0 many draws tie up to rounding, and the DP's
+// expectations must break ties as the plays do
+const TIE: f64 = 1e-12;
+// turns, free rerolls
+const RARITIES: [(usize, usize, &str); 3] = [(9, 2, "epic"), (7, 1, "rare"), (5, 0, "uncommon")];
+/// gold the extra reroll is taken to cost: a ticket bought with crystals (user, 2026-12-13, roughly)
+pub const REROLL: f64 = 10_000.0;
 
 fn gold(n: usize) -> f64 {
     if n == 0 {
@@ -47,6 +53,15 @@ const WS: [f64; 8] = [11.65, 4.40, 1.75, 0.45, 3.00, 3.25, 2.5, 0.75];
 
 // lv: willpower efficiency, points, effect 1, effect 2; sl: effect slots (indices into OPTS[base])
 type St = ([i32; 4], [usize; 2], usize, usize); // lv, sl, cost stacks, rerolls
+
+// rerolls after using one, and whether it is the bought one
+fn rerolled(r: usize) -> Option<(usize, bool)> {
+    match r {
+        0 => None,
+        RC => Some((0, true)),
+        _ => Some((r - 1, false)),
+    }
+}
 
 fn li(lv: [i32; 4]) -> usize {
     lv.iter().fold(0, |a, &l| a * 5 + (l - 1) as usize)
@@ -226,7 +241,7 @@ fn kids(op: Op, s: St) -> ([St; 2], usize) {
         }
         Op::Up => ([(lv, sl, (n + 1).min(NN - 1), r); 2], 1),
         Op::Down => ([(lv, sl, n - 1, r); 2], 1),
-        Op::Reroll(k) => ([(lv, sl, n, (r + k).min(RC - 1)); 2], 1),
+        Op::Reroll(k) => ([(lv, sl, n, r / RC * RC + (r % RC + k).min(RC - 1)); 2], 1),
         Op::Nothing => ([s; 2], 1),
     }
 }
@@ -295,7 +310,7 @@ fn expect(sb: &Sub, kv: &[(f64, f64)], c: f64, g: f64, k: (f64, f64)) -> (f64, f
     for j in 0..n {
         w[j] = sg * kv[o[j]].0;
     }
-    let th = sg * 4.0 * (k.0 + c);
+    let th = sg * 4.0 * (k.0 + c + TIE);
     let mut wg = [0.0; 24];
     let mut wc = [0usize; 24];
     for j in 0..n {
@@ -354,7 +369,7 @@ fn expect_brute(sb: &Sub, kv: &[(f64, f64)], c: f64, g: f64, k: (f64, f64)) -> (
                         sb.tab.p4[((sb.cls[i] * 8 + sb.cls[j]) * 8 + sb.cls[kk]) * 8 + sb.cls[l]];
                     let x = (kv[i].0 + kv[j].0 + kv[kk].0 + kv[l].0) * 0.25 - c;
                     let gx = g + (kv[i].1 + kv[j].1 + kv[kk].1 + kv[l].1) * 0.25;
-                    let b = if x > k.0 { (x, gx) } else { k };
+                    let b = if x > k.0 + TIE { (x, gx) } else { k };
                     out.0 += p * b.0;
                     out.1 += p * b.1;
                 }
@@ -372,6 +387,7 @@ struct Exact<'a> {
     eval: Option<&'a [f64]>,
     ub: &'a [Vec<f64>],
     price: f64,
+    reroll: f64,
     sym: bool,
     brute: bool,
     memo: Vec<(f64, f64)>,
@@ -380,13 +396,20 @@ struct Exact<'a> {
 }
 
 impl Exact<'_> {
-    fn new<'a>(turns: usize, term: &'a [f64], ub: &'a [Vec<f64>], price: f64) -> Exact<'a> {
+    fn new<'a>(
+        turns: usize,
+        term: &'a [f64],
+        ub: &'a [Vec<f64>],
+        price: f64,
+        reroll: f64,
+    ) -> Exact<'a> {
         Exact {
             turns,
             term,
             eval: None,
             ub,
             price,
+            reroll,
             sym: true,
             brute: false,
             memo: vec![],
@@ -410,7 +433,7 @@ impl Exact<'_> {
             return stop;
         }
         let key = if self.sym { self.cls[i] as usize } else { i };
-        let mi = ((key * (self.turns + 1) + t) * RC + r) * NN + n;
+        let mi = ((key * (self.turns + 1) + t) * 2 * RC + r) * NN + n;
         if !self.memo[mi].0.is_nan() {
             return self.memo[mi];
         }
@@ -426,10 +449,16 @@ impl Exact<'_> {
             }
         }
         let mut keep = stop;
-        if r > 0 && done > 0 {
-            let x = self.v((lv, sl, n, r - 1), t);
-            if x.0 > keep.0 {
-                keep = x;
+        if let (Some((r, bought)), true) = (rerolled(r), done > 0) {
+            let x = self.v((lv, sl, n, r), t);
+            let c = if bought { self.reroll } else { 0.0 };
+            if x.0 - c * self.price > keep.0 {
+                let aux = if self.eval.is_some() {
+                    -c * self.price
+                } else {
+                    c
+                };
+                keep = (x.0 - c * self.price, x.1 + aux);
             }
         }
         let kv = &kv[..sb.ops.len()];
@@ -464,10 +493,12 @@ impl Exact<'_> {
                 process += self.v(*k, t - 1).0 / (4 * m) as f64;
             }
         }
-        let reroll = if r > 0 && done > 0 {
-            self.v((lv, sl, n, r - 1), t).0
-        } else {
-            f64::NEG_INFINITY
+        let reroll = match rerolled(r) {
+            Some((r, bought)) if done > 0 => {
+                let c = if bought { self.reroll } else { 0.0 };
+                self.v((lv, sl, n, r), t).0 - c * self.price
+            }
+            _ => f64::NEG_INFINITY,
         };
         [process, reroll, stop]
     }
@@ -475,7 +506,7 @@ impl Exact<'_> {
     fn root(&mut self, sl: [usize; 2], r0: usize) -> (f64, f64) {
         if self.memo.is_empty() {
             let keys = if self.sym { classes().1 } else { 10000 };
-            self.memo = vec![(f64::NAN, 0.0); keys * (self.turns + 1) * RC * NN];
+            self.memo = vec![(f64::NAN, 0.0); keys * (self.turns + 1) * 2 * RC * NN];
         }
         self.v(([1; 4], sl, 1, r0), self.turns)
     }
@@ -558,7 +589,22 @@ fn mix(a: u64, b: u64) -> u64 {
 
 pub const RARITY_NAMES: [&str; 3] = ["epic", "rare", "uncommon"];
 
+/// One cut as it went.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Cut {
+    /// None: left raw
+    pub gem: Option<Gem>,
+    pub gold: f64,
+    pub worth: f64,
+    pub taps: usize,
+    pub rerolls: usize,
+    /// whether the extra reroll was bought
+    pub bought: bool,
+}
+
 /// One gem's cutting DP, solved once against an end table, then asked for advice as draws come.
+/// End tables give a finished gem's worth against leaving it raw (0). A `worth` table scores the
+/// policy by other values than those it was solved for.
 pub struct Cutter {
     turns: usize,
     r0: usize,
@@ -567,17 +613,34 @@ pub struct Cutter {
     term: Vec<f64>,
     ub: Vec<Vec<f64>>,
     price: f64,
+    reroll: f64,
     memo: Vec<(f64, f64)>,
-    /// expected end table value minus gold · price, from the root
+    worth: Option<Vec<f64>>,
+    /// expected worth minus gold · price, from the root
     pub value: f64,
 }
 
 impl Cutter {
-    /// rarity: index into RARITIES (0 epic, 1 rare, 2 uncommon); sl: start effects; price: per gold
-    pub fn new(term: Vec<f64>, base: usize, rarity: usize, sl: [usize; 2], price: f64) -> Cutter {
-        let (turns, r0, _) = RARITIES[rarity];
+    /// rarity: index into RARITIES (0 epic, 1 rare, 2 uncommon); sl: start effects; price: per gold;
+    /// reroll: gold of the extra one (not for sale to a gem cut for free, unless it is free too)
+    pub fn new(
+        term: Vec<f64>,
+        worth: Option<Vec<f64>>,
+        base: usize,
+        rarity: usize,
+        sl: [usize; 2],
+        price: f64,
+        reroll: f64,
+    ) -> Cutter {
+        let (turns, free, _) = RARITIES[rarity];
+        let r0 = free + if price > 0.0 || reroll == 0.0 { RC } else { 0 };
         let ub = upper(&term, turns);
-        let mut c = Cutter {
+        let mut e = Exact::new(turns, &term, &ub, price, reroll);
+        e.eval = worth.as_deref();
+        let (own, scored) = e.root(sl, r0);
+        let value = if worth.is_some() { scored } else { own };
+        let memo = e.memo;
+        Cutter {
             turns,
             r0,
             sl,
@@ -585,15 +648,15 @@ impl Cutter {
             term,
             ub,
             price,
-            memo: vec![],
-            value: 0.0,
-        };
-        c.value = c.with(|e, sl, r0| e.root(sl, r0).0);
-        c
+            reroll,
+            memo,
+            worth,
+            value,
+        }
     }
 
     fn with<T>(&mut self, f: impl FnOnce(&mut Exact, [usize; 2], usize) -> T) -> T {
-        let mut e = Exact::new(self.turns, &self.term, &self.ub, self.price);
+        let mut e = Exact::new(self.turns, &self.term, &self.ub, self.price, self.reroll);
         e.memo = std::mem::take(&mut self.memo);
         let out = f(&mut e, self.sl, self.r0);
         self.memo = e.memo;
@@ -601,44 +664,67 @@ impl Cutter {
     }
 
     /// One cut played with the advice, each draw keyed by (seed, turn, draw at that turn), so the
-    /// same gem has the same luck whatever comes before it: (the finished gem, or None if left
-    /// raw; gold spent).
-    pub fn play(&mut self, seed: u64) -> (Option<Gem>, f64) {
+    /// same gem has the same luck whatever comes before it; gold at gold prices.
+    pub fn play(&mut self, seed: u64) -> Cut {
         let base = self.base;
-        let (fin, gold) = self.with(|e, sl, r0| {
-            let (mut s, mut t, mut spent, mut k) = (([1; 4], sl, 1, r0), e.turns, 0.0, 0u64);
+        let mut out = Cut::default();
+        let fin = self.with(|e, sl, r0| {
+            let (mut s, mut t, mut k) = (([1; 4], sl, 1, r0), e.turns, 0u64);
             loop {
                 if t == 0 {
-                    return (Some(ti(s.0, s.1)), spent);
+                    return Some(ti(s.0, s.1));
                 }
                 let mut rng = StdRng::seed_from_u64(mix(seed, t as u64 * 64 + k));
                 let sb = sub(s.0, s.2 > 0, t == 1);
                 let drawn = draw4(sb, &mut rng);
-                let a = e.advise(s, t, drawn);
+                let mut a = e.advise(s, t, drawn);
+                a[0] -= TIE;
                 let best = (0..3)
                     .max_by(|&x, &y| a[x].partial_cmp(&a[y]).unwrap())
                     .unwrap();
                 if best == 2 {
-                    let fin = (t != e.turns).then(|| ti(s.0, s.1));
-                    return (fin, spent);
+                    return (t != e.turns).then(|| ti(s.0, s.1));
                 }
                 k += 1;
                 if best == 1 {
-                    s.3 -= 1;
+                    let bought;
+                    (s.3, bought) = rerolled(s.3).unwrap();
+                    out.rerolls += 1;
+                    if bought {
+                        out.bought = true;
+                        out.gold += e.reroll;
+                    }
                     continue;
                 }
-                spent += gold(s.2);
+                out.gold += gold(s.2);
+                out.taps += 1;
                 let (ks, m) = kids(sb.ops[drawn[rng.random_range(0..4)]], s);
                 s = ks[rng.random_range(0..m)];
                 t -= 1;
                 k = 0;
             }
         });
-        (
-            fin.map(|i| gem_of(base, lv_of(i / 16), [i / 4 % 4, i % 4])),
-            gold,
-        )
+        out.gem = fin.map(|i| gem_at(base, i).unwrap());
+        out.worth = fin.map_or(0.0, |i| self.worth.as_ref().unwrap_or(&self.term)[i]);
+        out
     }
+}
+
+/// the finished gem at an end table's index (None: no gem has both effects the same)
+pub fn gem_at(base: usize, i: usize) -> Option<Gem> {
+    let sl = [i / 4 % 4, i % 4];
+    (sl[0] != sl[1]).then(|| gem_of(base, lv_of(i / 16), sl))
+}
+
+/// the myopic end table and ln of the grid's CP factor
+pub fn table_log(
+    cores: &[Core; 6],
+    grid: &[Vec<Gem>; 2],
+    base: usize,
+    side: usize,
+) -> (Vec<f64>, f64) {
+    let p = super::packer::Pack::new(cores, &[prune(&grid[0]), prune(&grid[1])], 0.0);
+    (terms_of(&p, base, side), p.log)
 }
 
 /// the myopic end table: %CP of adding each finished gem of this base cost to `side` of the grid

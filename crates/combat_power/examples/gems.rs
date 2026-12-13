@@ -6,7 +6,7 @@
 //! 3. The search policy (re-planned at every report) against fixed plans, on the same luck.
 use hf_combat_power::astrogems::cut::RARITY_NAMES;
 use hf_combat_power::astrogems::{account, configs};
-use hf_combat_power::cp::CpModel;
+use hf_combat_power::cp::{CpModel, six};
 use hf_combat_power::policy::{Ordered, Search};
 use hf_combat_power::{Accessory, Action, CutRule, Grid, Uncut, World, mean_se, sampled};
 use hf_core::payload::Payload;
@@ -92,7 +92,11 @@ fn main() {
         );
     }
 
-    let search = Search::new(input.goals.clone(), input.inner, input.seed + 7);
+    let search = Search::new(
+        input.goals.iter().map(|&g| six(g)).collect(),
+        input.inner,
+        input.seed + 7,
+    );
     let clock = Instant::now();
     let plans = search.plans(&world, &start);
     println!(

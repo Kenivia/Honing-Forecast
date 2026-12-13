@@ -3,7 +3,7 @@
 //! args: scenarios JSON from policy_tuning/gen.py, plays per scenario, scenarios also run with
 //! juice re-solved by the optimizer, random weights tried, juice sets to have tables for (1 solved
 //! for everything in reach, 2 each goal's too, 3 with part of the stock gone too; default 2)
-use hf_combat_power::cp::CpModel;
+use hf_combat_power::cp::{CpModel, six};
 use hf_combat_power::fixed::{Cache, Eval, Fixed, Play, Player, Step, play};
 use hf_combat_power::policy::{Candidate, Replan};
 use hf_combat_power::{World, exact, mean_se, par_map};
@@ -42,14 +42,14 @@ fn main() {
     let clock = Instant::now();
     let built: Vec<(World, Fixed)> = par_map(&scenarios, |s| {
         let w = World::new(s.payload.clone(), s.model.clone(), vec![], None, s.g);
-        let f = Fixed::new(&w, s.top, false, &[]);
+        let f = Fixed::new(&w, six(s.top), false, &[]);
         (w, f)
     });
     let build = |goals: bool, gone: &[f64]| -> Vec<Fixed> {
         let clock = Instant::now();
         let items: Vec<usize> = (0..built.len()).collect();
         let out = par_map(&items, |&i| {
-            Fixed::new(&built[i].0, scenarios[i].top, goals, gone)
+            Fixed::new(&built[i].0, six(scenarios[i].top), goals, gone)
         });
         println!("more juice sets, {:.0}s", clock.elapsed().as_secs_f64());
         out

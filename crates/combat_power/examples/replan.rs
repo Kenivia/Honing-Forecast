@@ -8,7 +8,7 @@
 //! `Ahead`, which may also bail out.
 //! Scores are expectation-replaced (cuts and honing) for every policy: unbiased, less noise.
 use hf_combat_power::astrogems::{account, configs};
-use hf_combat_power::cp::CpModel;
+use hf_combat_power::cp::{CpModel, six};
 use hf_combat_power::fixed::{Fixed, Player};
 use hf_combat_power::policy::{Ahead, Ordered, Replan, Search};
 use hf_combat_power::{
@@ -114,7 +114,10 @@ fn main() {
 
         // fixed plans: the gems, then every whole plan from the start as Replan lists them
         let clock = Instant::now();
-        let replan = Replan::new(input.goals.clone(), input.piece_order.clone());
+        let replan = Replan::new(
+            input.goals.iter().map(|&g| six(g)).collect(),
+            input.piece_order.clone(),
+        );
         let cands = replan.candidates(&world, &start);
         let mut fixed: Vec<(String, f64, Vec<f64>)> = cands
             .iter()
@@ -168,7 +171,11 @@ fn main() {
         for &inner in &input.inners {
             for hone_mean in [false, true] {
                 let clock = Instant::now();
-                let mut search = Search::new(input.goals.clone(), inner, input.seed + 7);
+                let mut search = Search::new(
+                    input.goals.iter().map(|&g| six(g)).collect(),
+                    inner,
+                    input.seed + 7,
+                );
                 search.hone_mean = hone_mean;
                 let name = format!(
                     "Search {inner}{}",
@@ -178,7 +185,9 @@ fn main() {
             }
         }
         let clock = Instant::now();
-        let top = std::array::from_fn(|p| input.goals.iter().map(|g| g[p]).max().unwrap());
+        let top = six(std::array::from_fn(|p| {
+            input.goals.iter().map(|g| g[p]).max().unwrap()
+        }));
         let fixed = Arc::new(Fixed::new(&world, top, false, &[]));
         report("Ahead", &Ahead::new(fixed, Player::Juiced(true)), clock);
         let mut paths: Vec<Vec<String>> = ref_sets.iter().take(400).cloned().collect();
