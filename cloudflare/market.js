@@ -12,8 +12,6 @@ import {
 
 const MARKET_URL =
   "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices/latest";
-// one market scanner pass (crates/market); a full one is about 100 KB
-const MAX_SCAN = 1_000_000;
 // Royal Crystals the currency exchange takes for 100 Crystals' worth of gold
 const ROYAL_PER_100_CRYSTALS = 238;
 // seconds Workers Cache keeps a packed series month (it never changes) and the current one
@@ -76,18 +74,12 @@ export async function handlePrices(region, items, env) {
   return reply(JSON.stringify(Object.values(best)), 200, "application/json");
 }
 
-// One market scanner pass, kept whole in passes (pulled daily); its records appended to the region's today row; its
-// materials' lowest listings, gem searches and exchange into latest; Mari and the shop's products. One batch. Only the
-// scanner's token may post. Passes are sent oldest first, so a later pass's prices win.
-export async function handleScan(request, env) {
-  if (!(await authorized(request, env))) return reply("Unauthorized", 401);
-  const body = await request.text();
-  if (body.length > MAX_SCAN) return reply("Too large", 413);
-  const scan = JSON.parse(body);
+// One market scanner pass, from the relay (which keeps it whole); noted in passes for 30 days, so one sent twice
+// counts once. Its records appended to the region's today row; its
+// materials' lowest listings, gem searches and exchange into latest; Mari and the shop's products. One batch. The
+// relay has checked it (badPass). Passes are sent oldest first, so a later pass's prices win.
+export async function handleScan(scan, env) {
   const region = scan.region;
-  if (typeof region !== "string" || typeof scan.started !== "string") {
-    return reply("Bad scan", 400);
-  }
   const db = env.MARKET;
   const [old, prev] = await db.batch([
     db
@@ -99,7 +91,7 @@ export async function handleScan(request, env) {
   ]);
   // a retry of a pass already stored
   if (old.results[0])
-    return reply(`stored before as ${old.results[0].id}`, 200, "text/plain", 0);
+    return `stored before as ${old.results[0].id}`;
 
   // the first pass of a UTC day also brings its materials' daily averages
   const withDays =
@@ -115,9 +107,12 @@ export async function handleScan(request, env) {
   const writes = [
     db
       .prepare(
-        `INSERT INTO passes (region, started, finished, received, body) VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO passes (region, started, finished, received) VALUES (?, ?, ?, ?)`,
       )
-      .bind(region, scan.started, scan.finished ?? null, now, body),
+      .bind(region, scan.started, scan.finished ?? null, now),
+    db
+      .prepare(`DELETE FROM passes WHERE received < ?`)
+      .bind(now - 30 * 86400_000),
     ...todayWrites(db, "scan", { [region]: records }, ids, now),
   ];
   const sections = scan.sections ?? {};
@@ -147,18 +142,7 @@ export async function handleScan(request, env) {
     writes.push(replace("exchange", sections.exchange.at, sections.exchange));
   writes.push(...shopWrites(region, sections, db));
   const [inserted] = await db.batch(writes);
-  return reply(`stored as ${inserted.meta.last_row_id}`, 200, "text/plain", 0);
-}
-
-async function authorized(request, env) {
-  if (!env.MARKET_TOKEN) return false;
-  const enc = new TextEncoder();
-  const got = enc.encode(request.headers.get("Authorization") ?? "");
-  const want = enc.encode(`Bearer ${env.MARKET_TOKEN}`);
-  return (
-    got.byteLength === want.byteLength &&
-    crypto.subtle.timingSafeEqual(got, want)
-  );
+  return `stored as ${inserted.meta.last_row_id}`;
 }
 
 // Mari's periods (upserted), and the shop's products when they differ from the newest kept.

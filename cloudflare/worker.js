@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { alert, collect } from "./collect.js";
 import { followUp, handleMove, handleSnapshots } from "./analytics.js";
 import { handleBible, handleCharacterProxy, handleKrCharacter } from "./character.js";
@@ -17,6 +18,13 @@ const ROUTE_LIMITS = [
   ["POST", /^\/moves$/, "LIMIT_MOVES"],
   [null, /^\/user\//, "LIMIT_USER"],
 ];
+
+// The market scanner's passes, from the relay over its service binding: nothing on the internet reaches this
+export class Scans extends WorkerEntrypoint {
+  store(scan) {
+    return handleScan(scan, this.env);
+  }
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -81,10 +89,6 @@ export default {
       if (request.method === "POST" && url.pathname === "/snapshots") {
         // awaited so a failure gets the catch's CORS headers
         return await handleSnapshots(request, env, ctx);
-      }
-
-      if (request.method === "POST" && url.pathname === "/scans") {
-        return await handleScan(request, env);
       }
 
       if (request.method === "POST" && url.pathname === "/moves") {

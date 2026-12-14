@@ -17,13 +17,19 @@ class_name = "Hub"
 tag = "v1"
 new_sqlite_classes = ["Hub"]
 
-# screenshots and machine profiles; create with `wrangler r2 bucket create hf-market-relay`
+# everything the agents upload; create with `wrangler r2 bucket create hf-market-relay`
 [[r2_buckets]]
 binding = "FILES"
 bucket_name = "hf-market-relay"
 
+# the site's Worker, given each market pass (the class in cloudflare/worker.js; not reachable from outside)
+[[services]]
+binding = "SITE"
+service = "snowy-base-1817"
+entrypoint = "Scans"
+
 # secrets (.dev.vars locally, `wrangler secret put` deployed): DISCORD_BOT_TOKEN, ADMIN_TOKEN,
-# MACHINE_TOKENS ({"<machine>": "<token>"})
+# MACHINE_TOKENS ({"<machine>": "<token>"}, or a list of tokens while one is replaced; the agents' token is in their exe)
 [vars]
 DISCORD_APPLICATION_ID = "1574142665015042318"
 DISCORD_PUBLIC_KEY = "2e537a201815e34833134beafcb0eb3c9898f4e6c0d2b66e8c78f6af6d780927"

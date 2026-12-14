@@ -1,7 +1,8 @@
 // Relay between market scanner PCs (crates/market, market_agent) and their controllers (market_mcp --remote,
 // Discord). One Durable Object (Hub) holds every agent's WebSocket, forwards commands and keeps each machine's
-// status; files (screenshots, profiles) go to R2 under files/<machine>/ (deleted after 7 days by a lifecycle
-// rule, at most MAX_FILE each and DAY_BYTES a machine a day), and so does the agent's newest build (PUT /update,
+// status; files go to R2 under files/<machine>/ (deleted after 7 days by a lifecycle rule, at most MAX_FILE each and
+// DAY_BYTES a machine a day): raw/ (server answers as received), passes/ (decoded market passes, which also go on to
+// the site's Worker for its prices, its `Scans` entrypoint), shots/, steps/ and profile/. So does the agent's newest build (PUT /update,
 // signed by publish.mjs; the agent checks the signature, the relay only stores it).
 import { DurableObject } from "cloudflare:workers";
 
@@ -12,6 +13,12 @@ const STUCK_MS = 40 * 60 * 1000;
 const ALARM_MS = 60 * 1000;
 const UPDATE = "update/market_agent.exe";
 const MAX_FILE = 20 << 20;
+// a market pass: ~50 KB, only of the regions we scan, no time in it later than this
+const MAX_PASS = 1_000_000;
+const REGIONS = ["nae", "euc"];
+const AHEAD_MS = 5 * 60 * 1000;
+// at most one message this often about a machine's refused or unlocked traffic
+const TELL_MS = 60 * 60 * 1000;
 const DAY_BYTES = 1 << 30;
 
 const json = (v, status = 200) =>
@@ -23,7 +30,30 @@ const json = (v, status = 200) =>
 const bearer = (req) =>
   (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
 
+// a machine's value may be a list of tokens, while one replaces another
 const machineTokens = (env) => JSON.parse(env.MACHINE_TOKENS ?? "{}");
+const isMachine = (env, machine, req) =>
+  !!bearer(req) && [machineTokens(env)[machine]].flat().includes(bearer(req));
+
+// where a request comes from, as Cloudflare sees it: the network provider (AS number and name) and country
+const origin = (req) => ({
+  asn: req.cf?.asn ?? 0,
+  org: req.cf?.asOrganization ?? "",
+  country: req.cf?.country ?? "",
+});
+const place = (o) => `AS${o.asn}${o.org ? ` (${o.org})` : ""}, ${o.country || "?"}`;
+
+// why a pass is not taken, else nothing
+function badPass(scan, machine) {
+  if (scan?.machine !== machine) return "another machine's pass";
+  if (!REGIONS.includes(scan.region)) return `region ${scan.region}`;
+  const reads = Object.values(scan.sections ?? {}).flat();
+  const times = [scan.started, scan.finished, ...reads.map((r) => r?.at).filter((t) => t !== undefined)];
+  const latest = Date.now() + AHEAD_MS;
+  if (times.some((t) => typeof t !== "string" || !(Date.parse(t) <= latest))) {
+    return "a time missing, unreadable or in the future";
+  }
+}
 
 const hub = (env) => env.HUB.get(env.HUB.idFromName("hub"));
 
@@ -39,16 +69,22 @@ export default {
 
     let m = path.match(/^\/agent\/([a-z0-9_-]+)$/);
     if (m) {
-      if (machineTokens(env)[m[1]] !== bearer(req) || !bearer(req)) {
+      if (!isMachine(env, m[1], req)) {
         return json({ error: "unauthorized" }, 401);
+      }
+      if (!(await hub(env).admit(m[1], origin(req), true))) {
+        return json({ error: "not from here" }, 403);
       }
       return hub(env).fetch(req);
     }
 
     m = path.match(/^\/files\/([a-z0-9_-]+)\/(.+)$/);
     if (m && req.method === "PUT") {
-      if (!admin && machineTokens(env)[m[1]] !== bearer(req)) {
+      if (!admin && !isMachine(env, m[1], req)) {
         return json({ error: "unauthorized" }, 401);
+      }
+      if (!admin && !(await hub(env).admit(m[1], origin(req)))) {
+        return json({ error: "not from here" }, 403);
       }
       const size = Number(req.headers.get("content-length"));
       if (!(size > 0 && size <= MAX_FILE)) {
@@ -58,12 +94,34 @@ export default {
         return json({ error: "daily upload budget used" }, 429);
       }
       const key = `files/${m[1]}/${decodeURIComponent(m[2])}`;
-      await env.FILES.put(key, req.body);
-      return json({ key });
+      if (!m[2].startsWith("passes/")) {
+        await env.FILES.put(key, req.body);
+        return json({ key });
+      }
+      // 400: never taken, the agent puts it aside. 502: the site did not take it, the agent sends it again (the site
+      // counts a pass once)
+      if (size > MAX_PASS) return json({ error: `a pass is up to ${MAX_PASS}` }, 400);
+      const body = await req.text();
+      let scan = null;
+      try {
+        scan = JSON.parse(body);
+      } catch {}
+      const bad = badPass(scan, m[1]);
+      if (bad) {
+        await hub(env).tell(m[1], `🚫 refused a market pass of **${m[1]}**: ${bad}`);
+        return json({ error: bad }, 400);
+      }
+      await env.FILES.put(key, body);
+      try {
+        return json({ key, site: await env.SITE.store(scan) });
+      } catch (e) {
+        console.error(`${key}: the site failed: ${e.message}`);
+        return json({ error: `the site failed: ${e.message}` }, 502);
+      }
     }
 
     // the agent's newest build and its SHA-256, for any machine
-    const anyMachine = Object.values(machineTokens(env)).includes(bearer(req));
+    const anyMachine = !!bearer(req) && Object.values(machineTokens(env)).flat().includes(bearer(req));
     if (path === "/update" && req.method === "GET" && (admin || anyMachine)) {
       const o = await env.FILES.head(UPDATE);
       const meta = o?.customMetadata ?? {};
@@ -109,6 +167,11 @@ export default {
     m = path.match(/^\/cmd\/([a-z0-9_-]+)$/);
     if (m && req.method === "POST") {
       return json(await hub(env).cmd(m[1], await req.json(), 120_000));
+    }
+    // {asn, country}, {here: true} (where it was last let in from) or null (anywhere)
+    m = path.match(/^\/lock\/([a-z0-9_-]+)$/);
+    if (m && req.method === "PUT") {
+      return json(await hub(env).lock(m[1], await req.json()));
     }
     if (path === "/machines") {
       return json(await hub(env).machines());
@@ -285,8 +348,57 @@ export class Hub extends DurableObject {
   }
 
   async machines() {
-    const recs = await this.ctx.storage.list({ prefix: "m:" });
-    return [...recs.values()];
+    const recs = [...(await this.ctx.storage.list({ prefix: "m:" })).values()];
+    return Promise.all(
+      recs.map(async (rec) => ({
+        ...rec,
+        lock: (await this.ctx.storage.get(`lock:${rec.machine}`)) ?? null,
+        from: (await this.ctx.storage.get(`from:${rec.machine}`)) ?? null,
+      })),
+    );
+  }
+
+  /// Whether a machine may be reached from `from`: its lock's provider and country, anywhere while it has no lock (a
+  /// fresh install). A refusal, and an unlocked machine connecting, are told.
+  async admit(machine, from, connecting = false) {
+    const lock = await this.ctx.storage.get(`lock:${machine}`);
+    if (lock && (lock.asn !== from.asn || lock.country !== from.country)) {
+      await this.tell(
+        machine,
+        `🚫 refused **${machine}** with the right token from ${place(from)}; it is locked to ${place(lock)}. If that is its new connection: \`pnpm relay-lock ${machine} ${from.asn} ${from.country}\``,
+      );
+      return false;
+    }
+    const last = await this.ctx.storage.get(`from:${machine}`);
+    if (last?.asn !== from.asn || last?.country !== from.country) {
+      await this.ctx.storage.put(`from:${machine}`, from);
+    }
+    if (!lock && connecting) {
+      await this.tell(
+        machine,
+        `🔓 **${machine}** connected from ${place(from)} and is not locked to a provider: \`pnpm relay-lock ${machine} here\``,
+      );
+    }
+    return true;
+  }
+
+  async lock(machine, to) {
+    const lock = to?.here ? await this.ctx.storage.get(`from:${machine}`) : to;
+    if (to && !(Number.isInteger(lock?.asn) && lock.country)) {
+      return { error: "needs {asn, country}, or a machine seen before" };
+    }
+    if (lock) await this.ctx.storage.put(`lock:${machine}`, lock);
+    else await this.ctx.storage.delete(`lock:${machine}`);
+    await this.ctx.storage.delete(`told:${machine}`);
+    return { machine, lock };
+  }
+
+  /// A message at most once per TELL_MS a machine, the ones between dropped.
+  async tell(machine, text) {
+    const key = `told:${machine}`;
+    if (Date.now() - ((await this.ctx.storage.get(key)) ?? 0) < TELL_MS) return;
+    await this.ctx.storage.put(key, Date.now());
+    await post(this.env, `${text}\n(at most one such message an hour)`);
   }
 }
 
