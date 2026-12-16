@@ -1,5 +1,5 @@
 """
-Tables from crates/combat_power/examples/budget_gems.rs (README.md, "Gems").
+Tables from crates/combat_power/examples/budget_gems.rs (README.md, "Steps" and "Gems").
 
     python summary_gems.py results/<run>.jsonl ...     several files: parts of one run
 
@@ -12,7 +12,8 @@ import collections
 import json
 import sys
 
-OURS = ["slope", "plans", "look", "honing first"]
+# the first Avon runs name it by how it prices gold
+NAMES = {"slope": "gems first"}
 
 
 def mean(x):
@@ -27,17 +28,15 @@ def se(x):
 
 
 def load(paths):
-    cells, optimum, expect = collections.defaultdict(dict), {}, {}
+    cells, optimum = collections.defaultdict(dict), {}
     for path in paths:
         with open(path, encoding="utf-8") as f:
             for r in map(json.loads, f):
                 if "optimum" in r:
                     optimum[r["name"], r["budget"]] = r
-                elif "expect" in r:
-                    expect[r["name"], r["j"]] = r["expect"]
-                else:
-                    cells[r["name"], r["j"]].setdefault(r["policy"], {})[r["play"]] = r
-    return cells, optimum, expect
+                elif "policy" in r:
+                    cells[r["name"], r["j"]].setdefault(NAMES.get(r["policy"], r["policy"]), {})[r["play"]] = r
+    return cells, optimum
 
 
 def best_price(cell, plays):
@@ -51,48 +50,53 @@ def best_price(cell, plays):
 
 
 def main(paths):
-    cells, optimum, expect = load(paths)
+    cells, optimum = load(paths)
+    every = {p for c in cells.values() for p in c}
+    ours = sorted(p for p in every if not p.startswith("price"))
     rows = []
     for (name, j), cell in sorted(cells.items()):
-        if len(cell) < 20 + len(OURS):
+        if set(cell) != every:
             continue
         plays = sorted(set.intersection(*(set(p) for p in cell.values())))
         if len(plays) < 2:
             continue
-        r = {p: mean(cell[p][i]["score"] for i in plays) for p in OURS}
-        r["best price"] = best_price(cell, plays)
-        e = expect[name, j]
-        r["by forecast"] = r["slope" if e["gems first"] >= e["honing first"] else "honing first"]
-        one = cell["slope"][plays[0]]
-        r |= {"name": name, "j": j, "band": one["band"], "plays": len(plays), "noise": se(cell["slope"][i]["score"] for i in plays)}
-        r["real"], r["score"] = mean(cell["slope"][i]["pct"] for i in plays), r["slope"]
-        r["real_se"] = se(cell["slope"][i]["pct"] - cell["slope"][i]["score"] for i in plays)
+        one = cell[ours[0]][plays[0]]
+        r = {p: mean(cell[p][i]["score"] for i in plays) for p in ours}
+        r |= {"name": name, "j": j, "band": one["band"], "plays": len(plays)}
+        if len(every) > len(ours):
+            r["best price"] = best_price(cell, plays)
+        both = [(cell[ours[0]][i]["pct"], cell[ours[0]][i]["score"]) for i in plays]
+        r["off"], r["off_se"] = mean(a - b for a, b in both), se(a - b for a, b in both)
+        r["noise"] = se(cell[ours[0]][i]["score"] for i in plays)
         if o := optimum.get((name, one["budget"])):
             r["optimum"], r["upper"] = o["optimum"]
         rows.append(r)
     print(f"{len(rows)} cells, {len({r['name'] for r in rows})} scenarios, plays {min(r['plays'] for r in rows)}-{max(r['plays'] for r in rows)}")
-    for ref in ("optimum", "best price"):
+    for ref in ("optimum", "best price", "gems first"):
         some = [r for r in rows if r.get(ref, 0) > 1e-3]
         if not some:
             continue
-        keys = [*OURS, "by forecast", *(["best price"] if ref == "optimum" else [])]
+        keys = [p for p in [*ours, "best price"] if p != ref and p in some[0]]
+        if not keys:
+            continue
         print(f"\n% of the {ref}\n\n| | cells | " + " | ".join(keys) + " |\n| --- | --- " + "| --- " * len(keys) + "|")
         groups = [(f"budget {j}", [r for r in some if r["j"] == j]) for j in sorted({r["j"] for r in some})]
         groups += [(f"band {b}", [r for r in some if r["band"] == b]) for b in sorted({r["band"] for r in some})]
         for label, rs in [*groups, ("all", some)]:
             total = sum(r[ref] for r in rs)
             print(f"| {label} | {len(rs)} | " + " | ".join(f"{100 * sum(r[k] for r in rs) / total:.2f} (worst {100 * min(r[k] / r[ref] for r in rs):.1f}, {sum(r[k] < 0.99 * r[ref] for r in rs)} under 99)" for k in keys) + " |")
-    for k in OURS[:3]:
-        by = collections.defaultdict(list)
-        for r in rows:
-            by[r["name"]].append(r[k] - r["best price"])
-        each = sorted(mean(v) for v in by.values())
-        print(f"\n{k} - best price: {mean(each):+.4f} ± {se(each):.4f} %CP across {len(each)} scenarios; the best tenth hold {100 * sum(each[-max(1, len(each) // 10):]) / sum(each):.0f}%")
-    z = [(r["real"] - r["score"]) / r["real_se"] for r in rows if r["real_se"] > 1e-9]
-    print(f"realized - luck removed, in standard errors: mean {mean(z):+.2f}, rms {mean(x * x for x in z) ** 0.5:.2f}")
+        for k in keys:
+            by = collections.defaultdict(list)
+            for r in some:
+                by[r["name"]].append(r[k] - r[ref])
+            each = [mean(v) for v in by.values()]
+            print(f"\n{k} - {ref}: {mean(each):+.4f} ± {se(each):.4f} %CP across {len(each)} scenarios")
+    z = [r["off"] / r["off_se"] for r in rows if r["off_se"] > 1e-9]
+    print(f"\nrealized - luck removed, in standard errors: mean {mean(z):+.2f}, rms {mean(x * x for x in z) ** 0.5:.2f}")
     print(f"noise of a cell: {mean(r['noise'] for r in rows):.4f} %CP on average")
-    secs = [x["secs"] for c in cells.values() for x in c["slope"].values()]
-    print(f"a play of slope: {mean(secs):.0f} s on average, {max(secs):.0f} at most")
+    for p in ours:
+        secs = [x["secs"] for c in cells.values() for x in c.get(p, {}).values()]
+        print(f"a play of {p}: {mean(secs):.0f} s on average, {max(secs):.0f} at most")
 
 
 if __name__ == "__main__":

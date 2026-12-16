@@ -1,19 +1,33 @@
-//! Honing and astrogems under one hard gold budget, on the same luck (research/combat_power_hard_budget/
-//! README.md, "Gems"). One JSON line per play of a policy.
-//! args: scenarios JSON from its gen.py, plays, threads, part, parts, then optionally "exact": fixed
-//! budgets, or "optimum": only the optimum at those (nothing owned, two gems; every part does all)
+//! Honing, astrogems and purchases under one hard gold budget, on the same luck (research/
+//! combat_power_hard_budget/README.md, "Steps" and "Gems"). One JSON line per play of a policy.
+//! args: scenarios JSON from its gen.py, plays, threads, part, parts, then optionally a mode ("all",
+//! "exact": fixed budgets, or "optimum": only the optimum at those: nothing owned, two gems; every
+//! part does all) and the policies (default "gems first,mixed,prices"), and "log" for every step or
+//! "branch <n>": from one state of every play, every step of its menu played on n times by "gems
+//! first" on the same luck (README, "Branching"); "branch <n> wider <count> <ids>": instead, steps
+//! off the menu from that many start states, on the luck a plain run gave them (its ids, a JSON file)
+//! Policies: "gems first", "mixed" (any order; "mixed 3": three gems a menu), "explore" (the same, a
+//! quarter of the steps at random), "prices" (ten fixed prices, gems before and after honing), and to
+//! branch from, "start" (the state every play starts in).
 //! Work units are shuffled over the parts, then run longest first by how slow the scenario's grid is.
 use hf_combat_power::astrogems::cut::{REROLL, myopic_table};
 use hf_combat_power::astrogems::{Gem, core};
-use hf_combat_power::budget::gems::{By, Cuts, Cutting, Deck, PRICES, SPARE, g};
-use hf_combat_power::budget::{Budget, Curve, Luck, Made, Plan, Play, Spot};
+use hf_combat_power::budget::Budget;
+use hf_combat_power::budget::gems::{Cuts, Deck, PRICES, SPARE, clamp, g};
+use hf_combat_power::budget::steps::{
+    Account, Choice, Good, Log, Outcome, Play, Staged, State, Step,
+};
 use hf_combat_power::cp::{CpModel, six};
 use hf_combat_power::fixed::Fixed;
-use hf_combat_power::{Grid, Uncut, World, par_map};
+use hf_combat_power::{FINISH, Grid, Uncut, World, par_map};
 use hf_core::eval::common::mix_hash;
 use hf_core::payload::Payload;
+use rand::SeedableRng;
+use rand::rngs::SmallRng;
+use rand::seq::SliceRandom;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
@@ -27,61 +41,33 @@ struct Scenario {
     cores: [(u32, usize); 6],
     grid: [Vec<Gem>; 2],
     uncut: Vec<Uncut>,
+    #[serde(default)]
+    goods: Vec<Good>,
 }
 
 /// budgets, as shares of the mean gold of every upgrade and gem
 const SHARES: [f64; 4] = [0.1, 0.3, 0.6, 1.0];
 const EXACT: [f64; 5] = [18e3, 45e3, 90e3, 180e3, 360e3];
-const TRIES: usize = 300;
-const KEEP: usize = 6;
-const INNER: usize = 64;
+/// how often "explore" takes a step at random
+const EXPLORE: f64 = 0.25;
+/// gems on the menu when branching
+const WIDE: usize = 1;
+/// branching plays of a work unit
+const CHUNK: usize = 2;
 
-struct Account {
+/// a scenario, whatever the budget
+struct Base {
     f: Fixed,
     sells: f64,
     deck: Deck,
-    /// what the gems add by gold
-    curve: Curve,
+    /// on other luck, with 1 and 4 times the samples
+    again: [Deck; 2],
     /// seconds a gem table takes
     slow: f64,
     budgets: Vec<f64>,
 }
 
-/// honing with a purse, and its plans: the gems' curve after it, or not
-struct Hone<'a> {
-    b: Budget<'a>,
-    /// %CP by gold left, from the start
-    by_gold: Vec<(f64, f64)>,
-    library: Vec<Plan>,
-    luck: Luck,
-    made: Made,
-}
-
-impl<'a> Hone<'a> {
-    fn new(a: &'a Account, budget: f64, rest: Curve) -> Hone<'a> {
-        let mut b = Budget::new(&a.f, budget + a.sells);
-        b.rest = rest;
-        let (library, luck) = (b.library(TRIES, 1), b.luck(INNER, 2));
-        Hone {
-            by_gold: b.by_gold(&library, &b.begin(), &luck, 48),
-            library,
-            luck,
-            made: Made::default(),
-            b,
-        }
-    }
-
-    /// by switching plans, or at price `k`
-    fn play(&self, from: &Spot, k: Option<&Fixed>, made: &Made, seed: u64) -> Play {
-        let policy = |s: &Spot| match k {
-            None => self.b.next(&self.library, s, KEEP, &self.luck),
-            Some(g) => self.b.priced(g, s),
-        };
-        (self.b).play(from, &policy, made, (&self.library[0], &self.luck), seed, 0)
-    }
-}
-
-fn account(s: &Scenario, exact: bool) -> Account {
+fn base(s: &Scenario, exact: bool) -> Base {
     let w = World::budgeted(s.payload.clone(), s.model.clone(), vec![], 0.0);
     let f = Fixed::new(&w, six(s.top), false, &[]);
     let cores = s.cores.map(|(grade, kind)| core(grade, kind));
@@ -90,13 +76,13 @@ fn account(s: &Scenario, exact: bool) -> Account {
     myopic_table(&cores, &s.grid, 1, 0);
     let slow = clock.elapsed().as_secs_f64();
     let deck = Deck::new(grid, if exact { 9900.0 } else { REROLL });
-    let curve = deck.curve(&deck.begin());
+    let gems = deck.rest(&deck.begin(), None, &mut Cuts::default());
     let mut plans = vec![];
     let f1 = f.with_g(1e6);
     f1.values(&f1.begin(), &mut plans);
     let all = f.size() - 1;
-    let gold = ((w.model.pct(&f.levels(all)) - plans[all]) * 1e6).max(0.0) + curve.most();
-    Account {
+    let gold = ((w.model.pct(&f.levels(all)) - plans[all]) * 1e6).max(0.0) + gems.most();
+    Base {
         sells: w.purse.unwrap(),
         budgets: if exact {
             EXACT.to_vec()
@@ -104,13 +90,106 @@ fn account(s: &Scenario, exact: bool) -> Account {
             SHARES.map(|s| s * gold).to_vec()
         },
         f,
+        again: [1, 4].map(|n| deck.again(n)),
         deck,
-        curve,
         slow,
     }
 }
 
-fn optimum(scenarios: &[Scenario], accounts: &[Account]) {
+fn step_json(s: &Step) -> Value {
+    match s {
+        Step::Hone(t) => json!({"hone": [t.piece, t.level], "cap": t.how.juice.len().min(t.cap),
+            "juice": t.how.juice[..t.how.juice.len().min(t.cap)]}),
+        Step::Cut(i, price) => json!({"cut": i, "g": (1.0 / price).round()}),
+        Step::Buy(i) => json!({"buy": i}),
+    }
+}
+
+fn log_json(a: &Account, l: &Log) -> Value {
+    let s = &l.state;
+    let Choice {
+        step, menu, stop, ..
+    } = &l.choice;
+    let result = match &l.outcome {
+        Outcome::Honed(taps) => json!(taps),
+        Outcome::Cut(c) => json!({"gem": c.gem, "gold": c.gold, "pct": c.pct}),
+        Outcome::Bought => Value::Null,
+    };
+    let mut out = state_json(a, s);
+    out["stop"] = json!(stop);
+    out["menu"] = (menu.iter())
+        .map(|(m, q)| json!([step_json(m), q]))
+        .collect();
+    out["step"] = step_json(step);
+    out["result"] = result;
+    out
+}
+
+fn state_json(a: &Account, s: &State) -> Value {
+    let b: &Budget = &a.b;
+    json!({"levels": b.levels(&s.spot), "dropped": s.spot.dropped, "used": b.used(&s.spot),
+        "cash": b.purse - b.spent(&s.spot), "gold": b.gold(&s.spot), "pct": a.pct(s), "uncut": s.bag.uncut,
+        "grid": s.bag.grid, "bought": s.bought})
+}
+
+/// one play of a policy from a state, its first step forced if asked
+fn play_on(
+    a: &Account,
+    (policy, price): (&str, Option<(usize, &Fixed)>),
+    from: &State,
+    first: Option<Choice>,
+    seed: u64,
+    cuts: &mut Cuts,
+) -> Play {
+    let mut staged = Staged::new(a, price, policy.contains("honing first"));
+    let wide = policy.split(' ').nth(1).and_then(|w| w.parse().ok());
+    let explore = if policy == "explore" { EXPLORE } else { 0.0 };
+    let mut next = |s: &State, cuts: &mut Cuts| {
+        if policy.contains("first") {
+            staged.next(s, cuts)
+        } else {
+            a.mixed(s, wide.unwrap_or(1), explore, seed, cuts)
+        }
+    };
+    a.play(from, first, &mut next, seed, cuts)
+}
+
+/// a state to branch from
+struct Branch {
+    s: usize,
+    j: usize,
+    state: State,
+    menu: Vec<(Step, f64)>,
+}
+
+/// first steps the menu doesn't offer: its gem at twice and half the price, the next gem at its
+/// price, the best upgrade with another tap cap (none, or half the taps)
+fn off_menu(a: &Account, b: &Branch) -> Vec<Step> {
+    let mut out = vec![];
+    let cut = b.menu.iter().find_map(|m| match m.0 {
+        Step::Cut(i, price) => Some((i, price)),
+        _ => None,
+    });
+    if let Some((i, price)) = cut {
+        for x in [clamp(price * 2.0), clamp(price / 2.0)] {
+            if (x / price - 1.0).abs() > 1e-6 {
+                out.push(Step::Cut(i, x));
+            }
+        }
+        if let Some(j) = a.deck.top(&b.state.bag, price).nth(1) {
+            out.push(Step::Cut(j, price));
+        }
+    }
+    let hones = b.menu.iter().filter(|m| matches!(m.0, Step::Hone(_)));
+    if let Some((Step::Hone(t), _)) = hones.max_by(|x, y| x.1.total_cmp(&y.1)) {
+        let (mut t, n) = (t.clone(), t.how.juice.len());
+        t.cap = if t.cap < n { FINISH } else { (n / 2).max(1) };
+        out.push(Step::Hone(t));
+    }
+    out
+}
+
+fn optimum(scenarios: &[Scenario], accounts: &[Base]) {
     par_map(&(0..accounts.len()).collect::<Vec<_>>(), |&s| {
         let a = &accounts[s];
         let grid = &a.deck.grid;
@@ -143,13 +222,17 @@ fn main() {
     let num = |i: usize| -> usize { args[i].parse().unwrap() };
     let (plays, part, parts) = (num(2), num(4), num(5));
     let mode = args.get(6).map_or("", |a| a);
-    let exact = !mode.is_empty();
+    let exact = matches!(mode, "exact" | "optimum");
+    let policies = args.get(7).map_or("gems first,mixed,prices", |a| a);
+    let logged = args.get(8).is_some_and(|a| a == "log");
+    let branch: Option<usize> = (args.get(8).filter(|a| *a == "branch")).map(|_| num(9));
+    let wider: Option<usize> = (args.get(10).filter(|a| *a == "wider")).map(|_| num(11));
     rayon::ThreadPoolBuilder::new()
         .num_threads(num(3))
         .build_global()
         .unwrap();
     let clock = Instant::now();
-    let accounts = par_map(&scenarios, |s| account(s, exact));
+    let accounts = par_map(&scenarios, |s| base(s, exact));
     if mode == "optimum" {
         optimum(&scenarios, &accounts);
         eprintln!("optimum {:.0} s", clock.elapsed().as_secs_f64());
@@ -158,36 +241,36 @@ fn main() {
     let pairs: Vec<(usize, usize)> = (0..scenarios.len())
         .flat_map(|s| (0..accounts[s].budgets.len()).map(move |j| (s, j)))
         .collect();
-    let hones = par_map(&pairs, |&(s, j)| {
+    let ready = par_map(&pairs, |&(s, j)| {
         let a = &accounts[s];
-        let budget = a.budgets[j];
-        [a.curve.clone(), Curve::default()].map(|c| Hone::new(a, budget, c))
+        let b = Budget::new(&a.f, a.budgets[j] + a.sells);
+        Account::new(b, &a.deck, &scenarios[s].goods)
     });
     eprintln!("setup {:.0} s", clock.elapsed().as_secs_f64());
     for (x, &(s, j)) in pairs.iter().enumerate() {
-        let (a, [first, last]) = (&accounts[s], &hones[x]);
-        let out = Curve::through(&last.by_gold);
-        let gold = last.b.gold(&last.b.begin());
+        let a = &ready[x];
+        let worth = a.worth(&a.begin(), &mut Cuts::default());
         println!(
             "{}",
-            json!({"name": scenarios[s].name, "j": j, "expect": {
-                "gems first": last.by_gold[0].1 + a.deck.expect(&a.deck.begin(), &out, gold),
-                "honing first": first.b.value(&first.library[0], &first.b.begin(), &first.luck)}})
+            json!({"name": scenarios[s].name, "j": j, "expect": worth})
         );
     }
     // (scenario, play, what): a policy at a budget, or a price in both orders at every budget
-    enum What {
-        Policy(usize, &'static str),
+    #[derive(Clone, Copy)]
+    enum What<'a> {
+        Policy(usize, &'a str),
         Price(usize),
     }
     let mut units: Vec<(usize, u64, What)> = vec![];
     let mut n = 0u64;
     for s in 0..scenarios.len() {
         for i in 0..plays as u64 {
-            let policies = (0..accounts[s].budgets.len()).flat_map(|j| {
-                ["slope", "plans", "look", "honing first"].map(|p| What::Policy(j, p))
-            });
-            for w in policies.chain((0..PRICES).map(What::Price)) {
+            let (prices, ours): (Vec<&str>, Vec<&str>) =
+                policies.split(',').partition(|p| *p == "prices");
+            let ours = (0..accounts[s].budgets.len())
+                .flat_map(|j| ours.iter().map(move |p| What::Policy(j, p)));
+            let prices = (0..prices.len() * PRICES).map(What::Price);
+            for w in ours.collect::<Vec<_>>().into_iter().chain(prices) {
                 if mix_hash(77, n) as usize % parts == part {
                     units.push((s, i, w));
                 }
@@ -197,73 +280,217 @@ fn main() {
     }
     let cost = |u: &(usize, u64, What)| {
         let a = &accounts[u.0];
-        (a.slow + 0.02) * a.deck.grid.uncut.len() as f64
+        (a.slow + 0.02) * (a.deck.grid.uncut.len() + 1) as f64
     };
     units.sort_by(|a, b| cost(b).total_cmp(&cost(a)));
-    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    let at = |s: usize, j: usize| &hones[pairs.iter().position(|p| *p == (s, j)).unwrap()];
-    let unit = |(s, i, what): &(usize, u64, What)| {
-        let a = &accounts[*s];
-        let seed = mix_hash(mix_hash(5, *s as u64), *i);
-        let mut cuts = Cuts::default();
-        let none = Curve::default();
-        let mut run = |j: usize, policy: &str, k: Option<usize>| {
-            let clock = Instant::now();
-            let late = policy.contains("honing first");
-            let h = &at(*s, j)[!late as usize];
-            let fixed = k.map(|k| a.f.with_g(g(k)));
-            let mut bag = a.deck.begin();
-            let mut spot = h.b.begin();
-            let mut done: Vec<Cutting> = vec![];
-            let mut cut = |spot: &mut Spot, by: &By, worth: &Curve| {
-                let c = (a.deck).play(&mut bag, h.b.gold(spot), (by, worth), seed, &mut cuts);
-                h.b.pay(spot, c.gold);
-                done.push(c);
+    let at = |s: usize, j: usize| &ready[pairs.iter().position(|p| *p == (s, j)).unwrap()];
+    if let Some(n) = branch {
+        // a state of every play, picked by its own draw
+        SPARE.store(false, Ordering::Relaxed);
+        let found = par_map(&units, |&(s, i, what)| {
+            let What::Policy(j, policy) = what else {
+                panic!("no prices")
             };
-            if !late {
-                let (raw, hull) = (Curve::through(&h.by_gold), Curve::hull(h.by_gold.clone()));
-                let by = match (k, policy) {
-                    (Some(k), _) => By::Price(k),
-                    (_, "slope") => By::Curve(&hull),
-                    (_, "plans") => By::Plans(&raw),
-                    _ => By::Look(&hull, &raw),
+            let (a, base) = (at(s, j), &accounts[s]);
+            let seed = mix_hash(mix_hash(5, s as u64), i);
+            let mut cuts = Cuts::default();
+            let (state, step, steps) = if policy == "start" {
+                (a.begin(), 0, 0)
+            } else {
+                let mut p = play_on(a, (policy, None), &a.begin(), None, seed, &mut cuts);
+                if p.log.is_empty() {
+                    return None;
+                }
+                let key = mix_hash(mix_hash(seed, j as u64), policy.len() as u64);
+                let (step, steps) = (key as usize % p.log.len(), p.log.len());
+                (p.log.swap_remove(step).state, step, steps)
+            };
+            cuts.forget();
+            let Choice { menu, stop, .. } = a.menu(&state, WIDE, &mut cuts);
+            let scores = |a: &Account| -> Vec<f64> {
+                let mut cuts = Cuts::default();
+                (menu.iter())
+                    .map(|m| a.score(&state, &m.0, &mut cuts))
+                    .collect()
+            };
+            let clock = Instant::now();
+            let none = || vec![0.0; menu.len()];
+            let [fresh, fine] = [0, 1].map(|k| match wider {
+                Some(_) => none(),
+                None => scores(&a.again(&base.again[k], [1, 4][k])),
+            });
+            let same = if wider.is_some() { none() } else { scores(a) };
+            let mut out = state_json(a, &state);
+            let sc = &scenarios[s];
+            for (k, v) in [
+                ("name", json!(sc.name)),
+                ("band", json!(sc.band)),
+                ("j", json!(j)),
+                ("budget", json!(base.budgets[j])),
+                ("policy", json!(policy)),
+                ("play", json!(i)),
+                ("step", json!([step, steps])),
+                ("stop", json!(stop)),
+                (
+                    "menu",
+                    menu.iter().map(|(m, q)| json!([step_json(m), q])).collect(),
+                ),
+                ("same", json!(same)),
+                ("fresh", json!(fresh)),
+                ("fine", json!(fine)),
+                ("secs", json!(clock.elapsed().as_secs_f64())),
+            ] {
+                out[k] = v;
+            }
+            Some((Branch { s, j, state, menu }, out))
+        });
+        let mut found: Vec<(Branch, Value)> = found.into_iter().flatten().collect();
+        // in random order, so that a run stopped early is still a fair sample
+        found.shuffle(&mut SmallRng::seed_from_u64(7));
+        for (id, (_, out)) in found.iter_mut().enumerate() {
+            out["id"] = json!(id);
+            println!("{out}");
+        }
+        eprintln!(
+            "{} states {:.0} s",
+            found.len(),
+            clock.elapsed().as_secs_f64()
+        );
+        if let Some(count) = wider {
+            // steps off the menu from start states, keyed by their id in the plain run ("<name> <j>":
+            // id, file in args[12]) so that the luck is its; as it is only on the first plays
+            let file = std::fs::File::open(&args[12]).unwrap();
+            let ids: HashMap<String, usize> = serde_json::from_reader(file).unwrap();
+            let mut picked: Vec<(usize, usize, Vec<Step>)> = (0..found.len())
+                .filter(|&x| found[x].1["policy"] == "start")
+                .filter_map(|x| {
+                    let b = &found[x].0;
+                    let id = *ids.get(&format!("{} {}", scenarios[b.s].name, b.j))?;
+                    Some((id, x, off_menu(at(b.s, b.j), b)))
+                })
+                .filter(|x| !x.2.is_empty())
+                .collect();
+            picked.sort_by_key(|x| x.0);
+            picked.truncate(count);
+            for (id, x, extra) in &picked {
+                let steps: Vec<Value> = extra.iter().map(step_json).collect();
+                let b = &found[*x].0;
+                let name = &scenarios[b.s].name;
+                println!(
+                    "{}",
+                    json!({"id": id, "name": name, "j": b.j, "extra": steps})
+                );
+            }
+            let units: Vec<(usize, usize)> = (0..picked.len())
+                .flat_map(|x| (0..n).step_by(CHUNK).map(move |m| (x, m)))
+                .collect();
+            share(num(3), &units, clock, |&(x, m)| {
+                let (id, x, extra) = &picked[x];
+                let b = &found[*x].0;
+                let (a, mut cuts, clock) = (at(b.s, b.j), Cuts::default(), Instant::now());
+                let mut one = |first: Option<Choice>, m: usize| {
+                    let seed = mix_hash(mix_hash(6, *id as u64), m as u64);
+                    let p = play_on(a, ("gems first", None), &b.state, first, seed, &mut cuts);
+                    [p.score, p.pct]
                 };
-                cut(&mut spot, &by, &a.curve.join(&hull));
-            }
-            // plays that start the same share their decisions
-            let fresh = Made::default();
-            let made = if late && k.is_none() { &h.made } else { &fresh };
-            let mut p = h.play(&spot, fixed.as_ref(), made, seed);
-            match k {
-                None => cut(&mut p.end, &By::Curve(&none), &a.curve),
-                Some(k) if late => cut(&mut p.end, &By::Price(k), &a.curve),
-                _ => {}
-            }
-            assert!(h.b.gold(&p.end) >= -1e-3);
-            let sum = |f: &dyn Fn(&Cutting) -> f64| done.iter().map(f).sum::<f64>();
+                let ms = m..n.min(m + CHUNK);
+                let all: Vec<Vec<[f64; 2]>> = (ms.clone())
+                    .map(|m| {
+                        (extra.iter())
+                            .map(|e| one(Some(Choice::of(e.clone())), m))
+                            .collect()
+                    })
+                    .collect();
+                let base: Vec<[f64; 2]> = if m == 0 {
+                    ms.map(|m| one(None, m)).collect()
+                } else {
+                    vec![]
+                };
+                println!(
+                    "{}",
+                    json!({"id": id, "m": m, "plays": all, "base": base,
+                        "secs": clock.elapsed().as_secs_f64()})
+                );
+            });
+            return;
+        }
+        let units: Vec<(usize, usize)> = (0..found.len())
+            .flat_map(|id| (0..n).step_by(CHUNK).map(move |m| (id, m)))
+            .collect();
+        share(num(3), &units, clock, |&(id, m)| {
+            let b = &found[id].0;
+            let (a, mut cuts, clock) = (at(b.s, b.j), Cuts::default(), Instant::now());
+            // [play][as it is, then every step of the menu]: luck taken out, and as it fell
+            let all: Vec<Vec<[f64; 2]>> = (m..n.min(m + CHUNK))
+                .map(|m| {
+                    let seed = mix_hash(mix_hash(6, id as u64), m as u64);
+                    let steps = b.menu.iter().map(|x| Some(Choice::of(x.0.clone())));
+                    let mut one = |first| {
+                        let gems = ("gems first", None);
+                        let p = play_on(a, gems, &b.state, first, seed, &mut cuts);
+                        [p.score, p.pct]
+                    };
+                    (std::iter::once(None).chain(steps)).map(&mut one).collect()
+                })
+                .collect();
             println!(
                 "{}",
-                json!({"name": scenarios[*s].name, "band": scenarios[*s].band, "budget": a.budgets[j],
-                "j": j, "play": i, "policy": policy, "gems": a.deck.grid.uncut.len(),
-                "pct": p.pct + sum(&|c| c.pct), "score": p.pct + p.score - p.realized + sum(&|c| c.pct + c.swap),
-                "gem_pct": sum(&|c| c.pct), "gem_gold": sum(&|c| c.gold), "tapped": sum(&|c| c.tapped as f64),
-                "curves": sum(&|c| c.curves as f64), "left": h.b.gold(&p.end), "secs": clock.elapsed().as_secs_f64()})
+                json!({"id": id, "m": m, "plays": all, "secs": clock.elapsed().as_secs_f64()})
             );
+        });
+        return;
+    }
+    let unit = |(s, i, what): &(usize, u64, What)| {
+        let (base, sc) = (&accounts[*s], &scenarios[*s]);
+        let seed = mix_hash(mix_hash(5, *s as u64), *i);
+        let mut cuts = Cuts::default();
+        let mut run = |j: usize, policy: &str, k: Option<usize>| {
+            let clock = Instant::now();
+            let a = at(*s, j);
+            let fixed = k.map(|k| (k, base.f.with_g(g(k))));
+            let price = fixed.as_ref().map(|(k, f)| (*k, f));
+            let p = play_on(a, (policy, price), &a.begin(), None, seed, &mut cuts);
+            let order: String = (p.log.iter())
+                .map(|l| match &l.outcome {
+                    Outcome::Honed(_) => 'h',
+                    Outcome::Bought => 'b',
+                    Outcome::Cut(c) if c.gold > 0.0 => 'g',
+                    _ => '-',
+                })
+                .collect();
+            let cuts = p.log.iter().filter_map(|l| match &l.outcome {
+                Outcome::Cut(c) => Some(c),
+                _ => None,
+            });
+            let mut out = json!({"name": sc.name, "band": sc.band, "budget": base.budgets[j], "j": j,
+                "play": i, "policy": policy, "gems": sc.uncut.len(), "pct": p.pct, "score": p.score,
+                "gem_pct": p.end.bag.pct, "gem_gold": cuts.map(|c| c.gold).sum::<f64>(), "order": order,
+                "left": a.b.gold(&p.end.spot), "secs": clock.elapsed().as_secs_f64()});
+            if logged && !policy.contains("price") {
+                let log: Vec<Value> = p.log.iter().map(|l| log_json(a, l)).collect();
+                out["log"] = json!(log);
+            }
+            println!("{out}");
         };
         match what {
             What::Policy(j, policy) => run(*j, policy, None),
             What::Price(k) => {
-                for j in 0..a.budgets.len() {
+                for j in 0..base.budgets.len() {
                     run(j, &format!("price{k} gems first"), Some(*k));
                     run(j, &format!("price{k} honing first"), Some(*k));
                 }
             }
         }
     };
-    // a thread a unit; once none are left to start, the last ones share the cores
+    share(num(3), &units, clock, unit);
+}
+
+/// A thread a unit, in order; once none are left to start, the last ones share the cores.
+fn share<T: Sync>(threads: usize, units: &[T], clock: Instant, unit: impl Fn(&T) + Sync) {
+    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
     SPARE.store(false, Ordering::Relaxed);
     std::thread::scope(|scope| {
-        for _ in 0..num(3) {
+        for _ in 0..threads {
             scope.spawn(|| {
                 while let Some(u) = units.get(next.fetch_add(1, Ordering::Relaxed)) {
                     unit(u);

@@ -6,8 +6,9 @@
 //! chance. A library of plans is tuned once; at every report `Budget::next` takes the step, with
 //! the best juice and cap for the state, that leaves the best plan's value highest.
 //! Gold left over, and the artisan of unfinished upgrades, can be worth something (`settle`), as can
-//! the gems still to cut with it (`rest`, from `gems`).
+//! everything else it still buys (`rest`). `steps` puts honing, gems and purchases in one play.
 pub mod gems;
+pub mod steps;
 
 use crate::cp::PIECES;
 use crate::fixed::{At, Fixed, Ladder, Player};
@@ -68,6 +69,7 @@ pub struct Luck {
     u: Vec<Vec<Vec<f64>>>,
 }
 
+#[derive(Clone)]
 pub struct Budget<'a> {
     f: &'a Fixed,
     pub purse: f64,
@@ -140,6 +142,13 @@ impl Curve {
     /// the gold past which no more is added
     pub fn most(&self) -> f64 {
         self.x.last().copied().unwrap_or(0.0)
+    }
+
+    /// what gold past `x` adds to `had`
+    pub fn past(&self, x: f64, had: f64) -> Curve {
+        let after = self.x.iter().zip(&self.y).filter(|p| *p.0 > x);
+        let after = after.map(|(a, y)| (a - x, (y - had).max(0.0)));
+        Curve::through(&std::iter::once((0.0, 0.0)).chain(after).collect::<Vec<_>>())
     }
 
     /// what the last gold of `x` adds
@@ -285,6 +294,29 @@ impl<'a> Budget<'a> {
             (x, v.fold(f64::NEG_INFINITY, f64::max))
         };
         (0..=points).map(at).collect()
+    }
+
+    /// gold spent on trading, which bound gold can't pay
+    pub fn trade(&self, s: &mut Spot, gold: f64) {
+        s.used[self.f.rows.len()] += gold;
+    }
+
+    /// the same, with gold left over buying that
+    pub fn with(&self, rest: Curve) -> Budget<'a> {
+        Budget {
+            rest,
+            ..self.clone()
+        }
+    }
+
+    /// levels of each piece over the start
+    pub fn levels(&self, s: &Spot) -> [usize; PIECES] {
+        self.f.boxes[s.done]
+    }
+
+    /// what was used of each curved row, then gold of the others
+    pub fn used<'b>(&self, s: &'b Spot) -> &'b [f64] {
+        &s.used[..=self.f.rows.len()]
     }
 
     /// gold that can still be spent on anything that isn't trading
@@ -551,22 +583,22 @@ impl<'a> Budget<'a> {
         out
     }
 
-    /// The next step: of every open piece's upgrade, with the best juice and cap, the one that
-    /// leaves the best of the `keep` plans best from here highest. None: stop.
+    /// The next step: of every open piece's upgrade, the one that leaves the best plan from here
+    /// highest. None: stop.
     pub fn next(&self, library: &[Plan], s: &Spot, keep: usize, luck: &Luck) -> Option<Task> {
-        let mut top: Vec<(f64, &Plan)> = (library.iter())
-            .map(|p| (self.value(p, s, luck), p))
-            .collect();
-        top.sort_by(|a, b| b.0.total_cmp(&a.0));
-        // plans that do the same from here
-        top.dedup_by(|a, b| a.0 == b.0);
-        top.truncate(keep);
-        let v = |t: &Spot| {
-            (top.iter())
-                .map(|p| self.value(p.1, t, luck))
-                .fold(f64::NEG_INFINITY, f64::max)
-        };
-        let mut best = (None, self.end(s) + 1e-9);
+        let stop = self.end(s) + 1e-9;
+        let all = self.offers(library, s, keep, luck).into_iter();
+        // the first of equals
+        all.filter(|o| o.1 > stop)
+            .reduce(|a, b| if b.1 > a.1 { b } else { a })
+            .map(|o| o.0)
+    }
+
+    /// Every open piece's next upgrade that can be paid for, with the best juice and cap, and its
+    /// worth, the best of the `keep` plans best from here being followed after it.
+    pub fn offers(&self, library: &[Plan], s: &Spot, keep: usize, luck: &Luck) -> Vec<(Task, f64)> {
+        let v = self.after(library, s, keep, luck);
+        let mut out = vec![];
         for p in 0..PIECES {
             let k = self.f.boxes[s.done][p];
             if s.dropped >> p & 1 == 1 || k >= self.f.ladders[p].len() {
@@ -575,13 +607,55 @@ impl<'a> Budget<'a> {
             let l = self.ladder(p, k);
             let (win, bail) = self.ends(l, s, (p, k), &v, EXACT);
             let (pick, stop, q) = l.choose(&win, Some(&bail));
-            if q > best.1 {
-                let juice = l.walk(|i| pick[i]).0.juice;
-                let cap = l.cap(&juice, &stop);
-                best = (Some(self.task(p, k, &juice, cap)), q);
+            let juice = l.walk(|i| pick[i]).0.juice;
+            let task = self.task(p, k, &juice, l.cap(&juice, &stop));
+            if self.reach(&s.used, &task) > 0 {
+                out.push((task, q));
             }
         }
-        best.0
+        out
+    }
+
+    /// what a state after `s` is worth by the best of the `keep` plans best at `s`
+    fn after<'b>(
+        &'b self,
+        library: &'b [Plan],
+        s: &Spot,
+        keep: usize,
+        luck: &'b Luck,
+    ) -> impl Fn(&Spot) -> f64 + 'b {
+        let mut top: Vec<(f64, &Plan)> = (library.iter())
+            .map(|p| (self.value(p, s, luck), p))
+            .collect();
+        top.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // plans that do the same from here
+        top.dedup_by(|a, b| a.0 == b.0);
+        top.truncate(keep);
+        move |t: &Spot| {
+            (top.iter())
+                .map(|p| self.value(p.1, t, luck))
+                .fold(f64::NEG_INFINITY, f64::max)
+        }
+    }
+
+    /// what one given upgrade is worth, valued as `offers` does
+    pub fn offer(&self, library: &[Plan], s: &Spot, keep: usize, luck: &Luck, t: &Task) -> f64 {
+        self.mean(s, t, &self.after(library, s, keep, luck))
+    }
+
+    /// mean of `v` over how a step can end
+    fn mean(&self, s: &Spot, t: &Task, v: &dyn Fn(&Spot) -> f64) -> f64 {
+        let taps = self.reach(&s.used, t);
+        let (mut mean, mut before) = (0.0, 0.0);
+        for i in 0..taps {
+            let p = t.how.cum[i] - before;
+            before = t.how.cum[i];
+            mean += p * v(&self.apply(s, t, taps, i));
+        }
+        if before < 1.0 {
+            mean += (1.0 - before) * v(&self.apply(s, t, taps, usize::MAX));
+        }
+        mean
     }
 
     /// what every node of an upgrade is worth done and dropped; `v` is asked at no more than
@@ -830,6 +904,26 @@ pub struct Play {
 pub struct Made(Mutex<AHashMap<u64, Option<Task>>>);
 
 impl Budget<'_> {
+    /// One step, its luck keyed by the upgrade: the state after, the taps made if it succeeded, and
+    /// the luck `control`'s value predicts, to add.
+    pub fn hone(
+        &self,
+        s: &Spot,
+        t: &Task,
+        (control, luck): (&Plan, &Luck),
+        seed: u64,
+    ) -> (Spot, Option<usize>, f64) {
+        assert!(self.open(s, t));
+        let id = (t.piece * 64 + t.level) as u64;
+        let u: f64 = SmallRng::seed_from_u64(mix_hash(seed, id)).random();
+        let taps = self.reach(&s.used, t);
+        let i = t.how.cum.partition_point(|&c| c <= u);
+        let next = self.apply(s, t, taps, i);
+        let v = |s: &Spot| self.value(control, s, luck);
+        let swap = self.mean(s, t, &v) - v(&next);
+        (next, (i < taps).then_some(i + 1), swap)
+    }
+
     /// One play of a policy; luck as `fixed::play` keys it. `control` is any plan.
     pub fn play(
         &self,
@@ -856,23 +950,8 @@ impl Budget<'_> {
             let Some(t) = task else {
                 break;
             };
-            assert!(self.open(&s, &t));
-            let id = (t.piece * 64 + t.level) as u64;
-            let u: f64 = SmallRng::seed_from_u64(mix_hash(mix_hash(seed, index), id)).random();
-            let taps = self.reach(&s.used, &t);
-            let next = self.apply(&s, &t, taps, t.how.cum.partition_point(|&c| c <= u));
-            let mut mean = 0.0;
-            let mut before = 0.0;
-            for i in 0..taps {
-                let p = t.how.cum[i] - before;
-                before = t.how.cum[i];
-                mean += p * self.value(control, &self.apply(&s, &t, taps, i), luck);
-            }
-            if before < 1.0 {
-                let end = self.apply(&s, &t, taps, usize::MAX);
-                mean += (1.0 - before) * self.value(control, &end, luck);
-            }
-            out += mean - self.value(control, &next, luck);
+            let (next, _, swap) = self.hone(&s, &t, (control, luck), mix_hash(seed, index));
+            out += swap;
             s = next;
             steps += 1;
         }

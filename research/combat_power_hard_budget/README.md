@@ -1,8 +1,8 @@
 # Combat power within a hard gold budget
 
-Revisits the budget question of `../combat power/README.md`: the policy that maximises mean combat power (CP) gain while never spending more than a gold budget, counting bound materials and bound gold. Honing works (steps 1 and 2 of the plan); gems are next.
+Revisits the budget question of `../combat power/README.md`: the policy that maximises mean combat power (CP) gain while never spending more than a gold budget, counting bound materials and bound gold. Honing, gems and purchases run in one framework, in any order (Steps). The focus is data and shortcuts for a later policy, likely a neural network with exact branch exploration (user, 2026-12-14), not the strongest policy now.
 
-**Method.** Keep a library of complete plans, value each by simulating it to the end under the real budget, and take the step that leaves the best plan's value highest; repeat after every result. For honing this reaches 99.9% of the exact optimum wherever one could be computed, and 2-6% more CP than the best single gold price (G).
+**Method.** Keep a library of complete plans, value each by simulating it to the end under the real budget, and take the step that leaves the best plan's value highest; repeat after every result. For honing this reaches 99.9% of the exact optimum wherever one could be computed, and 1-4% more CP than the best single gold price (G) where that comparison is fair (Honing policy, the price range).
 
 ## The problem
 
@@ -51,7 +51,7 @@ No published work on honing or similar upgrade systems under a budget turned up.
 
 ## Honing policy
 
-`crates/combat_power/src/budget.rs`, run by `examples/budget.rs`. `World::budgeted` is the scorer under a budget (honing and accessories, no gems yet).
+`crates/combat_power/src/budget.rs`, run by `examples/budget.rs`. `World::budgeted` is the scorer under a budget (honing and accessories; gems are played outside it, see Gems).
 
 - **Plans:** every upgrade in some order, each with its juice by tap and a tap cap. A piece is dropped at its cap or once its next tap is unaffordable, and the plan goes on with the rest.
 - **A plan's value** from any state: 64 plays on fixed, stratified luck, each upgrade's success swapped for its chance. Within 0.00005 %CP of the scorer's full enumeration on 160 two-upgrade cases.
@@ -69,19 +69,179 @@ Run `python gen.py`, `target/release/examples/budget.exe results/<set>.json 100 
 | 7-9 upgrades | best single G (48) | 100 | 101.5% | **102.3%** | 100.0% |
 | **3-6 upgrades, held out** | best single G (240) | 100 | 104.2% | **104.7%** | 99.0% |
 
+- **The price range is too short for expensive accounts.** The ten values of G stop at 5M gold per 1% CP. Where that top one is the best, a higher one would beat it, so the gain is overstated: 85 of the 240 held-out cells, mostly accounts near 1780. Without those cells:
+
+  | Set | Switching, % of the best single G | Gain, %CP |
+  | --- | --- | --- |
+  | 3-6 upgrades | 103.5 | +0.027 ± 0.006 |
+  | 7-9 upgrades | 102.8 | +0.037 ± 0.008 |
+  | 3-6 upgrades, held out | 101.4 | +0.011 ± 0.002 |
+
+  The comparisons with the exact optimum are not affected.
 - **The held-out check passed** (run once; bar set before: above the best single G by more than two standard errors across scenarios, no case losing over 1%): +0.038 ± 0.011 %CP over 60 scenarios. The gain is concentrated: the best tenth of the scenarios hold 66% of it.
 - **Past two upgrades most of the gain comes from tuning plans under the budget;** switching adds 0.4-2% on top, and takes the worst case from 83-95% to 98% or better.
 - **More computation adds nothing:** 2,000 climbing moves instead of 300, or 16 plans on 256 plays instead of 6 on 64, change the total by 0.01%.
 - **Cost:** one thread, under 0.2 s a play with 3-6 upgrades and under 1 s with 7-9, every decision included, plus up to 2.5 s for the library.
 - **Not checked against an optimum:** owned stock with three or more upgrades. `Fixed`'s plan tables still limit the size (README of `combat power`, Scale); the budget code only uses them for ten of its seed orders.
 
+## Steps
+
+`crates/combat_power/src/budget/steps.rs`, run by `examples/budget_gems.rs`. One state (honing, grid and uncut gems, purchases, materials used) and one list of steps, taken in any order. A step is seen through before the next is picked; nothing goes back to a paused one (user).
+
+| Step | What is fixed when it starts | What is learnt |
+| --- | --- | --- |
+| Upgrade | juice by tap, tap cap | the tap it succeeded on, or that it bailed out |
+| Gem | price of gold for the cutting DP | the finished gem, gold spent |
+| Purchase (skill gem, accessory) | - | nothing: a sure %CP at a price, after the one it builds on |
+
+- **A gem left without a tap cost nothing** and stays open, only at a price 30% lower. Its first options are part of the state, so it has the same luck when looked at again.
+- **`Account::menu`:** every open step with its estimated final %CP. Each piece's upgrade has its best juice and cap, each kind of purchase is one entry, and the best gems (one, or `wide`) have the price the last gold has.
+- **`Account::worth`,** the estimate behind it: the best of a few sets of purchases made at once and of five shares of the gold set aside for gems, then the best honing plan, gold left over going to the gems and purchases left. This is what a learned value function would replace.
+- **`Account::play`:** any policy from any state, the first step forced if asked. Luck is keyed by the upgrade or gem, so plays that order steps differently share it.
+- **Policies:** `gems first` (fixed order: gems and purchases, honing, the rest), `mixed` (the menu's best step), `explore` (a quarter of the steps at random), and the ten single prices.
+- **The log** (`log` as the last argument): for every step, the whole state, the menu with its estimates, the pick and the result, about 1-2 KB a step.
+- **Checked:** `gems first` and the ten prices end at the same %CP as the runner before this in all 1,008 plays tried (before purchases were chosen as a set); 147 plays resumed from a logged state ended the same.
+- **Count purchases whole and choose them as a set.** By %CP per gold alone, one purchase could take the gold the gems needed: a scenario made 1.98 %CP where half the budget made 2.43, and makes 2.79 with the set that leaves the most. Counting parts of purchases cost 0.14 %CP of about 2.1. `sets` lists the affordable sets exactly.
+- **Gold left over is a hard limit** (`Deck::left`): a cut that runs out of gold midway keeps little of its worth. Valuing it by mean gold spent made `mixed` hone too early on tiny cases.
+
+**Results** (local; `results/samples_*.jsonl`). Skill gems for sale and up to 14 uncut gems in the realistic cases, 4 budgets, 6 plays; 5 budgets, 40 plays in the tiny ones:
+
+| Cases | `gems first` | `mixed` | `mixed` − `gems first`, %CP |
+| --- | --- | --- | --- |
+| 22 realistic | 100 | 98.5% of `gems first` | −0.025 ± 0.009 |
+| 5 tiny | 99.5% of the optimum | 97.8% of the optimum | −0.004 ± 0.005 |
+
+- **Free order has not paid off yet:** worse on 17 of the 22, usually by honing before the gems. The menu's error between kinds of steps is as large as the real gaps (Branching).
+- **One tiny case is still poor:** `small4` at 45k, 59% of the optimum, honing first.
+- **The forecast of a whole play** at its start is off by rms 0.061 %CP against what `gems first` gets. The largest errors are on accounts where gems make most of the gain (`mixed52`: 0.3 too high).
+- **These scenarios were used to find faults,** so they are no check on unseen ones.
+- **One gem on the menu, not more:** three were worse (an earlier build: −0.007 ± 0.002), and which goes first hardly matters.
+- **`explore` costs** 13% of the gain, so its states are varied but not absurd.
+- **Cost:** 2-3 s of one core a step, most of it gem end tables.
+
+## Branching
+
+What a step is really worth. `budget_gems <set>.json <plays> <threads> <part> <parts> <mode> <policies> branch <n>` takes one state from every play of the policies (`start`: the state every play starts in), forces each step of its menu, and plays on n times by `gems first`, every option on the same luck. `summary_branch.py` makes the tables.
+
+- **"As it is"** is `gems first` from that state with nothing forced, so an option's gain over it is what the fixed order loses there.
+- **The same steps are scored again** (`Account::again`, `Deck::again`) on other luck, with 1 and 4 times the simulations, which tells noise from skew.
+- **No peeking:** a gem looked at and left keeps the options seen; everything after its first tap is drawn anew in each continuation. Its luck is taken out with the DP's value after those options (`Cutter::opening`).
+- **Checked:** plays that don't branch end the same as before (400 plays); removing luck adds no bias (115 options, z rms 1.10).
+
+**Pilot** (`results/branch_pilot.jsonl`, this PC, 12.4 hours on 12 threads at idle priority): 224 states of 59 scenarios (117 at the start of a play, 107 later), 32 plays an option, 3.2 steps a menu, 140 core-hours, 0.62 a state. `summary_branch.py` makes the tables, `analyse_branch.py` the rest. Errors are standard errors across states.
+
+| First step | %CP over as it is |
+| --- | --- |
+| the menu's pick | +0.0014 ± 0.0012 |
+| best measured (picked on half the plays, scored on the other half) | -0.0005 ± 0.0014 |
+| a random step | -0.051 ± 0.011 |
+
+| Two steps of one state | Pairs | The menu's error, noise removed, rms %CP | Median | The menu favours |
+| --- | --- | --- | --- | --- |
+| Purchase or purchase | 130 | 0.013 | 0.005 | neither |
+| Upgrade or upgrade | 224 | 0.022 | 0.006 | neither |
+| Upgrade or purchase | 337 | 0.040 | 0.010 | neither |
+| Upgrade or gem | 311 | 0.086 | 0.010 | upgrades, by 0.010 ± 0.005 |
+| Purchase or gem | 174 | 0.109 | 0.008 | neither |
+
+- **The fixed order loses nothing measurable at its next step.** Ordering is worth at most about 0.003 %CP on average, against 0.05 for a random step.
+- **An upgrade first rarely pays.** Of 317 upgrades, 12 beat as it is by two standard errors (7 by chance) and 109 lose by as much. The best upgrade of a state, picked and scored on separate halves: -0.006 ± 0.004. The best simple rule found is the menu's own: upgrade first when it leads every other step by 0.002, +0.002 ± 0.002 over always waiting (used in 59 of 143 states). Budget, gold left and gems left show no pattern, except that with fewer than 10 gems left an upgrade first loses (-0.039 ± 0.024).
+- **A gem cut at the start of a play carried the estimate's error** (pilot build). The worst 5% of pairs carry 82% of the squared error, all of them gems: a gem's estimate against the rest of its menu was off by more than 0.1 %CP in 17 of 108 starting states (up to ±0.46, the same on other luck and with 4 times the simulations) and in 4 of 44 later ones, more with more gems left (rms 0.036 under 10, 0.076 over 18).
+- **Its main cause is fixed:** a gem's samples add each gem to those before it, best first, so the gems left but one kept what they added with that gem on the grid, while its own worth is what it adds to them. The gems left but one are now cut again without it (`Deck::without`). The pilot's start states scored again (`rescore_branch.py`, `results/branch_fix.jsonl`; their steps and plays are unchanged): a gem against the rest of its menu rms 0.108 → 0.049 (over 0.1 in 8 of 108), gem pairs with upgrades 0.094 → 0.042 and with purchases 0.119 → 0.060 (noise removed), the whole estimate rms 0.094 → 0.045. The menu's pick is no better (+0.001 ± 0.002 → -0.001 ± 0.002): the order mattered little anyway.
+- **What is left** is up to 0.2 %CP on a few states, some of them now off the other way. Probably: a gem's worth is what it adds to all the gems left cut, while within a budget only some get cut.
+- **Not yet learnable:** a gradient-boosted model of the error of each step against its state (kind, gold, share of budget left, gems left, %CP so far, budget, start or not, lead on the menu, price, tap cap, menu size) explains 5% of it on unseen scenarios when trained on 47, from -16% on 12. Without the worst 5%, the error left (rms 0.021) is mostly the noise of 32 plays (0.018): about 0.01 %CP of signal.
+- **Plays needed:** a step against as it is has a median sd of 0.016 a play and 0.13 at the 90th percentile; 32 plays give an rms error of 0.018.
+
+**Steps off the menu** (`branch 32 wider 50 <ids>`, `results/branch_wide.jsonl`, 58 core-hours): 50 of the pilot's start states, on its luck (keyed by its state ids, `results/branch_pilot_ids.json`: a run's ids depend on timing; as it is again on 100 plays matched exactly). `summary_wide.py` makes the table.
+
+| First step | States | %CP over as it is | Over by 2 se | Under |
+| --- | --- | --- | --- | --- |
+| the menu's gem at half the gold a 1% CP | 47 | -0.002 ± 0.002 | 1 | 9 |
+| the menu's gem at twice the gold | 45 | -0.005 ± 0.002 | 1 | 7 |
+| the next gem at the menu's price | 48 | -0.004 ± 0.003 | 0 | 4 |
+| the best upgrade with another tap cap (none, or half the taps) | 44 | -0.11 ± 0.02 | 2 | 33 |
+| best of the menu (split halves) | 50 | +0.002 ± 0.004 | | |
+| best of the menu and off it (split halves) | 50 | +0.002 ± 0.005 | | |
+
+- **Nothing off the menu beats `gems first` at the start:** 4 of 184 steps over by 2 standard errors, 4.2 by chance. The gem price and the order of gems are flat around the policy's choices; the upgrade's tap cap is not.
+- **So the first step has no measurable headroom,** to about 0.005 %CP. Not tested: later states, juice, and policies that differ for longer than one step.
+
+## Order
+
+Why choosing the order as a play goes gains so little: `order_toy.py`, items like upgrades (taps of a set cost, a chance each, sure at the last, worth something only when done), gold left worth a made-up price a gold, every policy valued exactly. An item once started is tapped on or dropped for good, as in `steps.rs`.
+
+- **Which fixed order matters:** 10.25 against 9.0 in its example (a gamble first, then whichever sure item still fits). In this framework, honing first was 93.3% of the exact optimum against 99.3% for gems first (Gems).
+- **Choosing as it goes adds little to the best fixed order,** as long as an item that no longer fits can be skipped: nothing in 293-300 of 300 random cases of 2-4 items (55 of 60 with 5), at most +1.4% in 12,000, and +5.1% at most when searched for. Going back to paused items adds nothing in those.
+- **The gain needs a tight budget, outcomes that change which item is worth trying next, and gold left that is worth little.** The +5.1% case: B (taps of 1, 20%, sure at the 5th, worth 8) first, then if 10 or more gold is left the long shot C (taps of 2, 15%, sure at the 5th, worth 10), else the safer A (taps of 2, 45%, sure at the 3rd, worth 6); budget 12. With gold left worth 0.5 a gold, +1.8%; at 1, nothing.
+- **So it is mostly fundamental, and small cases are where order matters most.** A skip does most of what adapting would; gold left that gems or honing can still use shrinks the rest; many items each small against the budget make spending predictable.
+
+## Upper bound
+
+Whether an upper bound could show how far a policy is from the optimum on cases too large to solve: information relaxation (Similar problems). For each draw of the luck, the best play knowing it, charged for every tap the mean of a value function v after it less v where it went: an upper bound for any v, the optimum itself for the optimum's v (checked: equal on every draw). `python pilot.py relax` (`results/relax.md`, `relax.json`): the pilot's five cases at 0.25x, 0.75x and 1.25x, 100 draws without a charge and 40 with one.
+
+| v | Bound, % of the optimum: median | Worst | Cells within 0.1% |
+| --- | --- | --- | --- |
+| none (knowing the luck) | 109 | 208 | 0 of 15 |
+| the price DP at the price bound's price | 104 | 117 | 0 |
+| the best of the library's plans, state by state | 100.3 | 108.1 | 5 |
+| the policy switching between them (99.93-100% of the optimum) | 100.00 | 104.0 | 13 |
+
+- **With an exact value of a near-optimal policy the bound is tight:** within 0.1% in 13 of 15 cells. The price bound (110-195%) and knowing the luck are no use.
+- **The charge needs v at every state, also those the policy never visits, and its mean after every step.** On realistic cases that means `Account::worth` (an estimate taking seconds) for every step of every state of a known-luck search over all upgrades, gems and purchases: far too slow, and the bound only as tight as the estimate is. So no bound for realistic cases.
+- **Branching tests the same thing more cheaply:** a policy no step can improve on is optimal, and no first step beat `gems first`, on the menu or off it (other gem prices, the next gem, other tap caps; Branching).
+
+## Gems
+
+`crates/combat_power/src/budget/gems.rs`, run by `examples/budget_gems.rs`. Each gem is cut by the one-gem DP at one price of gold, fixed for that cut (user, 2026-12-13); what has to be found is the price.
+
+- **Samples, made once:** every gem cut at ten prices, 12 finishes each. Added to the grid in order of value per gold, they give the %CP the remaining gems make of any amount of gold. This is redone when the grid improves.
+- **The samples have the DP's exact means:** 200 plays sorted by worth, the middle one of each twelfth, gold scaled and worth shifted to the mean (`picked`). Against 12 plain plays this gains `gems first` +0.026 ± 0.009 %CP (101.7%) on 22 realistic cases. Plain samples err by 0.03-0.09 %CP on a gem worth 0.03-0.06.
+- **The gems are sampled twice:** cut for the start grid, then for the grid the first samples make. Cut for the start grid only, accounts that gain most from gems were forecast up to 0.75 %CP too low. With it the forecast's error fell from rms 0.108 to 0.061 %CP, `gems first` gained +0.010 ± 0.007, and setting up a scenario takes about 5 times as long.
+- **Shift the worth, don't multiply it:** a gem worth almost nothing at the start gets a factor of up to 36, and is far overvalued once the grid changes.
+- **Order:** gems first, the gold left for honing having the worth its plans give it; then honing by switching plans; then the gems still uncut, with whatever is left.
+- **`slope`** (now `gems first`): the price is what the last gold would add, over the gems' and honing's curves joined.
+- **`look`** (removed): 64 plays of this one gem at that price, at the price whose whole plan looks best, and leaving it for later; the best wins.
+- **`honing first`** (removed): honing with the gems' curve as the worth of leftover gold, then gems by `slope`.
+- **Best single price:** the best of ten prices with gems before or after honing, for that very scenario and budget, picked on half the plays and scored on the other half.
+- **Luck** is taken out as for honing: a gem's result is swapped for its mean under the DP.
+
+**Against the exact optimum** (`Budget::drop_optimum`: two upgrades, an order and a chaos gem, nothing owned, the gold left a dimension of the gem DP too). 12 cases, five budgets from 18k to 360k, 200 plays:
+
+| | % of the optimum | Worst cell | Cells under 99% |
+| --- | --- | --- | --- |
+| **`slope`** | **99.3** | 64.1 | 24 of 60 |
+| `look` | 98.7 | 81.7 | 37 |
+| `honing first` | 93.3 | 33.2 | 48 |
+
+- **So a price fixed within a cut costs little.** `slope`'s losses are mostly at 18k, where it buys gems it should not (97.4% there, 99.4% or more above).
+
+**Realistic cases** (the `mixed` set: 60 scenarios, 3-6 upgrades, 6-30 uncut gems, owned stock; 4 budgets, 16 plays), on the cells where the top price is not the best one (178 of 240):
+
+| | % of the best single price | Gain, %CP | Worst cell | Cells under 99% |
+| --- | --- | --- | --- | --- |
+| **`slope`** | **102.5** | +0.034 ± 0.005 | 92.9 | 8 of 178 |
+| `look` | 101.8 | +0.025 ± 0.005 | 87.9 | 29 |
+
+- **`slope` is the policy:** `look` − `slope` is −0.009 ± 0.003 %CP over all 60 scenarios, and −0.0017 ± 0.0007 on the exact cases. `look`'s simulations add cost and lose.
+- **Over all 240 cells `slope` shows 104.2% and +0.058 ± 0.017,** which is overstated: the top price is the best in 62 of them and leaves most of the budget unspent (Honing policy, the price range).
+- **Don't use the whole-plan price alone** (105.0% against `slope`'s 108.4% on an 8-case trial), **or honing first** (102.5% against 104.2%).
+- **Cost:** a play of `slope` takes 33 s of one Avon core on average, up to 735 s on the slowest scenario, nearly all of it repacking grids for the gem end tables.
+
+**Running it.** `python gen.py gems`, then `budget_gems <set>.json <plays> <threads> <part> <parts> [all|exact|optimum] [policies] [log]` and `python summary_gems.py <outputs>`. `exact` uses the fixed budgets of the small cases and `optimum` only solves those, so policies can be tested without solving again. `python gen.py whole` adds the skill gems of each grid's character to the `mixed` set, at market prices.
+
+- **Cores stay busy** because one play is one thread's work, the slowest scenarios start first, and once none are left to start the idle cores help inside the last plays.
+- **The Linux build gives the same scores as Windows** (378 plays). `avon-run/gems/job.sh` is the Avon job; nodes were 97-98% busy; a job's last 2 minutes run at about half, so keep jobs over half an hour. All of the above took about 5 node-hours.
+- **Solve the optimum for all cases at once:** alone, one with an epic gem takes 4.7 core-hours and about 160 s of it is serial.
+- **Check that the progress lines move:** busy cores alone don't show that a run is alive.
+
 ## Plan
 
 1. Done: the budget in the scorer.
 2. Done: the honing policy.
-3. **Gems** (next). Keep the one-gem DP at a fixed price while a gem is being cut, the price coming from the plan in use. A process costs little next to a tap, so this should lose little; measure it on small cases. Gems can't be simulated afresh for every candidate plan: one play of 43 gems takes about 87 s (`../combat power/README.md`, Where the time goes). Sample each gem's gold and %CP once per price and reuse them, which ignores how the gems' results change each other's value inside a rollout.
-4. **Upper bound** by information relaxation, for cases too large to solve.
-5. **A learned value function** looks unnecessary for honing at these speeds; decide after gems.
+3. Done: gems, and every system in one framework with steps in any order (Steps).
+4. **Branching data:** the pilot is done and the gem fault it found is mostly fixed (Branching). Its later states would need branching again with the fixed build: their plays depend on the menu.
+5. **A learned value function** in place of `Account::worth`, with exact branching over the menu, once the errors left are more than the noise of the data: so far about 0.01 %CP of signal against 0.018 of noise.
+6. On hold: prices above 5M for the comparison, then the held-out set (`mixed_held`) once, for whichever policy is final. Bar, set before it: it beats the best single price by more than two standard errors across scenarios, and no scenario loses more than both 1% and three of its own standard errors. 
 
 ## Leftover gold and artisan
 

@@ -63,6 +63,7 @@ pub struct Uncut {
 }
 
 /// The ark grid: its cores, the gems on hand at the start, and the gems still to cut.
+#[derive(Clone)]
 pub struct Grid {
     pub cores: [Core; 6],
     pub start: [Vec<Gem>; 2],

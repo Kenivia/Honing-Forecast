@@ -113,7 +113,7 @@ function freshness(mat: Material): { text: string; tip?: string } | null {
     roster_config.value.manual_prices[selected_region.value]?.[key];
   if (typed_at !== undefined) {
     return {
-      text: "Manual",
+      text: "Manual", 
       tip: `Manually inputted on ${formatDate(new Date(typed_at), "MMM Do HH:mm")}. ${
         roster_config.value.overwrite_manual_prices
           ? "A newer market price will replace it."

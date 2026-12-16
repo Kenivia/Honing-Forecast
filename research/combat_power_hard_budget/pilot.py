@@ -4,6 +4,7 @@ bound gold (README.md, "Pilot"). Cases come from ../combat power/frozen_dp (`pyt
 
     python pilot.py            prices: results/pilot.json, then the table
     python pilot.py library    plans switched between: results/library.json, then the table
+    python pilot.py relax      upper bounds by information relaxation against the optimum: results/relax.json
     python pilot.py leftover   leftover gold worth a share of what the next budget's would buy
     python pilot.py report     the first two tables again
 
@@ -53,7 +54,7 @@ def local(u):
     for s, acts in enumerate(raw):
         for m, (rate, to) in enumerate(acts):
             p[s, m], win[s, m], lose[s, m] = rate, done[to], index.get(to, done[to])
-    return use, p, win, lose, np.arange(len(keys)) >= n
+    return use, p, win, lose, np.arange(len(keys)) >= n, np.array([k for k, _ in keys])
 
 
 @njit(parallel=True)
@@ -167,7 +168,7 @@ def play(cp, pick, v, t, plays):
 def setup(case):
     parts = [local(u) for u in case["ups"]]
     spend = spending(parts[0][0], parts[1][0], np.array(case["owned"], float), np.array(case["price"], float))
-    t = (*parts[0][1:], *parts[1][1:], case["sequential"])
+    t = (*parts[0][1:5], *parts[1][1:5], case["sequential"])
     cp = np.array(case["cp"]) - case["cp"][0]
     adaptive = [json.loads(x) for x in (CASES.parent / "owned.jsonl").read_text(encoding="utf-8").splitlines()]
     known = next(r for r in adaptive if r["name"] == case["name"])
@@ -259,6 +260,59 @@ def leftover(case):
         print(f"| {case['name']} | {r['frac']}x | {(both - now) / now:.2f} | " + " | ".join(cells) + " |", flush=True)
 
 
+@njit(parallel=True)
+def relaxed(cp, spend, budget, t, k0, k1, v, luck0, luck1):
+    """For each draw of the luck (tap k of an upgrade succeeds if its draw is under the chance), the
+    best play knowing it, charged for every tap the mean of v after it less v where it went: an
+    upper bound on the optimum for any v, the optimum itself for its own v."""
+    d0, d1 = t[3], t[7]
+    na, nb = spend.shape
+    out = np.empty(len(luck0))
+    for i in prange(len(luck0)):
+        w = np.empty((na, nb))
+        for s in range(na + nb - 2, -1, -1):
+            for a in range(max(0, s - nb + 1), min(na, s + 1)):
+                b = s - a
+                best = cp[d0[a] + 2 * d1[b]]
+                for m in range(4):
+                    p, wa, wb, la, lb = step(a, b, m, *t)
+                    if p > 0 and spend[wa, wb] <= budget:
+                        u = luck0[i, k0[a]] if m < 2 else luck1[i, k1[b]]
+                        x, y = (wa, wb) if u < p else (la, lb)
+                        best = max(best, p * v[wa, wb] + (1 - p) * v[la, lb] - v[x, y] + w[x, y])
+                w[a, b] = best
+        out[i] = w[0, 0]
+    return out
+
+
+def relax(case, budgets=(1, 3, 5), draws=(100, 40)):
+    """Upper bounds by information relaxation against the optimum, on some of the budgets: no charge
+    (knowing the luck; `draws[0]` draws), and charges (`draws[1]`) from the price DP at the price of
+    the price bound, the best plan's value, and the policy's that switches between plans."""
+    spend, t, cp, rows = setup(case)
+    k0, k1 = (local(u)[5] for u in case["ups"])
+    rng = np.random.default_rng(1)
+    luck0, luck1 = rng.random((max(draws), k0.max() + 2)), rng.random((max(draws), k1.max() + 2))
+    prices = [(x, optimum(cp, spend, 1e18, x, t)) for x in np.geomspace(1e-6, 3e-4, 10)]
+    out = []
+    for r in (rows[i] for i in budgets if i < len(rows)):
+        b = r["budget"]
+        opt = optimum(cp, spend, b, 0.0, t)
+        plans = [follow(cp, ordered(spend, b, t, f, j), t) for f in (0, 1) for j in range(4)]
+        plans += [follow(cp, greedy(v, spend, b, t), t) for _, v in prices]
+        best = np.max(plans, axis=0)
+        policy = follow(cp, greedy(best, spend, b, t), t)
+        x, v = min(prices, key=lambda p: p[1][0, 0] + p[0] * b)
+        r |= {"opt": opt[0, 0], "policy": policy[0, 0], "dual": v[0, 0] + x * b}
+        for name, w, n in (("known", np.zeros_like(opt), draws[0]), ("price", v + x * (b - spend), draws[1]),
+                           ("plans", best, draws[1]), ("policy", policy, draws[1])):
+            y = relaxed(cp, spend, b, t, k0, k1, w, luck0[:n], luck1[:n])
+            r["bound_" + name], r["se_" + name] = y.mean(), y.std() / n**0.5
+        cells = " | ".join(f"{100 * r['bound_' + k] / r['opt']:.2f} ± {100 * r['se_' + k] / r['opt']:.2f}" for k in ("known", "price", "plans", "policy"))
+        print(f"| {case['name']} | {r['frac']}x | {r['opt']:.2f} | {100 * r['policy'] / r['opt']:.2f} | {100 * r['dual'] / r['opt']:.1f} | {cells} |", flush=True)
+        out.append(r)
+    return {"name": case["name"], "rows": out}
+
 TABLES = {
     "pilot": (solve, ["bound", "fixed", "fixed_roll", "again", "again_roll", "look", "look_roll"]),
     "library": (library, ["frozen", "orders", "orders_switch", "prices", "prices_switch", "both", "both_switch"]),
@@ -278,6 +332,12 @@ def report(name):
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "pilot"
+    if mode == "relax":
+        print("| case | budget | optimum, CP | policy | price bound | knowing the luck | charged by the price DP | by the best plan's value | by the policy's value |")
+        print("| --- " * 9 + "|", flush=True)
+        out = [relax(c) for c in json.loads(CASES.read_text(encoding="utf-8"))["cases"]]
+        (OUT / "relax.json").write_text(json.dumps(out), encoding="utf-8", newline="\n")
+        sys.exit()
     if mode == "leftover":
         for case in json.loads(CASES.read_text(encoding="utf-8"))["cases"][:4]:
             leftover(case)

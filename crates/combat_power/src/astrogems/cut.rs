@@ -675,6 +675,20 @@ impl Cutter {
     /// The same, and for every payment the gold spent by then, and the gem and its worth if the cut
     /// had stopped before it.
     pub fn trail(&mut self, seed: u64) -> (Cut, Vec<(f64, Option<Gem>, f64)>) {
+        self.retrail(seed, seed)
+    }
+
+    /// Mean worth less gold once the options `trail` starts with are seen.
+    pub fn opening(&mut self, seed: u64) -> f64 {
+        self.with(|e, sl, r0| {
+            let mut rng = StdRng::seed_from_u64(mix(seed, e.turns as u64 * 64));
+            let drawn = draw4(sub([1; 4], true, false), &mut rng);
+            e.advise(([1; 4], sl, 1, r0), e.turns, drawn)[0].max(0.0)
+        })
+    }
+
+    /// The same, the options before the first tap drawn by one seed and the rest by another.
+    pub fn retrail(&mut self, first: u64, rest: u64) -> (Cut, Vec<(f64, Option<Gem>, f64)>) {
         let base = self.base;
         let mut pays = vec![];
         let mut out = Cut::default();
@@ -684,6 +698,7 @@ impl Cutter {
                 if t == 0 {
                     return Some(ti(s.0, s.1));
                 }
+                let seed = if t == e.turns { first } else { rest };
                 let mut rng = StdRng::seed_from_u64(mix(seed, t as u64 * 64 + k));
                 let sb = sub(s.0, s.2 > 0, t == 1);
                 let drawn = draw4(sb, &mut rng);
@@ -712,6 +727,9 @@ impl Cutter {
                     pays.push((out.gold, (t != e.turns).then(|| ti(s.0, s.1))));
                 }
                 out.taps += 1;
+                if t == e.turns && first != rest {
+                    rng = StdRng::seed_from_u64(mix(rest, t as u64 * 64 + k));
+                }
                 let (ks, m) = kids(sb.ops[drawn[rng.random_range(0..4)]], s);
                 s = ks[rng.random_range(0..m)];
                 t -= 1;
@@ -854,6 +872,27 @@ pub fn budgeted(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opening_is_the_mean_after_it() {
+        let (_, cores) = configs()[1];
+        let term = myopic_table(&cores, &account(&cores, 40, 1), 1, 0);
+        let price = 1.0 / 4e6;
+        let mut c = Cutter::new(term, None, 1, 1, [0, 1], price, 9900.0);
+        for first in 0..4 {
+            let n = 20000;
+            let all = (0..n).map(|i| c.retrail(first, 1000 + i).0);
+            let all: Vec<f64> = all.map(|x| x.worth - price * x.gold).collect();
+            let mean = all.iter().sum::<f64>() / n as f64;
+            let sd = (all.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64).sqrt();
+            let off = (mean - c.opening(first)) / (sd / (n as f64).sqrt()).max(1e-12);
+            assert!(
+                off.abs() < 4.0,
+                "{first}: {mean} {} {off}",
+                c.opening(first)
+            );
+        }
+    }
 
     /// with gold worth the same throughout and plenty of it, a budget changes nothing
     #[test]

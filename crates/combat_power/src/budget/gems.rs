@@ -4,6 +4,7 @@
 //! the most %CP the gems left (and honing, if it comes after) make of any amount of gold. The curve
 //! comes from finishes sampled once, at ten prices, and is made again whenever the grid improves.
 //! Every gem costs gold here; roster-bound ones don't compete for it.
+//! One gem is one step of `steps`: `next` picks it and its price, `worth` values that, `cut` does it.
 use super::Curve;
 use crate::astrogems::cut::{Cut, Cutter, myopic_table};
 use crate::astrogems::packer::Pack;
@@ -11,14 +12,18 @@ use crate::astrogems::{Gem, grid_log, prune};
 use crate::{Grid, hash, par_map};
 use ahash::AHashMap;
 use hf_core::eval::common::mix_hash;
+use rand::SeedableRng;
+use rand::rngs::SmallRng;
+use rand::seq::SliceRandom;
 use rayon::prelude::*;
+use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const PRICES: usize = 10;
 /// sampled finishes of a gem at a price
 const SAMPLES: usize = 12;
-/// plays behind a gem's mean gold
+/// plays a gem's finishes are picked from
 const PLAYS: usize = 200;
 /// a gem left raw is looked at again once gold is worth this much less
 const AGAIN: f64 = 0.7;
@@ -39,17 +44,80 @@ pub fn g(k: usize) -> f64 {
     5e4 * 100f64.powf(k as f64 / (PRICES - 1) as f64)
 }
 
-/// every gem cut at one price against the start grid, as samples
+/// every gem cut at one price, as samples
+#[derive(Clone)]
 struct Way {
     /// best first by what a gold spent adds
     order: Vec<usize>,
     /// mean gold; 0: never tapped
     gold: Vec<f64>,
-    fins: Vec<Vec<(Option<Gem>, f64)>>,
+    /// [gem]: `SAMPLES`, then as many on other luck, then 4 times as many on that
+    fins: Vec<Vec<Fin>>,
 }
 
+/// one sampled finish
+#[derive(Clone)]
+struct Fin {
+    gem: Option<Gem>,
+    gold: f64,
+    /// %CP to add, so that the samples have the mean the DP knows
+    add: f64,
+    /// for every payment the gold spent by then, and the share of the worth kept if it stops before it
+    pays: Vec<(f64, f64)>,
+}
+
+impl Fin {
+    /// share of its worth a cut makes of some gold
+    fn share(&self, gold: f64) -> f64 {
+        (self.pays.iter().find(|p| p.0 > gold)).map_or(1.0, |p| p.1)
+    }
+}
+
+/// `n` finishes that stand for equal shares of some plays from worst to best, in an order of their
+/// own, with the mean worth and gold given
+fn picked(plays: &[Trail], n: usize, (worth, gold): (f64, f64), seed: u64) -> Vec<Fin> {
+    let mut by: Vec<&Trail> = plays.iter().collect();
+    by.sort_by(|(a, _), (b, _)| a.worth.total_cmp(&b.worth).then(a.gold.total_cmp(&b.gold)));
+    let mut out: Vec<&Trail> = (0..n)
+        .map(|i| {
+            let share = &by[i * by.len() / n..(i + 1) * by.len() / n];
+            let mean = share.iter().map(|c| c.0.worth).sum::<f64>() / share.len() as f64;
+            let off = |c: &Trail| (c.0.worth - mean).abs();
+            *(share.iter().min_by(|a, b| off(a).total_cmp(&off(b)))).unwrap()
+        })
+        .collect();
+    out.shuffle(&mut SmallRng::seed_from_u64(seed));
+    let sum = |of: &dyn Fn(&Cut) -> f64| out.iter().map(|c| of(&c.0)).sum::<f64>();
+    let (all, spent) = (sum(&|c| c.worth), sum(&|c| c.gold));
+    let dear = if spent > 0.0 {
+        gold * n as f64 / spent
+    } else {
+        1.0
+    };
+    // one that was never tapped adds nothing
+    let tapped = out.iter().filter(|c| c.0.gold > 0.0).count().max(1);
+    let add = (worth * n as f64 - all) / tapped as f64;
+    (out.iter())
+        .map(|(c, pays)| Fin {
+            gem: c.gem,
+            gold: c.gold * dear,
+            add,
+            pays: (pays.iter())
+                .map(|&(gold, _, worth)| {
+                    let share = if c.worth > 0.0 { worth / c.worth } else { 0.0 };
+                    (gold * dear, share.clamp(0.0, 1.0))
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+#[derive(Clone)]
 pub struct Deck {
     pub grid: Grid,
+    /// finishes looked at, and the plays a gem's worth is estimated on
+    samples: Range<usize>,
+    looks: Range<u64>,
     reroll: f64,
     ways: Vec<Way>,
     log0: f64,
@@ -60,8 +128,10 @@ pub struct Deck {
 pub struct Bag {
     pub grid: [Vec<Gem>; 2],
     pub uncut: u64,
-    /// bit i: gem i's first options were seen
-    seen: u64,
+    /// %CP over the start grid
+    pub pct: f64,
+    /// the luck of each gem whose first options were seen
+    luck: Vec<Option<u64>>,
     /// the price each gem was last left raw at
     declined: Vec<f64>,
 }
@@ -77,38 +147,53 @@ fn within((cut, pays): &Trail, gold: f64) -> (Option<Gem>, f64, f64) {
     }
 }
 
-/// solved cuts of one thread's plays: gem tables, and plays of a cut with its mean worth and gold
+/// What one thread's plays have worked out: gem tables, plays of a cut with the gem's mean worth less
+/// gold, its mean gold, and the worth once its first options are seen,
+/// and the gems left cut at each price, as samples.
 #[derive(Default)]
 pub struct Cuts {
     tables: AHashMap<(u64, u64, usize), Arc<Vec<f64>>>,
-    plays: AHashMap<(u64, u64, usize, u64, u64), ((f64, f64), Trail)>,
+    plays: AHashMap<(u64, u64, usize, u64, [u64; 2]), ([f64; 3], Trail)>,
+    look: Option<Look>,
+    /// cuttings without one gem, for a state: its grid, gems left and gems declined, the gem, samples
+    but: Option<((u64, u64, u64, usize, usize), Cuttings)>,
+    /// the last gem solved: a step is valued, then made
+    solved: Option<(SolvedKey, Cutter)>,
 }
 
-#[derive(Default, Clone, Copy, Debug)]
-pub struct Cutting {
-    /// %CP added
-    pub pct: f64,
-    /// the luck the cuts' own values predict, to add
-    pub swap: f64,
-    pub gold: f64,
-    pub tapped: usize,
-    pub curves: usize,
+/// end table, start effects, gem, price
+type SolvedKey = (u64, u64, usize, u64);
+
+impl Cuts {
+    /// for a state that doesn't follow the last one
+    pub fn forget(&mut self) {
+        self.look = None;
+        self.but = None;
+        // 80 kB each
+        if self.tables.len() > 600 {
+            self.tables.clear();
+            self.plays.clear();
+        }
+    }
 }
 
-/// what a play of the gems goes by
-pub enum By<'a> {
+/// `cuttings` for a grid, at every price or only around the last one used
+struct Look {
+    pct: f64,
+    last: usize,
+    full: bool,
+    cuttings: Cuttings,
+}
+
+/// how the price of gold is set
+pub enum By {
     /// one price, gold per 1% CP (an index of `g`)
     Price(usize),
     /// what the last gold left adds, with what it does outside the gems (concave)
-    Curve(&'a Curve),
-    /// the price whose whole plan (every gem left, then the gold left outside) is best
-    Plans(&'a Curve),
-    /// either of those prices or leaving the gem for later, the best by plays of this one gem
-    /// (concave, as it is)
-    Look(&'a Curve, &'a Curve),
+    Curve(Curve),
 }
 
-/// plays of a gem to compare prices on
+/// plays of a gem to value a step on
 const LOOKS: u64 = 64;
 
 /// (gem, its gold, %CP it adds) of every gem cut, by price, then sample
@@ -137,53 +222,75 @@ fn hull(runs: &Runs) -> Curve {
         for j in 1..=24 {
             let all = way.iter().map(|r| stopped(r, most * j as f64 / 24.0));
             let (y, x) = all.fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
-            points.push((x / SAMPLES as f64, y / SAMPLES as f64));
+            points.push((x / way.len() as f64, y / way.len() as f64));
         }
     }
     Curve::hull(points)
 }
 
-/// the best price for every gem left, then `outside` with the gold left, and what they add
-fn best(runs: &Runs, outside: &Curve, gold: f64) -> (usize, f64) {
-    let value = |way: &Vec<Vec<(f64, f64)>>| {
-        let all = way.iter().map(|r| {
-            let (y, x) = stopped(r, gold);
-            y + outside.at(gold - x)
-        });
-        all.sum::<f64>() / SAMPLES as f64
-    };
-    (runs.iter())
-        .map(|(k, way)| (*k, value(way)))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
-        .unwrap()
+/// the way at a price, or the next where gold is cheaper
+fn way(price: f64) -> usize {
+    (0..PRICES).find(|&k| 1.0 / g(k) <= price * 1.0001).unwrap()
+}
+
+/// a price (%CP per gold) within the range sampled
+pub fn clamp(price: f64) -> f64 {
+    price.clamp(1.0 / g(PRICES - 1), 1.0 / g(0))
 }
 
 impl Deck {
+    /// The gems are sampled twice: cut for the start grid, then for what the first ones make of it.
     pub fn new(grid: Grid, reroll: f64) -> Deck {
         let tables: Vec<Vec<f64>> = (0..6)
             .into_par_iter()
             .map(|i| myopic_table(&grid.cores, &grid.start, i / 2, i % 2))
             .collect();
+        let mut out = Deck {
+            log0: grid_log(&grid.cores, &grid.start),
+            samples: 0..SAMPLES,
+            looks: 0..LOOKS,
+            grid,
+            reroll,
+            ways: vec![],
+        };
+        out.ways = out.sampled(|_, i| {
+            let u = &out.grid.uncut[i];
+            tables[u.base * 2 + u.side].clone()
+        });
+        let bag = out.begin();
+        out.ways = out.sampled(|k, i| out.table(&bag, i, k, &mut Cuts::default()).1.to_vec());
+        out
+    }
+
+    /// every gem cut at every price, by its end table
+    fn sampled(&self, table: impl Fn(usize, usize) -> Vec<f64> + Sync) -> Vec<Way> {
+        let n = self.grid.uncut.len();
         let items: Vec<(usize, usize)> = (0..PRICES)
-            .flat_map(|k| (0..grid.uncut.len()).map(move |i| (k, i)))
+            .flat_map(|k| (0..n).map(move |i| (k, i)))
             .collect();
         let cut: Vec<_> = (items.par_iter().with_max_len(1))
             .map(|&(k, i)| {
-                let u = &grid.uncut[i];
+                let u = &self.grid.uncut[i];
                 assert!(!u.free);
-                let table = tables[u.base * 2 + u.side].clone();
-                let mut c = Cutter::new(table, None, u.base, u.rarity, u.sl, 1.0 / g(k), reroll);
-                let plays: Vec<Cut> = (0..PLAYS as u64)
-                    .map(|j| c.play(mix_hash(0x5EED + i as u64, j)))
+                let price = 1.0 / g(k);
+                let t = table(k, i);
+                let mut c = Cutter::new(t, None, u.base, u.rarity, u.sl, price, self.reroll);
+                let plays: Vec<Trail> = (0..2 * PLAYS as u64)
+                    .map(|j| c.trail(mix_hash(0x5EED + i as u64, j)))
                     .collect();
-                let gold = plays.iter().map(|p| p.gold).sum::<f64>() / PLAYS as f64;
-                let fins: Vec<_> = plays[..SAMPLES].iter().map(|p| (p.gem, p.gold)).collect();
-                (c.value, gold, fins)
+                let mean = (c.value + c.gold * price, c.gold);
+                let sets = [(0, SAMPLES), (PLAYS, SAMPLES), (PLAYS, 4 * SAMPLES)];
+                let fins = (sets.iter().enumerate()).flat_map(|(s, &(from, n))| {
+                    let seed = mix_hash(0xF1 + s as u64, i as u64);
+                    picked(&plays[from..from + PLAYS], n, mean, seed)
+                });
+                (c.value, c.gold, fins.collect::<Vec<Fin>>())
             })
             .collect();
-        let ways = (cut.chunks(grid.uncut.len().max(1)))
-            .map(|c| {
-                let mut order: Vec<usize> = (0..c.len()).collect();
+        (0..PRICES)
+            .map(|k| {
+                let c = &cut[k * n..(k + 1) * n];
+                let mut order: Vec<usize> = (0..n).collect();
                 let rate = |i: usize| if c[i].1 > 0.0 { c[i].0 / c[i].1 } else { -1.0 };
                 order.sort_by(|&a, &b| rate(b).total_cmp(&rate(a)));
                 Way {
@@ -192,12 +299,16 @@ impl Deck {
                     fins: c.iter().map(|x| x.2.clone()).collect(),
                 }
             })
-            .collect();
+            .collect()
+    }
+
+    /// the same on other luck, with `times` the samples: 1 or 4
+    pub fn again(&self, times: usize) -> Deck {
+        let from = if times == 1 { 1 } else { 2 };
         Deck {
-            log0: grid_log(&grid.cores, &grid.start),
-            grid,
-            reroll,
-            ways,
+            samples: from * SAMPLES..(from + times) * SAMPLES,
+            looks: LOOKS..(1 + times as u64) * LOOKS,
+            ..self.clone()
         }
     }
 
@@ -205,13 +316,10 @@ impl Deck {
         Bag {
             grid: self.grid.start.clone(),
             uncut: (1 << self.grid.uncut.len()) - 1,
-            seen: 0,
+            pct: 0.0,
+            luck: vec![None; self.grid.uncut.len()],
             declined: vec![f64::INFINITY; self.grid.uncut.len()],
         }
-    }
-
-    pub fn pct(&self, bag: &Bag) -> f64 {
-        100.0 * (grid_log(&self.grid.cores, &bag.grid) - self.log0)
     }
 
     /// whether a gem may be worth a look at a price, by the way nearest below it
@@ -219,27 +327,12 @@ impl Deck {
         bag.uncut >> i & 1 == 1 && price < AGAIN * bag.declined[i] && self.ways[k].gold[i] > 0.0
     }
 
-    /// the most mean %CP the gems left add, by gold
-    pub fn curve(&self, bag: &Bag) -> Curve {
-        hull(&self.runs(&self.cuttings(bag, 0..PRICES), bag, None))
-    }
-
-    /// what the gems, then `outside`, are expected to add
-    pub fn expect(&self, bag: &Bag, outside: &Curve, gold: f64) -> f64 {
-        best(
-            &self.runs(&self.cuttings(bag, 0..PRICES), bag, None),
-            outside,
-            gold,
-        )
-        .1
-    }
-
     /// what is left of some cuttings, without one more gem, gems adding what they did
-    fn runs(&self, cuttings: &Cuttings, bag: &Bag, but: Option<usize>) -> Runs {
+    fn runs(&self, cuttings: &Cuttings, bag: &Bag) -> Runs {
         let run = |k: usize, sample: &Vec<(usize, f64, f64)>| {
             let mut out = vec![(0.0, 0.0)];
             for &(i, gold, pct) in sample {
-                if Some(i) != but && self.live(bag, k, 1.0 / g(k), i) {
+                if self.live(bag, k, 1.0 / g(k), i) {
                     let last = out[out.len() - 1];
                     out.push((last.0 + gold, last.1 + pct));
                 }
@@ -251,8 +344,8 @@ impl Deck {
             .collect()
     }
 
-    /// the gems left cut as the samples at each price have it
-    fn cuttings(&self, bag: &Bag, ks: std::ops::Range<usize>) -> Cuttings {
+    /// the gems left (but one) cut as the samples at each price have it, each adding to those before
+    fn cuttings(&self, bag: &Bag, ks: std::ops::Range<usize>, but: Option<usize>) -> Cuttings {
         let base = Pack::new(
             &self.grid.cores,
             &[prune(&bag.grid[0]), prune(&bag.grid[1])],
@@ -260,24 +353,25 @@ impl Deck {
         );
         let items: Vec<(usize, usize)> = ks
             .clone()
-            .flat_map(|k| (0..SAMPLES).map(move |m| (k, m)))
+            .flat_map(|k| self.samples.clone().map(move |m| (k, m)))
             .collect();
         let mut all: Vec<Vec<(usize, f64, f64)>> = map(&items, |&(k, m)| {
             let (mut p, mut out) = (base.clone(), vec![]);
             for &i in &self.ways[k].order {
-                let (gem, gold) = self.ways[k].fins[i][m];
-                if !self.live(bag, k, 1.0 / g(k), i) || gold == 0.0 {
+                let Fin { gem, gold, add, .. } = self.ways[k].fins[i][m];
+                if Some(i) == but || !self.live(bag, k, 1.0 / g(k), i) || gold == 0.0 {
                     continue;
                 }
                 let before = p.log;
                 if let Some(gem) = gem {
                     p = p.with(gem, self.grid.uncut[i].side);
                 }
-                out.push((i, gold, 100.0 * (p.log - before)));
+                out.push((i, gold, 100.0 * (p.log - before) + add));
             }
             out
         });
-        ks.map(|k| (k, all.drain(..SAMPLES).collect())).collect()
+        let n = self.samples.len();
+        ks.map(|k| (k, all.drain(..n).collect())).collect()
     }
 
     /// what gem `i` finished adds with the others cut as at price `k`, over leaving it raw
@@ -286,7 +380,11 @@ impl Deck {
         let way = &self.ways[k];
         let others: Vec<usize> = (0..self.grid.uncut.len())
             .filter(|&j| j != i && bag.uncut >> j & 1 == 1)
-            .filter(|&j| way.fins[j].iter().any(|f| f.0.is_some()))
+            .filter(|&j| {
+                way.fins[j][self.samples.clone()]
+                    .iter()
+                    .any(|f| f.gem.is_some())
+            })
             .collect();
         let mask = others.iter().fold(0u64, |a, j| a | 1 << j);
         let key = (hash(&bag.grid), mask, (k * 3 + u.base) * 2 + u.side);
@@ -294,11 +392,11 @@ impl Deck {
         if let Some(t) = cuts.tables.get(&key) {
             return (id, t.clone());
         }
-        let grids: Vec<[Vec<Gem>; 2]> = (0..SAMPLES)
+        let grids: Vec<[Vec<Gem>; 2]> = (self.samples.clone())
             .map(|m| {
                 let mut grid = bag.grid.clone();
                 for &j in &others {
-                    grid[self.grid.uncut[j].side].extend(way.fins[j][m].0);
+                    grid[self.grid.uncut[j].side].extend(way.fins[j][m].gem);
                 }
                 grid.map(|g| prune(&g))
             })
@@ -317,7 +415,7 @@ impl Deck {
         let mut out = vec![0.0; 10000];
         for (t, s) in tables.iter().zip(&seen) {
             for (o, x) in out.iter_mut().zip(t) {
-                *o += x * s.1 / SAMPLES as f64;
+                *o += x * s.1 / self.samples.len() as f64;
             }
         }
         let out = Arc::new(out);
@@ -325,132 +423,225 @@ impl Deck {
         (id, out)
     }
 
-    /// Cuts gems from `bag` with up to `gold`, each at a fixed price, until none is worth it. `worth`:
-    /// what gold does besides (concave), only to take luck out.
-    pub fn play(
-        &self,
-        bag: &mut Bag,
-        mut gold: f64,
-        (by, worth): (&By, &Curve),
-        seed: u64,
-        cuts: &mut Cuts,
-    ) -> Cutting {
-        let mut out = Cutting::default();
-        let start = self.pct(bag);
-        let mut now = start;
-        let fixed = matches!(by, By::Price(_));
-        // made again when the grid improves; only around the price in use, unless `full`
-        let mut cuttings = if fixed {
-            vec![]
-        } else {
-            self.cuttings(bag, 0..PRICES)
+    /// Brings `cuts.look` up to the grid: every price if asked or nothing is known, else those around
+    /// the last one used.
+    fn look(&self, bag: &Bag, full: bool, cuts: &mut Cuts) {
+        let old = cuts
+            .look
+            .as_ref()
+            .map(|l| (l.pct == bag.pct, l.full, l.last));
+        let ks = match old {
+            Some((true, done, _)) if done || !full => return,
+            Some((_, _, k)) if !full => k.saturating_sub(2)..(k + 3).min(PRICES),
+            _ => 0..PRICES,
         };
-        let mut full = true;
-        while gold >= 900.0 {
-            let runs = self.runs(&cuttings, bag, None);
-            // the way at a price, or the next where gold is cheaper
-            let way = |price: f64| (0..PRICES).find(|&k| 1.0 / g(k) <= price * 1.0001).unwrap();
-            let slope = |c: &Curve| hull(&runs).join(c).slope(gold);
-            let clamp = |price: f64| price.clamp(1.0 / g(PRICES - 1), 1.0 / g(0));
-            let mut prices = match by {
-                By::Price(k) => vec![1.0 / g(*k)],
-                By::Curve(c) => vec![slope(c)],
-                By::Plans(c) => vec![1.0 / g(best(&runs, c, gold).0)],
-                By::Look(c, raw) => vec![slope(c), 1.0 / g(best(&runs, raw, gold).0)],
+        cuts.look = Some(Look {
+            pct: bag.pct,
+            last: old.map_or(0, |o| o.2),
+            full: ks.len() == PRICES,
+            cuttings: self.cuttings(bag, ks, None),
+        });
+    }
+
+    /// the most mean %CP the gems left add (but one), by gold
+    pub fn rest(&self, bag: &Bag, but: Option<usize>, cuts: &mut Cuts) -> Curve {
+        hull(&self.runs(self.without(bag, but, cuts), bag))
+    }
+
+    /// The cuttings of the gems left at every price, but one: made again without it, as what the
+    /// others add depends on it, while its own worth is what it adds to them.
+    fn without<'c>(&self, bag: &Bag, but: Option<usize>, cuts: &'c mut Cuts) -> &'c Cuttings {
+        let Some(i) = but else {
+            self.look(bag, true, cuts);
+            return &cuts.look.as_ref().unwrap().cuttings;
+        };
+        let declined = bag.declined.iter().fold(0, |a, d| mix_hash(a, d.to_bits()));
+        let key = (hash(&bag.grid), bag.uncut, declined, i, self.samples.start);
+        if cuts.but.as_ref().is_none_or(|b| b.0 != key) {
+            cuts.but = Some((key, self.cuttings(bag, 0..PRICES, but)));
+        }
+        &cuts.but.as_ref().unwrap().1
+    }
+
+    /// The mean %CP the gems left add (but one) by a hard limit on their gold, at the best price: a cut
+    /// the gold ends early keeps what the gem is worth by then. `rest` is for prices, this for worth.
+    pub fn left(&self, bag: &Bag, but: Option<usize>, cuts: &mut Cuts) -> Curve {
+        let cuttings = self.without(bag, but, cuts);
+        let left = |k: usize, i: usize| self.live(bag, k, 1.0 / g(k), i);
+        let total = |(k, way): &(usize, Vec<Vec<(usize, f64, f64)>>)| {
+            let one = |s: &Vec<(usize, f64, f64)>| {
+                let all = s.iter().filter(|x| left(*k, x.0));
+                all.map(|x| x.1).sum::<f64>()
             };
-            prices.dedup_by(|a, b| (clamp(*a) / clamp(*b)).ln().abs() < 0.05);
-            let next = prices.iter().find_map(|&p| {
-                let (p, k) = (clamp(p), way(clamp(p)));
-                let i = (self.ways[k].order.iter()).find(|&&i| self.live(bag, k, p, i));
-                i.map(|&i| (i, p, k))
-            });
-            if (next.is_none() || prices[0] == 0.0) && !full {
-                cuttings = self.cuttings(bag, 0..PRICES);
-                out.curves += 1;
+            way.iter().map(one).fold(0.0, f64::max)
+        };
+        let most = cuttings.iter().map(total).fold(0.0, f64::max);
+        let mut points = vec![(0.0, 0.0)];
+        for j in 1..=if most > 0.0 { 60 } else { 0 } {
+            let x = most * j as f64 / 60.0;
+            let one = |k: usize, m: usize, sample: &[(usize, f64, f64)]| {
+                let (mut gold, mut out) = (x, 0.0);
+                for &(i, cost, pct) in sample.iter().filter(|s| left(k, s.0)) {
+                    if cost > gold {
+                        return out
+                            + pct * self.ways[k].fins[i][self.samples.start + m].share(gold);
+                    }
+                    gold -= cost;
+                    out += pct;
+                }
+                out
+            };
+            let way = |(k, way): &(usize, Vec<Vec<(usize, f64, f64)>>)| {
+                let all = way.iter().enumerate().map(|(m, s)| one(*k, m, s));
+                all.sum::<f64>() / way.len() as f64
+            };
+            let y = cuttings.iter().map(way).fold(points[j - 1].1, f64::max);
+            points.push((x, y));
+        }
+        Curve::through(&points)
+    }
+
+    /// the gems worth a look at a price, best first
+    pub fn top<'a>(&'a self, bag: &'a Bag, price: f64) -> impl Iterator<Item = usize> + 'a {
+        let k = way(price);
+        let order = self.ways[k].order.iter().copied();
+        order.filter(move |&i| self.live(bag, k, price, i))
+    }
+
+    /// the next gem and its price, until none is worth it
+    pub fn next(&self, bag: &Bag, gold: f64, by: &By, cuts: &mut Cuts) -> Option<(usize, f64)> {
+        if gold < 900.0 {
+            return None;
+        }
+        let outside = match by {
+            By::Price(k) => return self.top(bag, 1.0 / g(*k)).next().map(|i| (i, 1.0 / g(*k))),
+            By::Curve(c) => c,
+        };
+        let mut full = false;
+        loop {
+            self.look(bag, full, cuts);
+            let look = cuts.look.as_mut().unwrap();
+            let all = hull(&self.runs(&look.cuttings, bag));
+            let slope = all.join(outside).slope(gold);
+            let price = clamp(slope);
+            let gem = self.top(bag, price).next();
+            if (gem.is_none() || slope == 0.0) && !look.full {
                 full = true;
                 continue;
             }
-            let Some((i, mut price, k)) = next else {
-                break;
-            };
-            let u = &self.grid.uncut[i];
-            let (id, table) = self.table(bag, i, k, cuts);
-            let solve = |price: f64| {
-                let t = table.to_vec();
-                Cutter::new(t, None, u.base, u.rarity, u.sl, price, self.reroll)
-            };
-            if let By::Look(_, raw) = by {
-                let runs = self.runs(&cuttings, bag, Some(i));
-                // what the rest makes of the gold left
-                let points = (0..=32).map(|j| {
-                    let x = gold * j as f64 / 32.0;
-                    (x, best(&runs, raw, x).1)
-                });
-                let points: Vec<(f64, f64)> = points.collect();
-                let rest = Curve::through(&points);
-                let mut top = rest.at(gold);
-                let mut pick = None;
-                // not at a price it was left raw at, so that every look ends in a lower one or a cut
-                let open = prices.iter().map(|&p| clamp(p));
-                let open: Vec<f64> = open.filter(|&p| self.live(bag, way(p), p, i)).collect();
-                for &p in &open {
-                    let mut c = solve(p);
-                    let plays = (0..LOOKS).map(|j| {
-                        let t = c.trail(mix_hash(0x100C + i as u64, j));
-                        let (_, worth, spent) = within(&t, gold);
-                        worth + rest.at(gold - spent)
-                    });
-                    let v = plays.sum::<f64>() / LOOKS as f64;
-                    if v > top {
-                        (top, pick) = (v, Some(p));
-                    }
-                }
-                match pick {
-                    Some(p) => price = p,
-                    None => {
-                        bag.declined[i] = open.iter().copied().fold(price, f64::min);
-                        continue;
-                    }
-                }
-            }
-            let luck = mix_hash(seed, 1000 + i as u64);
-            let key = (id, hash(&u.sl), i, price.to_bits(), luck);
-            let (mean, trail) = (cuts.plays.entry(key))
-                .or_insert_with(|| {
-                    let mut c = solve(price);
-                    ((c.value + price * c.gold, c.gold), c.trail(luck))
-                })
-                .clone();
-            // a second look at the same gem has the same first draw: its value is no longer the mean
-            if bag.seen >> i & 1 == 0 {
-                let w = worth.slope(gold);
-                out.swap += (mean.0 - w * mean.1) - (trail.0.worth - w * trail.0.gold);
-            }
-            bag.seen |= 1 << i;
-            let (gem, _, spent) = within(&trail, gold);
-            gold -= spent;
-            out.gold += spent;
-            if spent == 0.0 {
-                bag.declined[i] = price;
-                continue;
-            }
-            out.tapped += 1;
-            bag.uncut &= !(1 << i);
-            if let Some(gem) = gem {
-                bag.grid[u.side].push(gem);
-                let after = self.pct(bag);
-                if after > now + 1e-9 {
-                    now = after;
-                    if !fixed && gold >= 900.0 {
-                        let k = way(price);
-                        cuttings = self.cuttings(bag, k.saturating_sub(2)..(k + 3).min(PRICES));
-                        out.curves += 1;
-                        full = false;
-                    }
-                }
+            look.last = way(price);
+            return gem.map(|i| (i, price));
+        }
+    }
+
+    /// gem `i` solved at a price, from the cuts' `table`
+    fn solve<'c>(
+        &self,
+        (i, price): (usize, f64),
+        (id, table): &(u64, Arc<Vec<f64>>),
+        solved: &'c mut Option<(SolvedKey, Cutter)>,
+    ) -> &'c mut Cutter {
+        let u = &self.grid.uncut[i];
+        let key = (*id, hash(&u.sl), i, price.to_bits());
+        if solved.as_ref().is_none_or(|s| s.0 != key) {
+            let t = table.to_vec();
+            let cutter = Cutter::new(t, None, u.base, u.rarity, u.sl, price, self.reroll);
+            *solved = Some((key, cutter));
+        }
+        &mut solved.as_mut().unwrap().1
+    }
+
+    /// mean worth of cutting gem `i` at a price, its %CP and then what `after` makes of the gold left
+    /// by how much was spent; luck the DP knows the mean of is taken out
+    pub fn worth(
+        &self,
+        bag: &Bag,
+        (i, price): (usize, f64),
+        gold: f64,
+        after: &dyn Fn(f64) -> f64,
+        cuts: &mut Cuts,
+    ) -> f64 {
+        let table = self.table(bag, i, way(price), cuts);
+        let c = self.solve((i, price), &table, &mut cuts.solved);
+        let plays: Vec<_> = (self.looks.clone())
+            .map(|j| c.trail(mix_hash(0x100C + i as u64, j)))
+            .map(|t| (within(&t, gold), t.0))
+            .collect();
+        let most = plays.iter().map(|p| p.0.2).fold(0.0, f64::max);
+        let points: Vec<(f64, f64)> = (0..=if most > 0.0 { 6 } else { 0 })
+            .map(|j| most * j as f64 / 6.0)
+            .map(|x| (x, after(x)))
+            .collect();
+        let curve = Curve::through(&points);
+        let one = |((_, worth, spent), all): &((_, f64, f64), Cut)| {
+            worth + curve.at(*spent) - (all.worth - price * all.gold)
+        };
+        points[0].1 + c.value + plays.iter().map(one).sum::<f64>() / plays.len() as f64
+    }
+
+    /// Cuts gem `i` at a price with up to `gold`. Left without a tap it stays uncut, for a lower
+    /// price. `w`: %CP a gold is worth, only to take luck out.
+    pub fn cut(
+        &self,
+        bag: &mut Bag,
+        gold: f64,
+        (i, price): (usize, f64),
+        w: f64,
+        seed: u64,
+        cuts: &mut Cuts,
+    ) -> Cutting {
+        let u = &self.grid.uncut[i];
+        let table = self.table(bag, i, way(price), cuts);
+        let first = bag.luck[i].is_none();
+        // options seen are kept, the rest is this play's
+        let rest = mix_hash(seed, 1000 + i as u64);
+        let luck = [*bag.luck[i].get_or_insert(rest), rest];
+        let key = (table.0, hash(&u.sl), i, price.to_bits(), luck);
+        let ([value, mean, seen], trail) = (cuts.plays.entry(key))
+            .or_insert_with(|| {
+                let c = self.solve((i, price), &table, &mut cuts.solved);
+                (
+                    [c.value, c.gold, c.opening(luck[0])],
+                    c.retrail(luck[0], luck[1]),
+                )
+            })
+            .clone();
+        let (gem, _, spent) = within(&trail, gold);
+        let mut out = Cutting {
+            gem,
+            gold: spent,
+            swap: if first {
+                value + (price - w) * mean - (trail.0.worth - w * trail.0.gold)
+            } else {
+                seen - (trail.0.worth - price * trail.0.gold)
+            },
+            ..Cutting::default()
+        };
+        if spent == 0.0 {
+            bag.declined[i] = price;
+            return out;
+        }
+        bag.uncut &= !(1 << i);
+        if let Some(gem) = gem {
+            bag.grid[u.side].push(gem);
+            let after = 100.0 * (grid_log(&self.grid.cores, &bag.grid) - self.log0);
+            if after > bag.pct + 1e-9 {
+                out.pct = after - bag.pct;
+                bag.pct = after;
             }
         }
-        out.pct = now - start;
         out
     }
+}
+
+/// how one cut went
+#[derive(Default, Clone, Copy, Debug)]
+pub struct Cutting {
+    /// None: left raw
+    pub gem: Option<Gem>,
+    /// %CP added
+    pub pct: f64,
+    /// the luck the cut's own value predicts, to add
+    pub swap: f64,
+    pub gold: f64,
 }
