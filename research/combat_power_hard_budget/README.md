@@ -117,7 +117,7 @@ Run `python gen.py`, `target/release/examples/budget.exe results/<set>.json 100 
 - **These scenarios were used to find faults,** so they are no check on unseen ones.
 - **One gem on the menu, not more:** three were worse (an earlier build: −0.007 ± 0.002), and which goes first hardly matters.
 - **`explore` costs** 13% of the gain, so its states are varied but not absurd.
-- **Cost:** 2-3 s of one core a step, most of it gem end tables.
+- **Cost:** 2-3 s of one core a step with exact gains, most of it gem end tables (now faster: Where the time goes).
 
 ## Branching
 
@@ -223,9 +223,19 @@ Whether an upper bound could show how far a policy is from the optimum on cases 
 | `look` | 101.8 | +0.025 ± 0.005 | 87.9 | 29 |
 
 - **`slope` is the policy:** `look` − `slope` is −0.009 ± 0.003 %CP over all 60 scenarios, and −0.0017 ± 0.0007 on the exact cases. `look`'s simulations add cost and lose.
+- **Without hindsight a single price does far worse.** A player picks the largest of the ten prices whose mean spend with no budget (`free` mode, `results/free.jsonl`, 2 plays a price) fits the budget, then plays it under the budget (`summary_nohind.py`). Over the 164 cells where that pick is below the top price, % of `gems first` and %CP behind it:
+
+  | Price | % of `gems first` | %CP behind |
+  | --- | --- | --- |
+  | the pick, gems before honing | 86.4 | 0.183 ± 0.027 |
+  | one price above it | 95.9 | 0.061 ± 0.011 |
+  | the pick, honing first | 83.3 | 0.228 ± 0.032 |
+  | the best of ten, with hindsight | 97.2 | 0.039 ± 0.005 |
+
+  Rounding up beats fitting the mean: a price whose plays mostly run out still spends the budget better (Pilot: mean spend is the wrong dial). 76 of 240 cells pick the top price, whose mean spend still fits: there the player would go higher.
 - **Over all 240 cells `slope` shows 104.2% and +0.058 ± 0.017,** which is overstated: the top price is the best in 62 of them and leaves most of the budget unspent (Honing policy, the price range).
 - **Don't use the whole-plan price alone** (105.0% against `slope`'s 108.4% on an 8-case trial), **or honing first** (102.5% against 104.2%).
-- **Cost:** a play of `slope` takes 33 s of one Avon core on average, up to 735 s on the slowest scenario, nearly all of it repacking grids for the gem end tables.
+- **Cost:** see Where the time goes (33 s a play on average over all 60 scenarios with exact gains, up to 735 s).
 
 **Running it.** `python gen.py gems`, then `budget_gems <set>.json <plays> <threads> <part> <parts> [all|exact|optimum] [policies] [log]` and `python summary_gems.py <outputs>`. `exact` uses the fixed budgets of the small cases and `optimum` only solves those, so policies can be tested without solving again. `python gen.py whole` adds the skill gems of each grid's character to the `mixed` set, at market prices.
 
@@ -234,6 +244,60 @@ Whether an upper bound could show how far a policy is from the optimum on cases 
 - **Solve the optimum for all cases at once:** alone, one with an epic gem takes 4.7 core-hours and about 160 s of it is serial.
 - **Check that the progress lines move:** busy cores alone don't show that a run is alive.
 
+## Where the time goes
+
+`gems first` with exact gains (the budget code now uses the faster ones below), timed on one Avon node (`results/profile.jsonl`, `summary_profile.py`): 31 scenarios (every second one by play time, and the slowest, `mixed48`), 4 budgets, 2 plays each. The timers are not in the tree: `avon-run/profile/prof.rs` and `patch.py` put them in a copy (under 2% slower, the same plays).
+
+| Share of the time | Plays, 30 scenarios (24.8 s a play) | `mixed48` (476 s) | Setup (395 core-s a scenario) |
+| --- | --- | --- | --- |
+| End tables of the gem being cut | 73.5% | 95.1% | 76.0% |
+| - every layout that could win, for each finished gem (`Pack::holding`, not best only) | 64.0% | 86.5% | 67.3% |
+| - the best layout by the packer's additive value | 2.4% | 1.4% | 2.0% |
+| - packing each future | 6.3% | 7.1% | 6.1% |
+| The cutting DP | 18.5% | 1.3% | 23.4% |
+| Price curves (`Deck::cuttings`) | 7.2% | 3.2% | 0.2% |
+| Honing decisions, real packings | 0.6% | 0.4% | 0 |
+
+- **A table is 10.6 futures x 309 gains** (of 900 finished gems, the rest skipped as dominated), 0.35 ms a gain; 7 ms in `mixed48`, where far more work goes into layouts close to the best.
+- **Most a faster gain can save:** with only the best additive layout left, plays would be 2.8 times as fast, `mixed48` 7.4 and setup 3.1. After that the DP is half of a play.
+- **Gems left raw take 26% of the time** (0-66% by scenario), 41% of the gems looked at.
+- **Setup costs as much as 16 plays.**
+
+**A faster gain** (`Pack::near_gain`, used by the budget code's end tables; the G framework, `drop_optimum` and the packing of gems really cut stay exact). Measured first gem by gem (`results/rough/`, with its code). The gain of a finished gem taken from the one layout holding it with the best additive value, scored for real against the other side's best, instead of every layout that could win. 186 gems of the 31 scenarios, random prices from 50k to 5M gold per 1% CP, 12 futures each; each way's table is solved and its decisions scored on the exact table:
+
+| Gain | Gain calculations faster, 30 scenarios / `mixed48` | Error of a gain, rms / worst, %CP | Lost by its cuts, mean / worst, %CP a gem |
+| --- | --- | --- | --- |
+| **Best additive layout, real score** | 20x / 70x | 0.0010 / 0.021 | under 0.000001 / 0.00001 |
+| Its upper bound | 19x / 73x | 0.0116 / 0.026 | 0.00001 / 0.0003 |
+| Halfway between | 19x / 66x | 0.0058 / 0.013 | 0.000004 / 0.00006 |
+| Exact where the two are over 0.002-0.005 apart | 1.0-1.1x | 0.0001-0.0006 / 0.003 | 0 |
+| The packer's `tol` at 2e-4 | 15x / 45x | 0.0016 / 0.020 | 0.000001 / 0.00002 |
+
+- **The real score is the one to use:** it never overrates a gem, and no gem changed between worth a tap and not. The bound is far looser than the truth, so falling back on it saves nothing.
+- **Whole plays lose nothing measurable:** +0.0016 ± 0.0042 %CP of 2.13 against exact gains (31 scenarios, 4 budgets, 6 plays, same budgets and luck; `results/near/`, `summary_pair.py`). A budget moves by a median 0.001.
+- **On one Avon node:** 24.2 → 8.1 s a play, `mixed48` 434 → 59 s, setup 274 → 91 s, all CPU time 3.6 times less. Timed again on the PC (`results/quick/profile_near.jsonl`, `sumall.py`; 30 scenarios / `mixed48`): DP 50 / 9%, packing futures 18 / 54%, curves 20 / 23%, gains 7 / 9%; setup is 71% DP.
+- **Another seed for the sampled finishes moves a budget more than the gain does** (median 0.008, rms 0.11), but that is mostly luck left in the plays (next).
+- **Compare builds at fixed budgets:** `base` sets them from the tables, so they move with the gain.
+
+**A quick pack** (`Pack::quick` for the futures of an end table, `Pack::with` for the curves): the tangent kept at the real grid's totals, and the best layout by additive value scored for real, with no search for a better one. The real grid is packed exactly. Same 186 gems (`results/quick/`, with its code):
+
+| Futures | Packing a future, 30 scenarios / `mixed48`, ms | Error of a gain, rms / worst, %CP | Gems flipped between cut and raw |
+| --- | --- | --- | --- |
+| Packed exactly, near gain | 8.3 / 70 | 0.0010 / 0.021 | 0 |
+| **Quick pack, near gain** | 2.6 / 21 | 0.0012 / 0.021 | 0 |
+| A transformer (0.5M weights, 120k generated grids) | 2.5 for the whole table | 0.25 / 2.2 | 25 |
+
+- **Whole plays lose nothing measurable:** +0.0032 ± 0.0027 %CP of 2.13 against exact packs, +0.0048 ± 0.0050 against exact gains too (as above, 6 plays).
+- **On one Avon node:** 8.0 → 6.6 s a play, `mixed48` 58 → 29 s, setup 106 → 97 s, all CPU time 18% less. A stacked gem of the curves takes 0.82 → 0.33 ms, worst error 0.01 %CP, not growing with the stack.
+- **Finding the best additive layout is 85% of a quick pack.** Cutting that search short (100k or 10k visits) gives errors of several %CP: a score before the gem that is too low overrates every gem. Starting it from the real grid's layout saves nothing.
+- **Don't use the learned table:** its cuts lose 0.0015 %CP a gem, 5% of a gem's worth and about what ignoring the other gems loses (0.0017, on 95 of the gems). Gains jump by up to 1% for one level, which it smooths over. It was still improving slowly after 14 minutes on a laptop GPU.
+
+**12 sampled finishes are enough** (`results/seeds/`, with its `gems.rs`; `summary_seeds.py`): 16 scenarios (the quick ones and the five that had moved most), 4 budgets, 12 plays, 4 seeds each of 12 and 48 finishes.
+
+- **48 against 12: +0.005 ± 0.0045 %CP of 2.27,** for 2.3 times the time (6.8 → 15.7 s a play). Not shown to help; at most about 0.014.
+- **The seeds' real spread is small:** sd 0.016 %CP in a scenario at a budget, against 0.043 of luck left in a mean of 12 plays, and not clearly over 0. Only `mixed31` at its smallest budget hints at more (0.18 against 0.14).
+- **The luck left is about 0.15 %CP a play (rms), most in a few scenarios** (`mixed31`, `mixed4`, `mixed28`): one scenario at one budget needs far more than 12 plays to show 0.05. Errors across scenarios already count this.
+
 ## Plan
 
 1. Done: the budget in the scorer.
@@ -241,7 +305,7 @@ Whether an upper bound could show how far a policy is from the optimum on cases 
 3. Done: gems, and every system in one framework with steps in any order (Steps).
 4. **Branching data:** the pilot is done and the gem fault it found is mostly fixed (Branching). Its later states would need branching again with the fixed build: their plays depend on the menu.
 5. **A learned value function** in place of `Account::worth`, with exact branching over the menu, once the errors left are more than the noise of the data: so far about 0.01 %CP of signal against 0.018 of noise.
-6. On hold: prices above 5M for the comparison, then the held-out set (`mixed_held`) once, for whichever policy is final. Bar, set before it: it beats the best single price by more than two standard errors across scenarios, and no scenario loses more than both 1% and three of its own standard errors. 
+6. On hold: the held-out set (`mixed_held`) once, for whichever policy is final. Prices above 5M for the comparison are not needed (user, 2026-12-16): cells where the top price is best stay left out. Bar, set before it: it beats the best single price by more than two standard errors across scenarios, and no scenario loses more than both 1% and three of its own standard errors.
 
 ## Leftover gold and artisan
 

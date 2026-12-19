@@ -62,6 +62,7 @@ playwright-report/
 # relay Worker secrets and local state
 cloudflare/relay/.dev.vars
 cloudflare/relay/.wrangler/
+cloudflare/relay
 .wrangler/
 
 # data files

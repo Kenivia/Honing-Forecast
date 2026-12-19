@@ -1,8 +1,9 @@
 //! Honing, astrogems and purchases under one hard gold budget, on the same luck (research/
 //! combat_power_hard_budget/README.md, "Steps" and "Gems"). One JSON line per play of a policy.
 //! args: scenarios JSON from its gen.py, plays, threads, part, parts, then optionally a mode ("all",
-//! "exact": fixed budgets, or "optimum": only the optimum at those: nothing owned, two gems; every
-//! part does all) and the policies (default "gems first,mixed,prices"), and "log" for every step or
+//! "exact": fixed budgets, "optimum": only the optimum at those: nothing owned, two gems; every
+//! part does all, or "free": no budget, for what a price spends left alone) and the policies
+//! (default "gems first,mixed,prices"), and "log" for every step or
 //! "branch <n>": from one state of every play, every step of its menu played on n times by "gems
 //! first" on the same luck (README, "Branching"); "branch <n> wider <count> <ids>": instead, steps
 //! off the menu from that many start states, on the luck a plain run gave them (its ids, a JSON file)
@@ -232,7 +233,10 @@ fn main() {
         .build_global()
         .unwrap();
     let clock = Instant::now();
-    let accounts = par_map(&scenarios, |s| base(s, exact));
+    let mut accounts = par_map(&scenarios, |s| base(s, exact));
+    if mode == "free" {
+        accounts.iter_mut().for_each(|a| a.budgets = vec![1e12]);
+    }
     if mode == "optimum" {
         optimum(&scenarios, &accounts);
         eprintln!("optimum {:.0} s", clock.elapsed().as_secs_f64());
@@ -465,7 +469,8 @@ fn main() {
             let mut out = json!({"name": sc.name, "band": sc.band, "budget": base.budgets[j], "j": j,
                 "play": i, "policy": policy, "gems": sc.uncut.len(), "pct": p.pct, "score": p.score,
                 "gem_pct": p.end.bag.pct, "gem_gold": cuts.map(|c| c.gold).sum::<f64>(), "order": order,
-                "left": a.b.gold(&p.end.spot), "secs": clock.elapsed().as_secs_f64()});
+                "left": a.b.gold(&p.end.spot), "spent": a.b.spent(&p.end.spot), "sells": base.sells,
+                "secs": clock.elapsed().as_secs_f64()});
             if logged && !policy.contains("price") {
                 let log: Vec<Value> = p.log.iter().map(|l| log_json(a, l)).collect();
                 out["log"] = json!(log);

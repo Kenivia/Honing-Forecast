@@ -3,12 +3,14 @@
 //! `CutRule::One` does. What changes is the price: what the last gold adds elsewhere, by a curve of
 //! the most %CP the gems left (and honing, if it comes after) make of any amount of gold. The curve
 //! comes from finishes sampled once, at ten prices, and is made again whenever the grid improves.
+//! End tables and curves take the packer's shortcuts (`quick`, `near_gain`); what a finished gem
+//! really adds is exact.
 //! Every gem costs gold here; roster-bound ones don't compete for it.
 //! One gem is one step of `steps`: `next` picks it and its price, `worth` values that, `cut` does it.
 use super::Curve;
-use crate::astrogems::cut::{Cut, Cutter, myopic_table};
+use crate::astrogems::cut::{Cut, Cutter, near_table};
 use crate::astrogems::packer::Pack;
-use crate::astrogems::{Gem, grid_log, prune};
+use crate::astrogems::{Core, Gem, prune};
 use crate::{Grid, hash, par_map};
 use ahash::AHashMap;
 use hf_core::eval::common::mix_hash;
@@ -37,6 +39,11 @@ fn map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     } else {
         items.iter().map(f).collect()
     }
+}
+
+/// a grid packed exactly
+fn packed(cores: &[Core; 6], grid: &[Vec<Gem>; 2]) -> Pack {
+    Pack::new(cores, &[prune(&grid[0]), prune(&grid[1])], 0.0)
 }
 
 /// gold per 1% CP of price `k`
@@ -121,6 +128,8 @@ pub struct Deck {
     reroll: f64,
     ways: Vec<Way>,
     log0: f64,
+    /// stat totals of the start grid's best layout
+    totals0: [u32; 3],
 }
 
 /// the gems' side of a state
@@ -130,6 +139,8 @@ pub struct Bag {
     pub uncut: u64,
     /// %CP over the start grid
     pub pct: f64,
+    /// stat totals of its best layout
+    totals: [u32; 3],
     /// the luck of each gem whose first options were seen
     luck: Vec<Option<u64>>,
     /// the price each gem was last left raw at
@@ -241,12 +252,15 @@ pub fn clamp(price: f64) -> f64 {
 impl Deck {
     /// The gems are sampled twice: cut for the start grid, then for what the first ones make of it.
     pub fn new(grid: Grid, reroll: f64) -> Deck {
+        let start = packed(&grid.cores, &grid.start);
+        let totals0 = start.totals();
         let tables: Vec<Vec<f64>> = (0..6)
             .into_par_iter()
-            .map(|i| myopic_table(&grid.cores, &grid.start, i / 2, i % 2))
+            .map(|i| near_table(&grid.cores, &grid.start, totals0, i / 2, i % 2))
             .collect();
         let mut out = Deck {
-            log0: grid_log(&grid.cores, &grid.start),
+            log0: start.log,
+            totals0,
             samples: 0..SAMPLES,
             looks: 0..LOOKS,
             grid,
@@ -317,6 +331,7 @@ impl Deck {
             grid: self.grid.start.clone(),
             uncut: (1 << self.grid.uncut.len()) - 1,
             pct: 0.0,
+            totals: self.totals0,
             luck: vec![None; self.grid.uncut.len()],
             declined: vec![f64::INFINITY; self.grid.uncut.len()],
         }
@@ -346,11 +361,7 @@ impl Deck {
 
     /// the gems left (but one) cut as the samples at each price have it, each adding to those before
     fn cuttings(&self, bag: &Bag, ks: std::ops::Range<usize>, but: Option<usize>) -> Cuttings {
-        let base = Pack::new(
-            &self.grid.cores,
-            &[prune(&bag.grid[0]), prune(&bag.grid[1])],
-            0.0,
-        );
+        let base = packed(&self.grid.cores, &bag.grid);
         let items: Vec<(usize, usize)> = ks
             .clone()
             .flat_map(|k| self.samples.clone().map(move |m| (k, m)))
@@ -410,7 +421,7 @@ impl Deck {
             }
         }
         let tables = map(&seen, |s| {
-            myopic_table(&self.grid.cores, s.0, u.base, u.side)
+            near_table(&self.grid.cores, s.0, bag.totals, u.base, u.side)
         });
         let mut out = vec![0.0; 10000];
         for (t, s) in tables.iter().zip(&seen) {
@@ -624,7 +635,9 @@ impl Deck {
         bag.uncut &= !(1 << i);
         if let Some(gem) = gem {
             bag.grid[u.side].push(gem);
-            let after = 100.0 * (grid_log(&self.grid.cores, &bag.grid) - self.log0);
+            let pack = packed(&self.grid.cores, &bag.grid);
+            bag.totals = pack.totals();
+            let after = 100.0 * (pack.log - self.log0);
             if after > bag.pct + 1e-9 {
                 out.pct = after - bag.pct;
                 bag.pct = after;

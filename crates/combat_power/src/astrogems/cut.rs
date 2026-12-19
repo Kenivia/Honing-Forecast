@@ -530,10 +530,10 @@ fn gem_of(base: usize, lv: [i32; 4], sl: [usize; 2]) -> Gem {
 // term[ti]: %CP gain of adding the finished gem (this base cost and side) to the equipped grid,
 // by the incremental packer
 fn terms(cores: &[Core; 6], eq: &[Vec<Gem>; 2], base: usize, side: usize) -> Vec<f64> {
-    terms_of(&super::packer::Pack::new(cores, eq, 0.0), base, side)
+    terms_of(&super::packer::Pack::new(cores, eq, 0.0), base, side, false)
 }
 
-fn terms_of(p: &super::packer::Pack, base: usize, side: usize) -> Vec<f64> {
+fn terms_of(p: &super::packer::Pack, base: usize, side: usize, near: bool) -> Vec<f64> {
     let mut keys: Vec<Gem> = vec![];
     let mut seen = std::collections::HashSet::new();
     for i in 0..625 {
@@ -544,7 +544,7 @@ fn terms_of(p: &super::packer::Pack, base: usize, side: usize) -> Vec<f64> {
             }
         }
     }
-    let v = super::packer::gains(p, &keys, side);
+    let v = super::packer::gains(p, &keys, side, near);
     let of: HashMap<(u32, u32, [u32; 3]), f64> = keys
         .iter()
         .zip(&v)
@@ -760,12 +760,25 @@ pub fn table_log(
     side: usize,
 ) -> (Vec<f64>, f64) {
     let p = super::packer::Pack::new(cores, &[prune(&grid[0]), prune(&grid[1])], 0.0);
-    (terms_of(&p, base, side), p.log)
+    (terms_of(&p, base, side, false), p.log)
 }
 
 /// the myopic end table: %CP of adding each finished gem of this base cost to `side` of the grid
 pub fn myopic_table(cores: &[Core; 6], grid: &[Vec<Gem>; 2], base: usize, side: usize) -> Vec<f64> {
     terms(cores, &[prune(&grid[0]), prune(&grid[1])], base, side)
+}
+
+/// The same by the packer's `quick` and `near_gain`. totals: of the best layout of a grid like it
+pub fn near_table(
+    cores: &[Core; 6],
+    grid: &[Vec<Gem>; 2],
+    totals: [u32; 3],
+    base: usize,
+    side: usize,
+) -> Vec<f64> {
+    let grid = [prune(&grid[0]), prune(&grid[1])];
+    let p = super::packer::Pack::quick(cores, &grid, totals);
+    terms_of(&p, base, side, true)
 }
 
 /// The best cut of a gem under a hard budget: by units of `unit` gold left, the most mean value when

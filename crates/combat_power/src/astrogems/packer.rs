@@ -236,6 +236,17 @@ impl Pack {
         Pack::start(cores, gems, tol, None)
     }
 
+    /// The best layout by additive value at a tangent (`totals` of a grid like it), scored for real,
+    /// with no search for a better one. Only for `near_gain` and `with`.
+    pub fn quick(cores: &[Core; 6], gems: &[Vec<Gem>; 2], totals: [u32; 3]) -> Pack {
+        Pack::start(cores, gems, 0.0, Some(totals))
+    }
+
+    /// stat totals of the best layout
+    pub fn totals(&self) -> [u32; 3] {
+        [0, 1, 2].map(|s| self.best[0].side.st[s] + self.best[1].side.st[s])
+    }
+
     fn start(cores: &[Core; 6], gems: &[Vec<Gem>; 2], tol: f64, l0: Option<[u32; 3]>) -> Pack {
         assert!(gems[0].len() < 128 && gems[1].len() < 128, "prune first");
         let cl = [0, 1, 2, 3, 4, 5]
@@ -263,7 +274,7 @@ impl Pack {
             best: [dummy; 2],
             tol,
         };
-        // move the tangent to the additive optimum's totals, then settle
+        // move the tangent to the additive optimum's totals, then settle; one given is kept
         let mut l = l0.unwrap_or([60; 3]);
         let mut b;
         let mut it = 0;
@@ -277,7 +288,10 @@ impl Pack {
             }
             l = nl;
         }
-        p.settle(b);
+        p.top(b);
+        if l0.is_none() {
+            p.settle();
+        }
         p
     }
 
@@ -374,11 +388,14 @@ impl Pack {
     }
 
     // b: each side's additive optimum under the current values
-    fn settle(&mut self, b: [Lay; 2]) {
+    fn top(&mut self, b: [Lay; 2]) {
         self.u = [b[0].v, b[1].v];
         self.ub = b;
         self.best = b;
         self.log = grid(&b[0].side, &b[1].side).ln();
+    }
+
+    fn settle(&mut self) {
         self.lthr = [0, 1].map(|h| self.log + self.tol - self.k - self.u[1 - h] - MARGIN);
         let lays = [0, 1].map(|h| self.side_above(h, self.lthr[h]));
         let (log, best) = cross(&lays[0], &lays[1], self.k, self.log, self.tol, self.best);
@@ -485,6 +502,19 @@ impl Pack {
         100.0 * (self.after(g, h).0 - self.log)
     }
 
+    /// `gain` from the best layout holding g by additive value alone, against the other side's best: a
+    /// little low at times, 20 times as fast
+    pub fn near_gain(&self, g: &Gem, h: usize) -> f64 {
+        let o = 1 - h;
+        let top = self.holding(g, h, self.log + self.tol - self.k - self.u[o], true);
+        let Some(top) = top.first() else {
+            return 0.0;
+        };
+        let real = |q: &Lay| grid(&top.side, &q.side);
+        let best = real(&self.best[o]).max(real(&self.ub[o])).ln();
+        100.0 * (best - self.log).max(0.0)
+    }
+
     // ln score and best layout once g is added to side h
     fn after(&self, g: &Gem, h: usize) -> (f64, [Lay; 2]) {
         let o = 1 - h;
@@ -522,36 +552,20 @@ impl Pack {
         cross(a, b, self.k, log, self.tol, best)
     }
 
-    // the packer with g added to side h (tangent kept): side h's lists gain the sets holding g;
-    // the new optimum, side bests and stored layouts come from the layouts holding g
+    /// The packer with g added to side h, as `quick` would have it: its gain by `near_gain`, the
+    /// tangent kept, side h's lists with the sets holding g.
     pub fn with(&self, g: Gem, h: usize) -> Pack {
         assert!(self.gems[h].len() < 127, "prune first");
-        let o = 1 - h;
         let mut p = self.clone();
         if let Some(t) = self.holding(&g, h, self.u[h], true).first() {
             p.u[h] = t.v;
             p.ub[h] = *t;
         }
-        let (log, best) = self.after(&g, h);
-        p.log = log;
-        p.best = best;
-        p.lthr = [0, 1].map(|x| log + self.tol - self.k - p.u[1 - x] - MARGIN);
-        let mut lh: Vec<Lay> = self.lays[h]
-            .iter()
-            .filter(|l| l.v > p.lthr[h])
-            .copied()
-            .collect();
-        lh.extend(self.holding(&g, h, p.lthr[h], false));
-        p.lays[h] = dedup(lh);
-        p.lays[o] = if p.lthr[o] >= self.lthr[o] {
-            self.lays[o]
-                .iter()
-                .filter(|l| l.v > p.lthr[o])
-                .copied()
-                .collect()
-        } else {
-            self.side_above(o, p.lthr[o])
-        };
+        let gain = self.near_gain(&g, h);
+        if gain > 0.0 {
+            p.log += gain / 100.0;
+            p.best = p.ub;
+        }
         let bit = 1u128 << p.gems[h].len();
         p.gems[h].push(g);
         for ci in 0..3 {
@@ -636,8 +650,9 @@ fn cross(
     (log, best)
 }
 
-// term[ti]-style table: %CP of each finished gem (base cost, side), dominance-skipped like terms()
-pub fn gains(p: &Pack, keys: &[Gem], side: usize) -> Vec<f64> {
+// term[ti]-style table: %CP of each finished gem (base cost, side), dominance-skipped like terms();
+// near: by `near_gain`
+pub fn gains(p: &Pack, keys: &[Gem], side: usize, near: bool) -> Vec<f64> {
     let mut order: Vec<usize> = (0..keys.len()).collect();
     order.sort_by_key(|&i| {
         let g = &keys[i];
@@ -655,6 +670,8 @@ pub fn gains(p: &Pack, keys: &[Gem], side: usize) -> Vec<f64> {
                 >= 12
         {
             0.0
+        } else if near {
+            p.near_gain(&g, side)
         } else {
             p.gain(&g, side)
         };
