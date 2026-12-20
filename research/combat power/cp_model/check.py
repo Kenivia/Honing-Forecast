@@ -92,12 +92,11 @@ if __name__ == "__main__":
     score, _ = ch.cp(data)
     p = data["p"]
 
-    print("CP from the formula\n\n| Role | Profiles | Median difference | Within 1% of it |\n| --- | --- | --- | --- |")
+    print("CP from the formula (a DPS's with the pet step that fits)\n\n| Role | Profiles | Within 0.001% | Within 0.1% |\n| --- | --- | --- | --- |")
     for role in ("dps", "support"):
-        d = np.log(p.cp / score[role])[score.role == role]
-        print(f"| {role} | {len(d)} | {d.median():+.2%} | {(abs(d - d.median()) < 0.01).mean():.1%} |")
-    s = score.role == "support"
-    print(f"\nHP counted is the HP shown, within 0.1%, for {((score.hp / p.hp)[s] - 1).abs().lt(0.001).mean():.0%} of supports; the rest had buffs on\n")
+        off = score.off[score.role == role].abs()
+        print(f"| {role} | {len(off)} | {(off < 1e-5).mean():.2%} | {(off < 1e-3).mean():.2%} |")
+    print()
 
     by = {}
     for k, (t, cols) in ROWS.items():

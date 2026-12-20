@@ -1,7 +1,7 @@
 """
 Writes the game data a combat power model needs, from the game's tables: the combat power coefficients (BattlePoint) of
-DPS and supports, the cores, the astrogems and their processing and fusion, gear stats by item level, the card sets and each
-class's HP per vitality. Run after
+DPS and supports, the cores, the astrogems and their processing and fusion, gear stats by item level, the card sets, each
+class's HP per vitality, and the buffs a character's stats can hold that combat power leaves out. Run after
 scanner_setup/game_files/extract.py.
 
     python scripts/game_files/combat_power.py
@@ -20,12 +20,12 @@ AXES = {1: "dps", 2: "support"}  # BattlePoint.PrimaryKey
 # BattlePoint.Type, by how its row holds the value. Basis points of combat power, but for the bases; those of a stat line are
 # per 1% of the stat, the points' and combat stats' per point, an orb's [B, C] is B + C/100 per million Paradise points.
 # A support's "hp" ones multiply its HP part, the rest its attack part (research/combat power/README.md, "The CP model").
-# Left out: 12, 13, 14, 25 (systems removed from the game), 24, 28 (no values); 29-31 are in cores and gem_nodes
+# Left out: 12, 13, 14, 25 (systems removed from the game), 24 (no values); 29-31 are in cores and gem_nodes
 SCALARS = {
     1: "base", 2: "base_hp", 5: "evolution_point", 6: "enlightenment_point", 7: "leap_point", 8: "karma_evolution_rank",
     9: "karma_leap_level",
 }
-BY_KEY = {3: "level", 4: "weapon_quality", 26: "combat_stat", 34: "orb_hp"}
+BY_KEY = {3: "level", 4: "weapon_quality", 26: "combat_stat", 28: "pet", 34: "orb_hp"}
 BY_TWO_KEYS = {
     10: "engraving", 11: "engraving_hp", 15: "accessory_stat", 16: "accessory_stat_hp", 17: "accessory_option",
     19: "bracelet_stat", 20: "bracelet_option", 21: "bracelet_option_hp", 22: "skill_gem", 23: "esther", 27: "card_set",
@@ -36,6 +36,9 @@ GEM_GRADES = {1: "uncommon", 2: "rare", 3: "epic", 4: "legendary", 5: "relic", 6
 OUTCOMES = {0: "nothing", 2: "willpower", 3: "order", 4: "effect", 5: "change_effect", 6: "cost", 7: "reroll"}
 MONEY = {1: "silver", 2: "gold"}
 GEAR_SETS = {"lower": 11159000, "upper": 12159000}  # weapon LevelOptionId; armour is +11..15 (str), +21..25 (dex), +31..35 (int)
+# SkillBuff.UniqueGroup: one of each can be on
+FEAST, FOOD, SNACK = 80002, 80000, 80001
+BUFF_STATS = {151: "weapon_power", 11: "main_stat", 6: "vitality", 27: "hp", 29: "hp_pct", 41: "healing"}
 VAMBRACE = 11675026  # QualityOptionId of every Serca vambrace
 ARMOUR = {1: "helmet", 2: "chest", 3: "pants", 4: "gloves", 5: "shoulders"}
 
@@ -73,6 +76,8 @@ def cores():
     for r in rows("ArkGridCore", "order by GroupId, Grade"):
         points = [r[f"ReqOptionPoint{i}"] for i in range(1, 7) if r[f"Option{i}"]]
         grade = {"willpower": r["GemSlotPoint"], "points": points}
+        # the ark passive node each option needs, or it does nothing (0: none)
+        grade["nodes"] = [options[r[f"Option{i}"]]["IncludeEffectNodeId"] for i in range(1, len(points) + 1)]
         for axis in AXES.values():
             values = bp.get((axis, r["PrimaryKey"]))
             if values:
@@ -200,6 +205,38 @@ def skill_gems():
     return out
 
 
+def buff_stats(r):
+    stats = [(r[f"PassiveOptionKeyStat{i}"], r[f"PassiveOptionValue{i}"]) for i in range(4) if r[f"PassiveOptionType{i}"] == 2]
+    return {BUFF_STATS[k]: v for k, v in stats if k in BUFF_STATS}
+
+
+def buffs():
+    """the different feasts, foods and snacks, by what they give of the stats combat power reads"""
+    out = {}
+    for name, group in (("feasts", FEAST), ("foods", FOOD), ("snacks", SNACK)):
+        found = [buff_stats(r) for r in rows("SkillBuff", f"where UniqueGroup = {group} order by PrimaryKey")]
+        # the foods of old tiers give one main stat a few hundred
+        found = [x for x in found if ("main_stat" in x if group == FOOD else x.keys() - {"healing"})]
+        out[name] = [dict(x) for x in dict.fromkeys(tuple(x.items()) for x in found)]
+    return out
+
+
+def bracelet_weapon():
+    """bracelet option, by line kind -> its weapon power, and that of its buff in combat: a stack's and the most stacks"""
+    running = {r["PrimaryKey"]: [x["weapon_power"], max(1, r["Overlap"])] for r in rows("SkillBuff") if "weapon_power" in (x := buff_stats(r))}
+    out = {"3": {}, "4": {}}
+    worn = {(a, b) for (_, a), more in battle_point(20).items() for b in more}
+    for r in rows("Ability"):
+        if (3, r["PrimaryKey"]) in worn:
+            options = [(r[f"OptionType0{i}"], r[f"OptionKeyStat0{i}"], r[f"OptionKeyIndex0{i}"], r[f"OptionValue0{i}"]) for i in range(3)]
+            flat = sum(v for t, stat, _, v in options if (t, stat) == (2, 151))
+            buff = next((running[i] for t, _, i, _ in options if t == 4 and i in running), None)
+            if flat or buff:
+                out["3"][r["PrimaryKey"]] = {"weapon_power": flat, "running": buff}
+    out["4"] = {b: {"weapon_power": 0, "running": running[b]} for a, b in sorted(worn) if a == 4 and b in running}
+    return out
+
+
 def main():
     base = {AXES[r["PrimaryKey"]]: r["ValueA"] for r in rows("BattlePoint", "where Type = 1")}
     data = {
@@ -213,6 +250,8 @@ def main():
         "gear": gear(),
         "card_sets": card_sets(),
         "skill_gems": skill_gems(),
+        "buffs": buffs(),
+        "bracelet_weapon": bracelet_weapon(),
         "hp_per_vitality": {r["PrimaryKey"]: r["MaxHpCon"] for r in rows("PC", "where Released = 1")},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)

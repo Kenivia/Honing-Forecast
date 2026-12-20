@@ -12,7 +12,7 @@ Every generated file comes from the installed client, so a patch means running t
 4. `decoys.py` writes `decoys.json` and `DecoyIcons/`: what we do not count that looks like one of our templates.
 5. `python scanner_setup/templates/make_msg_pack.py`, then `pnpm run wasm` (the tables are compiled in).
 6. `bonus_chests.py` writes `frontend/Data/bonus_chests.json` ("Bonus chests" below).
-7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`), `equipment_icons.py` (the gear icons), `shop_items.py` ("Shop items" below) and `combat_power.py` (`research/combat power/game_data.json`: the combat power coefficients of DPS and supports from `BattlePoint`, cores, astrogems with their processing and fusion odds, gear stats by item level from `ItemLevelOption`, card sets, HP per vitality by class; research input, read by the CP research only).
+7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`), `equipment_icons.py` (the gear icons), `shop_items.py` ("Shop items" below) and `combat_power.py` (`research/combat power/game_data.json`: the combat power coefficients of DPS and supports from `BattlePoint`, cores, astrogems with their processing and fusion odds, gear stats by item level from `ItemLevelOption`, card sets, HP per vitality by class, feasts and foods; research input, read by the CP research only).
 8. `python crates/market/tools/market_items.py` writes the market scanner's item art (`crates/market/items/`).
 9. Check: `pnpm scanner-check`, a suite `cmp` against the last reference run, `pnpm test:rust` (honing constants), and the pages that show the generated data.
 
@@ -34,7 +34,7 @@ Claude Code will not run a downloaded exe on its own: `umodel_lostark_v7.exe` is
 
 ## What extract.py writes
 
-- **`scanner_setup/game_files/tables/`**: 25 of the SQLite tables in `EFGame/data2.lpk`, decrypted, and `IconInfo.loa` from `data3.lpk`. The list is in `extract/Program.cs`; a script that needs another table has to add it there. The scripts open the `.db` files as they are (`game.table`).
+- **`scanner_setup/game_files/tables/`**: the SQLite tables the scripts read in `EFGame/data2.lpk`, decrypted, and `IconInfo.loa` from `data3.lpk`. The list is in `extract/Program.cs`; a script that needs another table has to add it there. The scripts open the `.db` files as they are (`game.table`).
 - **`scanner_setup/game_files/fonts/`**: everything under `Binaries/Fonts` in `font.lpk`, by its path there (languages share file names): the fonts and a `FontMap.xml` per language folder, which maps the UI's text styles to files (the root's is Korean). `fonts.py` cuts each language's main style (`$YG760`) down to "0123456789+" into `public/fonts/<Language>.ttf` for the slot-number shape reader (`Pipeline.md`), which the native bins and the shape test read too. These are shipped and tracked.
 - **`scanner_setup/game_files/atlas/`**: the textures of the `EFUI_IconAtlas_*` packages as PNG, in `<package>/Texture2D/<sheet>.png`. umodel takes a package by its real name only with `-nameresolve`; on disk the files have scrambled names.
 

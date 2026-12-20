@@ -1,16 +1,20 @@
 """
 Real characters as the crate's CP model (../README.md "The CP model"): the profiles decoded by crates/market
 (ignored/market/lobbies/merged.sqlite; player names, so nothing made from it is tracked), the factors of their CP, and the
-`CpModel`, ark grid and skill gems the crate takes.
+`CpModel`, ark grid and skill gems the crate takes. Stats are shown with temporary buffs on, which CP leaves out, so `read`
+takes them off first (`unbuffed`).
 
-    python characters.py    reads the database again into results/profiles.pkl
+    python characters.py    reads the database again into results/profiles.pkl (after game_data.json changes too)
 """
 
 import bisect
+import collections
 import json
+import math
 import pickle
 import sqlite3
 import sys
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -40,7 +44,16 @@ KINDS = {
 }
 WEAPON_CORE = 9
 VIGOR = 1.4e4  # HP is multiplied by 1 + vigor (armour quality) / this: from profiles where only vigor changed
-HP_BUFF = 0.1  # a buff on top of the usual 12-19% HP, which CP leaves out
+ESTHER, ESTHER_STAGES = 113514, {8: "3100108", 10: "4100108"}  # item id // 1000 of Esther weapons; honing level -> BattlePoint's key, read off 120 of them
+PETS = [0, *GAME["combat_power"]["dps"]["pet"].values()]  # additional damage of the pet, which no profile shows
+STONE = {5: 1, 7: 2, 10: 3}  # nodes of a stone's negative engraving -> its level
+BUFFS, BRACELET = GAME["buffs"], GAME["bracelet_weapon"]
+# What characters have without any buff, read off the profiles: HP %, flat HP and vitality that come from no worn piece.
+# They tell which buff is on where the stats alone could be several
+HP_PCT = 1.21
+ROSTER_HP, ROSTER_VITALITY = (8000, 13050), 30600
+# main stat, HP and vitality of the foods most worn, the likeliest first
+FOODS = [(6000, 12000, 0), (6000, 0, 4500), (6000, 0, 0), (3000, 0, 0), (1000, 0, 0)]
 
 
 def read():
@@ -54,13 +67,114 @@ def read():
     main = p[list(MAIN)].idxmax(axis=1)
     p["main"] = p[list(MAIN)].max(axis=1)
     p["main_pct"] = [s.get(MAIN[m], 10000) / 1e4 for s, m in zip(stats, main)]
-    for name, stat, base in [("wp_pct", "152", 1e4), ("hp_pct", "29", 1e4), ("flat", "114", 0), ("attack_bp", "150", 0), ("vigor", "137", 0)]:
+    for name, stat, base in [("wp_pct", "152", 1e4), ("hp_pct", "29", 1e4), ("flat", "114", 0), ("attack_bp", "150", 0), ("vigor", "137", 0),
+                             ("all_main", "11", 0), ("healing", "41", 0)]:
         p[name] = [s.get(stat, base) / (base or 1) for s in stats]
     ids = p.reset_index()[["pid", *key]]
     out = {"p": p.drop(columns=["stats", "others"])}
     for t in ("engraving", "line", "card", "core", "astrogem", "gem", "piece"):
         out[t] = pd.read_sql(f"select * from {t}", db).merge(ids, on=key).drop(columns=key)
+    needed = {n for c in GAME["cores"] for g in c["grades"].values() for n in g["nodes"] if n}
+    out["node"] = pd.read_sql(f"select {','.join(key)}, node from node where node in ({','.join(map(str, needed))})", db).merge(ids, on=key).drop(columns=key)
+    accessory = pd.read_sql("select * from accessory", db).merge(ids, on=key).groupby("pid").vit.sum()
+    out["p"]["accessory_vitality"] = accessory.reindex(p.index).fillna(0)
+    stone = pd.read_sql("select * from stone", db).merge(ids, on=key)
+    out["engraving"] = pd.concat([out["engraving"], negative(stone.pid, stone.e3, stone.n3)], ignore_index=True)
+    out["p"] = unbuffed(out)
     return out
+
+
+def negative(pid, engraving, nodes):
+    """the rows of `engraving` for the negative engravings of stones; the table keys them by level, so 4 less (see `factors`)"""
+    at = [(i, 1000 + e % 1000, STONE[max(k for k in STONE if k <= n)] - 4) for i, e, n in zip(pid, engraving, nodes) if n >= min(STONE)]
+    return pd.DataFrame(at, columns=["pid", "engraving", "level"])
+
+
+@cache
+def stat_at(piece, what, tier, adv, level):
+    if piece == 6:
+        return GEAR["vambrace"][what][level] + (VAMBRACE[1] if what == "weapon_power" else 0)
+    return by_level(piece, what, tier, adv)[level]
+
+
+def worn(data):
+    """weapon power and vitality of the worn pieces, by character; none for gear not all on the two T4 tables"""
+    r = data["piece"][data["piece"].slot.isin(list(PIECE))]
+    r = r.assign(piece=r.slot.map(PIECE)).drop_duplicates(["pid", "piece"])
+    level, adv = (r.pivot(index="pid", columns="piece", values=v).reindex(columns=range(7)) for v in ("honing", "adv"))
+    out = {}
+    for (pid, *n), (_, *a) in zip(level.itertuples(), adv.fillna(0).astype(int).itertuples()):
+        if not max(n[:6]) <= TOP or (tier := tiers(data["p"].loc[pid], n[:6], a[:6])) is None:
+            continue
+        on = range(7 if n[6] == n[6] else 6)
+        out[pid] = [sum(stat_at(i, what, [*tier, None][i], a[i], int(n[i])) for i in on if (i >= 5 if what == "weapon_power" else i != 5)) for what in ("weapon_power", "vitality")]
+    return pd.DataFrame.from_dict(out, orient="index", columns=["weapon_power", "vitality"])
+
+
+@cache
+def weapon_buffs(over, options):
+    """(feast, bracelet buff, snack) whose weapon power adds up to this; None if none do"""
+    feasts = [0, *sorted({f["weapon_power"] for f in BUFFS["feasts"] if "weapon_power" in f})]
+    snacks = [0, *(x["weapon_power"] for x in BUFFS["snacks"] if x.get("weapon_power", 0) > 100)]
+    running = [0, *(one * n for one, most in options for n in range(1, most + 1))]
+    found = [(bool(b) + bool(s), f, b, s) for f in feasts for b in running for s in snacks if abs(f + b + s - over) <= 3]
+    return min(found)[1:] if found else None
+
+
+def hp_buffs(flat, vitality, food, feast_on, hot):
+    """(flat HP, vitality) of the food and the HP feast that leave a character with the roster HP and vitality people have"""
+    foods = [(f.get("hp", 0), f.get("vitality", 0)) for f in BUFFS["foods"] if f["main_stat"] == food] or [(0, 0)]
+    rank = {x: i for i, x in enumerate((h, v) for m, h, v in FOODS if m == food)}
+    foods.sort(key=lambda x: (rank.get(x, 99), -x[1]))
+    # the weaker HP feasts are not eaten any more
+    most_hp = max(f.get("hp", 0) for f in BUFFS["feasts"])
+    feasts = [0] if feast_on else [most_hp] if hot else [0, most_hp]
+    for low, most in ((ROSTER_HP[0], ROSTER_VITALITY), (-50, math.inf)):
+        for hp, vit in foods:
+            for feast in feasts:
+                if low <= flat - hp - feast <= ROSTER_HP[1] and vitality - vit <= most:
+                    return hp + feast, vit
+    return foods[0][0] + feasts[-1], foods[0][1]
+
+
+def unbuffed(data):
+    """`p` with main stat, weapon power, vitality and HP as they are without food, feasts and what a bracelet gives in combat
+    (column `buffs`: what was on, as main stat of the food, weapon power of the feast, the bracelet and the snack, flat HP; None
+    if `weapon_over`, the weapon power over what is worn, is nothing known)"""
+    p, gear, l = data["p"].copy(), worn(data), data["line"]
+    lines = l[l.kind == 2].pivot_table(index="pid", columns="stat", values="value", aggfunc="sum").reindex(p.index)
+    lines = {s: (lines[s] if s in lines else pd.Series(0.0, p.index)).fillna(0) for s in (6, 11, 27, 41, 151)}
+    cores = {c["id"] // 10 for c in GAME["cores"] if any("weapon_power" in g for g in c["grades"].values())}
+    core = {pid: weapon_core(g)[0] for pid, g in data["core"][data["core"]["item"].floordiv(10).isin(cores)].groupby("pid")}
+    flat, running = collections.Counter(), collections.defaultdict(tuple)
+    for r in l[(l.slot == 26) & l.kind.isin((3, 4))].itertuples():
+        if option := BRACELET[str(r.kind)].get(str(r.stat)):
+            flat[r.pid] += option["weapon_power"]
+            running[r.pid] += (tuple(option["running"]),) if option["running"] else ()
+    food = (p.all_main - lines[11]).clip(lower=0)
+    per = p["class"].map({int(k): v for k, v in GAME["hp_per_vitality"].items()})
+    out = []
+    for r in p.assign(food=food, per=per, line_hp=lines[27], line_wp=lines[151], line_heal=lines[41], line_vit=lines[6], **gear.reindex(p.index).add_prefix("gear_")).itertuples():
+        on, over = (0, 0, 0), 0
+        if r.gear_weapon_power == r.gear_weapon_power:
+            over = round(r.weapon_power / r.wp_pct - r.gear_weapon_power - r.line_wp - flat[r.Index] - core.get(r.Index, 0))
+            on = weapon_buffs(over, running[r.Index])
+        feast, _, snack = on or (0, 0, 0)
+        hp, vitality, pct, off = r.hp, r.vit, r.hp_pct, 0
+        if r[p.columns.get_loc("class") + 1] in SUPPORTS:
+            healing = r.healing - r.line_heal - 1000 * bool(snack)
+            gives = max((f["vitality"] for f in BUFFS["feasts"] if feast and f.get("weapon_power") == feast and "vitality" in f and healing >= f["healing"]), default=0)
+            hot, times = pct > HP_PCT, 1 + r.vigor / VIGOR
+            own = r.hp / (times * pct) - r.vit * r.per
+            own_vitality = r.vit - r.line_vit - r.accessory_vitality - (r.gear_vitality if r.gear_vitality == r.gear_vitality else 0)
+            off, more = hp_buffs(own - r.line_hp, own_vitality - gives, r.food, bool(feast), hot)
+            vitality, pct = r.vit - gives - more, pct - 0.1 * hot
+            hp = (vitality * r.per + own - off) * times * pct
+        out.append((r.main - r.food * r.main_pct, r.weapon_power - sum(on or ()) * r.wp_pct, vitality, hp, pct, on and (int(r.food), *on, off), over))
+    p[["main", "weapon_power", "vit", "hp", "hp_pct"]] = np.array([x[:5] for x in out], float)
+    p["buffs"] = [x[5] for x in out]
+    p["weapon_over"] = [x[6] for x in out]
+    return p
 
 
 def load():
@@ -88,9 +202,11 @@ def factors(data, role):
         return np.log1p(bp.fillna(0) / 1e4)
 
     attack["level"] = ln(p.level.astype(str).map(g["level"]))
-    weapon = data["piece"][data["piece"].slot == 0].drop_duplicates("pid").set_index("pid").quality
+    weapon = data["piece"][data["piece"].slot == 0].drop_duplicates("pid").set_index("pid")
+    esther = weapon[weapon["item"] // 1000 == ESTHER].honing.map(lambda n: two("esther", 8, next((v for k, v in reversed(ESTHER_STAGES.items()) if n >= k), 0)))
+    attack["esther"] = ln(esther.reindex(p.index).astype(float))
     if "weapon_quality" in g:
-        attack["quality"] = ln(weapon.reindex(p.index).map(lambda q: g["weapon_quality"].get(str(int(q)), 0) if q == q else 0))
+        attack["quality"] = ln(weapon.quality.reindex(p.index).map(lambda q: g["weapon_quality"].get(str(int(q)), 0) if q == q else 0))
     # 40 of the evolution points come with the system and don't count
     attack["evolution"] = ln(g["evolution_point"] * (p.evo_spent - 40).clip(lower=0))
     attack["enlightenment"] = ln(g["enlightenment_point"] * p.enl_spent.clip(upper=100))
@@ -118,10 +234,15 @@ def factors(data, role):
     attack["gems"] = total(z, [two("skill_gem", GEM_TIER.get(i, 4), min(l, 10)) for i, l in zip(z["item"], z.level)])
     attack["stats"] = ln(next(iter(g["combat_stat"].values())) * (p.spec + p.swift + (p.crit if role == "dps" else 0)))
     cores = {c["id"] // 10: c["grades"] for c in GAME["cores"]}
-    c = data["core"]
+    c, node = data["core"], set(zip(data["node"].pid, data["node"].node))
+    grades = [cores.get(i // 10, {}).get(GRADES[i % 10 - 3], {}) for i in c["item"]]
+
+    # the last option reached whose ark passive node the character has
+    def core(pid, grade, points, name):
+        return next((grade[name][i] for i in reversed(range(len(grade.get(name, [])))) if points >= grade["points"][i] and (not grade["nodes"][i] or (pid, grade["nodes"][i]) in node)), 0)
+
     for out, name in ((attack, role), (hp, "support_hp")):
-        values = [cores.get(i // 10, {}).get(GRADES[i % 10 - 3], {}).get(name, []) for i in c["item"]]
-        out["cores"] = total(c, [v[min(bisect.bisect(CORE_STEPS, n), len(v)) - 1] if v and n >= 10 else 0 for v, n in zip(values, c.points)])
+        out["cores"] = total(c, [core(*x, name) for x in zip(c.pid, grades, c.points)])
     a = data["astrogem"][data["astrogem"].active == 1]
     n = pd.concat([a[["pid", "e1", "l1"]].set_axis(["pid", "e", "l"], axis=1), a[["pid", "e2", "l2"]].set_axis(["pid", "e", "l"], axis=1)])
     n = n.groupby(["pid", "e"]).l.sum().reset_index()
@@ -158,8 +279,8 @@ def base_attack(p):
 
 
 def cp(data):
-    """Every character's CP by the two formulas, the HP its CP counts (less than the HP shown if buffs were on, which CP
-    leaves out), and its role (empty: neither formula fits)."""
+    """Every character's CP by the two formulas, its role by the one that fits (empty: neither), how far off that is, and the
+    pet's bonus that makes a DPS's closest (its `dps` is without)"""
     p = data["p"]
     dps, support = GAME["combat_power"]["dps"], GAME["combat_power"]["support"]
     a, _ = factors(data, "dps")
@@ -167,12 +288,13 @@ def cp(data):
     out = pd.DataFrame(index=p.index)
     out["dps"] = dps["base"] * base_attack(p) / 1e6 * np.exp(a.sum(axis=1))
     out["attack"] = support["base"] * base_attack(p) / 1e6 * np.exp(b.sum(axis=1))
-    out["hp_factor"] = support["base_hp"] / 1e4 * np.exp(h.sum(axis=1))
-    out["support"] = out.attack + out.hp_factor * p.hp
-    out["hp"] = (p.cp - out.attack) / out.hp_factor
-    is_dps = np.log(p.cp / out.dps).sub(0.004).abs() < 0.02
-    is_support = p["class"].isin(SUPPORTS) & ~is_dps & (out.hp / p.hp).between(0.8, 1.01)
-    out["role"] = np.select([is_dps, is_support], ["dps", "support"], "")
+    out["support"] = out.attack + support["base_hp"] / 1e4 * np.exp(h.sum(axis=1)) * p.hp
+    pets = pd.DataFrame({pet: out.dps * (1 + pet / 1e4) / p.cp - 1 for pet in PETS})
+    out["pet"] = pets.abs().idxmin(axis=1)
+    off = pets.abs().min(axis=1)
+    is_support = p["class"].isin(SUPPORTS) & ((out.support / p.cp - 1).abs() < off)
+    out["off"] = np.where(is_support, out.support / p.cp - 1, out.dps * (1 + out.pet / 1e4) / p.cp - 1)
+    out["role"] = np.where(out.off.abs() > 0.02, "", np.where(is_support, "support", "dps"))
     return out, {"dps": a, "support": b}
 
 
@@ -193,9 +315,8 @@ def tiers(p, honing, adv):
 
 
 def per_vitality(p):
-    """HP of a point of vitality, buffs left out"""
-    pct = p.hp_pct - (HP_BUFF if p.hp_pct > 1.25 else 0)
-    return GAME["hp_per_vitality"][str(p["class"])] * (1 + p.vigor / VIGOR) * pct
+    """HP of a point of vitality"""
+    return GAME["hp_per_vitality"][str(p["class"])] * (1 + p.vigor / VIGOR) * p.hp_pct
 
 
 def advanced(p, piece, honing, adv, to):
@@ -248,8 +369,8 @@ def model(p, pieces, cores, score):
         hp = [per * by_level(i, "vitality", tier[i], advs[i]) for i in range(5)]
         hp_v = per * v["vitality"] * on
         out["support"] = {
-            "share": score.attack / p.cp, "hp": [list(x) for x in hp], "hp_vambrace": list(hp_v),
-            "hp_other": score.hp - sum(x[n] for x, n in zip(hp, start)) - hp_v[l],
+            "share": score.attack / score.support, "hp": [list(x) for x in hp], "hp_vambrace": list(hp_v),
+            "hp_other": p.hp - sum(x[n] for x, n in zip(hp, start)) - hp_v[l],
         }
     return out
 

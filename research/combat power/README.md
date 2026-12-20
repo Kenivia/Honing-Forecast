@@ -51,40 +51,73 @@ What the scorers are fed, for today's live game (the 2026-12-16 patch; Part 2 no
 - **Base attack** = (√(main stat × weapon power / 6) + flat) × (1 + attack %). Flat is the vambrace's; attack % is skill gems, stone and the vambrace's limit breaks (+1% at 10, 15, 20).
 - **Main stat and weapon power carry percentages** (main stat 9% on half the characters, less on the rest; weapon power about 7%), which multiply what honing adds.
 - **DPS:** CP = 288 × base attack / 10⁶ × Π(1 + factor). Every system multiplies, so %CP (100 × Δln CP) adds up.
-- **Support:** CP = 124 × base attack / 10⁶ × Π(attack factors) + 12 × HP / 10⁴ × Π(HP factors). A sum, so a support's model also has the attack part's share of CP (median 0.76 / 0.82 / 0.86 / 0.90 by band from 1700 / 1740 / 1760 / 1780) and HP by level.
+- **Support:** CP = 124 × base attack / 10⁶ × Π(attack factors) + 12 × HP / 10⁴ × Π(HP factors). A sum, so a support's model also has the attack part's share of CP (median 0.77 / 0.82 / 0.86 / 0.90 by band from 1700 / 1740 / 1760 / 1780) and HP by level.
   - Honing armour and the vambrace moves both parts. The grid, skill gems and weapon move only the attack part, so they count times the share.
   - HP factors are a few engravings, accessory and bracelet lines, the support Paradise orbs (130 bp), and the rare Chaos Star core "Salvation" (a character with one is left out).
   - HP = (vitality × the class's HP per vitality + flat HP) × (1 + vigor / 14,000) × HP %. Vigor is what armour quality gives, 7,000 at most.
-  - **Temporary buffs show in HP but don't count in CP** (seen: 10% HP, about 10,000 flat HP); two thirds of supports had some on. So the HP part is taken as the shown CP less the attack part. A support whose CP is not known would come out up to about 3% too high if buffed.
+- **Temporary buffs show in the stats but don't count in CP**: main stat, weapon power, vitality and HP from food and feasts, and what a bracelet gives in combat. `characters.unbuffed` takes them off ("Buffs" below). Roster-wide main stat and vitality do count.
+- **Negative stone engraving "Atk. Power Reduction"** (1800): ×0.98 / 0.96 / 0.94 for a DPS at 5 / 7 / 10 nodes; nothing for supports.
+- **A core's option needs its ark passive node** (`nodes` in `game_data.json`, `IncludeEffectNodeId` of `ArkGridCoreOption`): cores of the class's other build give no CP.
+- **Esther weapons** (items 113514xxx) have a factor of their own, 190 bp at +8 and +9 and 237 at +10.
 - **Skill gems:** 64 bp a level for DPS (on 64 at level 0), 125 for supports, plus their base attack. Tier 3 gems have their own, lower factors (`skill_gems` in `game_data.json` has the tier of each); they count in a character's CP but are not offered as upgrades.
 - **Ark grid:** nodes are 400 / 700 / 1000 bp at 120 levels for DPS and 600 / 1050 / 1500 for supports (options 2001-2003 and 2011-2013, the same places on the gems). Cores by `core`'s kinds. The Chaos Star core "Weapon", which most supports wear, has no factor of its own but adds weapon power: `cores` works out what that does to the model's character.
 - **Advanced honing** (lower tier only) adds item level, and 2% of the piece's own stat at 30 and 5% in all at 40. That percentage is not in the tables: it was read off 3,500 real weapons.
 - **Counted differently than shown:** evolution points less 40, engraving table keys are the decoded level plus 4, enlightenment points up to 100.
+
+### Buffs
+
+`characters.unbuffed`, from the stats and gear alone (never the CP). About a third of profiles have one on, two thirds of supports.
+
+- **One feast, one food and one snack at most** (`SkillBuff.UniqueGroup` 80002, 80000, 80001; all variants in `buffs` of `game_data.json`), and the bracelet's own buffs (`bracelet_weapon`).
+- **Weapon power over what is worn** is nothing, or exactly a feast (1,600 / 1,800 / 2,400 mostly), a bracelet buff still running (Readiness, Analyze and Elasticity, by stacks) or the Flutter Lollipop's 600. Amounts are before the weapon power percentage.
+- **Vitality of such a feast** comes with healing (stat 41), which tells it from the variants with attack speed or defence.
+- **Food** is "all main stats" (stat 11) less the bracelet's line: 3,000 / 6,000 / 12,000. The same main stat comes with 12,000 HP, 4,500 vitality or neither.
+- **HP feasts** are +10,000 HP, with +10 points of HP % or without. Without a feast HP % is 119 at most.
+- **Flat HP and vitality from no worn piece** (roster-wide) tell the rest apart: 8,000-13,000 HP on nearly everyone, 30,600 vitality at most. A combination of food and feast is right if it leaves that. These limits, and the order of likely foods, are read off profiles (`ROSTER_HP`, `ROSTER_VITALITY`, `HP_PCT`, `FOODS` in `characters.py`).
 
 **Checks** (`cp_model/check.py`, a minute, on the profiles `crates/market` decodes into `ignored/market/lobbies/merged.sqlite`). Pairs of one character's profiles where one system changed and nothing else seen did; the crate's own %CP against the real one:
 
 | System | DPS: changes | Median error, of the step | 75th percentile | Support: changes | Median error | 75th percentile |
 | --- | --- | --- | --- | --- | --- | --- |
 | Weapon | 88 | 0.01% | 0.0% | 28 | 0.02% | 0.1% |
-| Armour | 204 | 0.04% | 0.1% | 66 | 0.09% | 0.2% |
-| Vambrace | 627 | 0.02% | 0.4% | 191 | 0.03% | 0.2% |
-| Advanced honing | 15 | 0.03% | 0.1% | 6 | 0.21% | 0.5% |
-| Skill gem | 110 | 0.01% | 0.0% | 46 | 0.12% | 0.2% |
-| Ark grid | 516 | 0.01% | 0.1% | 176 | 0.12% | 0.4% |
+| Armour | 204 | 0.03% | 0.1% | 66 | 0.06% | 0.1% |
+| Vambrace | 628 | 0.02% | 0.0% | 192 | 0.02% | 0.1% |
+| Advanced honing | 15 | 0.03% | 0.1% | 6 | 0.05% | 0.4% |
+| Skill gem | 110 | 0.01% | 0.0% | 46 | 0.12% | 0.1% |
+| Ark grid | 519 | 0.01% | 0.1% | 177 | 0.10% | 0.3% |
 
-- **Both roles are exact** for practical purposes, with nothing fitted. A support's total CP from the formula is within 0.0001% when no buff is on.
-- **Limitation: a DPS's total CP is a lower bound.** The pet's additional damage (type 28: 0 / 31 / 54 / 77 bp, so up to 0.77%) is not in the profile, so it is taken as 0, as in the low end of lostark.bible's range. 59% of profiles have all 77, 10% none. It multiplies like every other factor, so it does not change what an upgrade gives in %CP. To be filled in once our own in-game data or another source has it. Supports have no such factor.
-- **Limitation: shown stats can hold temporary buffs** that the game's CP leaves out: 3,000 or 6,000 main stat, 1,600 / 1,800 / 2,400 weapon power (before percentages), and a support's HP. Base attack then comes out up to about 0.4% high. 76% of DPS profiles land on a pet step as shown, 91% with one such buff taken off. They are not taken off in the model: what an upgrade gives hardly moves.
-- **Against lostark.bible** (`cp_model/bible.py`, 21 loadouts on 11 saved pages, 5 of them supports'): every factor is the same, and it puts a support's orb on the HP part too. **Its totals leave out the vambrace's flat attack**, so from vambrace +5 up they are below the game's, and ours above its: by 1.1% at +10, 1.9% at +15, 3% at +20, 4.4% at +25. Its range can miss the real CP for that reason. Where the saved loadout is the one the CP belongs to, ours is the game's to 0.0002% (or with a pet step or a buff above). Loadouts whose CP was read in other gear (most chaos dungeon ones, "estimated raid" ones) can't be compared in total.
+- **Both roles are exact**, with nothing fitted: CP worked out from the stats and gear alone is the game's within 0.001% for 99.1% of 85,142 profiles (99.8% of DPS, with the pet step that fits; 99.2% of supports). What is left: 295 profiles with a role (half of those characters match at another time, so probably a CP read just before or after a gear change) and 469 that fit neither formula (CP of other gear).
+- **Limitation: a DPS's total CP is a lower bound.** The pet's additional damage (type 28: 0 / 31 / 54 / 77 bp, so up to 0.77%) is not in the profile, so it is taken as 0, as in the low end of lostark.bible's range. 80% of profiles have all 77, 11% none. It multiplies like every other factor, so it does not change what an upgrade gives in %CP. To be filled in once our own in-game data or another source has it; with the CP known, `score.pet` is the step that fits. Supports have no such factor.
+- **Limitation: buffs that can't be told.** About 80 supports shown mid-fight are 10,000 HP off either way (a +10,000 HP that CP counts looks like a feast). Esther weapons are not in the gear tables, so their wearers' weapon power feasts stay on (0.3% too high).
+- **Against lostark.bible** (`cp_model/bible.py`, 10 loadouts on 6 saved pages): every factor is the same, and all 7 raid loadouts come out at the game's CP within 0.0002%. **Its totals leave out the vambrace's flat attack** (too low by 1.1% at +10, 1.9% at +15, 3% at +20, 4.4% at +25) **and leave buffs on** (too high, about 1% for an HP feast). The two can cancel, so a right total there proves nothing. Chaos dungeon loadouts can't be compared: their CP was read in other gear.
 - **The scorers add %CP over systems, which for a support is nearly right:** gains taken apart add up to 0.3% less than together at +5% CP, 0.6% at +10% and 1.1% at +20% (worst 5% of characters: 0.6%, 1.2%, 2.2%). Too small to change the scorer for, and most of what error supports have left in the grid and gems.
 - **Which formula a support gets** was not tested: the game seems to show the higher of the two.
+
+## After a patch
+
+How to bring the CP model up to date, and find what a patch changed in how CP is counted. Each script takes a minute or two.
+
+1. **New tables.** `python scanner_setup/game_files/extract.py`, keep a snapshot (`AI notes/Screen scanner/Game files.md`), then `python scripts/game_files/combat_power.py` and read the diff of `game_data.json`: new factors, cores, feasts and foods come by themselves. A `BattlePoint.Type` not listed at the top of that script is a new kind of factor, and needs a line there and in `characters.factors`.
+2. **New profiles.** CP only means something in profiles from after the patch, so let the lobby monitor collect some and merge them (`pnpm lobby-stats`, or its `lobby_merge` step; `crates/market/notes/Remote.md`, "Decoding"), then run `python characters.py`. Keep to those after the patch day when reading the results.
+3. **See what still fits.** `python leftovers.py` gives the share that is exact, by role. Near 99% means nothing changed. `python check.py` then tests upgrades, and `python bible.py <page.html>` a few saved character pages.
+4. **If much is off, read the groups `leftovers.py` prints.** A missing rule is off by the same amount on many characters; chance and stale CP are not. What each kind of group means:
+   - **Weapon power nothing adds up to:** a new feast, bracelet effect or gear table. The value is the exact amount before percentages. Look it up as `PassiveOptionValue` of stat 151 in `SkillBuff`, or `OptionValue` in `Ability`.
+   - **DPS, one ratio:** a missing or extra factor. Try each pet step (÷ 1.0031, 1.0054, 1.0077) until it is a round number of basis points, then look for that number in `BattlePoint.ValueC`. "In common" names the gear behind it (Esther weapons were found this way).
+   - **One ratio but nothing in common:** something we don't read. Compare a character's profile that is off with one that fits; if it is off for days and through gear changes, it is a lasting property (the stone was found this way).
+   - **Supports, flat HP:** a food or feast taken wrongly. Divide by the class's HP per vitality (about 2) to see if it is vitality.
+   - **Everyone a little off, growing with item level:** the base attack or HP formula, or the gear tables. Work back from in-game tooltips: Atk. Power gives base attack exactly.
+5. **Look for a condition in the tables before fitting one.** Most odd cases had a column that says it (`IncludeEffectNodeId`, `UniqueGroup`). A new rule is right if it fixes its group and breaks no profile that matched.
+6. **Read again what is not in the tables:** the limits under "Buffs", HP per vigor (`VIGOR`), what advanced honing adds, `ESTHER_STAGES`, `UPPER` in `bible.py` and the 40 free evolution points. A raise in roster-wide vitality or HP shows as supports off by a food's amount.
+7. `python scenarios.py prices`, then `python scenarios.py`, for new scenario sets.
+
+Stats by number, in profiles and `SkillBuff`: 3 / 4 / 5 main stats, 6 vitality, 7 / 8 / 9 their percentages, 11 all main stats, 27 HP, 29 HP %, 41 healing, 114 flat attack, 137 vigor, 150 attack %, 151 weapon power, 152 weapon power %.
 
 ## Files
 
 | Path | What |
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
-| `cp_model/` | The CP model on real characters: `characters.py` (profiles, CP factors, the crate's model, grid and gems of a character), `check.py` (against real changes, through `crates/combat_power/examples/cp_check.rs`), `scenarios.py` (the current scenario sets), `bible.py` (the formula against saved lostark.bible pages), `results/` (gitignored: holds player names) |
+| `cp_model/` | The CP model on real characters: `characters.py` (profiles, buffs taken off, CP factors, the crate's model, grid and gems of a character), `check.py` (against real changes, through `crates/combat_power/examples/cp_check.rs`), `leftovers.py` (what the formula can't explain, grouped), `scenarios.py` (the current scenario sets), `bible.py` (the formula against saved lostark.bible pages), `results/` (gitignored: holds player names) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
 | `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `src/lookahead.rs` (end tables that know the later gems, `NextGem`, the exact two-gem joint); `src/fixed.rs` (fast honing-only world: juice and tap caps, plan values); `examples/ahead.rs` and `examples/pilot.rs` on `policy_tuning/` scenarios; `examples/anchors.rs` (the live packer and DP against the exact two-gem anchors, 3 min for `40`); `examples/replan.rs` and `examples/gems.rs`, whose inputs `poc.py replan-input` and `gems-input` write |
 | `policy_tuning/` | Scenarios for tuning honing policies on their results: `gen.py`, `summary.py` (pools runs), `results/` (gitignored); run by `crates/combat_power/examples/pilot.rs` on `src/fixed.rs` |

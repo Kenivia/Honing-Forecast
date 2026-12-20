@@ -8,6 +8,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from build import build_tab, names
+
 DB = Path(__file__).resolve().parents[2] / "ignored/market/lobbies/merged.sqlite"
 RAIDS = {130100: "Serca", 130200: "Belgardin", 100400: "Kazeros Act 3", 100500: "Kazeros Act 4",
          100600: "Kazeros Final Day", 60800: "Horizon Cathedral"}
@@ -144,7 +146,7 @@ k[2].metric("Rosters", f"{latest.dropna(subset='roster').groupby('region').roste
 k[3].metric("Lobbies", f"{seen.groupby('region').lobby.nunique().sum():,}")
 k[4].metric("Median item level", f"{latest.ilvl.median():.1f}" if len(latest) else "-")
 
-tab_a, tab_p, tab_g, tab_s = st.tabs(["Activity", "Population", "Gear", "Gems & stone"])
+tab_a, tab_p, tab_g, tab_s, tab_b = st.tabs(["Activity", "Population", "Gear", "Gems & stone", "Build"])
 
 with tab_a:
     daily = seen.assign(day=(seen.time - RESET).dt.date).groupby(["day", "region"]).name.nunique().reset_index(name="characters")
@@ -338,8 +340,8 @@ with tab_p:
     reg = pd.DataFrame(rows)
     reg["share"] = reg.value / reg.groupby("source").value.transform("sum")
     vs(reg, "region", "Characters per region (ours depends on hours watched per region)", height=300)
-    st.caption("Not compared: class engravings (we do not decode Ark Passive) and characters per world (lobbies do not "
-               "show the world).")
+    st.caption("Not compared: class engravings (not worked out from the Ark Passive) and characters per world (lobbies "
+               "do not show the world).")
 
     st.subheader("More")
     two(
@@ -408,7 +410,9 @@ with tab_s:
         px.histogram(pc, x="mean_level", nbins=40, color_discrete_sequence=SERIES[:1], title="Mean gem level per character"),
         px.histogram(pc, x="gems", color_discrete_sequence=SERIES[:1], title="Gems equipped per character"),
     )
-    stone["positive"] = stone.n1 + stone.n2
+    ability = names()["ability"]
+    for e in ["e1", "e2"]:
+        stone[e] = stone[e].map(ability).fillna(stone[e].astype(str))
     nodes = stone.groupby(["n1", "n2"]).size().reset_index(name="stones")
     nodes["nodes"] = nodes.n1.astype(str) + "/" + nodes.n2.astype(str)
     pairs = stone.assign(pair=stone[["e1", "e2"]].min(axis=1).astype(str) + " + " + stone[["e1", "e2"]].max(axis=1).astype(str))
@@ -419,4 +423,7 @@ with tab_s:
         px.histogram(stone, x="n3", color_discrete_sequence=SERIES[1:2], title="Ability stone negative nodes"),
     )
     chart(px.bar(top, y="pair", x="stones", orientation="h", color_discrete_sequence=SERIES[:1], height=600,
-                 title="Ability stone engraving pairs (engraving ids, top 20)"))
+                 title="Ability stone engraving pairs (top 20)"))
+
+with tab_b:
+    build_tab(latest, DB.stat().st_mtime)
