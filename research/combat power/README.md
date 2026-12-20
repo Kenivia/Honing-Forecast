@@ -27,11 +27,64 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 - **Out of scope:** bracelets (removed in Part 2); the exchange of honing materials for astrogems (small); raid extra boxes (for now).
 - **The PoCs below were built for a hard budget** (chance of a target within B, or mean CP within B). Their findings on plan shapes and frozen-plan loss still hold.
 
+## Inputs
+
+What the scorers are fed, for today's live game (the 2026-12-16 patch; Part 2 not included).
+
+- **Use the sets of `cp_model/scenarios.py`** for anything new: `dps.json` (60), `support.json` (30) and `held.json` (60 DPS, 30 supports, other players; for a final check only), spread evenly over the item level bands. Each is one real character: its own CP model, vambrace, ark grid and skill gems. One format for both framings, read by `examples/budget_gems.rs`, `budget.rs` and `ahead.rs`. No policy has been run on them beyond a few plays to see that they load.
+- **Not real in them:** the owned stock (a saved state of about the same honing level, cut to the 3-6 upgrades kept), the uncut gems (made up, at the rates the user gave) and which upgrades are on offer. So how gains split between systems still partly reflects the design. Serca gear only: no scenario has advanced honing.
+- **Accessories and bracelets are never upgrades,** as Part 2 replaces them. They only count in what the character has.
+- **Every older set and result is on out-of-date CP stats,** one character's for every account:
+
+  | Set | Main stat and weapon power from elsewhere | Vambrace |
+  | --- | --- | --- |
+  | `policy_tuning/`, and through it every set of `../combat_power_hard_budget/gen.py`; `honing_poc/`, `gem_tuning/gen.py` | 219,014 and 50,194 | no |
+  | `gem_tuning/accounts.py` (default G), `paths/` | 105,160 and 18,200 | yes |
+
+  - On the first row a honing level is worth 11-16% less %CP than on the second, so honing's absolute gains, and its share against gems, are too low in those results.
+  - Both leave out the main stat and weapon power percentages, count the Chaos Star core "Weapon" as an Attack core (too strong: 3.5% against about 2.6% at ancient, 17 points) and have no supports.
+
+## The CP model
+
+`crates/combat_power/src/cp.rs` (honing, vambrace, advanced honing), `src/astrogems/mod.rs` (ark grid) and `src/floor.rs` (skill gems), for both roles. Coefficients: `combat_power` in `game_data.json`, from the client's `EFTable_BattlePoint`. `cp_model/characters.py` makes the model of a real character; `cp_model/check.py` tests it.
+
+- **Base attack** = (√(main stat × weapon power / 6) + flat) × (1 + attack %). Flat is the vambrace's; attack % is skill gems, stone and the vambrace's limit breaks (+1% at 10, 15, 20).
+- **Main stat and weapon power carry percentages** (main stat 9% on half the characters, less on the rest; weapon power about 7%), which multiply what honing adds.
+- **DPS:** CP = 288 × base attack / 10⁶ × Π(1 + factor). Every system multiplies, so %CP (100 × Δln CP) adds up.
+- **Support:** CP = 124 × base attack / 10⁶ × Π(attack factors) + 12 × HP / 10⁴ × Π(HP factors). A sum, so a support's model also has the attack part's share of CP (median 0.76 / 0.82 / 0.86 / 0.90 by band from 1700 / 1740 / 1760 / 1780) and HP by level.
+  - Honing armour and the vambrace moves both parts. The grid, skill gems and weapon move only the attack part, so they count times the share.
+  - HP factors are a few engravings, accessory and bracelet lines, the support Paradise orbs (130 bp), and the rare Chaos Star core "Salvation" (a character with one is left out).
+  - HP = (vitality × the class's HP per vitality + flat HP) × (1 + vigor / 14,000) × HP %. Vigor is what armour quality gives, 7,000 at most.
+  - **Temporary buffs show in HP but don't count in CP** (seen: 10% HP, about 10,000 flat HP); two thirds of supports had some on. So the HP part is taken as the shown CP less the attack part. A support whose CP is not known would come out up to about 3% too high if buffed.
+- **Skill gems:** 64 bp a level for DPS (on 64 at level 0), 125 for supports, plus their base attack. Tier 3 gems have their own, lower factors (`skill_gems` in `game_data.json` has the tier of each); they count in a character's CP but are not offered as upgrades.
+- **Ark grid:** nodes are 400 / 700 / 1000 bp at 120 levels for DPS and 600 / 1050 / 1500 for supports (options 2001-2003 and 2011-2013, the same places on the gems). Cores by `core`'s kinds. The Chaos Star core "Weapon", which most supports wear, has no factor of its own but adds weapon power: `cores` works out what that does to the model's character.
+- **Advanced honing** (lower tier only) adds item level, and 2% of the piece's own stat at 30 and 5% in all at 40. That percentage is not in the tables: it was read off 3,500 real weapons.
+- **Counted differently than shown:** evolution points less 40, engraving table keys are the decoded level plus 4, enlightenment points up to 100.
+
+**Checks** (`cp_model/check.py`, a minute, on the profiles `crates/market` decodes into `ignored/market/lobbies/merged.sqlite`). Pairs of one character's profiles where one system changed and nothing else seen did; the crate's own %CP against the real one:
+
+| System | DPS: changes | Median error, of the step | 75th percentile | Support: changes | Median error | 75th percentile |
+| --- | --- | --- | --- | --- | --- | --- |
+| Weapon | 88 | 0.01% | 0.0% | 28 | 0.02% | 0.1% |
+| Armour | 204 | 0.04% | 0.1% | 66 | 0.09% | 0.2% |
+| Vambrace | 627 | 0.02% | 0.4% | 191 | 0.03% | 0.2% |
+| Advanced honing | 15 | 0.03% | 0.1% | 6 | 0.21% | 0.5% |
+| Skill gem | 110 | 0.01% | 0.0% | 46 | 0.12% | 0.2% |
+| Ark grid | 516 | 0.01% | 0.1% | 176 | 0.12% | 0.4% |
+
+- **Both roles are exact** for practical purposes, with nothing fitted. A support's total CP from the formula is within 0.0001% when no buff is on.
+- **Limitation: a DPS's total CP is a lower bound.** The pet's additional damage (type 28: 0 / 31 / 54 / 77 bp, so up to 0.77%) is not in the profile, so it is taken as 0, as in the low end of lostark.bible's range. 59% of profiles have all 77, 10% none. It multiplies like every other factor, so it does not change what an upgrade gives in %CP. To be filled in once our own in-game data or another source has it. Supports have no such factor.
+- **Limitation: shown stats can hold temporary buffs** that the game's CP leaves out: 3,000 or 6,000 main stat, 1,600 / 1,800 / 2,400 weapon power (before percentages), and a support's HP. Base attack then comes out up to about 0.4% high. 76% of DPS profiles land on a pet step as shown, 91% with one such buff taken off. They are not taken off in the model: what an upgrade gives hardly moves.
+- **Against lostark.bible** (`cp_model/bible.py`, 21 loadouts on 11 saved pages, 5 of them supports'): every factor is the same, and it puts a support's orb on the HP part too. **Its totals leave out the vambrace's flat attack**, so from vambrace +5 up they are below the game's, and ours above its: by 1.1% at +10, 1.9% at +15, 3% at +20, 4.4% at +25. Its range can miss the real CP for that reason. Where the saved loadout is the one the CP belongs to, ours is the game's to 0.0002% (or with a pet step or a buff above). Loadouts whose CP was read in other gear (most chaos dungeon ones, "estimated raid" ones) can't be compared in total.
+- **The scorers add %CP over systems, which for a support is nearly right:** gains taken apart add up to 0.3% less than together at +5% CP, 0.6% at +10% and 1.1% at +20% (worst 5% of characters: 0.6%, 1.2%, 2.2%). Too small to change the scorer for, and most of what error supports have left in the grid and gems.
+- **Which formula a support gets** was not tested: the game seems to show the higher of the two.
+
 ## Files
 
 | Path | What |
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
+| `cp_model/` | The CP model on real characters: `characters.py` (profiles, CP factors, the crate's model, grid and gems of a character), `check.py` (against real changes, through `crates/combat_power/examples/cp_check.rs`), `scenarios.py` (the current scenario sets), `bible.py` (the formula against saved lostark.bible pages), `results/` (gitignored: holds player names) |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
 | `crates/combat_power/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `src/lookahead.rs` (end tables that know the later gems, `NextGem`, the exact two-gem joint); `src/fixed.rs` (fast honing-only world: juice and tap caps, plan values); `examples/ahead.rs` and `examples/pilot.rs` on `policy_tuning/` scenarios; `examples/anchors.rs` (the live packer and DP against the exact two-gem anchors, 3 min for `40`); `examples/replan.rs` and `examples/gems.rs`, whose inputs `poc.py replan-input` and `gems-input` write |
 | `policy_tuning/` | Scenarios for tuning honing policies on their results: `gen.py`, `summary.py` (pools runs), `results/` (gitignored); run by `crates/combat_power/examples/pilot.rs` on `src/fixed.rs` |
@@ -239,7 +292,7 @@ The idea (user, 2026-12-11): judge and improve a policy by experiment, as Stockf
 - **The stock owned matters most:** without it honing costs 2-5 times as much per 1% CP, and it is the part that is guessed here.
 - **A maxed account** (+25 and level 10 gems everywhere: 10 of the 333) gets the price of the last armour level with nothing owned (user): 8.3M.
 - **CP from stats:** base attack = (√(main stat · weapon power / 6) + the vambrace's flat attack) · (1 + attack %). The vambrace gives main stat, weapon power, flat attack and 1% attack each at +10, +15 and +20 (`gear.vambrace` in `game_data.json`, plus 10,500 main stat and 3,500 weapon power at +0). Checked: Paroxysmal's page (+25) needs the flat term, exactly; Kenicards' (+0) fits without it.
-- **Approximate:** the main stat (105k) and weapon power (18k) that neither honing nor the vambrace gives are Kenicards' (lostark.bible, 2026-12-09), for every account. A main stat % bonus (9% at most) is not modelled. The vambrace's limit breaks need raid drops, taken as owned. Left out: the Aegir to Serca change, empty gem slots, honing on Esther weapons, tradable materials owned.
+- **Approximate:** the main stat (105k) and weapon power (18k) that neither honing nor the vambrace gives are Kenicards' (lostark.bible, 2026-12-09), for every account, without their percentages (Inputs). The vambrace's limit breaks need raid drops, taken as owned. Left out: the Aegir to Serca change, empty gem slots, honing on Esther weapons, tradable materials owned.
 - **In the gem cutting runs** (at default Gs worked out without the vambrace, which were higher: median 380k at 1760): the job `floor` of `gem_tuning.rs` plays at 1, 1.5 and 2 times each account's default G, the range to explore above it (user), with 10 and 30 gems; results in experiment 1 below.
 - **Cutting gems is cheaper than the default G on weak grids:** with 30 gems at 1 times the default G it costs about 50k gold per 1% CP on average at 1700 and 1740, and 170k at 1760 and 1780 (held-out half). It does not set G: the uncut gems run out, and the DP already spends on each until the next 1% CP costs G.
 

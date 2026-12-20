@@ -12,13 +12,13 @@
 //! branch from, "start" (the state every play starts in).
 //! Work units are shuffled over the parts, then run longest first by how slow the scenario's grid is.
 use hf_combat_power::astrogems::cut::{REROLL, myopic_table};
-use hf_combat_power::astrogems::{Gem, core};
+use hf_combat_power::astrogems::{Gem, cores};
 use hf_combat_power::budget::Budget;
 use hf_combat_power::budget::gems::{Cuts, Deck, PRICES, SPARE, clamp, g};
 use hf_combat_power::budget::steps::{
     Account, Choice, Good, Log, Outcome, Play, Staged, State, Step,
 };
-use hf_combat_power::cp::{CpModel, six};
+use hf_combat_power::cp::{CpModel, PIECES, levels};
 use hf_combat_power::fixed::Fixed;
 use hf_combat_power::{FINISH, Grid, Uncut, World, par_map};
 use hf_core::eval::common::mix_hash;
@@ -36,7 +36,8 @@ use std::time::Instant;
 struct Scenario {
     name: String,
     band: usize,
-    top: [usize; 6],
+    #[serde(deserialize_with = "levels")]
+    top: [usize; PIECES],
     model: CpModel,
     payload: Payload,
     cores: [(u32, usize); 6],
@@ -70,8 +71,8 @@ struct Base {
 
 fn base(s: &Scenario, exact: bool) -> Base {
     let w = World::budgeted(s.payload.clone(), s.model.clone(), vec![], 0.0);
-    let f = Fixed::new(&w, six(s.top), false, &[]);
-    let cores = s.cores.map(|(grade, kind)| core(grade, kind));
+    let f = Fixed::new(&w, s.top, false, &[]);
+    let cores = cores(s.cores, &s.model);
     let grid = Grid::new(cores, s.grid.clone(), s.uncut.clone());
     let clock = Instant::now();
     myopic_table(&cores, &s.grid, 1, 0);

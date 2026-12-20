@@ -6,8 +6,8 @@ Real DPS grids for the gem cutting experiments (../README.md "Gem cutting with l
 Equipped grids of real characters (crates/market, ark_grids.json; not in this repo). Kept: six cores, none of
 them a support core. No character can be told from a scenario: only the band, the cores and the gems are written.
 Each has 30 made-up uncut gems (base cost, side and start effects uniform; a uniform number for the rarity, so
-the same gems can be read under several rarity mixes). Chaos Star cores whose CP goes through weapon power are
-scored as regular Chaos cores.
+the same gems can be read under several rarity mixes). The Chaos Star core that works through weapon power is
+kind 9 (files made before 2026-12-20 have it as a regular Chaos core, 2).
 """
 
 import json
@@ -31,9 +31,9 @@ def scenario(d, cores):
     sides = {"order": [], "chaos": []}
     for c in d["cores"]:
         row = cores[c["item"] // 10 * 10 + 3]["grades"][c["grade"]]
-        if "support" in row:
+        if "support" in row or "support_hp" in row:
             return None
-        sides[c["side"]].append((GRADES.index(c["grade"]), KIND[row["dps"][0]] if "dps" in row else 2))
+        sides[c["side"]].append((GRADES.index(c["grade"]), KIND[row["dps"][0]] if "dps" in row else 9))
         for g in c["gems"]:
             if g["active"]:
                 st = [0, 0, 0]

@@ -17,6 +17,8 @@ struct Account {
     gems: Vec<SkillGem>,
     /// base attack % from everything but gems
     attack: f64,
+    /// a support's attack share of CP
+    share: Option<f64>,
     /// the last armour level with nothing owned, for accounts with nothing left to improve
     last: Tier,
 }
@@ -35,7 +37,7 @@ struct Input {
 }
 
 fn offers(input: &Input, a: &Account, stock: bool) -> Vec<Offer> {
-    let mut out = skill_gems(&a.gems, &input.gem_price[&a.region], a.attack);
+    let mut out = skill_gems(&a.gems, &input.gem_price[&a.region], a.attack, a.share);
     for t in &a.honing {
         let mut p = t.payload.clone();
         if !stock {

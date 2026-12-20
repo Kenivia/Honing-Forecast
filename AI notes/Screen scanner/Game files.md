@@ -12,7 +12,7 @@ Every generated file comes from the installed client, so a patch means running t
 4. `decoys.py` writes `decoys.json` and `DecoyIcons/`: what we do not count that looks like one of our templates.
 5. `python scanner_setup/templates/make_msg_pack.py`, then `pnpm run wasm` (the tables are compiled in).
 6. `bonus_chests.py` writes `frontend/Data/bonus_chests.json` ("Bonus chests" below).
-7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`), `equipment_icons.py` (the gear icons), `shop_items.py` ("Shop items" below) and `combat_power.py` (`research/combat power/game_data.json`: the combat power coefficients of the ark grid from `BattlePoint`, cores, astrogems with their processing and fusion odds, gear stats by item level from `ItemLevelOption`; research input, nothing reads it yet).
+7. In `scripts/game_files/`, through the same `game.py`: `honing.py` (the honing constants, `Calculator core/Further learnings/Honing data in the game files.md`), `paradise.py` (`frontend/Data/paradise.json`), `income.py` (`frontend/Data/income.json`; event shops are listed by hand in `EVENT_SHOPS`), `equipment_icons.py` (the gear icons), `shop_items.py` ("Shop items" below) and `combat_power.py` (`research/combat power/game_data.json`: the combat power coefficients of DPS and supports from `BattlePoint`, cores, astrogems with their processing and fusion odds, gear stats by item level from `ItemLevelOption`, card sets, HP per vitality by class; research input, read by the CP research only).
 8. `python crates/market/tools/market_items.py` writes the market scanner's item art (`crates/market/items/`).
 9. Check: `pnpm scanner-check`, a suite `cmp` against the last reference run, `pnpm test:rust` (honing constants), and the pages that show the generated data.
 
@@ -56,7 +56,7 @@ Contents that differ by class sit in one column per class (each ending in `Id`) 
 
 The honing tables (`ItemEnhanceCommon`, `ItemQualityOption`, `ItemEnhanceMaterial`) are read by `scripts/game_files/honing.py`: see `Calculator core/Further learnings/Honing data in the game files.md`.
 
-**Which client.** The newest snapshot is `scanner_setup/game_files/snapshots/2026-12-08/` (archives of 2026-11-25), which `tables/` and `atlas/` are extracted from. It differs from 2026-11-18 only in a few `GameMsg` strings and one guide background, so the generated files from the 2026-11-18 client still hold and were not run again (its README lists the diff). Older snapshots: `2026-10-19/` (with the tooling and `dump_all`), `2026-10-26/` and `2026-11-18/`.
+**Which client.** The newest snapshot is `scanner_setup/game_files/snapshots/2026-12-20/` (the 2026-12-16 patch; its README lists the diff). **The scanner's and site's files are still to be run again for it** (new chests, such as the Chests II of fusion material and breaths): `tables/` and `atlas/` are from the one before, `2026-12-08/` (archives of 2026-11-25). What `combat_power.py` reads is the same in both. `2026-12-08/` differs from 2026-11-18 only in a few `GameMsg` strings and one guide background, so the generated files from the 2026-11-18 client still hold and were not run again (its README lists the diff). Older snapshots: `2026-10-19/` (with the tooling and `dump_all`), `2026-10-26/` and `2026-11-18/`.
 
 ## The icons
 

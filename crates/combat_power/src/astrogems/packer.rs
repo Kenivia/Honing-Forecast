@@ -67,13 +67,13 @@ pub struct Pack {
     tol: f64,
 }
 
-fn hulls() -> &'static [Vec<(f64, f64)>; 3] {
-    static H: OnceLock<[Vec<(f64, f64)>; 3]> = OnceLock::new();
-    H.get_or_init(|| {
+fn hulls(role: usize) -> &'static [Vec<(f64, f64)>; 3] {
+    static H: [OnceLock<[Vec<(f64, f64)>; 3]>; 2] = [const { OnceLock::new() }; 2];
+    H[role].get_or_init(|| {
         [0, 1, 2].map(|s| {
             let mut h: Vec<(f64, f64)> = vec![];
             for l in 0..=LMAX {
-                let p = (l as f64, (node(l as u32, s) / 10000.0).ln());
+                let p = (l as f64, (node(role, l as u32, s) / 10000.0).ln());
                 while h.len() >= 2 {
                     let (a, b) = (h[h.len() - 2], h[h.len() - 1]);
                     if (b.1 - a.1) * (p.0 - a.0) <= (p.1 - a.1) * (b.0 - a.0) {
@@ -90,8 +90,8 @@ fn hulls() -> &'static [Vec<(f64, f64)>; 3] {
 }
 
 // hull value and a supergradient at l0
-fn tangent(s: usize, l0: u32) -> (f64, f64) {
-    let h = &hulls()[s];
+fn tangent(role: usize, s: usize, l0: u32) -> (f64, f64) {
+    let h = &hulls(role)[s];
     let x = l0 as f64;
     let i = h
         .partition_point(|p| p.0 <= x)
@@ -297,7 +297,7 @@ impl Pack {
 
     fn revalue(&mut self, l0: [u32; 3]) {
         self.l0 = l0;
-        let t = [0, 1, 2].map(|s| tangent(s, l0[s]));
+        let t = [0, 1, 2].map(|s| tangent(self.cores[0].role, s, l0[s]));
         self.w = t.map(|x| x.1);
         self.k = (0..3).map(|s| t[s].0 - t[s].1 * l0[s] as f64).sum();
         for c in 0..6 {
@@ -387,18 +387,30 @@ impl Pack {
         dedup(out)
     }
 
+    fn grid(&self, a: &Side, b: &Side) -> f64 {
+        grid(self.cores[0].role, a, b)
+    }
+
     // b: each side's additive optimum under the current values
     fn top(&mut self, b: [Lay; 2]) {
         self.u = [b[0].v, b[1].v];
         self.ub = b;
         self.best = b;
-        self.log = grid(&b[0].side, &b[1].side).ln();
+        self.log = self.grid(&b[0].side, &b[1].side).ln();
     }
 
     fn settle(&mut self) {
         self.lthr = [0, 1].map(|h| self.log + self.tol - self.k - self.u[1 - h] - MARGIN);
         let lays = [0, 1].map(|h| self.side_above(h, self.lthr[h]));
-        let (log, best) = cross(&lays[0], &lays[1], self.k, self.log, self.tol, self.best);
+        let (log, best) = cross(
+            self.cores[0].role,
+            &lays[0],
+            &lays[1],
+            self.k,
+            self.log,
+            self.tol,
+            self.best,
+        );
         self.log = log;
         self.best = best;
         self.lays = lays;
@@ -499,7 +511,7 @@ impl Pack {
 
     // %CP from adding g to side h
     pub fn gain(&self, g: &Gem, h: usize) -> f64 {
-        100.0 * (self.after(g, h).0 - self.log)
+        self.cores[0].pct * (self.after(g, h).0 - self.log)
     }
 
     /// `gain` from the best layout holding g by additive value alone, against the other side's best: a
@@ -510,9 +522,9 @@ impl Pack {
         let Some(top) = top.first() else {
             return 0.0;
         };
-        let real = |q: &Lay| grid(&top.side, &q.side);
+        let real = |q: &Lay| self.grid(&top.side, &q.side);
         let best = real(&self.best[o]).max(real(&self.ub[o])).ln();
-        100.0 * (best - self.log).max(0.0)
+        self.cores[0].pct * (best - self.log).max(0.0)
     }
 
     // ln score and best layout once g is added to side h
@@ -527,7 +539,7 @@ impl Pack {
         let (mut log, mut best) = (self.log, self.best);
         for q in [self.best[o], self.ub[o]] {
             let pair = if h == 0 { [top[0], q] } else { [q, top[0]] };
-            let e = grid(&pair[0].side, &pair[1].side).ln();
+            let e = self.grid(&pair[0].side, &pair[1].side).ln();
             if e > log {
                 (log, best) = (e, pair);
             }
@@ -549,7 +561,7 @@ impl Pack {
         } else {
             (other, &cands)
         };
-        cross(a, b, self.k, log, self.tol, best)
+        cross(self.cores[0].role, a, b, self.k, log, self.tol, best)
     }
 
     /// The packer with g added to side h, as `quick` would have it: its gain by `near_gain`, the
@@ -563,7 +575,7 @@ impl Pack {
         }
         let gain = self.near_gain(&g, h);
         if gain > 0.0 {
-            p.log += gain / 100.0;
+            p.log += gain / self.cores[0].pct;
             p.best = p.ub;
         }
         let bit = 1u128 << p.gems[h].len();
@@ -622,6 +634,7 @@ fn dedup(mut v: Vec<Lay>) -> Vec<Lay> {
 
 // best exact pair of side layouts, each list by value
 fn cross(
+    role: usize,
     a: &[Lay],
     b: &[Lay],
     k: f64,
@@ -640,7 +653,7 @@ fn cross(
             if p.v + q.v + k <= log + tol {
                 break;
             }
-            let e = grid(&p.side, &q.side).ln();
+            let e = grid(role, &p.side, &q.side).ln();
             if e > log {
                 log = e;
                 best = [*p, *q];

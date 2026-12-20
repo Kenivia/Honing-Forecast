@@ -4,6 +4,7 @@
 // costs 900 * 2^(n-1) gold (0 at n = 0), +100% adds a stack, -100% removes one (not offered at 0).
 // One extra reroll can be bought, once the free ones are used up.
 use super::*;
+use std::cell::RefCell;
 use std::sync::{Mutex, OnceLock};
 
 const RC: usize = 6; // free rerolls held, capped; a state's r is these, + RC while the extra one can be bought
@@ -39,7 +40,12 @@ struct Sub {
     ops: Vec<Op>,
     cls: Vec<usize>,
     tab: &'static Tab,
+    some: OnceLock<Vec<[[u8; 4]; SOME]>>,
 }
+
+/// draws `expect_some` looks at, and how many samples of them there are
+const SOME: usize = 128;
+const SETS: usize = 16;
 
 // A 4-subset's chance depends only on its 4 weights and the total, and there are 8 weights.
 // p4[((a * 8 + b) * 8 + c) * 8 + d]: chance of a given set of items of those classes;
@@ -61,6 +67,11 @@ fn rerolled(r: usize) -> Option<(usize, bool)> {
         RC => Some((0, true)),
         _ => Some((r - 1, false)),
     }
+}
+
+// rerolls after gaining k free ones
+fn more(r: usize, k: usize) -> usize {
+    r / RC * RC + (r % RC + k).min(RC - 1)
 }
 
 fn li(lv: [i32; 4]) -> usize {
@@ -217,6 +228,7 @@ fn build_sub(lv: [i32; 4], down: bool, last: bool) -> Sub {
         ops: its.iter().map(|x| x.1).collect(),
         cls,
         tab: tab(counts),
+        some: OnceLock::new(),
     }
 }
 
@@ -241,7 +253,7 @@ fn kids(op: Op, s: St) -> ([St; 2], usize) {
         }
         Op::Up => ([(lv, sl, (n + 1).min(NN - 1), r); 2], 1),
         Op::Down => ([(lv, sl, n - 1, r); 2], 1),
-        Op::Reroll(k) => ([(lv, sl, n, r / RC * RC + (r % RC + k).min(RC - 1)); 2], 1),
+        Op::Reroll(k) => ([(lv, sl, n, more(r, k)); 2], 1),
         Op::Nothing => ([s; 2], 1),
     }
 }
@@ -253,37 +265,54 @@ fn slot_pairs() -> Vec<[usize; 2]> {
         .collect()
 }
 
-// ub[k][ti]: best terminal value within k more processes, ignoring gold
-fn upper(term: &[f64], turns: usize) -> Vec<Vec<f64>> {
-    let mut u = vec![term.to_vec()];
-    for _ in 0..turns {
-        let prev = u.last().unwrap();
-        let mut cur = prev.clone();
+// a class: one of its (lv, sl), and the classes its stat ops (as `build_sub` lists them) and its two
+// effect ops lead to
+struct Class {
+    lv: [i32; 4],
+    ti: usize,
+    stat: Vec<u32>,
+    eff: [[u32; 2]; 2],
+}
+
+fn graph() -> &'static Vec<Class> {
+    static G: OnceLock<Vec<Class>> = OnceLock::new();
+    G.get_or_init(|| {
+        let (cls, n) = classes();
+        let mut rep = vec![None; *n];
         for i in 0..625 {
-            let lv = lv_of(i);
             for sl in slot_pairs() {
-                let t = ti(lv, sl);
-                for p in 0..4 {
-                    for &(ch, _) in &STAT_CHANGES {
-                        if (1..=5).contains(&(lv[p] + ch)) {
-                            let mut l = lv;
-                            l[p] += ch;
-                            cur[t] = cur[t].max(prev[ti(l, sl)]);
-                        }
-                    }
-                }
-                for e in 0..2 {
-                    for x in 0..4 {
-                        if x != sl[0] && x != sl[1] {
-                            let mut s = sl;
-                            s[e] = x;
-                            cur[t] = cur[t].max(prev[ti(lv, s)]);
-                        }
-                    }
-                }
+                rep[cls[ti(lv_of(i), sl)] as usize].get_or_insert((lv_of(i), sl));
             }
         }
-        u.push(cur);
+        (rep.into_iter().map(Option::unwrap))
+            .map(|(lv, sl)| {
+                let (mut stat, mut eff) = (vec![], [[0; 2]; 2]);
+                for &op in &sub(lv, false, true).ops {
+                    let k = kids(op, (lv, sl, 1, 0)).0.map(|k| cls[ti(k.0, k.1)]);
+                    match op {
+                        Op::Stat(..) => stat.push(k[0]),
+                        Op::Eff(e) => eff[e] = k,
+                        _ => {}
+                    }
+                }
+                let ti = ti(lv, sl);
+                Class { lv, ti, stat, eff }
+            })
+            .collect()
+    })
+}
+
+// ub[k][class]: best terminal value within k more processes, ignoring gold
+fn upper(term: &[f64], turns: usize) -> Vec<Vec<f64>> {
+    let mut u: Vec<Vec<f64>> = vec![graph().iter().map(|c| term[c.ti]).collect()];
+    for _ in 0..turns {
+        let prev = u.last().unwrap();
+        let next = (graph().iter().zip(prev)).map(|(c, &own)| {
+            let to = c.stat.iter().chain(c.eff.iter().flatten());
+            to.fold(own, |a, &k| a.max(prev[k as usize]))
+        });
+        let next = next.collect();
+        u.push(next);
     }
     u
 }
@@ -357,26 +386,106 @@ fn expect(sb: &Sub, kv: &[(f64, f64)], c: f64, g: f64, k: (f64, f64)) -> (f64, f
     }
 }
 
-// every draw listed (reference for `expect`)
-fn expect_brute(sb: &Sub, kv: &[(f64, f64)], c: f64, g: f64, k: (f64, f64)) -> (f64, f64) {
-    let n = kv.len();
-    let mut out = (0.0, 0.0);
-    for l in 0..n {
-        for kk in 0..l {
-            for j in 0..kk {
-                for i in 0..j {
-                    let p =
-                        sb.tab.p4[((sb.cls[i] * 8 + sb.cls[j]) * 8 + sb.cls[kk]) * 8 + sb.cls[l]];
-                    let x = (kv[i].0 + kv[j].0 + kv[kk].0 + kv[l].0) * 0.25 - c;
-                    let gx = g + (kv[i].1 + kv[j].1 + kv[kk].1 + kv[l].1) * 0.25;
-                    let b = if x > k.0 + TIE { (x, gx) } else { k };
-                    out.0 += p * b.0;
-                    out.1 += p * b.1;
+// even samples of the draws, each draw standing for an equal share of the chance
+fn some(sb: &Sub) -> &[[[u8; 4]; SOME]] {
+    sb.some.get_or_init(|| {
+        let n = sb.cls.len();
+        let mut all = vec![];
+        for a in 0..n {
+            for b in a + 1..n {
+                for c in b + 1..n {
+                    for d in c + 1..n {
+                        let i = [a, b, c, d];
+                        let p = i.iter().fold(0, |x, &j| x * 8 + sb.cls[j]);
+                        all.push((sb.tab.p4[p], i.map(|j| j as u8)));
+                    }
                 }
             }
         }
+        let set = |q| {
+            let mut rng = StdRng::seed_from_u64(q as u64);
+            let (mut i, mut sum) = (0, all[0].0);
+            std::array::from_fn(|x| {
+                let u = (x as f64 + rng.random::<f64>()) / SOME as f64;
+                while sum < u && i + 1 < all.len() {
+                    i += 1;
+                    sum += all[i].0;
+                }
+                all[i].1
+            })
+        };
+        (0..SETS).map(set).collect()
+    })
+}
+
+// `expect` from a sample of the draws, put right by the true means of all. at: picks the sample,
+// so that errors of different states cancel
+fn expect_some(
+    sb: &Sub,
+    kv: &[(f64, f64)],
+    c: f64,
+    g: f64,
+    k: (f64, f64),
+    at: usize,
+) -> (f64, f64) {
+    let mut all = [(0.0, 0.0); 32];
+    all[..kv.len()].copy_from_slice(kv);
+    let mut ex = (0.0, 0.0);
+    for (x, &m) in kv.iter().zip(&sb.cls) {
+        ex.0 += sb.tab.incl[m] * x.0;
+        ex.1 += sb.tab.incl[m] * x.1;
     }
-    out
+    let th = 4.0 * (k.0 + c + TIE);
+    // sums over the sample, then over its draws worth processing
+    let (mut s, mut on, mut n) = ((0.0, 0.0), (0.0, 0.0), 0.0);
+    let set = mix(at as u64, 1) as usize % SETS;
+    for d in &some(sb)[set] {
+        let d = d.map(|i| all[i as usize % 32]);
+        let x = (
+            d[0].0 + d[1].0 + d[2].0 + d[3].0,
+            d[0].1 + d[1].1 + d[2].1 + d[3].1,
+        );
+        let w = (x.0 > th) as u8 as f64;
+        s = (s.0 + x.0, s.1 + x.1);
+        on = (on.0 + w * x.0, on.1 + w * x.1);
+        n += w;
+    }
+    let m = 4.0 * SOME as f64;
+    let q = n / SOME as f64;
+    let v = k.0 + on.0 / m - q * (k.0 + c) + q * (ex.0 - s.0 / m);
+    let gold = k.1 + on.1 / m - q * (k.1 - g) + q * (ex.1 - s.1 / m);
+    // keeping is always open
+    if v > k.0 { (v, gold) } else { k }
+}
+
+// Solved states, NaN where not. Cleared and kept for the thread's next solve when dropped.
+struct Memo {
+    v: Vec<(f64, f64)>,
+    used: Vec<u32>,
+}
+
+type Buffers = (Vec<(f64, f64)>, Vec<u32>);
+thread_local!(static SPARE: RefCell<Vec<Buffers>> = const { RefCell::new(vec![]) });
+
+impl Memo {
+    fn new() -> Memo {
+        let (v, used) = SPARE.with_borrow_mut(|s| s.pop()).unwrap_or_default();
+        Memo { v, used }
+    }
+}
+
+impl Drop for Memo {
+    fn drop(&mut self) {
+        for i in self.used.drain(..) {
+            self.v[i as usize].0 = f64::NAN;
+        }
+        let own = (std::mem::take(&mut self.v), std::mem::take(&mut self.used));
+        SPARE.with_borrow_mut(|s| {
+            if s.len() < 2 {
+                s.push(own);
+            }
+        });
+    }
 }
 
 // (score, gold) of the best policy; with `eval`, (score, score of the same policy when a
@@ -388,92 +497,92 @@ struct Exact<'a> {
     ub: &'a [Vec<f64>],
     price: f64,
     reroll: f64,
-    sym: bool,
-    brute: bool,
-    memo: Vec<(f64, f64)>,
+    /// all but the first process by `expect_some`
+    near: bool,
+    memo: &'a mut Memo,
     cls: &'static [u32],
-    states: usize,
+    graph: &'static [Class],
 }
 
 impl Exact<'_> {
-    fn new<'a>(
-        turns: usize,
-        term: &'a [f64],
-        ub: &'a [Vec<f64>],
-        price: f64,
-        reroll: f64,
-    ) -> Exact<'a> {
-        Exact {
-            turns,
-            term,
-            eval: None,
-            ub,
-            price,
-            reroll,
-            sym: true,
-            brute: false,
-            memo: vec![],
-            cls: classes().0.as_slice(),
-            states: 0,
-        }
-    }
-
-    fn v(&mut self, s: St, t: usize) -> (f64, f64) {
-        let (lv, sl, n, r) = s;
-        let i = ti(lv, sl);
-        let fin = (self.term[i], self.eval.map_or(0.0, |e| e[i]));
+    // c: class; t: processes left. All but the first (stopping there leaves the gem raw) are the
+    // same whatever the gem's rarity and start effects.
+    fn v(&mut self, c: usize, n: usize, r: usize, t: usize, first: bool) -> (f64, f64) {
+        let graph = self.graph;
+        let at = &graph[c];
+        let fin = (self.term[at.ti], self.eval.map_or(0.0, |e| e[at.ti]));
         if t == 0 {
             return fin;
         }
-        let done = self.turns - t;
-        let stop = if done == 0 { (0.0, 0.0) } else { fin };
+        let stop = if first { (0.0, 0.0) } else { fin };
         let g = gold(n);
         // even the best reachable gem doesn't pay for this process
-        if self.ub[t][i] - g * self.price <= stop.0 {
+        if self.ub[t][c] - g * self.price <= stop.0 {
             return stop;
         }
-        let key = if self.sym { self.cls[i] as usize } else { i };
-        let mi = ((key * (self.turns + 1) + t) * 2 * RC + r) * NN + n;
-        if !self.memo[mi].0.is_nan() {
-            return self.memo[mi];
+        let mi = ((t * graph.len() + c) * 2 * RC + r) * NN + n;
+        if !first && !self.memo.v[mi].0.is_nan() {
+            return self.memo.v[mi];
         }
-        self.states += 1;
-        let sb = sub(lv, n > 0, t == 1);
+        let sb = sub(at.lv, n > 0, t == 1);
         let mut kv = [(0.0, 0.0); 24];
-        for (j, &op) in sb.ops.iter().enumerate() {
-            let (ks, m) = kids(op, s);
-            for k in &ks[..m] {
-                let x = self.v(*k, t - 1);
-                kv[j].0 += x.0 / m as f64;
-                kv[j].1 += x.1 / m as f64;
+        let mut j = 0;
+        // in the order of `build_sub`
+        let mut add = |x: (f64, f64)| {
+            kv[j] = x;
+            j += 1;
+        };
+        for &k in &at.stat {
+            add(self.v(k as usize, n, r, t - 1, false));
+        }
+        for e in at.eff {
+            let [a, b] = e.map(|k| self.v(k as usize, n, r, t - 1, false));
+            add(((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0));
+        }
+        add(self.v(c, n, r, t - 1, false));
+        if t > 1 {
+            add(self.v(c, (n + 1).min(NN - 1), r, t - 1, false));
+            if n > 0 {
+                add(self.v(c, n - 1, r, t - 1, false));
+            }
+            for k in 1..3 {
+                add(self.v(c, n, more(r, k), t - 1, false));
             }
         }
         let mut keep = stop;
-        if let (Some((r, bought)), true) = (rerolled(r), done > 0) {
-            let x = self.v((lv, sl, n, r), t);
-            let c = if bought { self.reroll } else { 0.0 };
-            if x.0 - c * self.price > keep.0 {
-                let aux = if self.eval.is_some() {
-                    -c * self.price
-                } else {
-                    c
-                };
-                keep = (x.0 - c * self.price, x.1 + aux);
+        if let (Some((r, bought)), false) = (rerolled(r), first) {
+            let x = self.v(c, n, r, t, false);
+            let cost = if bought { self.reroll } else { 0.0 };
+            if x.0 - cost * self.price > keep.0 {
+                keep = (x.0 - cost * self.price, x.1 + self.aux(cost));
             }
         }
         let kv = &kv[..sb.ops.len()];
-        let aux = if self.eval.is_some() {
-            -g * self.price
+        let (cost, aux) = (g * self.price, self.aux(g));
+        let out = if self.near && !first {
+            expect_some(sb, kv, cost, aux, keep, mi)
         } else {
-            g
+            expect(sb, kv, cost, aux, keep)
         };
-        let out = if self.brute {
-            expect_brute(sb, kv, g * self.price, aux, keep)
-        } else {
-            expect(sb, kv, g * self.price, aux, keep)
-        };
-        self.memo[mi] = out;
+        if !first {
+            self.memo.v[mi] = out;
+            self.memo.used.push(mi as u32);
+        }
         out
+    }
+
+    // gold spent, in the second value
+    fn aux(&self, gold: f64) -> f64 {
+        if self.eval.is_some() {
+            -gold * self.price
+        } else {
+            gold
+        }
+    }
+
+    fn at(&mut self, (lv, sl, n, r): St, t: usize) -> f64 {
+        let c = self.cls[ti(lv, sl)] as usize;
+        self.v(c, n, r, t, false).0
     }
 
     // after seeing the draw (indices into the state's ops): values of process, reroll, stop
@@ -490,13 +599,13 @@ impl Exact<'_> {
         for j in drawn {
             let (ks, m) = kids(sb.ops[j], s);
             for k in &ks[..m] {
-                process += self.v(*k, t - 1).0 / (4 * m) as f64;
+                process += self.at(*k, t - 1) / (4 * m) as f64;
             }
         }
         let reroll = match rerolled(r) {
             Some((r, bought)) if done > 0 => {
                 let c = if bought { self.reroll } else { 0.0 };
-                self.v((lv, sl, n, r), t).0 - c * self.price
+                self.at((lv, sl, n, r), t) - c * self.price
             }
             _ => f64::NEG_INFINITY,
         };
@@ -504,11 +613,12 @@ impl Exact<'_> {
     }
 
     fn root(&mut self, sl: [usize; 2], r0: usize) -> (f64, f64) {
-        if self.memo.is_empty() {
-            let keys = if self.sym { classes().1 } else { 10000 };
-            self.memo = vec![(f64::NAN, 0.0); keys * (self.turns + 1) * 2 * RC * NN];
+        let size = self.graph.len() * (self.turns + 1) * 2 * RC * NN;
+        if self.memo.v.len() < size {
+            self.memo.v.resize(size, (f64::NAN, 0.0));
         }
-        self.v(([1; 4], sl, 1, r0), self.turns)
+        let c = self.cls[ti([1; 4], sl)] as usize;
+        self.v(c, 1, r0, self.turns, true)
     }
 }
 
@@ -614,7 +724,8 @@ pub struct Cutter {
     ub: Vec<Vec<f64>>,
     price: f64,
     reroll: f64,
-    memo: Vec<(f64, f64)>,
+    near: bool,
+    memo: Memo,
     worth: Option<Vec<f64>>,
     /// expected worth minus gold · price, from the root
     pub value: f64,
@@ -634,36 +745,76 @@ impl Cutter {
         price: f64,
         reroll: f64,
     ) -> Cutter {
-        let (turns, free, _) = RARITIES[rarity];
-        let r0 = free + if price > 0.0 || reroll == 0.0 { RC } else { 0 };
-        let ub = upper(&term, turns);
-        let mut e = Exact::new(turns, &term, &ub, price, reroll);
-        e.eval = worth.as_deref();
-        let (own, scored) = e.root(sl, r0);
-        let value = if worth.is_some() { scored } else { own };
-        let memo = e.memo;
-        Cutter {
-            turns,
-            r0,
+        Cutter::solved(term, worth, base, (rarity, sl), (price, reroll), false)
+    }
+
+    /// The same from a sample of the draws: 3 times as fast, its cuts lose 0.01% of a gem's worth.
+    pub fn near(
+        term: Vec<f64>,
+        base: usize,
+        rarity: usize,
+        sl: [usize; 2],
+        price: f64,
+        reroll: f64,
+    ) -> Cutter {
+        Cutter::solved(term, None, base, (rarity, sl), (price, reroll), true)
+    }
+
+    fn solved(
+        term: Vec<f64>,
+        worth: Option<Vec<f64>>,
+        base: usize,
+        (rarity, sl): (usize, [usize; 2]),
+        (price, reroll): (f64, f64),
+        near: bool,
+    ) -> Cutter {
+        let mut out = Cutter {
+            turns: 0,
+            r0: 0,
             sl,
             base,
+            ub: upper(&term, RARITIES[0].0),
             term,
-            ub,
             price,
             reroll,
-            memo,
-            gold: if worth.is_some() { f64::NAN } else { scored },
+            near,
+            memo: Memo::new(),
             worth,
-            value,
-        }
+            value: 0.0,
+            gold: 0.0,
+        };
+        out.start(rarity, sl);
+        out
+    }
+
+    /// Now for a gem of another rarity or start effects; most of its states are solved already.
+    pub fn start(&mut self, rarity: usize, sl: [usize; 2]) {
+        let (turns, free, _) = RARITIES[rarity];
+        let extra = self.price > 0.0 || self.reroll == 0.0;
+        (self.turns, self.sl) = (turns, sl);
+        self.r0 = free + if extra { RC } else { 0 };
+        let (own, scored) = self.with(|e, sl, r0| e.root(sl, r0));
+        (self.value, self.gold) = if self.worth.is_some() {
+            (scored, f64::NAN)
+        } else {
+            (own, scored)
+        };
     }
 
     fn with<T>(&mut self, f: impl FnOnce(&mut Exact, [usize; 2], usize) -> T) -> T {
-        let mut e = Exact::new(self.turns, &self.term, &self.ub, self.price, self.reroll);
-        e.memo = std::mem::take(&mut self.memo);
-        let out = f(&mut e, self.sl, self.r0);
-        self.memo = e.memo;
-        out
+        let mut e = Exact {
+            turns: self.turns,
+            term: &self.term,
+            eval: self.worth.as_deref(),
+            ub: &self.ub,
+            price: self.price,
+            reroll: self.reroll,
+            near: self.near,
+            memo: &mut self.memo,
+            cls: &classes().0,
+            graph: graph(),
+        };
+        f(&mut e, self.sl, self.r0)
     }
 
     /// One cut played with the advice, each draw keyed by (seed, turn, draw at that turn), so the
@@ -803,7 +954,7 @@ pub fn budgeted(
     // nothing within reach beats stopping
     let ub = upper(term, turns);
     let over = |s: &St, d: usize| {
-        ub[turns - d][ti(s.0, s.1)] <= if d == 0 { 0.0 } else { term[ti(s.0, s.1)] }
+        ub[turns - d][cls[ti(s.0, s.1)] as usize] <= if d == 0 { 0.0 } else { term[ti(s.0, s.1)] }
     };
     // every state after each number of processes
     let mut layers: Vec<Layer> = vec![Layer::new()];
@@ -904,6 +1055,78 @@ mod tests {
                 "{first}: {mean} {} {off}",
                 c.opening(first)
             );
+        }
+    }
+
+    // every draw listed (reference for `expect`)
+    fn expect_brute(sb: &Sub, kv: &[(f64, f64)], c: f64, g: f64, k: (f64, f64)) -> (f64, f64) {
+        let n = kv.len();
+        let mut out = (0.0, 0.0);
+        for l in 0..n {
+            for kk in 0..l {
+                for j in 0..kk {
+                    for i in 0..j {
+                        let p = sb.tab.p4
+                            [((sb.cls[i] * 8 + sb.cls[j]) * 8 + sb.cls[kk]) * 8 + sb.cls[l]];
+                        let x = (kv[i].0 + kv[j].0 + kv[kk].0 + kv[l].0) * 0.25 - c;
+                        let gx = g + (kv[i].1 + kv[j].1 + kv[kk].1 + kv[l].1) * 0.25;
+                        let b = if x > k.0 + TIE { (x, gx) } else { k };
+                        out.0 += p * b.0;
+                        out.1 += p * b.1;
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn expect_matches_brute() {
+        let mut rng = StdRng::seed_from_u64(1);
+        for i in 0..300 {
+            let sb = sub(lv_of(i * 2), i % 2 == 0, i % 3 == 0);
+            let kv: Vec<(f64, f64)> = (sb.ops.iter())
+                .map(|_| (rng.random(), rng.random()))
+                .collect();
+            let k = (rng.random(), 0.5);
+            let (a, b) = (
+                expect(sb, &kv, 0.1, 1.0, k),
+                expect_brute(sb, &kv, 0.1, 1.0, k),
+            );
+            assert!((a.0 - b.0).abs() + (a.1 - b.1).abs() < 1e-12);
+        }
+    }
+
+    /// the sampled solver finds about the value of the exact one
+    #[test]
+    fn near_is_near() {
+        let (_, cores) = configs()[1];
+        let term = myopic_table(&cores, &account(&cores, 40, 1), 1, 0);
+        for (r, g) in [(0, 4e5), (1, 4e5), (1, 4e6), (2, 4e6)] {
+            let a = Cutter::new(term.clone(), None, 1, r, [0, 1], 1.0 / g, 9900.0);
+            let b = Cutter::near(term.clone(), 1, r, [0, 1], 1.0 / g, 9900.0);
+            let off = (a.value - b.value).abs();
+            assert!(
+                off < 0.02 * a.value + 1e-3,
+                "{r} {g}: {} {}",
+                a.value,
+                b.value
+            );
+        }
+    }
+
+    /// a gem solved after others on the same table is worth what it is alone
+    #[test]
+    fn start_matches_new() {
+        let (_, cores) = configs()[1];
+        let term = myopic_table(&cores, &account(&cores, 40, 1), 1, 0);
+        let new = |r, sl| Cutter::new(term.clone(), None, 1, r, sl, 1.0 / 4e5, 9900.0);
+        let mut c = new(2, [0, 1]);
+        for (r, sl) in [(1, [2, 0]), (0, [0, 1]), (2, [3, 2]), (1, [1, 3])] {
+            c.start(r, sl);
+            let alone = new(r, sl);
+            assert!((c.value - alone.value).abs() < 1e-12);
+            assert!((c.gold - alone.gold).abs() < 1e-6);
         }
     }
 

@@ -23,7 +23,7 @@ pub mod policy;
 
 use ahash::{AHashMap, AHashSet};
 use astrogems::cut::{Cut, Cutter, REROLL, myopic_table};
-use astrogems::{Core, Gem, grid_log};
+use astrogems::{Core, Gem, grid_log, pct_per_log};
 use cp::{CpModel, PIECES};
 use fixed::Fixed;
 use hf_core::eval::common::mix_hash;
@@ -243,10 +243,9 @@ impl World {
             .filter(|&a| s.has(a))
             .map(|a| self.accessories[a].pct)
             .sum();
-        let gems = self
-            .grid
-            .as_ref()
-            .map_or(0.0, |g| 100.0 * (grid_log(&g.cores, &s.grid) - g.log0));
+        let gems = self.grid.as_ref().map_or(0.0, |g| {
+            pct_per_log(&g.cores) * (grid_log(&g.cores, &s.grid) - g.log0)
+        });
         self.model.pct(&s.levels) + acc + gems
     }
 

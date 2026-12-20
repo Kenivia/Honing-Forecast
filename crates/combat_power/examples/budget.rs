@@ -4,7 +4,7 @@
 //! plan on, then optionally "check" to also test a plan's value against the scorer's enumeration, or
 //! "carry" to play only with gold left over and artisan worth something, by setting
 use hf_combat_power::budget::{Budget, Made, Spot, Task};
-use hf_combat_power::cp::{CpModel, six};
+use hf_combat_power::cp::{CpModel, PIECES, levels};
 use hf_combat_power::fixed::Fixed;
 use hf_combat_power::{World, mean_se, par_map};
 use hf_core::payload::Payload;
@@ -15,7 +15,8 @@ use std::time::Instant;
 #[derive(Deserialize)]
 struct Scenario {
     name: String,
-    top: [usize; 6],
+    #[serde(deserialize_with = "levels")]
+    top: [usize; PIECES],
     model: CpModel,
     payload: Payload,
 }
@@ -36,7 +37,7 @@ fn main() {
         .collect();
     let built: Vec<(World, Fixed)> = par_map(&scenarios, |s| {
         let w = World::budgeted(s.payload.clone(), s.model.clone(), vec![], 0.0);
-        let f = Fixed::new(&w, six(s.top), false, &[]);
+        let f = Fixed::new(&w, s.top, false, &[]);
         (w, f)
     });
     let budget_of = |i: usize, j: usize| {

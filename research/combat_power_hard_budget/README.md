@@ -12,6 +12,14 @@ Revisits the budget question of `../combat power/README.md`: the policy that max
 - So everything owned folds into one number, cash spent, and there is one constraint. The pilot's exact solver works this way.
 - **What breaks against today's framework:** gold is no longer linear, so honing and gems are coupled through the budget and the bound gold, and the expectation-replaced score is no longer exact. Monte Carlo is needed for the chance that a plan runs out.
 
+## Inputs
+
+The CP model, its checks and the current scenarios are described in `../combat power/README.md` (Inputs, The CP model).
+
+- **Use `../combat power/cp_model/results/dps.json` and `support.json`** for new runs: real characters with their own stats, vambrace, skill gems and grid, in the format of `whole.json`. Budgets are still set by the runner. Their `held.json` is for a final check only.
+- **Every set of this folder's `gen.py`, and every result below, is on out-of-date CP stats** (the unused `mixed_held` too): a honing level is worth 11-16% too little, there is no vambrace, though it is often the cheapest step, and no supports.
+- **Honing is cut to 3-6 upgrades of 2-3 pieces** with that share of the stock, in the current sets too, so how gains split between systems partly reflects the design.
+
 ## Similar problems
 
 | Problem | What it is | What it gives us |
@@ -297,6 +305,25 @@ Whether an upper bound could show how far a policy is from the optimum on cases 
 - **48 against 12: +0.005 ± 0.0045 %CP of 2.27,** for 2.3 times the time (6.8 → 15.7 s a play). Not shown to help; at most about 0.014.
 - **The seeds' real spread is small:** sd 0.016 %CP in a scenario at a budget, against 0.043 of luck left in a mean of 12 plays, and not clearly over 0. Only `mixed31` at its smallest budget hints at more (0.18 against 0.14).
 - **The luck left is about 0.15 %CP a play (rms), most in a few scenarios** (`mixed31`, `mixed4`, `mixed28`): one scenario at one budget needs far more than 12 plays to show 0.05. Errors across scenarios already count this.
+
+**A faster cutting solver** (`Cutter`; code of the measurements in `results/solver/`: `rec.rs` records every solve and its table, `replay.rs` and `judge.rs` solve them again). The exact one took 67% of a play and 80% of setup (10 scenarios, every third, without `mixed48`), about 60% of it in averaging over the four options drawn (`expect`) and 35% in the rest of the recursion. Now:
+
+- **States by class** (`graph`), with a memo kept for the thread's next solve: about a quarter less time, the same values.
+- **Gems of one table and price share a memo** (`Cutter::start`), whatever their rarity and start effects. Only setup has enough of them.
+- **`Cutter::near` looks at 128 of the 2,900 draws** of every tap but the first (`expect_some`), put right by the true mean of them all. Only the budget code uses it. 76 recorded solves, its decisions scored exactly:
+
+| Draws looked at | Time of a solve | Its value off by, rms, of a mean 0.033 %CP | Lost by its cuts, of a gem's worth |
+| --- | --- | --- | --- |
+| All | 157 ms | 0 | 0 |
+| **128** | 53 ms | 0.00015 | 0.009% |
+| 64 | 41 ms | 0.0003 | 0.025% |
+| 16 | 31 ms | 0.0009 | 0.17% |
+| None: a normal of the same mean and variance (114 solves) | 36 ms | 0.010, too high by 10% | 0.37% |
+
+- **Whole plays lose nothing measurable:** +0.0037 ± 0.0031 %CP of 2.14 against exact draws, −0.0003 ± 0.0050 with 64 (31 scenarios, 4 budgets, 24 plays, same budgets and luck). 6 plays were too few: 64 draws showed −0.011 ± 0.0085.
+- **On one Avon node,** against exact draws with the two changes above: 5.8 → 3.0 s a play, `mixed48` 31 → 23 s, setup 58 → 27 s. Before any of the three: 6.6, 29 and 97 s.
+- **Don't bother skipping hopeless gems:** solves worth 0 were 21% of setup's and 7% of the plays', but 4% and 1% of the solver's time, as most are uncommons. Finding them by a cheaper DP with capped cost stacks took 40-85% of the time of solving them.
+- **A play hardly repeats a solve** (1% of the time). Plays of one scenario do (43% with 6 plays a budget), which only a cache shared between plays would get.
 
 ## Plan
 

@@ -3,14 +3,14 @@
 //! `CutRule::One` does. What changes is the price: what the last gold adds elsewhere, by a curve of
 //! the most %CP the gems left (and honing, if it comes after) make of any amount of gold. The curve
 //! comes from finishes sampled once, at ten prices, and is made again whenever the grid improves.
-//! End tables and curves take the packer's shortcuts (`quick`, `near_gain`); what a finished gem
-//! really adds is exact.
+//! End tables and curves take the packer's shortcuts (`quick`, `near_gain`) and cuts the solver's
+//! (`Cutter::near`); what a finished gem really adds is exact.
 //! Every gem costs gold here; roster-bound ones don't compete for it.
 //! One gem is one step of `steps`: `next` picks it and its price, `worth` values that, `cut` does it.
 use super::Curve;
 use crate::astrogems::cut::{Cut, Cutter, near_table};
 use crate::astrogems::packer::Pack;
-use crate::astrogems::{Core, Gem, prune};
+use crate::astrogems::{Core, Gem, pct_per_log, prune};
 use crate::{Grid, hash, par_map};
 use ahash::AHashMap;
 use hf_core::eval::common::mix_hash;
@@ -282,13 +282,38 @@ impl Deck {
         let items: Vec<(usize, usize)> = (0..PRICES)
             .flat_map(|k| (0..n).map(move |i| (k, i)))
             .collect();
-        let cut: Vec<_> = (items.par_iter().with_max_len(1))
-            .map(|&(k, i)| {
+        let tables: Vec<Vec<f64>> = par_map(&items, |&(k, i)| table(k, i));
+        // gems of one table and price are solved together
+        let mut groups: Vec<Vec<usize>> = vec![];
+        for x in 0..items.len() {
+            let key = |x: usize| (items[x].0, self.grid.uncut[items[x].1].base, &tables[x]);
+            let same = |y: usize| key(x) == key(y);
+            match groups.iter_mut().find(|g| same(g[0])) {
+                Some(g) => g.push(x),
+                None => groups.push(vec![x]),
+            }
+        }
+        let solved = par_map(&groups, |group| {
+            let mut cutter: Option<Cutter> = None;
+            let one = |&x: &usize| {
+                let (k, i) = items[x];
                 let u = &self.grid.uncut[i];
                 assert!(!u.free);
                 let price = 1.0 / g(k);
-                let t = table(k, i);
-                let mut c = Cutter::new(t, None, u.base, u.rarity, u.sl, price, self.reroll);
+                let c = match &mut cutter {
+                    Some(c) => {
+                        c.start(u.rarity, u.sl);
+                        c
+                    }
+                    None => cutter.insert(Cutter::near(
+                        tables[x].clone(),
+                        u.base,
+                        u.rarity,
+                        u.sl,
+                        price,
+                        self.reroll,
+                    )),
+                };
                 let plays: Vec<Trail> = (0..2 * PLAYS as u64)
                     .map(|j| c.trail(mix_hash(0x5EED + i as u64, j)))
                     .collect();
@@ -298,9 +323,13 @@ impl Deck {
                     let seed = mix_hash(0xF1 + s as u64, i as u64);
                     picked(&plays[from..from + PLAYS], n, mean, seed)
                 });
-                (c.value, c.gold, fins.collect::<Vec<Fin>>())
-            })
-            .collect();
+                (x, (c.value, c.gold, fins.collect::<Vec<Fin>>()))
+            };
+            group.iter().map(one).collect::<Vec<_>>()
+        });
+        let mut cut: Vec<_> = solved.into_iter().flatten().collect();
+        cut.sort_by_key(|c| c.0);
+        let cut: Vec<_> = cut.into_iter().map(|c| c.1).collect();
         (0..PRICES)
             .map(|k| {
                 let c = &cut[k * n..(k + 1) * n];
@@ -377,7 +406,11 @@ impl Deck {
                 if let Some(gem) = gem {
                     p = p.with(gem, self.grid.uncut[i].side);
                 }
-                out.push((i, gold, 100.0 * (p.log - before) + add));
+                out.push((
+                    i,
+                    gold,
+                    pct_per_log(&self.grid.cores) * (p.log - before) + add,
+                ));
             }
             out
         });
@@ -556,7 +589,7 @@ impl Deck {
         let key = (*id, hash(&u.sl), i, price.to_bits());
         if solved.as_ref().is_none_or(|s| s.0 != key) {
             let t = table.to_vec();
-            let cutter = Cutter::new(t, None, u.base, u.rarity, u.sl, price, self.reroll);
+            let cutter = Cutter::near(t, u.base, u.rarity, u.sl, price, self.reroll);
             *solved = Some((key, cutter));
         }
         &mut solved.as_mut().unwrap().1
@@ -637,7 +670,7 @@ impl Deck {
             bag.grid[u.side].push(gem);
             let pack = packed(&self.grid.cores, &bag.grid);
             bag.totals = pack.totals();
-            let after = 100.0 * (pack.log - self.log0);
+            let after = pct_per_log(&self.grid.cores) * (pack.log - self.log0);
             if after > bag.pct + 1e-9 {
                 out.pct = after - bag.pct;
                 bag.pct = after;

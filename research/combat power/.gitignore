@@ -6,3 +6,4 @@ gem_pack/results/
 gem_pack/Cargo.lock
 gem_tuning/results/
 paths/results/
+cp_model/results/

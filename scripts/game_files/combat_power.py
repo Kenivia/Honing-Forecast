@@ -1,12 +1,14 @@
 """
-Writes the game data a combat power model needs, from the game's tables: the combat power coefficients of the ark grid
-(BattlePoint), the cores, the astrogems and their processing and fusion, and gear stats by item level. Run after
+Writes the game data a combat power model needs, from the game's tables: the combat power coefficients (BattlePoint) of
+DPS and supports, the cores, the astrogems and their processing and fusion, gear stats by item level, the card sets and each
+class's HP per vitality. Run after
 scanner_setup/game_files/extract.py.
 
     python scripts/game_files/combat_power.py
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -15,6 +17,19 @@ from game import ROOT, table, text
 
 OUT = ROOT / "research/combat power/game_data.json"
 AXES = {1: "dps", 2: "support"}  # BattlePoint.PrimaryKey
+# BattlePoint.Type, by how its row holds the value. Basis points of combat power, but for the bases; those of a stat line are
+# per 1% of the stat, the points' and combat stats' per point, an orb's [B, C] is B + C/100 per million Paradise points.
+# A support's "hp" ones multiply its HP part, the rest its attack part (research/combat power/README.md, "The CP model").
+# Left out: 12, 13, 14, 25 (systems removed from the game), 24, 28 (no values); 29-31 are in cores and gem_nodes
+SCALARS = {
+    1: "base", 2: "base_hp", 5: "evolution_point", 6: "enlightenment_point", 7: "leap_point", 8: "karma_evolution_rank",
+    9: "karma_leap_level",
+}
+BY_KEY = {3: "level", 4: "weapon_quality", 26: "combat_stat", 34: "orb_hp"}
+BY_TWO_KEYS = {
+    10: "engraving", 11: "engraving_hp", 15: "accessory_stat", 16: "accessory_stat_hp", 17: "accessory_option",
+    19: "bracelet_stat", 20: "bracelet_option", 21: "bracelet_option_hp", 22: "skill_gem", 23: "esther", 27: "card_set",
+}
 CORE_GRADES = ["epic", "legendary", "relic", "ancient"]
 GEM_GRADES = {1: "uncommon", 2: "rare", 3: "epic", 4: "legendary", 5: "relic", 6: "ancient"}
 # ArkGridGemPotential.Type; ValueA picks the effect (0 first, 1 second), ValueB is the change
@@ -36,8 +51,24 @@ def battle_point(kind):
     return out
 
 
+def factors():
+    out = {axis: {} for axis in AXES.values()}
+    for r in rows("BattlePoint", "order by PrimaryKey, SecondaryKey"):
+        mine, kind, a, b = out[AXES[r["PrimaryKey"]]], r["Type"], r["ValueA"], r["ValueB"]
+        if kind in SCALARS:
+            mine[SCALARS[kind]] = a
+        elif kind in BY_KEY:
+            mine.setdefault(BY_KEY[kind], {})[a] = b
+        elif kind in BY_TWO_KEYS:
+            mine.setdefault(BY_TWO_KEYS[kind], {}).setdefault(a, {})[b] = r["ValueC"]
+        elif kind == 33:
+            mine.setdefault("orb", {})[a] = [b, r["ValueC"]]
+    return out
+
+
 def cores():
-    bp = battle_point(29) | battle_point(30)
+    bp, hp = battle_point(29), battle_point(30)
+    options = {r["PrimaryKey"]: r for r in rows("ArkGridCoreOption")}
     groups = {}
     for r in rows("ArkGridCore", "order by GroupId, Grade"):
         points = [r[f"ReqOptionPoint{i}"] for i in range(1, 7) if r[f"Option{i}"]]
@@ -46,6 +77,13 @@ def cores():
             values = bp.get((axis, r["PrimaryKey"]))
             if values:
                 grade[axis] = [values[i + 1] for i in range(len(points))]
+        if values := hp.get(("support", r["PrimaryKey"])):
+            grade["support_hp"] = [values[i + 1] for i in range(len(points))]
+        # weapon power and its 0.01%, which move base attack instead
+        adds = [[sum(options[r[f"Option{i}"]][f"AddonOptionValue{k}"] for k in (0, 1) if options[r[f"Option{i}"]][f"AddonOptionStat{k}"] == stat)
+                 for stat in (151, 152)] for i in range(1, len(points) + 1)]
+        if any(map(any, adds)):
+            grade["weapon_power"] = [[sum(x) for x in zip(*adds[:i + 1])] for i in range(len(points))]
         group = groups.setdefault(r["GroupId"], {
             "id": r["GroupId"],
             "name": text(r["CoreBookString"]),
@@ -134,9 +172,31 @@ def gear():
     for name, weapon in GEAR_SETS.items():
         out[name] = {"weapon_power": by_level(weapon, "MaxDam")}
         out[name]["main_stat"] = {piece: by_level(weapon + 10 + i, "Str") for i, piece in ARMOUR.items()}
+        out[name]["vitality"] = {piece: by_level(weapon + 10 + i, "Con") for i, piece in ARMOUR.items()}
     levels = rows("ItemQualityOption", f"where PrimaryKey = {VAMBRACE} order by SecondaryKey")
     # main stat and weapon power on top of the piece's own 10,500 and 3,500, and flat base attack, by honing level
-    out["vambrace"] = {k: [r[c] for r in levels] for k, c in (("main_stat", "Agi"), ("weapon_power", "MaxDam"), ("flat", "BaseDamageAddend"))}
+    out["vambrace"] = {k: [r[c] for r in levels] for k, c in (("main_stat", "Agi"), ("weapon_power", "MaxDam"), ("flat", "BaseDamageAddend"), ("vitality", "Con"))}
+    return out
+
+
+def card_sets():
+    """card set -> its cards and, by rank, how many of them and how much awakening it takes"""
+    worth = {key for _, key in battle_point(27)}
+    out = {}
+    for r in map(dict, rows("SeasonCardBook", "where BookType = 2 order by PrimaryKey, SecondaryKey")):
+        if r["PrimaryKey"] in worth:
+            cards = [v for k, v in r.items() if k.startswith("MemberCardId") and v]
+            mine = out.setdefault(r["PrimaryKey"], {"cards": cards, "ranks": {}})
+            mine["ranks"][r["SecondaryKey"]] = [r["CardCount"], r["AwakeningLevelSum"] or 0]
+    return out
+
+
+def skill_gems():
+    """gem item -> its tier and level"""
+    out = {}
+    for r in rows("Item", "where PrimaryKey between 65010000 and 65099999"):
+        if level := re.search(r"(?:Lv\.|Level) (\d+)", text(r["Name"])):
+            out[r["PrimaryKey"]] = [r["Tier"], int(level[1])]
     return out
 
 
@@ -144,12 +204,16 @@ def main():
     base = {AXES[r["PrimaryKey"]]: r["ValueA"] for r in rows("BattlePoint", "where Type = 1")}
     data = {
         "combat_power_base": base,
+        "combat_power": factors(),
         "cores": cores(),
         "gem_nodes": gem_nodes(),
         "gems": gems(),
         "processing": processing(),
         "fusion": fusion(),
         "gear": gear(),
+        "card_sets": card_sets(),
+        "skill_gems": skill_gems(),
+        "hp_per_vitality": {r["PrimaryKey"]: r["MaxHpCon"] for r in rows("PC", "where Released = 1")},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")

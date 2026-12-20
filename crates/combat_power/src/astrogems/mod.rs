@@ -3,14 +3,17 @@
 pub mod cut;
 pub mod packer;
 
+use crate::cp::CpModel;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-const KS: [u32; 3] = [400, 700, 1000]; // attack, additional damage, boss damage (DPS)
+/// CP of each effect at 120 levels, in 1/100 %: attack, additional damage, boss damage for a DPS, the three
+/// support effects for a support
+const KS: [[u32; 3]; 2] = [[400, 700, 1000], [600, 1050, 1500]];
 
-/// willpower cost, points, the three DPS stats (attack, additional damage, boss damage)
+/// willpower cost, points, the three effects its wearer's CP counts (`KS`)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Gem {
     pub req: u32,
@@ -22,16 +25,60 @@ pub struct Gem {
 pub struct Core {
     energy: u32,
     coeff: [f64; 21],
+    /// its wearer: 0 DPS, 1 support
+    role: usize,
+    /// %CP per 1 of ln of the grid's factor
+    pct: f64,
 }
 
-fn node(l: u32, s: usize) -> f64 {
-    ((l * KS[s]) / 120) as f64 + 10000.0
+/// A character's cores, by (grade, kind): see `core`.
+pub fn cores(kinds: [(u32, usize); 6], model: &CpModel) -> [Core; 6] {
+    kinds.map(|(grade, kind)| {
+        let mut c = core(grade, kind);
+        c.role = model.support.is_some() as usize;
+        c.pct = 100.0 * model.share();
+        if kind == WEAPON {
+            for p in 10..=20 {
+                let (flat, pct) = weapon(grade, p);
+                if let Some(x) = model.weapon_core(flat, pct) {
+                    c.coeff[p] = 1e4 * (x - 1.0);
+                }
+            }
+        }
+        c
+    })
+}
+
+/// kind of the Chaos Star core "Weapon"
+const WEAPON: usize = 9;
+
+/// the weapon power and percentage it adds at these points
+fn weapon(grade: u32, points: usize) -> (f64, f64) {
+    let (flat, pct) = if grade == 3 {
+        (5200.0, 0.03)
+    } else {
+        (3900.0, 0.0225)
+    };
+    match points {
+        ..14 => (1300.0, 0.0),
+        17.. if grade > 1 => (flat, pct + 0.0023 * (points - 17) as f64),
+        _ => (1300.0, 0.0075),
+    }
+}
+
+/// %CP per 1 of ln of these cores' factor: for a support it only moves the attack part
+pub fn pct_per_log(cores: &[Core; 6]) -> f64 {
+    cores[0].pct
+}
+
+fn node(role: usize, l: u32, s: usize) -> f64 {
+    ((l * KS[role][s]) / 120) as f64 + 10000.0
 }
 
 // ---------- gem generation: cut every turn, no rerolls (cut_dp.py "simple" player) ----------
 
 const STAT_CHANGES: [(i32, f64); 5] = [(1, 11.65), (2, 4.40), (3, 1.75), (4, 0.45), (-1, 3.00)];
-// effect options per base cost: 0 att, 1 add, 2 boss, 3 support
+// effect options per base cost: the wearer's three effects, 3 the other role's
 const OPTS: [[usize; 4]; 3] = [[0, 1, 3, 3], [0, 2, 3, 3], [1, 2, 3, 3]];
 
 enum It {
@@ -136,14 +183,23 @@ pub fn random_gem(rng: &mut StdRng) -> Gem {
 
 // ---------- cores ----------
 
-// grade: 0 epic, 1 legendary, 2 relic, 3 ancient; kind: 0 order sun/moon, 1 order star, 2 chaos tier0, 3 chaos tier1
+// grade: 0 epic, 1 legendary, 2 relic, 3 ancient; kind: 0 order sun/moon, 1 order star, 2 chaos tier0, 3 chaos tier1;
+// a support's: 4 order sun/moon, 5 order star, 6-8 chaos; either's: 9 the chaos star core "Weapon", for a typical
+// character (`cores` works it out for the model's)
 pub fn core(grade: u32, kind: usize) -> Core {
     let t = [
         [150., 400., 750., 767., 783., 800.],
         [100., 250., 450., 467., 483., 500.],
         [50., 100., 250., 267., 283., 300.],
         [0., 50., 150., 167., 183., 200.],
+        [120., 120., 780., 798., 810., 822.],
+        [0., 60., 210., 220., 230., 240.],
+        [60., 120., 360., 378., 396., 420.],
+        [60., 60., 180., 180., 180., 180.],
+        [0., 48., 132., 148., 164., 180.],
+        [29., 64., 192., 203., 213., 224.],
     ][kind];
+    let ancient = [100., 100., 100., 100., 120., 90., 180., 120., 120., 64.][kind];
     let mut c = [0.0; 21];
     for p in 10..=20 {
         let i = match p {
@@ -157,13 +213,15 @@ pub fn core(grade: u32, kind: usize) -> Core {
         let cap = [0, 1, 5, 5][grade as usize];
         let mut v = t[i.min(cap)];
         if grade == 3 && i >= 2 {
-            v += 100.0;
+            v += ancient;
         }
         c[p] = v;
     }
     Core {
         energy: [9, 12, 15, 17][grade as usize],
         coeff: c,
+        role: (4..9).contains(&kind) as usize,
+        pct: 100.0,
     }
 }
 
@@ -195,7 +253,8 @@ struct Side {
     cs: f64,
 }
 
-fn grid(a: &Side, b: &Side) -> f64 {
+fn grid(role: usize, a: &Side, b: &Side) -> f64 {
+    let node = |l, s| node(role, l, s);
     let l = |s: usize| a.st[s] + b.st[s];
     (((a.cs * b.cs * node(l(0), 0)) / 10000.0 * node(l(1), 1)) / 10000.0 * node(l(2), 2)) / 10000.0
 }

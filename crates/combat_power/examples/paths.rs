@@ -3,7 +3,7 @@
 //! args: input (paths/gen.py), what ("honing" or "gems"), output (honing: .json; gems: .jsonl, appended, cases
 //! already in it are skipped), plays, threads
 //! Gold is linear, so honing, skill gems and astrogems are played apart.
-use hf_combat_power::astrogems::{Gem, core, grid_log};
+use hf_combat_power::astrogems::{Gem, cores, grid_log, pct_per_log};
 use hf_combat_power::cp::{CpModel, PIECES, VAMBRACE};
 use hf_combat_power::fixed::{Fixed, Player};
 use hf_combat_power::floor::{SkillGem, skill_gems};
@@ -218,7 +218,7 @@ struct Cutting {
 /// every play's gems in order, the plays in step so the same grid is solved once
 fn cuts(c: &Character, g: f64, min: f64, plays: usize) -> Value {
     let clock = Instant::now();
-    let cores = c.cores.map(|(grade, kind)| core(grade, kind));
+    let cores = cores(c.cores, &c.model);
     let grid = Grid::new(cores, c.grid.clone(), c.uncut.clone());
     let mut w = World::new(c.payload.clone(), c.model.clone(), vec![], Some(grid), g);
     w.max_cutters = 2;
@@ -252,7 +252,10 @@ fn cuts(c: &Character, g: f64, min: f64, plays: usize) -> Value {
                 gold: cut.gold,
                 gem: cut.gem,
                 gain: match cut.gem {
-                    Some(_) => 100.0 * (grid_log(&cores, &next.grid) - grid_log(&cores, &s.grid)),
+                    Some(_) => {
+                        pct_per_log(&cores)
+                            * (grid_log(&cores, &next.grid) - grid_log(&cores, &s.grid))
+                    }
                     None => 0.0,
                 },
             };
@@ -308,9 +311,10 @@ fn main() {
                 hones.push(honing(c, &one, g, plays));
             }
             let attack = c.model.vambrace.as_ref().unwrap().attack_other;
+            let share = c.model.support.as_ref().map(|s| s.share);
             singles.push(json!({
                 "character": c.name, "cp": c.cp, "start": c.model.start, "alone": one,
-                "skill": skill_gems(&c.gems, &input.gem_price, attack),
+                "skill": skill_gems(&c.gems, &input.gem_price, attack, share),
             }));
         }
         let out = json!({"characters": singles, "honing": hones});
