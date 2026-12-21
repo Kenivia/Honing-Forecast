@@ -9,6 +9,7 @@ import plotly.express as px
 import streamlit as st
 
 from build import build_tab, names
+from honing import honing_fig
 
 DB = Path(__file__).resolve().parents[2] / "ignored/market/lobbies/merged.sqlite"
 RAIDS = {130100: "Serca", 130200: "Belgardin", 100400: "Kazeros Act 3", 100500: "Kazeros Act 4",
@@ -395,6 +396,9 @@ with tab_g:
         px.scatter(hw, x="armour_honing", y="weapon_honing", color="ilvl", opacity=0.5, color_continuous_scale="Blues",
                    title="Weapon vs mean armour honing (≤5000 sampled)"),
     )
+    # spending: compare with HF analytics' Spending tab (honing rate)
+    fig, table = honing_fig(prof, d["piece"])
+    chart(fig.update_layout(height=460), table)
 
 with tab_s:
     gem["kind"] = gem.damage.map({1: "Damage", 0: "Cooldown"})

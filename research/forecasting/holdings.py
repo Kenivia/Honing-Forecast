@@ -33,7 +33,7 @@ def analytics():
     # (gold weeks per roster-day, weighted so each roster counts once; spent share per hone where gold fell)
     sys.path.insert(0, str(ROOT / "scripts" / "analytics"))
     from load import load
-    from plot import honing_events
+    from derive import honing_events
 
     d = load()
     s = d["snaps"][(d["snaps"].kind == "After export") & ~d["snaps"].ignored]
