@@ -362,6 +362,7 @@ def model(p, pieces, cores, score):
         "main_stat_other": p.main - sum(x[n] for x, n in zip(ms, start)) - on * v_ms[l],
         "weapon_power_other": p.weapon_power - wp[start[5]] - on * v_wp[l],
         "weapon": [p.weapon_power / p.wp_pct - core_flat, p.wp_pct - core_pct],
+        "attack_other": 0.0 if on else p.attack_bp / 100,
         "vambrace": on and {"main_stat": list(v_ms), "weapon_power": list(v_wp), "flat": list(v["flat"]), "attack_other": p.attack_bp / 100 - breaks} or None,
     }
     if score.role == "support":

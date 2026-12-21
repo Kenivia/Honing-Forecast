@@ -2,8 +2,8 @@
 //! end tables for `World::tables`. A way is one fixed policy for every gem still to come, as sampled finishes and
 //! mean cost. A finished gem is worth what the grid holding it reaches by the best way, less what
 //! the grid without it does. Nothing here uses rayon (`EndTable`).
-use crate::astrogems::Gem;
 use crate::astrogems::cut::{Cutter, gem_at, myopic_table, table_log};
+use crate::astrogems::{Gem, pct_per_log};
 use crate::{Action, CutRule, EndTable, Policy, State, Uncut, World};
 use ahash::AHashMap;
 use hf_core::eval::common::mix_hash;
@@ -130,7 +130,7 @@ pub fn table(world: &World, s: &State, gem: usize, ways: &[Way]) -> (Vec<f64>, f
         let (mut v, mut r) = (vec![-cost; own.len()], -cost);
         for k in 0..n {
             let (t, log) = table_log(&grid.cores, &with(world, s, w, gem, k), u.base, u.side);
-            let gain = 100.0 * (log - log0);
+            let gain = pct_per_log(&grid.cores) * (log - log0);
             r += gain / n as f64;
             for (v, x) in v.iter_mut().zip(t) {
                 *v += (gain + x) / n as f64;

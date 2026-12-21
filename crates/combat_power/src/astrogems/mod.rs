@@ -3,7 +3,7 @@
 pub mod cut;
 pub mod packer;
 
-use crate::cp::CpModel;
+use crate::cp::{self, CpModel, WeaponCore};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
@@ -29,6 +29,8 @@ pub struct Core {
     role: usize,
     /// %CP per 1 of ln of the grid's factor
     pct: f64,
+    /// the core "Weapon": the percentages of the model's weapon power (`CpModel::worn_percent`)
+    worn: Option<f64>,
 }
 
 /// A character's cores, by (grade, kind): see `core`.
@@ -44,6 +46,8 @@ pub fn cores(kinds: [(u32, usize); 6], model: &CpModel) -> [Core; 6] {
                     c.coeff[p] = 1e4 * (x - 1.0);
                 }
             }
+            let options = (10..=20).map(|p| weapon(grade, p));
+            c.worn = model.worn_percent(options.chain([(0.0, 0.0)]));
         }
         c
     })
@@ -54,6 +58,9 @@ const WEAPON: usize = 9;
 
 /// the weapon power and percentage it adds at these points
 fn weapon(grade: u32, points: usize) -> (f64, f64) {
+    if points < 10 {
+        return (0.0, 0.0);
+    }
     let (flat, pct) = if grade == 3 {
         (5200.0, 0.03)
     } else {
@@ -222,6 +229,7 @@ pub fn core(grade: u32, kind: usize) -> Core {
         coeff: c,
         role: (4..9).contains(&kind) as usize,
         pct: 100.0,
+        worn: None,
     }
 }
 
@@ -244,6 +252,35 @@ pub fn configs() -> Vec<(&'static str, [Core; 6])> {
 }
 
 // ---------- scoring ----------
+
+/// What a grid's best layout gives: the ln of its factors, and what the core "Weapon" adds apart.
+#[derive(Clone, Copy, Debug)]
+pub struct Laid {
+    log: f64,
+    weapon: Option<((f64, f64), f64)>,
+}
+
+impl Laid {
+    /// what changed since another grid, the one worn in the model if its core "Weapon" is another
+    pub fn since(&self, start: &Laid) -> cp::Side {
+        let gives = |l: &Laid| l.weapon.map_or((0.0, 0.0), |w| w.0);
+        let weapon = start.weapon.or(self.weapon).map(|(_, percent)| WeaponCore {
+            start: gives(start),
+            now: gives(self),
+            percent,
+        });
+        cp::Side {
+            log: self.log - start.log,
+            attack: 0.0,
+            weapon,
+        }
+    }
+}
+
+/// `grid_log`, with what the exact score needs (`CpModel::total`)
+pub fn laid(cores: &[Core; 6], gems: &[Vec<Gem>; 2]) -> Laid {
+    packer::Pack::new(cores, &[prune(&gems[0]), prune(&gems[1])], 0.0).laid()
+}
 
 // gem set bitmask, up to 256 gems per side
 

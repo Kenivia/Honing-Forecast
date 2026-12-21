@@ -249,7 +249,7 @@ fn main() {
     let ready = par_map(&pairs, |&(s, j)| {
         let a = &accounts[s];
         let b = Budget::new(&a.f, a.budgets[j] + a.sells);
-        Account::new(b, &a.deck, &scenarios[s].goods)
+        Account::new(b, &scenarios[s].model, &a.deck, &scenarios[s].goods)
     });
     eprintln!("setup {:.0} s", clock.elapsed().as_secs_f64());
     for (x, &(s, j)) in pairs.iter().enumerate() {
@@ -468,7 +468,7 @@ fn main() {
                 _ => None,
             });
             let mut out = json!({"name": sc.name, "band": sc.band, "budget": base.budgets[j], "j": j,
-                "play": i, "policy": policy, "gems": sc.uncut.len(), "pct": p.pct, "score": p.score,
+                "play": i, "policy": policy, "gems": sc.uncut.len(), "pct": p.pct, "added": p.added, "score": p.score,
                 "gem_pct": p.end.bag.pct, "gem_gold": cuts.map(|c| c.gold).sum::<f64>(), "order": order,
                 "left": a.b.gold(&p.end.spot), "spent": a.b.spent(&p.end.spot), "sells": base.sells,
                 "secs": clock.elapsed().as_secs_f64()});

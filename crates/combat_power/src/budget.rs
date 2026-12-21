@@ -10,7 +10,7 @@
 pub mod gems;
 pub mod steps;
 
-use crate::cp::PIECES;
+use crate::cp::{CpModel, PIECES, Side};
 use crate::fixed::{At, Fixed, Ladder, Player};
 use crate::{FINISH, State, World};
 use ahash::AHashMap;
@@ -72,6 +72,8 @@ pub struct Luck {
 #[derive(Clone)]
 pub struct Budget<'a> {
     f: &'a Fixed,
+    /// %CP over the start by upgrades done, with what else the character has by now (`having`)
+    gain: Vec<f64>,
     pub purse: f64,
     /// %CP a gold left over is worth
     pub left: f64,
@@ -99,6 +101,12 @@ impl Curve {
             x: points.iter().map(|p| p.0).collect(),
             y: points.iter().map(|p| p.1 - points[0].1).collect(),
         }
+    }
+
+    /// every %CP times a factor
+    pub fn times(mut self, by: f64) -> Curve {
+        self.y.iter_mut().for_each(|y| *y *= by);
+        self
     }
 
     /// the concave hull of some points, less its value at 0
@@ -198,6 +206,7 @@ impl<'a> Budget<'a> {
             .collect();
         Budget {
             f,
+            gain: f.gain.clone(),
             purse,
             left: 0.0,
             bound: kinks.iter().find(|k| k.0 == f.gold).unwrap().1,
@@ -228,7 +237,7 @@ impl<'a> Budget<'a> {
                     let best = ways.fold(f64::INFINITY, f64::min);
                     c[i] = if best.is_finite() { best } else { 0.0 };
                 }
-                let at = |x: usize| self.f.gain[x * self.f.strides[p]];
+                let at = |x: usize| self.gain[x * self.f.strides[p]];
                 let worth = |c: f64| (at(k + 1) - at(k) - rate * c).max(0.0);
                 let fresh = worth(price(&l.unlock) + c[0]);
                 self.kept[p][k] = c.iter().map(|&c| artisan * (worth(c) - fresh)).collect();
@@ -264,7 +273,7 @@ impl<'a> Budget<'a> {
 
     /// what a play that ends here is worth
     pub fn end(&self, s: &Spot) -> f64 {
-        self.f.gain[s.done] + s.kept + self.over(s)
+        self.gain[s.done] + s.kept + self.over(s)
     }
 
     /// what the gold left is worth
@@ -309,6 +318,17 @@ impl<'a> Budget<'a> {
         }
     }
 
+    /// the same, with what other systems gave: %CP is then everything's, not honing's alone
+    pub fn having(&self, model: &CpModel, side: &Side) -> Budget<'a> {
+        let at = |b: &[usize; PIECES]| std::array::from_fn(|p| self.f.start[p] + b[p]);
+        Budget {
+            gain: (self.f.boxes.iter())
+                .map(|b| model.total(&at(b), side))
+                .collect(),
+            ..self.clone()
+        }
+    }
+
     /// levels of each piece over the start
     pub fn levels(&self, s: &Spot) -> [usize; PIECES] {
         self.f.boxes[s.done]
@@ -325,7 +345,7 @@ impl<'a> Budget<'a> {
     }
 
     pub fn pct(&self, s: &Spot) -> f64 {
-        self.f.gain[s.done]
+        self.gain[s.done]
     }
 
     fn pack(&self, (used, flat): (Vec<f64>, f64)) -> Use {
@@ -418,14 +438,14 @@ impl<'a> Budget<'a> {
                     continue;
                 }
                 let p = t.how.cum[taps - 1];
-                let up = self.f.gain[s.done + self.f.strides[t.piece]] - self.f.gain[s.done];
+                let up = self.gain[s.done + self.f.strides[t.piece]] - self.gain[s.done];
                 out += p * up + (1.0 - p) * t.how.kept[taps - 1];
                 let u = luck.u[t.piece][t.level][play];
                 s = self.apply(&s, t, taps, t.how.cum.partition_point(|&c| c <= u));
             }
             out += self.over(&s);
         }
-        self.f.gain[s.done] + s.kept + out / luck.n as f64
+        self.gain[s.done] + s.kept + out / luck.n as f64
     }
 
     pub fn luck(&self, n: usize, seed: u64) -> Luck {

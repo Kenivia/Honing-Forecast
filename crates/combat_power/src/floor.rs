@@ -81,7 +81,7 @@ const GEM_CP: [[f64; 11]; 2] = [
         0.0, 1.25, 2.5, 3.75, 5.0, 6.25, 7.5, 8.75, 10.0, 11.25, 12.5,
     ],
 ];
-const GEM_ATTACK: [f64; 11] = [0.0, 0.0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.2];
+pub const GEM_ATTACK: [f64; 11] = [0.0, 0.0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.2];
 const AUCTION_TAX: f64 = 0.05;
 
 /// The cheapest way to raise each gem: buy a higher one (selling this one unless bound), or buy two

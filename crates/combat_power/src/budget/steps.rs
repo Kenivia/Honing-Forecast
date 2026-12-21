@@ -6,8 +6,12 @@
 //! state, menu, pick and result.
 //! What a state is worth (`worth`): the best purchases made and some gold set aside for gems, then the
 //! best honing plan, what it leaves going to the gems and purchases left.
+//! What was done by then counts exactly (`CpModel::total`); what may still be done is added up, each
+//! system at what it would add in that state. The gems' curves and prices are in %CP of the start, `gem_worth`
+//! of one being %CP now. A play is scored exactly at its end.
 use super::gems::{By, Cuts, Cutting, Deck, clamp, g};
 use super::{Budget, Curve, Luck, Plan, Spot, Task};
+use crate::cp::{CpModel, PIECES, Side};
 use crate::fixed::Fixed;
 use crate::hash;
 use hf_core::eval::common::mix_hash;
@@ -32,7 +36,11 @@ const TUNED: usize = 18;
 pub struct Good {
     pub name: String,
     pub gold: f64,
+    /// %CP at the start, with nothing else done
     pub pct: f64,
+    /// base attack % in it
+    #[serde(default)]
+    pub attack: f64,
     /// bought only after this one
     #[serde(default)]
     pub after: Option<usize>,
@@ -93,15 +101,20 @@ pub struct Log {
 pub struct Play {
     /// %CP over the start, luck of steps taken out
     pub score: f64,
+    /// exact
     pub pct: f64,
+    /// every system's alone, added up
+    pub added: f64,
     pub end: State,
     pub log: Vec<Log>,
 }
 
 /// a state with gold set aside for gems
-struct Ahead {
+struct Ahead<'a> {
+    /// with what else the character has by now
+    b: Budget<'a>,
     spot: Spot,
-    /// %CP made sure of
+    /// %CP the gold set aside is to make
     sure: f64,
     /// what gold left over buys
     rest: Curve,
@@ -112,6 +125,7 @@ struct Ahead {
 /// one account at one budget
 pub struct Account<'a> {
     pub b: Budget<'a>,
+    pub model: &'a CpModel,
     pub deck: &'a Deck,
     pub goods: &'a [Good],
     /// plans tuned with honing alone, then their seeds
@@ -124,7 +138,12 @@ pub struct Account<'a> {
 }
 
 impl<'a> Account<'a> {
-    pub fn new(b: Budget<'a>, deck: &'a Deck, goods: &'a [Good]) -> Account<'a> {
+    pub fn new(
+        b: Budget<'a>,
+        model: &'a CpModel,
+        deck: &'a Deck,
+        goods: &'a [Good],
+    ) -> Account<'a> {
         assert!(goods.len() < 64);
         let luck = b.luck(INNER, 2);
         let alone = b.library(TRIES, 1);
@@ -134,14 +153,15 @@ impl<'a> Account<'a> {
             luck,
             all: Curve::default(),
             b,
+            model,
             deck,
             goods,
             alone,
         };
-        out.all = rest.join(&out.goods(0)).join(&out.hull(&out.b.begin()));
         let s = out.begin();
+        out.all = rest.join(&out.goods(0)).join(&out.hull(&s));
         let gems = deck.left(&s.bag, None, &mut Cuts::default());
-        let rest = out.rest(&s.spot, 0, gems);
+        let rest = out.rest(&s.spot, 0, &out.worths(&s), gems);
         let mut plans = out.b.with(rest).library(TRIES, 1);
         plans.truncate(TUNED);
         plans.extend(out.alone[..TUNED].iter().cloned());
@@ -155,6 +175,7 @@ impl<'a> Account<'a> {
             luck: self.b.luck(times * INNER, 3),
             deck,
             b: self.b.clone(),
+            model: self.model,
             goods: self.goods,
             alone: self.alone.clone(),
             plans: self.plans.clone(),
@@ -163,8 +184,8 @@ impl<'a> Account<'a> {
     }
 
     /// %CP by gold of honing alone
-    fn hull(&self, s: &Spot) -> Curve {
-        Curve::hull(self.b.by_gold(&self.alone, s, &self.luck, 48))
+    fn hull(&self, s: &State) -> Curve {
+        Curve::hull((self.at(s)).by_gold(&self.alone, &s.spot, &self.luck, 48))
     }
 
     pub fn begin(&self) -> State {
@@ -175,16 +196,56 @@ impl<'a> Account<'a> {
         }
     }
 
-    /// %CP over the start
+    /// %CP over the start, exact
     pub fn pct(&self, s: &State) -> f64 {
-        self.b.pct(&s.spot) + self.side(s)
+        self.model.total(&self.levels(s), &self.side(s))
     }
 
-    /// %CP of gems and purchases
-    fn side(&self, s: &State) -> f64 {
+    /// %CP over the start if every system's gain alone is added up
+    pub fn added(&self, s: &State) -> f64 {
         let goods = self.goods.iter().enumerate();
         let bought = goods.filter(|(i, _)| s.bought >> i & 1 == 1);
-        s.bag.pct + bought.map(|(_, x)| x.pct).sum::<f64>()
+        self.b.pct(&s.spot) + s.bag.pct + bought.map(|(_, x)| x.pct).sum::<f64>()
+    }
+
+    fn levels(&self, s: &State) -> [usize; PIECES] {
+        let up = self.b.levels(&s.spot);
+        std::array::from_fn(|p| self.model.start[p] + up[p])
+    }
+
+    /// what gems and purchases have given
+    fn side(&self, s: &State) -> Side {
+        let goods = self.goods.iter().enumerate();
+        let bought = goods.filter(|(i, _)| s.bought >> i & 1 == 1);
+        bought.fold(self.deck.side(&s.bag), |a, (_, x)| self.plus(a, x))
+    }
+
+    fn plus(&self, a: Side, x: &Good) -> Side {
+        let b = self.model.bought(x.pct, x.attack);
+        Side {
+            log: a.log + b.log,
+            attack: a.attack + b.attack,
+            ..a
+        }
+    }
+
+    /// honing, worth what it is with the gems and purchases made
+    fn at(&self, s: &State) -> Budget<'a> {
+        self.b.having(self.model, &self.side(s))
+    }
+
+    /// %CP each purchase would add now
+    fn worths(&self, s: &State) -> Vec<f64> {
+        let (levels, side) = (self.levels(s), self.side(s));
+        let now = self.model.total(&levels, &side);
+        (self.goods.iter())
+            .map(|x| self.model.total(&levels, &self.plus(side, x)) - now)
+            .collect()
+    }
+
+    /// %CP now for a gem's 1% at the start
+    fn gem_worth(&self, s: &State) -> f64 {
+        self.model.share_at(&self.levels(s), &self.side(s)) / self.model.share()
     }
 
     /// the purchases left, by gold, as if a part of one could be bought
@@ -206,7 +267,8 @@ impl<'a> Account<'a> {
                 s.bought >> i & 1 == 0 && ready && x.gold <= gold
             })
             .collect();
-        let rate = |i: usize| self.goods[i].pct / self.goods[i].gold;
+        let pct = self.worths(s);
+        let rate = |i: usize| pct[i] / self.goods[i].gold;
         let cmp = |a: usize, b: usize| {
             let (x, y) = (self.goods[a].gold, self.goods[b].gold);
             rate(b).total_cmp(&rate(a)).then(x.total_cmp(&y))
@@ -217,16 +279,16 @@ impl<'a> Account<'a> {
     }
 
     /// what a state's honing is worth with gold left over buying `rest`
-    fn honing(&self, spot: &Spot, rest: &Curve) -> f64 {
-        let b = self.b.with(rest.clone());
+    fn honing(&self, b: &Budget, spot: &Spot, rest: &Curve) -> f64 {
+        let b = b.with(rest.clone());
         let all = self.plans.iter().map(|p| b.value(p, spot, &self.luck));
         all.fold(b.end(spot), f64::max)
     }
 
-    /// the most %CP of the gems (`gems`) and whole purchases left, by gold
-    fn rest(&self, spot: &Spot, bought: u64, gems: Curve) -> Curve {
+    /// the most %CP of the gems (`gems`) and whole purchases left (`pct` each), by gold
+    fn rest(&self, spot: &Spot, bought: u64, pct: &[f64], gems: Curve) -> Curve {
         let gold = self.b.gold(spot);
-        let sets = sets(self.goods, bought, self.b.purse - self.b.spent(spot));
+        let sets = sets(self.goods, pct, bought, self.b.purse - self.b.spent(spot));
         if sets.len() == 1 {
             return gems;
         }
@@ -243,15 +305,17 @@ impl<'a> Account<'a> {
     }
 
     /// the best share of the gold to set aside for gems, their %CP by mean gold and by a limit on it
-    fn split(&self, spot: &Spot, bought: u64, (mean, limit): &(Curve, Curve)) -> Ahead {
-        let most = mean.most().min(self.b.gold(spot));
+    fn split(&self, s: &State, (mean, limit): &(Curve, Curve)) -> Ahead<'a> {
+        let (b, pct) = (self.at(s), self.worths(s));
+        let most = mean.most().min(b.gold(&s.spot));
         let all = (0..=if most > 0.0 { 4 } else { 0 }).map(|i| {
-            let (x, mut spot) = (most * i as f64 / 4.0, *spot);
-            self.b.pay(&mut spot, x);
+            let (x, mut spot) = (most * i as f64 / 4.0, s.spot);
+            b.pay(&mut spot, x);
             let sure = mean.at(x);
-            let rest = self.rest(&spot, bought, limit.past(x, sure));
+            let rest = self.rest(&spot, s.bought, &pct, limit.past(x, sure));
             Ahead {
-                q: sure + self.honing(&spot, &rest),
+                q: sure + self.honing(&b, &spot, &rest),
+                b: b.clone(),
                 spot,
                 sure,
                 rest,
@@ -261,11 +325,12 @@ impl<'a> Account<'a> {
     }
 
     /// the purchases best made at once, and the rest split with them made
-    fn ahead(&self, s: &State, gem: Option<usize>, cuts: &mut Cuts) -> (State, Ahead) {
+    fn ahead(&self, s: &State, gem: Option<usize>, cuts: &mut Cuts) -> (State, Ahead<'a>) {
         let gems = self.gems(s, gem, cuts);
-        let mut all = sets(self.goods, s.bought, self.b.purse - self.b.spent(&s.spot));
+        let gold = self.b.purse - self.b.spent(&s.spot);
+        let mut all = sets(self.goods, &self.worths(s), s.bought, gold);
         if all.len() > SETS {
-            let (gold, quick) = (self.b.gold(&s.spot), gems.0.join(&self.hull(&s.spot)));
+            let (gold, quick) = (self.b.gold(&s.spot), gems.0.join(&self.hull(s)));
             let total = |x: &(f64, f64, u64)| x.1 + quick.at(gold - x.0);
             all.sort_by(|x, y| total(y).total_cmp(&total(x)));
             all.truncate(SETS);
@@ -274,18 +339,16 @@ impl<'a> Account<'a> {
             let mut s = s.clone();
             self.b.trade(&mut s.spot, gold);
             s.bought |= set;
-            let mut a = self.split(&s.spot, s.bought, &gems);
-            a.sure += self.side(&s);
-            a.q += self.side(&s);
+            let a = self.split(&s, &gems);
             (s, a)
         });
         all.max_by(|a, b| a.1.q.total_cmp(&b.1.q)).unwrap()
     }
 
-    /// %CP of the gems left (but one) by mean gold, and by a limit on it
+    /// %CP now of the gems left (but one) by mean gold, and by a limit on it
     fn gems(&self, s: &State, gem: Option<usize>, cuts: &mut Cuts) -> (Curve, Curve) {
-        let mean = self.deck.rest(&s.bag, gem, cuts);
-        (mean, self.deck.left(&s.bag, gem, cuts))
+        let (mean, by) = (self.deck.rest(&s.bag, gem, cuts), self.gem_worth(s));
+        (mean.times(by), self.deck.left(&s.bag, gem, cuts).times(by))
     }
 
     /// estimated final %CP from a state
@@ -299,7 +362,7 @@ impl<'a> Account<'a> {
     pub fn menu(&self, s: &State, wide: usize, cuts: &mut Cuts) -> Choice {
         let gold = self.b.gold(&s.spot);
         let (then, a) = self.ahead(s, None, cuts);
-        let b = self.b.with(a.rest.clone());
+        let b = a.b.with(a.rest.clone());
         let hones = b.offers(&self.plans, &a.spot, KEEP, &self.luck);
         let mut menu: Vec<(Step, f64)> = (hones.into_iter())
             .map(|(t, q)| (Step::Hone(t), a.sure + q))
@@ -308,7 +371,8 @@ impl<'a> Account<'a> {
             menu.push((Step::Buy(i), self.score(s, &Step::Buy(i), cuts)));
         }
         if gold >= 900.0 {
-            let all = (self.deck.rest(&s.bag, None, cuts)).join(&self.hull(&then.spot));
+            let hull = self.hull(&then).times(1.0 / self.gem_worth(&then));
+            let all = (self.deck.rest(&s.bag, None, cuts)).join(&hull);
             let price = clamp(all.slope(self.b.gold(&then.spot)));
             let gems: Vec<usize> = self.deck.top(&s.bag, price).take(wide).collect();
             for i in gems {
@@ -320,7 +384,7 @@ impl<'a> Account<'a> {
         Choice {
             step: Step::Buy(usize::MAX),
             menu,
-            stop: self.side(s) + self.b.end(&s.spot),
+            stop: self.at(s).end(&s.spot),
             rest: a.rest,
         }
     }
@@ -330,19 +394,19 @@ impl<'a> Account<'a> {
         match step {
             Step::Hone(t) => {
                 let (_, a) = self.ahead(s, None, cuts);
-                let b = self.b.with(a.rest);
+                let b = a.b.with(a.rest);
                 a.sure + b.offer(&self.plans, &a.spot, KEEP, &self.luck, t)
             }
             &Step::Cut(i, price) => {
                 let (s, _) = self.ahead(s, Some(i), cuts);
-                let gems = self.gems(&s, Some(i), cuts);
+                let (gems, by) = (self.gems(&s, Some(i), cuts), self.gem_worth(&s));
                 let after = |spent: f64| {
-                    let mut spot = s.spot;
-                    self.b.pay(&mut spot, spent);
-                    self.split(&spot, s.bought, &gems).q
+                    let mut s = s.clone();
+                    self.b.pay(&mut s.spot, spent);
+                    self.split(&s, &gems).q / by
                 };
                 let gold = self.b.gold(&s.spot);
-                self.side(&s) + (self.deck).worth(&s.bag, (i, price), gold, &after, cuts)
+                by * (self.deck).worth(&s.bag, (i, price), gold, &after, cuts)
             }
             &Step::Buy(i) => {
                 let mut s = s.clone();
@@ -363,7 +427,7 @@ impl<'a> Account<'a> {
                 } else {
                     &self.plans
                 };
-                let (b, control) = (self.b.with(c.rest.clone()), (&plans[0], &self.luck));
+                let (b, control) = (self.at(s).with(c.rest.clone()), (&plans[0], &self.luck));
                 let (next, taps, swap) = b.hone(&s.spot, t, control, mix_hash(seed, 0));
                 s.spot = next;
                 (Outcome::Honed(taps), swap)
@@ -410,6 +474,7 @@ impl<'a> Account<'a> {
         Play {
             score: pct + swaps,
             pct,
+            added: self.added(&s),
             end: s,
             log,
         }
@@ -439,14 +504,14 @@ impl<'a> Account<'a> {
     }
 }
 
-/// every set of whole purchases left that no cheaper one matches, up to some gold: gold, %CP, members
-fn sets(goods: &[Good], bought: u64, gold: f64) -> Vec<(f64, f64, u64)> {
+/// every set of whole purchases left (`pct` each) that no cheaper one matches, up to some gold: gold, %CP, members
+fn sets(goods: &[Good], pct: &[f64], bought: u64, gold: f64) -> Vec<(f64, f64, u64)> {
     let had = |i: usize| bought >> i & 1 == 1;
     let mut out = vec![(0.0, 0.0, 0)];
     for root in (0..goods.len()).filter(|&i| !had(i) && goods[i].after.is_none_or(had)) {
         let (mut all, mut sum, mut next) = (out.clone(), (0.0, 0.0, 0), Some(root));
         while let Some(i) = next {
-            sum = (sum.0 + goods[i].gold, sum.1 + goods[i].pct, sum.2 | 1 << i);
+            sum = (sum.0 + goods[i].gold, sum.1 + pct[i], sum.2 | 1 << i);
             all.extend((out.iter()).map(|x| (x.0 + sum.0, x.1 + sum.1, x.2 | sum.2)));
             next = goods.iter().position(|x| x.after == Some(i));
         }
@@ -489,16 +554,18 @@ impl<'b, 'a> Staged<'b, 'a> {
     /// a gem or a purchase, gold being worth `outside` besides
     fn side(&self, s: &State, outside: &Curve, cuts: &mut Cuts) -> Option<Step> {
         let (a, gold) = (self.a, self.a.b.gold(&s.spot));
-        let goods = a.open(s);
+        let (goods, pct) = (a.open(s), a.worths(s));
+        let outside = outside.clone().times(1.0 / a.gem_worth(s));
         let buy = match self.price {
             Some((k, _)) => {
-                let rate = |&i: &usize| a.goods[i].pct / a.goods[i].gold * g(k) >= 1.0 - 1e-9;
+                let rate = |&i: &usize| pct[i] / a.goods[i].gold * g(k) >= 1.0 - 1e-9;
                 goods.first().copied().filter(rate)
             }
             // one of the set that leaves the most, the gold left split by the curves
             None if !goods.is_empty() => {
-                let curve = a.deck.rest(&s.bag, None, cuts).join(outside);
-                let all = sets(a.goods, s.bought, a.b.purse - a.b.spent(&s.spot));
+                let curve = a.deck.rest(&s.bag, None, cuts).join(&outside);
+                let curve = curve.times(a.gem_worth(s));
+                let all = sets(a.goods, &pct, s.bought, a.b.purse - a.b.spent(&s.spot));
                 let total = |x: &(f64, f64, u64)| x.1 + curve.at(gold - x.0);
                 let best = all.iter().max_by(|x, y| total(x).total_cmp(&total(y)));
                 let set = best.unwrap().2;
@@ -515,7 +582,7 @@ impl<'b, 'a> Staged<'b, 'a> {
         }
         let by = match self.price {
             Some((k, _)) => By::Price(k),
-            None => By::Curve(outside.clone()),
+            None => By::Curve(outside),
         };
         let gem = a.deck.next(&s.bag, gold, &by, cuts);
         gem.map(|(i, price)| Step::Cut(i, price))
@@ -524,12 +591,12 @@ impl<'b, 'a> Staged<'b, 'a> {
     pub fn next(&mut self, s: &State, cuts: &mut Cuts) -> Option<Choice> {
         let a = self.a;
         if self.hull.is_none() {
-            self.hull = Some(a.hull(&s.spot));
+            self.hull = Some(a.hull(s));
         }
         loop {
             let step = match (self.stage, self.price) {
                 (0, _) => self.side(s, self.hull.as_ref().unwrap(), cuts),
-                (1, None) => (a.b.next(&a.alone, &s.spot, KEEP, &a.luck)).map(Step::Hone),
+                (1, None) => (a.at(s).next(&a.alone, &s.spot, KEEP, &a.luck)).map(Step::Hone),
                 (1, Some((_, f))) => a.b.priced(f, &s.spot).map(Step::Hone),
                 (2, _) => self.side(s, &Curve::default(), cuts),
                 _ => return None,
@@ -557,6 +624,7 @@ mod tests {
                     name: String::new(),
                     gold: rng.random_range(1..20) as f64,
                     pct: rng.random_range(1..9) as f64,
+                    attack: 0.0,
                     after: (i % 3 > 0).then(|| i - 1),
                 })
                 .collect();
@@ -575,7 +643,8 @@ mod tests {
                 })
                 .filter(|x| x.0 <= cost)
                 .fold(0.0, |a, x| f64::max(a, x.1));
-            assert_eq!(sets(&goods, bought, cost).last().unwrap().1, best);
+            let pct: Vec<f64> = goods.iter().map(|x| x.pct).collect();
+            assert_eq!(sets(&goods, &pct, bought, cost).last().unwrap().1, best);
         }
     }
 }

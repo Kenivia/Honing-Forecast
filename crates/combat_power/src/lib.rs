@@ -23,8 +23,8 @@ pub mod policy;
 
 use ahash::{AHashMap, AHashSet};
 use astrogems::cut::{Cut, Cutter, REROLL, myopic_table};
-use astrogems::{Core, Gem, grid_log, pct_per_log};
-use cp::{CpModel, PIECES};
+use astrogems::{Core, Gem, Laid, laid};
+use cp::{CpModel, PIECES, Side};
 use fixed::Fixed;
 use hf_core::eval::common::mix_hash;
 use hf_core::honing_utils::materials::{GOLD_LABEL, OneMaterial};
@@ -68,14 +68,14 @@ pub struct Grid {
     pub cores: [Core; 6],
     pub start: [Vec<Gem>; 2],
     pub uncut: Vec<Uncut>,
-    log0: f64,
+    start_laid: Laid,
 }
 
 impl Grid {
     pub fn new(cores: [Core; 6], start: [Vec<Gem>; 2], uncut: Vec<Uncut>) -> Grid {
         assert!(uncut.len() < 64);
         Grid {
-            log0: grid_log(&cores, &start),
+            start_laid: laid(&cores, &start),
             cores,
             start,
             uncut,
@@ -238,15 +238,16 @@ impl World {
         }
     }
 
+    /// %CP over the start, honing and the grid exactly together
     pub fn pct(&self, s: &State) -> f64 {
         let acc: f64 = (0..self.accessories.len())
             .filter(|&a| s.has(a))
             .map(|a| self.accessories[a].pct)
             .sum();
-        let gems = self.grid.as_ref().map_or(0.0, |g| {
-            pct_per_log(&g.cores) * (grid_log(&g.cores, &s.grid) - g.log0)
+        let side = self.grid.as_ref().map_or(Side::default(), |g| {
+            laid(&g.cores, &s.grid).since(&g.start_laid)
         });
-        self.model.pct(&s.levels) + acc + gems
+        self.model.total(&s.levels, &side) + acc
     }
 
     /// gold value of everything used so far

@@ -242,6 +242,29 @@ impl Pack {
         Pack::start(cores, gems, 0.0, Some(totals))
     }
 
+    pub fn laid(&self) -> super::Laid {
+        let mut out = super::Laid {
+            log: self.log,
+            weapon: None,
+        };
+        if let Some(c) = (0..6).find(|&c| self.cores[c].worn.is_some()) {
+            let m = self.best[c / 3].m[c % 3];
+            let gems = self.gems[c / 3].iter().enumerate();
+            let points: u32 = gems
+                .filter(|(i, _)| m >> i & 1 == 1)
+                .map(|(_, g)| g.pt)
+                .sum();
+            let core = &self.cores[c];
+            let grade = [9, 12, 15, 17].iter().position(|&e| e == core.energy);
+            out.log -= self.lf[c][points as usize];
+            out.weapon = Some((
+                super::weapon(grade.unwrap() as u32, points as usize),
+                core.worn.unwrap(),
+            ));
+        }
+        out
+    }
+
     /// stat totals of the best layout
     pub fn totals(&self) -> [u32; 3] {
         [0, 1, 2].map(|s| self.best[0].side.st[s] + self.best[1].side.st[s])

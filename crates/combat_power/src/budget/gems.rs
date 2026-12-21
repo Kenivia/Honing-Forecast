@@ -10,7 +10,8 @@
 use super::Curve;
 use crate::astrogems::cut::{Cut, Cutter, near_table};
 use crate::astrogems::packer::Pack;
-use crate::astrogems::{Core, Gem, pct_per_log, prune};
+use crate::astrogems::{Core, Gem, Laid, pct_per_log, prune};
+use crate::cp::Side;
 use crate::{Grid, hash, par_map};
 use ahash::AHashMap;
 use hf_core::eval::common::mix_hash;
@@ -128,6 +129,7 @@ pub struct Deck {
     reroll: f64,
     ways: Vec<Way>,
     log0: f64,
+    laid0: Laid,
     /// stat totals of the start grid's best layout
     totals0: [u32; 3],
 }
@@ -137,8 +139,9 @@ pub struct Deck {
 pub struct Bag {
     pub grid: [Vec<Gem>; 2],
     pub uncut: u64,
-    /// %CP over the start grid
+    /// %CP over the start grid, as if nothing else changed
     pub pct: f64,
+    laid: Laid,
     /// stat totals of its best layout
     totals: [u32; 3],
     /// the luck of each gem whose first options were seen
@@ -260,6 +263,7 @@ impl Deck {
             .collect();
         let mut out = Deck {
             log0: start.log,
+            laid0: start.laid(),
             totals0,
             samples: 0..SAMPLES,
             looks: 0..LOOKS,
@@ -360,10 +364,16 @@ impl Deck {
             grid: self.grid.start.clone(),
             uncut: (1 << self.grid.uncut.len()) - 1,
             pct: 0.0,
+            laid: self.laid0,
             totals: self.totals0,
             luck: vec![None; self.grid.uncut.len()],
             declined: vec![f64::INFINITY; self.grid.uncut.len()],
         }
+    }
+
+    /// what the grid has given since the start
+    pub fn side(&self, bag: &Bag) -> Side {
+        bag.laid.since(&self.laid0)
     }
 
     /// whether a gem may be worth a look at a price, by the way nearest below it
@@ -674,6 +684,7 @@ impl Deck {
             if after > bag.pct + 1e-9 {
                 out.pct = after - bag.pct;
                 bag.pct = after;
+                bag.laid = pack.laid();
             }
         }
         out

@@ -92,8 +92,9 @@ def goods(gems, price, attack, role, share, steps=3):
             if p[l] is None or p[l + 1] is None:
                 break
             buy, fuse = p[l + 1] - (0 if bound else 0.95 * p[l]), (3 if bound else 2) * p[l]
-            pct = 100 * share * (cp(l + 1) - cp(l) + math.log1p((ch.GEM_ATTACK[l + 1] - ch.GEM_ATTACK[l]) / (100 + attack)))
-            out.append({"name": f"gem {n} to {l + 1}", "gold": min(buy, fuse), "pct": pct, "after": after})
+            more = ch.GEM_ATTACK[l + 1] - ch.GEM_ATTACK[l]
+            pct = 100 * share * (cp(l + 1) - cp(l) + math.log1p(more / (100 + attack)))
+            out.append({"name": f"gem {n} to {l + 1}", "gold": min(buy, fuse), "pct": pct, "attack": more, "after": after})
             bound, after = bound and fuse <= buy, len(out) - 1
     return out
 

@@ -6,6 +6,8 @@ Revisits the budget question of `../combat power/README.md`: the policy that max
 
 ## The problem
 
+Stated mathematically, with proofs in Lean, in `../theory/` (`README.md`, `problem.tex`).
+
 - **State:** levels, pieces bailed out of, grid and uncut gems, and the amount of every material used so far.
 - **Cash spent** is a function of what was used: per material, bound and roster-bound stock costs nothing, tradable stock costs its sale price, the rest its market price. Bound gold is one more material: it pays fees and gem cutting, at 1 gold each once it runs out.
 - **Rule:** no step may take cash spent above the budget. **Goal:** mean %CP at the end.
@@ -105,6 +107,8 @@ Run `python gen.py`, `target/release/examples/budget.exe results/<set>.json 100 
 - **A gem left without a tap cost nothing** and stays open, only at a price 30% lower. Its first options are part of the state, so it has the same luck when looked at again.
 - **`Account::menu`:** every open step with its estimated final %CP. Each piece's upgrade has its best juice and cap, each kind of purchase is one entry, and the best gems (one, or `wide`) have the price the last gold has.
 - **`Account::worth`,** the estimate behind it: the best of a few sets of purchases made at once and of five shares of the gold set aside for gems, then the best honing plan, gold left over going to the gems and purchases left. This is what a learned value function would replace.
+- **Scored exactly, decided by sums.** A play's `pct` is exact for every system together (`CpModel::total`); `added` is what each alone adds up to, to compare. In a decision, all that is done (and the purchases about to be made) counts exactly, and what may still follow is added up at what it would give in that state: honing (`Budget::having`), purchases (`worths`), gems (`gem_worth`: their curves stay in %CP of the start). So a support's attack share and the attack % already bought are up to date at every step. Plays before 2026-12-20 have the added-up score. Taking the worths anew rather than from the start hardly changes a thing: 400 of 401 plays (20 scenarios with a vambrace, `gems first` and `mixed`) end the same, at the same speed; there the sum was off by 0.03 %CP at most, as gains were only about 1.5-1.7 %CP.
+- **A purchase needs `attack`,** the base attack % in its `pct`; without it it only multiplies.
 - **`Account::play`:** any policy from any state, the first step forced if asked. Luck is keyed by the upgrade or gem, so plays that order steps differently share it.
 - **Policies:** `gems first` (fixed order: gems and purchases, honing, the rest), `mixed` (the menu's best step), `explore` (a quarter of the steps at random), and the ten single prices.
 - **The log** (`log` as the last argument): for every step, the whole state, the menu with its estimates, the pick and the result, about 1-2 KB a step.

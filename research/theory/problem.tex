@@ -1,0 +1,364 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,array}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{4pt plus 1pt}
+\renewcommand{\arraystretch}{1.25}
+
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem*{example}{Example}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\pos}[1]{\left[#1\right]^{+}}
+
+\title{Spending gold on combat power:\\ statement of the problem}
+\author{}
+\date{20 December 2026}
+
+\begin{document}
+\maketitle
+
+\noindent
+A player has gold, some materials, and several ways to turn them into combat power (CP), most of them random.
+What should they do next, given everything that has happened so far?
+This note states that question in two forms: gold has a fixed price, or gold has a hard limit.
+It describes no method for solving either.
+Game systems appear only as examples, so that a new one can be added without changing the statement.
+
+\section{The model}
+
+\subsection{Projects}
+
+\begin{definition}
+A \emph{project} $k$ is a finite controlled Markov chain. It has
+a set of states $X_k$ with a starting state;
+a set of actions $A_k(x)$ open in each state $x$, possibly empty;
+the chance $P_k(x' \mid x, a)$ of moving to $x'$ when action $a$ is taken;
+and the materials $r_k(x,a) \in \R_{\ge 0}^M$ that action uses, one entry per material.
+\end{definition}
+
+A project is the smallest thing that moves on its own: one piece of gear, one gem, one item for sale.
+It moves only when the player acts on it, its luck is independent of every other project's, and it ends after a bounded number of actions.
+Its state holds everything that affects its future, including anything already revealed to the player (for instance, the options currently on offer).
+
+There are $K$ projects. Write $x = (x_1, \dots, x_K)$ for all their states, and $x^0$ for the start.
+
+\subsection{Combat power}
+
+The gain of a configuration is measured in log CP,
+\[
+  F(x) = 100 \,\ln \frac{\mathrm{CP}(x)}{\mathrm{CP}(x^0)}, \qquad F(x^0) = 0 ,
+\]
+called \%CP below. The logarithm is used because CP is mostly a product of factors, so gains from different sources mostly add up.
+$F$ can be any function of $x$. It need not be a sum over projects.
+
+\subsection{Materials and gold}
+
+Let $u \in \R_{\ge 0}^M$ be the total amount of each material used so far.
+All that matters about $u$ is what it costs in gold, given what the player owned at the start.
+
+Of material $m$ the player owns $b_m$ units that cannot be sold and $t_m$ that can.
+A unit sells for $\sigma_m$ and is bought for $\pi_m \ge \sigma_m \ge 0$.
+Unsellable units are used first, then sellable ones, then bought ones, so using $u_m$ costs
+\[
+  c_m(u_m) \;=\; \sigma_m \pos{\min(u_m,\, b_m + t_m) - b_m} \;+\; \pi_m \pos{u_m - b_m - t_m} ,
+  \qquad
+  C(u) = \sum_{m=1}^M c_m(u_m) .
+\]
+Each $c_m$ is increasing and convex: it starts flat, then has slope $\sigma_m$, then slope $\pi_m$.
+A sellable unit costs its sale price because using it means not selling it.
+With nothing owned, $C$ is linear.
+
+Gold itself fits the same form. Gold paid as a fee is a material with price $1$, whose unsellable stock is the player's bound gold.
+Gold paid to other players is a separate material with price $1$ and no such stock, because bound gold cannot pay for it.
+
+\subsection{Policies}
+
+The state of the whole problem is $s = (x, u)$.
+At each step the player either stops, or picks a project $k$ and an action $a \in A_k(x_k)$.
+Then $u$ becomes $u + r_k(x_k, a)$, and $x_k$ moves according to $P_k$.
+
+\begin{definition}
+A \emph{policy} $\pi$ says what to do next (stop, or which action on which project) given everything seen so far.
+It may randomise. It cannot see future luck.
+\end{definition}
+
+A policy is therefore not a list of steps. It is a rule that can answer each result differently.
+Following $\pi$ until it stops gives a random final state $(X, U)$, and so two random numbers: the gain $F(X)$ and the cost $C(U)$.
+Every problem below is about the joint distribution of these two.
+
+\section{The two problems}
+
+\subsection{Gold at a fixed price}
+
+Let $G > 0$ be the gold the player is willing to pay for 1\,\%CP. The \textbf{priced problem} is
+\begin{equation}\label{eq:priced}
+  \boxed{\; V_G \;=\; \max_{\pi}\; \E_\pi\!\left[\, F(X) - \frac{C(U)}{G} \,\right] \;}
+\end{equation}
+Nothing limits the spending. A run of bad luck may cost far more than average.
+Gold not spent keeps its full value, at the rate $1/G$.
+
+\subsection{Gold with a hard limit}
+
+Let $B \ge 0$ be all the gold the player can raise: the gold they allow themselves to spend, plus $\sum_m \sigma_m t_m$, what their sellable stock would fetch.
+The \textbf{budget problem} is
+\begin{equation}\label{eq:budget}
+  \boxed{\; W(B) \;=\; \max_{\pi}\; \E_\pi\!\left[\, F(X) \,\right]
+  \quad\text{subject to}\quad C(U) \le B \ \text{ with probability } 1 \;}
+\end{equation}
+The limit holds for every outcome, not on average. Gold not spent is worth nothing.
+
+Use never decreases and $C$ is increasing, so it makes no difference whether the limit is checked at the end or after every step.
+The constraint just removes the actions that cannot be paid for: in state $(x,u)$, action $a$ on project $k$ is allowed only if $C(u + r_k(x_k,a)) \le B$.
+
+\subsection{Both as one family}
+
+Give gold a price $\lambda \ge 0$ (in \%CP per gold) \emph{and} a limit $B$:
+\begin{equation}\label{eq:family}
+  \max_{\pi}\; \E_\pi\!\left[ F(X) - \lambda\, C(U) \right]
+  \quad\text{subject to}\quad C(U) \le B .
+\end{equation}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & Price $\lambda$ & Limit $B$ \\
+\midrule
+Priced problem \eqref{eq:priced} & $1/G$ & none ($B=\infty$) \\
+Budget problem \eqref{eq:budget} & $0$ & $B$ \\
+Budget, leftover gold worth something & $\lambda > 0$ & $B$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The third row is the budget problem in which each gold left over is worth $\lambda$, since $-\lambda C$ and $\lambda(B - C)$ differ by a constant.
+
+One recursion defines the optimum of the whole family. Let $V(x,u)$ be the best expected final score from state $(x,u)$. Then
+\begin{equation}\label{eq:bellman}
+  V(x,u) = \max\Bigl\{\; \underbrace{F(x) - \lambda C(u)}_{\text{stop}}\;,\;\;
+  \max_{\substack{k,\; a \in A_k(x_k) \\ C(u + r_k(x_k,a)) \le B}}\;
+  \sum_{x_k'} P_k(x_k' \mid x_k, a)\; V\bigl(x^{k \to x_k'},\; u + r_k(x_k,a)\bigr) \Bigr\} ,
+\end{equation}
+where $x^{k \to x_k'}$ is $x$ with project $k$ moved to $x_k'$.
+Every project ends, so the recursion does too, and taking a maximising choice in each state is an optimal policy.
+It needs no randomisation and no memory beyond $(x,u)$.
+
+So both problems are fully defined and, in principle, solved by \eqref{eq:bellman}.
+The difficulty is only size: the number of states is the product over all projects, times the possible values of $u$.
+
+\section{How the two problems relate}
+
+Between them sits a third problem, where the budget only has to hold on average:
+\begin{equation}\label{eq:average}
+  \overline{W}(B) \;=\; \max_{\pi}\; \E_\pi[F(X)] \quad\text{subject to}\quad \E_\pi[C(U)] \le B .
+\end{equation}
+
+\begin{proposition}\label{prop:dual}
+For every $B \ge 0$,
+\[
+  W(B) \;\le\; \overline{W}(B) \;=\; \min_{\lambda \ge 0} \Bigl\{ V_{1/\lambda} + \lambda B \Bigr\} ,
+\]
+where $V_{1/0}$ means gold is free. If a policy is optimal for the priced problem at $G$ and costs $b$ on average, it is optimal for \eqref{eq:average} at $B = b$.
+\end{proposition}
+
+\begin{proof}
+A policy that never exceeds $B$ does not exceed it on average, which gives the inequality.
+For the equality, plot each policy as the point $(\E[C], \E[F])$.
+There are finitely many deterministic policies, and randomising between them at the start fills in their convex hull, so \eqref{eq:average} is a linear programme. It is feasible (stop at once) and bounded, so it equals its dual, which is the right-hand side.
+For the last claim, let $\pi^*$ be optimal at $G$ with mean cost $b$, and let $\pi$ have mean cost at most $b$. Then
+$\E_\pi[F] \le \E_{\pi^*}[F] - (b - \E_\pi[C])/G \le \E_{\pi^*}[F]$.
+\end{proof}
+
+In words:
+\begin{itemize}
+  \item \textbf{The priced problem is the average-budget problem in another form.} $G$ is the dial that sets the average spend, and $1/G$ is what one more gold of average budget is worth.
+  \item \textbf{The hard budget can only give less.} For any $G$, $V_G + B/G$ is an upper bound on $W(B)$.
+  \item \textbf{What separates them is the spread of the cost.} If an optimal priced policy always cost exactly $b$, it would also solve the budget problem at $b$. The more its cost varies, the more it relies on overspending in bad runs and underspending in good ones, which a hard limit forbids.
+\end{itemize}
+
+The two values also behave differently as the budget grows.
+$\overline{W}$ is concave: more gold never becomes more useful.
+$W$ is an increasing step function, because only finitely many total costs can occur. It can rise only where a new total cost becomes affordable, and is flat in between.
+So under a hard limit the marginal value of gold is not a well-defined price, and no single $G$ need describe it.
+
+\begin{example}
+One project: each attempt costs 1 gold and succeeds with chance $p = 0.1$; success is worth 1\,\%CP and ends the project. (Attempts are unlimited here, for simplicity.)
+\begin{itemize}
+  \item \emph{Priced.} An attempt is worth making when $p > 1/G$, and failing changes nothing, so the answer is never to start ($G < 10$) or to continue until success ($G > 10$). Continuing costs 10 gold on average, but more than 10 in 35\% of runs.
+  \item \emph{Budget.} Try until the gold is gone: $W(B) = 1 - 0.9^{\lfloor B \rfloor}$, so $W(10) = 0.65$.
+  \item \emph{Average budget.} $\overline{W}(B) = \min(1, B/10)$, so $\overline{W}(10) = 1$.
+\end{itemize}
+At 10 gold, the hard limit costs a third of the gain. The priced problem also offers only two spending levels, 0 and 10 on average; any level between needs a coin flip at $G = 10$ exactly.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.82\textwidth, height=6.2cm,
+  xlabel={Budget $B$ (gold)}, ylabel={Expected gain (\%CP)},
+  xmin=0, xmax=30, ymin=0, ymax=1.12,
+  axis lines=left, legend pos=south east, legend cell align=left,
+  legend style={draw=none, font=\small},
+]
+\addplot[thick, blue!70!black, domain=0:30, samples=301] {min(1, x/10)};
+\addlegendentry{Budget on average, $\overline{W}(B)$}
+\addplot[thick, orange!85!black, const plot, domain=0:30, samples at={0,1,...,30}] {1 - 0.9^x};
+\addlegendentry{Hard budget, $W(B)$}
+\addplot[only marks, mark=*, mark size=2.4pt, black] coordinates {(0,0) (10,1)};
+\addlegendentry{Priced policies, by average cost}
+\end{axis}
+\end{tikzpicture}
+\caption{The example. Each priced policy is one corner of the upper curve; the hard budget lies below it.}
+\end{figure}
+
+\section{What ties projects together}
+
+If projects did not affect each other, each could be solved alone. Three things prevent that.
+
+\begin{center}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{7.3cm}cc@{}}
+\toprule
+Coupling & Where it comes from & Priced & Budget \\
+\midrule
+Value & $F$ is not a sum over projects: one project's result changes what another is worth & yes & yes \\
+Stock & $C$ is not linear: projects draw on the same owned materials & yes & yes \\
+Limit & $C(U) \le B$: gold spent on one project is gone for the others & no & yes \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{proposition}\label{prop:separate}
+Split the projects into groups. Suppose $F$ is a sum of one function per group, and $C$ is a sum of one function per group of what that group used. Then the optimum of the priced problem is the sum of the groups' own optima, and solving each group alone, in any order, is optimal.
+\end{proposition}
+
+\begin{proof}
+The objective is a sum over groups. Seen from one group, any policy for the whole is a randomised policy for that group, since the other groups' luck is independent of it. So each term is at most that group's own optimum. Following each group's optimal policy reaches all of them at once.
+\end{proof}
+
+A material breaks the condition only if two groups share it \emph{and} its price changes with use.
+A material bought entirely at the market price, or gold with none owned, never couples anything.
+This is the main attraction of the priced problem: what is left to solve is small groups.
+
+The budget problem has no such result. Even when $F$ is a sum and $C$ is linear, how much gold remains for one project depends on the luck of the others.
+So the order of steps can matter, and the best action on a project depends on the state of all of them.
+
+With $C$ linear the state shrinks in both problems: the priced problem does not need $u$ at all, and the budget problem needs only the gold spent so far. Owned stock is what makes the full vector $u$ necessary.
+
+\section{When CP has two parts}\label{sec:parts}
+
+The gain is a sum over systems when CP is a product of one factor per system.
+For a support it is not: CP is an \emph{attack part} plus a \emph{health part}, each a product.
+Treating the gain as a sum is then an approximation, and this section bounds its error.
+
+\subsection{The exact gain}
+
+What matters about a system is whether it touches health. Let $s$ be the attack part's share of CP at the start, and let
+\begin{itemize}
+  \item $h$ be the log of what the systems touching \emph{both} parts multiply attack by, and $p$ what they multiply health by;
+  \item $g$ be the log of what all systems touching attack \emph{alone} multiply it by, together.
+\end{itemize}
+Then
+\begin{equation}\label{eq:parts}
+  F = 100\,\ln\!\left( s\,e^{h+g} + (1-s)\,p \right) .
+\end{equation}
+However many systems touch attack alone, they enter through the single number $g$.
+
+\subsection{Adding the systems up}
+
+Scoring each system alone from the start gives the systems touching both parts their own gain, and the others $s$ times their log:
+\[
+  \widehat{F} = 100 \left[\, \ln\!\left( s\,e^{h} + (1-s)\,p \right) + s\,g \,\right] .
+\]
+Let $s' = s\,e^h / \left(s\,e^h + (1-s)\,p\right)$ be the attack share once the first kind of system is done.
+
+\begin{proposition}\label{prop:parts}
+\[
+  F - \widehat{F} \;=\; 100 \Bigl[\, \underbrace{\ln\!\left(s' e^{g} + 1 - s'\right) - s' g}_{\text{attack outgrows health}}
+  \;+\; \underbrace{(s' - s)\, g}_{\text{the share has moved}} \,\Bigr] .
+\]
+The first term is never negative. If $s' \ge \tfrac12$ and $g \ge 0$, it is at most $s'(1-s')\,g^2/2$.
+\end{proposition}
+
+\begin{proof}
+Dividing the argument of the logarithm in \eqref{eq:parts} by $s\,e^h + (1-s)p$ leaves $s' e^g + 1 - s'$, so
+$F = 100\left[\ln(s e^h + (1-s)p) + \ln(s' e^g + 1 - s')\right]$, and the identity follows.
+
+The exponential is convex, so $s' e^g + (1-s') e^0 \ge e^{s' g}$. This gives the lower bound.
+
+For the upper bound, the derivative of $\ln(s' e^g + 1 - s') - s' g$ in $g$ is
+\[
+  \frac{s'(1-s')\,(e^g - 1)}{s' e^g + 1 - s'} ,
+\]
+and it is enough that this is at most $s'(1-s')\,g$, that is, $e^g - 1 \le g\,(s' e^g + 1 - s')$.
+The right-hand side grows with $s'$, so take $s' = \tfrac12$: the claim becomes $\tanh(g/2) \le g/2$, which holds for $g \ge 0$.
+\end{proof}
+
+In words:
+\begin{itemize}
+  \item \textbf{The error is of second order.} It is a product of two gains, so it vanishes faster than the gains themselves.
+  \item \textbf{The second term can be avoided.} It comes from using the share at the start. For anything decided after the share has moved, use the share as it is then.
+  \item \textbf{It does not grow with the number of steps.} If $|F - \widehat F| \le \varepsilon$ at every end, the best achievable value is off by at most $\varepsilon$, and a policy that is optimal for $\widehat F$ loses at most $2\varepsilon$.
+\end{itemize}
+
+So there is no need to approximate when a finished play is scored: \eqref{eq:parts} needs only $h$, $p$ and $g$.
+The sum is worth its error when systems are to be solved apart, since Proposition~\ref{prop:separate} needs $F$ to be one.
+
+\subsection{Sources that share a percentage}
+
+A second departure from a product is left open here. It affects every role.
+Some systems add to the \emph{same} percentage, giving a factor $1 + a + d_1 + d_2$ instead of $(1 + a)(1 + d_1)(1 + d_2)$.
+Scoring each alone and adding up is then too \emph{high}, since
+\[
+  \sum_i \ln\!\left(1 + \frac{d_i}{1+a}\right) \;\ge\; \ln\!\left(1 + \frac{\sum_i d_i}{1+a}\right) .
+\]
+In \eqref{eq:parts} this is harmless if the total $h + g$ is worked out from all the sources together.
+
+\section{Adding a system}
+
+A new game system enters the statement by naming its projects and giving five things for each. Nothing else changes.
+Its effect on $F$ raises two questions: does it touch the health part (Section~\ref{sec:parts}), and does it add to a percentage that another system adds to?
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.2cm}@{}}
+\toprule
+ & Honing & Gem cutting & Purchase \\
+\midrule
+Project & one piece of gear & one uncut gem & one line of items \\
+State $X_k$ & level, progress towards the next & the gem so far, options on offer, turns left & how far along the line \\
+Actions $A_k$ & attempt, with or without extras & accept, redraw or finish & buy the next \\
+Chances $P_k$ & success or failure & which option applies, next options & certain \\
+Use $r_k$ & several materials and a fee & a fee & gold to other players \\
+\addlinespace
+Couples through & stock; value, as stats add up inside the logarithm & value: gems compete for limited places & nothing, or nearly \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The model requires that the system's chances are known, its state is visible, its luck is independent of other projects, an action's cost is known before it is taken, and it ends after finitely many actions. A system that breaks one of these needs the model extended, not just another column.
+
+\section{Choices built into the statement}
+
+These are decisions, not consequences. Changing one changes the problem.
+
+\begin{enumerate}
+  \item \textbf{The goal is the mean of \%CP.} It is indifferent to risk. Maximising the chance of reaching a target CP would be the same statement with a different $F$: 1 if the target is reached, 0 if not.
+  \item \textbf{One sitting.} Prices are fixed, no income arrives, and nothing has a deadline. Later income can only enter as stock owned at the start.
+  \item \textbf{Leftovers.} Unsellable materials left over are worth nothing, and so is progress on an unfinished project, unless $F$ is extended to count it. Leftover gold is worth $1/G$ each in the priced problem and nothing in the budget problem. The third row of the family is the compromise.
+  \item \textbf{Projects can be paused.} The player may leave a project half done and return to it. Requiring each one to be finished or abandoned before starting the next gives a smaller problem, whose optimum can only be lower or equal. The existing code does require it.
+  \item \textbf{Sales are settled at the end.} $C$ assumes the player never sells a unit and later has to buy it back. This is exact in the priced problem. In the budget problem it is slightly optimistic: a player short of gold may have to sell before knowing what they will need.
+  \item \textbf{Bound gold.} The statement lets bound gold be a free stock in both problems. The existing code does this only for the budget problem; for the priced one it treats all gold as ordinary gold, which removes a coupling through the fees.
+\end{enumerate}
+
+\end{document}

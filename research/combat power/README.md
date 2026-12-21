@@ -6,8 +6,9 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
 
 ## Framing (decided with the user, 2026-12-11)
 
+- **The problem stated mathematically,** for this framing and the hard budget together, with what is proved about them: `research/theory/` (`README.md`, `problem.tex`).
 - **The knob is G, gold per 1% CP.** Every system maximises E[%CP gain] − E[gold cost] / G.
-  - CP is a per-part product, so %CP (100·Δln CP) adds up across systems. With gold priced at G, systems separate, apart from owned stock inside honing and gems competing for the grid.
+  - CP is a per-part product, so %CP (100·Δln CP) nearly adds up across systems (exactly: The CP model). With gold priced at G, systems separate, apart from owned stock inside honing and gems competing for the grid.
   - Sweeping G traces the curve of expected CP gain against expected gold; G is its slope.
   - A budget maps to G by a 1-D search (E[spend] = B, or a spend quantile). The budget is then met in expectation, not guaranteed.
   - Why not a hard budget: the frozen-plan losses and the cost of exact policies (Frozen plan loss) come mostly from the hard end, where unspent gold is worth nothing. In the game it carries over to next week.
@@ -50,7 +51,7 @@ What the scorers are fed, for today's live game (the 2026-12-16 patch; Part 2 no
 
 - **Base attack** = (√(main stat × weapon power / 6) + flat) × (1 + attack %). Flat is the vambrace's; attack % is skill gems, stone and the vambrace's limit breaks (+1% at 10, 15, 20).
 - **Main stat and weapon power carry percentages** (main stat 9% on half the characters, less on the rest; weapon power about 7%), which multiply what honing adds.
-- **DPS:** CP = 288 × base attack / 10⁶ × Π(1 + factor). Every system multiplies, so %CP (100 × Δln CP) adds up.
+- **DPS:** CP = 288 × base attack / 10⁶ × Π(1 + factor). Every system multiplies, so %CP (100 × Δln CP) adds up, but for skill gems and the vambrace sharing the attack %.
 - **Support:** CP = 124 × base attack / 10⁶ × Π(attack factors) + 12 × HP / 10⁴ × Π(HP factors). A sum, so a support's model also has the attack part's share of CP (median 0.77 / 0.82 / 0.86 / 0.90 by band from 1700 / 1740 / 1760 / 1780) and HP by level.
   - Honing armour and the vambrace moves both parts. The grid, skill gems and weapon move only the attack part, so they count times the share.
   - HP factors are a few engravings, accessory and bracelet lines, the support Paradise orbs (130 bp), and the rare Chaos Star core "Salvation" (a character with one is left out).
@@ -83,14 +84,15 @@ What the scorers are fed, for today's live game (the 2026-12-16 patch; Part 2 no
 | Armour | 204 | 0.03% | 0.1% | 66 | 0.06% | 0.1% |
 | Vambrace | 628 | 0.02% | 0.0% | 192 | 0.02% | 0.1% |
 | Advanced honing | 15 | 0.03% | 0.1% | 6 | 0.05% | 0.4% |
-| Skill gem | 110 | 0.01% | 0.0% | 46 | 0.12% | 0.1% |
-| Ark grid | 519 | 0.01% | 0.1% | 177 | 0.10% | 0.3% |
+| Skill gem | 110 | 0.01% | 0.0% | 46 | 0.01% | 0.0% |
+| Ark grid | 519 | 0.01% | 0.1% | 177 | 0.02% | 0.1% |
 
 - **Both roles are exact**, with nothing fitted: CP worked out from the stats and gear alone is the game's within 0.001% for 99.1% of 85,142 profiles (99.8% of DPS, with the pet step that fits; 99.2% of supports). What is left: 295 profiles with a role (half of those characters match at another time, so probably a CP read just before or after a gear change) and 469 that fit neither formula (CP of other gear).
 - **Limitation: a DPS's total CP is a lower bound.** The pet's additional damage (type 28: 0 / 31 / 54 / 77 bp, so up to 0.77%) is not in the profile, so it is taken as 0, as in the low end of lostark.bible's range. 80% of profiles have all 77, 11% none. It multiplies like every other factor, so it does not change what an upgrade gives in %CP. To be filled in once our own in-game data or another source has it; with the CP known, `score.pet` is the step that fits. Supports have no such factor.
 - **Limitation: buffs that can't be told.** About 80 supports shown mid-fight are 10,000 HP off either way (a +10,000 HP that CP counts looks like a feast). Esther weapons are not in the gear tables, so their wearers' weapon power feasts stay on (0.3% too high).
 - **Against lostark.bible** (`cp_model/bible.py`, 10 loadouts on 6 saved pages): every factor is the same, and all 7 raid loadouts come out at the game's CP within 0.0002%. **Its totals leave out the vambrace's flat attack** (too low by 1.1% at +10, 1.9% at +15, 3% at +20, 4.4% at +25) **and leave buffs on** (too high, about 1% for an HP feast). The two can cancel, so a right total there proves nothing. Chaos dungeon loadouts can't be compared: their CP was read in other gear.
-- **The scorers add %CP over systems, which for a support is nearly right:** gains taken apart add up to 0.3% less than together at +5% CP, 0.6% at +10% and 1.1% at +20% (worst 5% of characters: 0.6%, 1.2%, 2.2%). Too small to change the scorer for, and most of what error supports have left in the grid and gems.
+- **Several systems at once are scored exactly:** `CpModel::total` takes the levels and what everything else gave (`Side`), so a support's two parts, the attack percentage skill gems and the vambrace share, and the weapon power the core "Weapon" and honing share all count together. On real characters that changed several things at once (`check.py`, second table), its median error is 0.0001-0.0002 %CP in every row. Adding up what each gives alone is off by a median of 0.02 %CP for DPS and 0.45 for supports once the gain is over 5%.
+- **Policies still add up,** to solve each system on its own; the hard-budget one works each system's worth out again after every step (`../combat_power_hard_budget/README.md`, "Steps"). At a fixed G the worths stay those of the start, and only the score is exact. The layout of the ark grid is also picked by the weapon power at the start. Formulas and bounds: `../theory/`.
 - **Which formula a support gets** was not tested: the game seems to show the higher of the two.
 
 ## After a patch
