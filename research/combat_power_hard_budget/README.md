@@ -1,5 +1,7 @@
 # Combat power within a hard gold budget
 
+The same question turned round, the least gold for a CP target, is in `../combat_power_target/README.md` (2026-12-22). The two stand side by side: neither replaces the other (user).
+
 Revisits the budget question of `../combat power/README.md`: the policy that maximises mean combat power (CP) gain while never spending more than a gold budget, counting bound materials and bound gold. Honing, gems and purchases run in one framework, in any order (Steps). The focus is data and shortcuts for a later policy, likely a neural network with exact branch exploration (user, 2026-12-14), not the strongest policy now.
 
 **Method.** Keep a library of complete plans, value each by simulating it to the end under the real budget, and take the step that leaves the best plan's value highest; repeat after every result. For honing this reaches 99.9% of the exact optimum wherever one could be computed, and 1-4% more CP than the best single gold price (G) where that comparison is fair (Honing policy, the price range).
@@ -255,6 +257,43 @@ Whether an upper bound could show how far a policy is from the optimum on cases 
 - **The Linux build gives the same scores as Windows** (378 plays). `avon-run/gems/job.sh` is the Avon job; nodes were 97-98% busy; a job's last 2 minutes run at about half, so keep jobs over half an hour. All of the above took about 5 node-hours.
 - **Solve the optimum for all cases at once:** alone, one with an epic gem takes 4.7 core-hours and about 160 s of it is serial.
 - **Check that the progress lines move:** busy cores alone don't show that a run is alive.
+
+## Following one price
+
+What a player loses by following one price (G) under a hard budget, against the bound on it proved in `../theory/` ("What following a price loses"). `summary_bound.py`, `summary_bound_picks.py`; `results/bound/`; `budget_gems <set>.json 8 48 0 1 "at 0,0.5,...,32,free" "gems first,price then"`, 39 min a set on one Avon devel node.
+
+- **Inputs:** the 60 DPS and 30 supports of `cp_model/results`, budgets of 1-32M, 8 plays. Two sets: `market` (the step to a level 10 skill gem at market prices, the level 9 sold: 1.4-1.85M) and `flat3` (3M, nothing sold; user, not to be used any more: market prices since 2026-12-22). 76 of the 90 can buy one.
+- **Loss** is against `gems first`, which is not proved optimal. **Bound** is against the average budget, estimated by the best mix of all policies played: it includes what the hard limit costs anyone.
+- Cells whose mean spend fits the budget even at 5M (the top price) are left out: there the price list ends, not G.
+
+| `flat3`: budget (cells) | `gems first`, %CP | One price up: loss | Bound on it | Best of four: loss |
+| --- | --- | --- | --- | --- |
+| 1M (82) | 2.96 | 0.137 (4.6%) | 0.396 | 0.026 |
+| 2M (79) | 5.03 | 0.167 (3.3%) | 0.415 | 0.045 |
+| 4M (75) | 8.40 | 0.125 (1.5%) | 0.407 | 0.005 |
+| 8M (75) | 12.31 | 0.126 (1.0%) | 0.382 | 0.021 |
+| 16M (73) | 16.01 | 0.069 (0.4%) | 0.432 | 0.020 |
+| 32M (62) | 22.18 | 0.174 (0.8%) | 0.558 | 0.005 |
+
+- **Don't take the price whose mean spend fits the budget:** it loses 1.8-5.4 %CP where level 10 gems are for sale, all of it lumps (all skill gems of a level become worth it at the same G). Take the next price up and spend until the gold is gone ("one price up"). The ten prices are a factor of 1.67 apart, which adds to the lump.
+- **The loss is small and concentrated:** median 0.05 %CP, over 0.1 in a third of the cells, over 0.5 in 5%; the worst tenth of cells hold over half of it.
+- **Level 10 gems as such are no problem:** 0.05 %CP where both buy the same number (152 cells), 0.15 where neither buys any. `market` and `flat3` lose alike. The damage is where G buys *more* of them than `gems first` (14 cells, 0.80 on average, up to 2.8; 16 cells and 3.2 in `market`): the gems go first and take the gold of better honing. It never bought fewer.
+- **Four candidates fix it:** one price up, the fitting price and then the next with what is left ("then"), and the two prices above. Picked by plays under the budget (half to pick, half to score) they lose 0.02 %CP, no more than all ten. "Then" alone is no better than one price up; they fail in different cells.
+- **Don't raise the price step by step from the bottom ("rising"):** loses 0.3-0.8. Probably as upgrades given up at a low price are not taken up again.
+- **The bound as a warning:** correlation with the loss 0.84. Under 0.2 %CP (127 of 446 cells) the loss was over 0.1 in 4 and 0.16 at most. Over 0.2 it says little: most such cells lose nothing. It needs the plays of every price, so it is no cheaper than trying the four.
+- **Luck hardly matters where skill gems are for sale** (0.01 %CP), but is 0.1 of 1.0-1.3 on accounts with every gem at 10 and 1-2M, where a few upgrades are all there is.
+
+**The bracelet stand-in** (user: 200k a try, 1% for +5 %CP, so 4M a 1% CP; not simulated but worked out from the same plays, `bracelet` in `summary_bound.py`), all 90 accounts, `flat3`:
+
+| Budget | Adds within the budget, once / any number of times | Loss of the best single price, without / once / any number | Average budget over the hard one, once / any number |
+| --- | --- | --- | --- |
+| 8M | 0.25 / 0.29 | 0.11 / 0.07 / 0.06 | 0.21 / 0.17 |
+| 16M | 0.57 / 0.74 | 0.10 / 0.06 / 0.04 | 0.30 / 0.14 |
+| 32M | 0.96 / 1.61 | 0.20 / 0.18 / 0.13 | 0.40 / 0.15 |
+
+- **Its luck is a cost of the hard limit, not of G:** at 32M a single success leaves the budget further below the average one (0.40, against 0.27 with no bracelet), but G loses no more than without it. Any number of successes makes every try worth the same, so luck costs nothing.
+- **The price must be high enough to include it:** one price up often stops below 4M and leaves gold it could have used (0.24 and 0.29 lost at 16M and 32M).
+- Simplified: the tries are planned around `gems first`, which does not know of them, and the gain between budgets is interpolated.
 
 ## Where the time goes
 

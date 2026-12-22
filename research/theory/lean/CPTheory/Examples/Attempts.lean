@@ -1,3 +1,4 @@
+import CPTheory.Luck
 import CPTheory.Projects
 
 /-!
@@ -49,5 +50,25 @@ def start : ∀ k, (toy.project k).X := fun _ => (30, false)
 
 -- the price bound at G = 20
 #guard toy.budget 10 30 start ≤ toy.priced (1 / 20) 30 start + 1 / 20 * 10
+
+/-- Go on until success. -/
+def go : (n : ℕ) → Strategy toy.process n
+  | 0 => .stop
+  | n + 1 => .act ⟨(), ()⟩ fun o : Fin 2 => if o = 0 then .stop else go n
+
+/-- The same, until 10 gold are gone. -/
+def goCut : Strategy toy.process 30 := (go 30).cut toy.C 10 (start, 0)
+
+-- optimal at G = 20, and once stopped as good as the best for the budget: following the price loses nothing
+#guard (go 30).eval (fun s => toy.F s - 1 / 20 * toy.C s) (start, 0) = toy.priced (1 / 20) 30 start
+#guard goCut.eval toy.F (start, 0) = toy.budget 10 30 start
+
+-- the chance of running out, and the two bounds there (0.33 and 0.36)
+def ranOut : ℚ := goCut.eval (toy.process.tight toy.C 10) (start, 0)
+def left : ℚ := toy.priced (1 / 20) 20 (fun _ => (20, false))
+def overspend : ℚ := (go 30).eval (fun s => max (toy.C s - 10) 0) (start, 0)
+#guard ranOut = (9 / 10) ^ 10
+#guard |1 / 20 * (10 - goCut.eval toy.C (start, 0)) + left * ranOut - 327 / 1000| < 1 / 1000
+#guard |1 / 20 * (10 - (go 30).eval toy.C (start, 0)) + 1 / 10 * (overspend + ranOut) - 362 / 1000| < 1 / 1000
 
 end CPTheory.Examples

@@ -1,9 +1,16 @@
 import CPTheory.Chance
+import CPTheory.Line
 import CPTheory.Process
 import CPTheory.Problems
+import CPTheory.Luck
 import CPTheory.Shortcuts
 import CPTheory.TwoParts
 import CPTheory.Independent
 import CPTheory.Materials
 import CPTheory.Projects
+import CPTheory.Target
+import CPTheory.Stages
+import CPTheory.UnsureFirst
 import CPTheory.Examples.Attempts
+import CPTheory.Examples.Lumps
+import CPTheory.Examples.Target

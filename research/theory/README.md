@@ -5,13 +5,14 @@ The combat power (CP) problem stated mathematically, and its proofs in Lean. The
 - **`problem.tex`** (and `problem.pdf`, not in git): the statement to read. `latexmk -pdf problem.tex`, then `latexmk -c`.
 - **`lean/`**: the same definitions and propositions, checked. Follows the statement: change both together.
 
-Measured results and the policies themselves are in `../combat power/README.md` and `../combat_power_hard_budget/README.md`.
+Measured results and the policies themselves are in `../combat power/README.md`, `../combat_power_hard_budget/README.md` and `../combat_power_target/README.md`.
 
 ## Decisions (user, 2026-12-20)
 
 - **General and theoretical.** No game mechanics in the statement; it will be applied to new systems too.
 - **Pausing a project is allowed.** The code forbids it because it made policies worse with the current algorithm, not because it is worse in theory. To revisit when the problem is simplified down.
-- **Bound gold is a free stock in both problems,** though the G code treats all gold as ordinary. The G approach is revisited later.
+- **CP past a target is worth nothing** (user, 2026-12-22): for simplicity, may be revisited.
+- **Bound gold is a free stock in every problem,** though the G code treats all gold as ordinary. The G approach is revisited later.
 - **Sales are settled at the end** (nothing sold is later bought back): accepted as an approximation.
 
 ## Running it
@@ -31,27 +32,47 @@ In `lean/`. Needs [elan](https://github.com/leanprover/elan), which fetches the 
 | --- | --- | --- |
 | `Chance.lean` | | Additions to MDPLib's expectations; `coin` |
 | `Process.lean` | 2.3 | Any decision process that ends: the recursion `V`, policies (`Strategy`), `V` is the optimum |
-| `Problems.lean` | 2, 3 | `priced`, `budget`, `family`, the average budget; Proposition 1 |
+| `Line.lean` | 3 | The geometry behind Proposition 1: one line over finitely many points |
+| `Problems.lean` | 2, 3 | `priced`, `budget`, `family`, the average budget; Proposition 1; what following a price loses |
+| `Luck.lean` | 3.2 | Following a price until the gold runs out; what that loses |
 | `Independent.lean` | 4 | Two processes side by side; Proposition 2 for them |
 | `Materials.lean` | 1.3 | The cost of what was used: increasing, convex |
-| `Projects.lean` | 1, 4, 6 | `Project` (a game system's unit), `Setup` (a player's whole problem), Proposition 2 for groups |
+| `Projects.lean` | 1, 4, 7 | `Project` (a game system's unit), `Setup` (a player's whole problem), Proposition 2 for groups |
 | `Shortcuts.lean` | | Bounds on what a simplification costs |
+| `Target.lean` | 6.1 | The least mean cost of surely reaching a gain; Proposition 4; missing it at a price, which is an ordinary value |
+| `Stages.lean` | 6.2 | `Stages`: projects where luck only changes the cost; Proposition 5 |
+| `UnsureFirst.lean` | 6.3 | Those next to projects of any other kind; Proposition 6 |
 | `TwoParts.lean` | 5 | A support's CP: the exact gain, and what adding systems up gets wrong |
-| `Examples/Attempts.lean` | example in 3 | The worked example computed exactly; the template for a game system |
+| `Examples/Attempts.lean` | first example in 3 | The worked example computed exactly; the template for a game system |
+| `Examples/Lumps.lean` | second example in 3 | Three big purchases: the best is picked by no price (`never_picked`); what each target costs |
+| `Examples/Target.lean` | 6.2 | `Gear`: Proposition 5 used on two pieces, the template for a project in stages. `Lucky`: a failure that sets back, where no fixed set is best |
 
-**Names:** the statement's W(B) is `budget`, V_G is `priced` at `l = 1 / G`, W̄(B) is `IsAverage`. `n` is the most steps allowed; `V_eq_of_rank_le` says that enough steps is the same as no limit.
+**Names:** the statement's W(B) is `budget`, V_G is `priced` at `l = 1 / G`, W̄(B) is `IsAverage`, T(τ) is `IsTarget`, N_j is `needAll`. `n` is the most steps allowed; `V_eq_of_rank_le` says that enough steps is the same as no limit.
 
-## Proved and not
+## What is proved
 
-Proved: everything in `Axioms.lean` except
+Everything in `Axioms.lean` is proved; there is no `sorry`.
 
-- **`average_duality`** (`sorry`): the average budget is worth exactly the least of the priced bounds (the equality in Proposition 1). The inequality, which is what a bound needs, is proved (`average_le_priced`).
-- **`average_concave`**: proved from it.
+**What Proposition 1 says about G:** every average budget has a price at which the priced bound is exact (`average_duality`), and two policies without randomising, both optimal at that price, are enough to reach it (`average_two_policies`). So G loses nothing against a budget on average. Against a hard budget it can lose in two ways:
 
-Ways to prove `average_duality`:
+- **Lumps:** the budget falls between two policies, and what fits it best is optimal at no G, even with no luck at all (user's example, `Examples/Lumps.lean`). Bounded in `Problems.lean` for a policy that is optimal at G and never passes the budget: the loss is at most its mean leftover gold / G (`budget_loss_le_leftover`), and at most the gain of the next step up (`budget_loss_le_next`). The bound also counts what the hard limit costs any policy, so the real loss can be much smaller (1 against 3.2 in the example).
+- **Luck:** the cost varies between runs, so bad runs hit the limit and the policy has to stop early. Bounded in `Luck.lean` for the policy followed until a step could pass the budget (`Strategy.cut`), in two ways:
+  - `budget_loss_le_unfinished`: leftover gold / G, plus the value still to be had where the gold ran out × the chance of that.
+  - `budget_loss_le_overspend`: the lumps term, plus the gold the policy would have overspent × the best rate (%CP per gold) on offer where it ran out. That gold is at most half the standard deviation of the cost if the mean cost is the budget (`overspend_le_spread`), so luck fades with many independent projects (3.8% of the gain at 100 equal ones, 35% at one).
 
-1. **Directly, probably easiest.** There is one constraint, so no general theory is needed: policies matter only by their point (mean cost, mean gain), finitely many for a given `n` and `s`. Either the best policy without a limit fits the budget (`l = 0`), or two policies on either side of `B` lie on one supporting line, whose slope is `l`.
-2. **From a library.** [madvorak/duality](https://github.com/madvorak/duality) proves strong duality of linear programmes over any ordered field, but for Lean 4.18 (ours is 4.37), so it can't be a dependency. Apache 2.0: the parts needed could be ported. Mathlib had no linear programming duality when checked.
+**What the bounds can't do:** both measure against the average budget, so they include what the hard limit costs any policy. Small means G is good enough; large does not mean it is not. Separating the two needs an upper bound on W(B) better than the price bound, or W(B) itself. Also, the policy in the theorem stops for good; the real one can go on to something cheaper, which only helps if that is done well.
+
+**Open (user, 2026-12-21): whether to correct for lumps at all.** To be considered together with luck, now that both are bounded. Measured the same day on 90 accounts (`../combat_power_hard_budget/README.md`, "Following one price"): a well-chosen G loses 0.07-0.17 %CP, 5% of the gain at 1M gold and under 1% from 16M; choosing among four Gs by plays under the budget leaves 0.02. The bound clears few accounts, as most of it is the cost of the limit itself.
+
+**What is proved about a target** (the least mean gold to surely reach a gain):
+
+- **Sure projects are a choice of set** (`cheapest_set`; `Setup.cheapest_set` for a player who owns nothing): if failures never set a stage back and prices don't change with use, the cheapest set by mean cost is the best policy there is, in any order. The set stays the cheapest whatever happens (`cheapest_stays`). The gain is any function of the stages done. The reason: an action lowers what any set still needs by at most what it lowers its own stage, which on average is at most its cost.
+- **Projects whose gain is luck go first** (`unsure_first`), then the cheapest set for what is missing, if the sure ones can always finish the job. What is left is a problem of the unsure ones alone (`firstCost`).
+- **Prices bound it** as they do the budget (`target_ge_priced`), the loss from following one being at most the overshoot (`target_loss_le_overshoot`). On average the target and the budget are one problem (`average_inverse`).
+- **To compute it, let missing cost a lot** (`Process.missing`): a lower bound at any amount, exact at a large one. The bounds of `Shortcuts.lean` apply to it.
+- **Not covered: owned stock,** which makes prices change with use. Measured to matter little in most cases (`../combat_power_target/README.md`); no bound yet.
+
+The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint and so no need for general linear programming duality. If more constraints ever need it: Mathlib had only Farkas' lemma for closed cones over `ℝ` when checked (2026-12-21), and [madvorak/duality](https://github.com/madvorak/duality) (Apache 2.0) proves it over any ordered field, but for Lean 4.18, so parts would have to be ported.
 
 ## Judging a shortcut
 
@@ -65,6 +86,8 @@ Ways to prove `average_duality`:
 | Steps picked by an estimated worth (`Account::worth`) | `Rule.greedy_loss` | The most the estimate is off by |
 | Only a few steps on the menu, no pausing, a fixed price inside a gem's cut | `V_le_restrict_add`, `Rule.V_le_add` | That one step so limited loses at most δ |
 | Equivalent states merged (the cutting solver's classes) | `V_le_of_sim`, both ways | That each action has a match |
+| Following a price under a hard budget | `budget_loss_le_leftover` | That the policy is optimal at the price and never passes the budget |
+| The same, stopped when the gold runs out | `budget_loss_le_unfinished`, `budget_loss_le_overspend` | The most still to be had, or the best rate on offer, where the gold can run out |
 | A price as an upper bound | `budget_le_priced`, `V_le_of_super` | Nothing: holds at every price |
 
 - **These are worst cases:** the largest error anywhere, times the number of steps. Measured losses are far smaller, so a useful bound will often need a finer version, such as a loss that depends on the state, or one counted only where the policy goes. Adding those is the natural next step.
@@ -84,7 +107,7 @@ Skill gems' base attack and the vambrace's limit breaks add to one attack percen
 
 ## Adding a game system
 
-Ask first whether it touches health, and whether it adds to a percentage another system adds to. Then write its `Project` as in `Examples/Attempts.lean`: states, actions, chances, use of materials. Prove it ends (`Project.Ends`, a number that every action lowers), and all the theorems apply. Work over `ℚ` to compute small cases with `#guard`, which can serve as reference values for the Rust code. Real accounts are far too large for this.
+Ask first whether it touches health, and whether it adds to a percentage another system adds to. For a target, ask also whether it is in stages and whether a failure can set it back. If it is and none can, give its `Stages` as in `Examples/Target.lean`. Then write its `Project` as in `Examples/Attempts.lean`: states, actions, chances, use of materials. Prove it ends (`Project.Ends`, a number that every action lowers), and all the theorems apply. Work over `ℚ` to compute small cases with `#guard`, which can serve as reference values for the Rust code. Real accounts are far too large for this.
 
 ## Working on it
 

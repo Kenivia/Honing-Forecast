@@ -4,6 +4,27 @@ Proofs of concept for "reach combat power (CP) X". Nothing here is a working mod
 
 Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/FINDINGS.md`; it moves here later.
 
+## The problems the site will solve
+
+Three, told apart by what gives when luck is bad (agreed with the user, 2026-12-22). All three are likely to be built in time, the easier of the first two first.
+
+| | Who | The user's question | Fixed | Best on average | Bad luck costs |
+| --- | --- | --- | --- | --- | --- |
+| 1. **Target** | a main that wants X now | What is the cheapest way to X? | CP | gold | more gold |
+| 2. **Budget** | anyone with B gold to spend | How far does B get me? | gold | CP | less CP |
+| 3. **Alt** | a character in no hurry | Is getting to the next threshold worth it, and what do I do now? | neither | extra earnings less cost | time, or giving up |
+
+- **Notes:** target `research/combat_power_target/README.md`, budget `research/combat_power_hard_budget/README.md`. Alt is only defined, below; to be worked on in its own session.
+- **G is never asked for.** On average all three trace one curve of CP against gold and G is its slope, but it answers no question a user has.
+- **With both X and B given,** follow the target plan and show the chance that it stays within B (proposed, not decided).
+
+**Alt, defined** (user, 2026-12-22): the next CP threshold y raises weekly earnings by e_y; maximise the increase in earnings less the cost of getting there.
+
+- **It is the priced problem** (`problem.tex`, equation 1) with earnings as the gain: a step function of CP, in gold, so G = 1. Stopping is always allowed, so a run that turns bad is given up when what is left costs more than y is worth.
+- **More than one threshold** only adds steps to that function.
+- **To settle:** over how many weeks e_y counts (a weekly amount against a one-off cost); that waiting makes materials free, so when to spend matters as well as whether; and the value of getting there sooner. Prices, thresholds and what each earns are needed as input.
+- **From the target problem:** the cheapest set to y and its mean cost carry over, as does the gem cutting with another worth of falling short (at most what y is worth).
+
 ## Framing (decided with the user, 2026-12-11)
 
 - **The problem stated mathematically,** for this framing and the hard budget together, with what is proved about them: `research/theory/` (`README.md`, `problem.tex`).
@@ -12,7 +33,8 @@ Earlier research (CP law, ark grid, astrogems, loseii) is in `ignored/astrogem/F
   - Sweeping G traces the curve of expected CP gain against expected gold; G is its slope.
   - A budget maps to G by a 1-D search (E[spend] = B, or a spend quantile). The budget is then met in expectation, not guaranteed.
   - Why not a hard budget: the frozen-plan losses and the cost of exact policies (Frozen plan loss) come mostly from the hard end, where unspent gold is worth nothing. In the game it carries over to next week.
-  - A hard budget is being built beside this in `research/combat_power_hard_budget/README.md`; honing (`crates/combat_power/src/budget.rs`), gems (`budget/gems.rs`) and purchases run under it as steps in any order (`budget/steps.rs`).
+  - **Beside it: a CP target at the least mean gold** (user, 2026-12-22), for a main character that wants X now; it does not replace the budget. `research/combat_power_target/README.md`.
+  - A hard budget was built beside this in `research/combat_power_hard_budget/README.md`; honing (`crates/combat_power/src/budget.rs`), gems (`budget/gems.rs`) and purchases run under it as steps in any order (`budget/steps.rs`).
 - **The default G is the account's cheapest improvement** (user, 2026-12-12): the lowest gold per 1% CP over honing with the bound and roster-bound materials owned, its lowest gem, and later other systems (The default G). It is a lower bound: the user raises it to open the systems that cost more, and so do the experiments.
 - **G is not a shadow price.** Per-material marginal prices failed as the optimizer's guide, so honing is costed by the full pipeline. G is the exchange rate between the objective's two terms, searched directly.
 - **All gold is tradable gold** (user, 2026-12-11). The user chooses how much gold they have; that amount sets G, and so how much the plan is willing to spend. Bound and roster-bound gold get no special treatment: the exact pool state is too costly for the gem DP and a per-pool price approximation was not good enough. `World::new` enforces it: whatever gold the input has, honing sees none owned, at face value.

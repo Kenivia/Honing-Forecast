@@ -1,3 +1,4 @@
+import CPTheory.Line
 import CPTheory.Process
 
 /-!
@@ -10,8 +11,10 @@ Sections 2 and 3 of `../../problem.tex`, for any gain `F` and cost `C` of a stat
   paid for whatever comes of them. `surely_iff_legal_within`: these are exactly the policies that end
   within the limit with probability 1.
 * `IsAverage`: the limit holding only on average, over randomised policies (equation 5).
-* Proposition 1: `budget_le_average`, `average_le_priced`, `average_of_priced_optimal`, and the equality
-  `average_duality`, still to prove.
+* Proposition 1: `budget_le_average`, `average_le_priced`, `average_of_priced_optimal`, the equality
+  `average_duality`, and `average_two_policies`: two policies optimal at one price are enough.
+* What a policy optimal at a price loses against the budget: `budget_loss_le_leftover`,
+  `budget_loss_le_next`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -191,6 +194,31 @@ theorem budget_isGreatest {P : Process W S A} {F C : S → W} {B : W} (hC : Cost
     rw [← Strategy.eval_toWithin (C := C) (B := B)]
     exact Process.eval_le_V _ _ _ ((Strategy.surely_iff_legal_within hC σ s hs).1 ⟨hl, hB⟩)
 
+/-! ### What following a price loses -/
+
+section Loss
+
+variable {P : Process W S A} {F C : S → W} {B l : W} {n : ℕ} {s : S}
+
+/-- **The loss is at most the leftover gold at its price**: a policy optimal at `l`, against the best within
+`B`. Meant for a policy that stays within `B` itself, though the proof does not need it. -/
+theorem budget_loss_le_leftover (hl : 0 ≤ l) (hs : C s ≤ B) (σ : Strategy P n)
+    (h : σ.eval (fun s => F s - l * C s) s = P.priced F C l n s) :
+    P.budget F C B n s - σ.eval F s ≤ l * (B - σ.eval C s) := by
+  have := Process.budget_le_priced (P := P) (F := F) hl n s hs
+  rw [← h, σ.eval_sub_mul] at this
+  linarith
+
+/-- **The loss is at most the next step up**: `τ`, optimal at the same price, costs `B` or more on average.
+Then the budget is worth no more than `τ`, and `σ` loses at most what `τ` gains over it. -/
+theorem budget_loss_le_next (hl : 0 ≤ l) (hs : C s ≤ B) (σ τ : Strategy P n)
+    (h : τ.eval (fun s => F s - l * C s) s = P.priced F C l n s) (hτ : B ≤ τ.eval C s) :
+    P.budget F C B n s - σ.eval F s ≤ τ.eval F s - σ.eval F s := by
+  have := mul_nonneg hl (sub_nonneg.2 hτ)
+  linarith [budget_loss_le_leftover (F := F) hl hs τ h]
+
+end Loss
+
 /-! ### The limit on average -/
 
 /-- A policy picked at random before the first step. Randomising later gives no other means, as every
@@ -212,6 +240,14 @@ def pure (σ : Strategy P n) : Mixed P n := ⟨0, Findist.dirac 0, fun _ => σ�
 
 @[simp] theorem eval_pure (σ : Strategy P n) (w : S → W) (s : S) : (pure σ).eval w s = σ.eval w s :=
   Findist.expect_const (P := Findist.dirac 0) (c := σ.eval w s)
+
+/-- `σ` with chance `t`, else `τ`. -/
+def two (t : W) (h0 : 0 ≤ t) (h1 : t ≤ 1) (σ τ : Strategy P n) : Mixed P n :=
+  ⟨1, coin t h0 h1, ![σ, τ]⟩
+
+theorem eval_two {t : W} {h0 : 0 ≤ t} {h1 : t ≤ 1} {σ τ : Strategy P n} (w : S → W) (s : S) :
+    (two t h0 h1 σ τ).eval w s = t * σ.eval w s + (1 - t) * τ.eval w s :=
+  expect_coin (h0 := h0) (h1 := h1) _
 
 theorem eval_sub_mul (μ : Mixed P n) (F C : S → W) (l : W) (s : S) :
     μ.eval (fun s => F s - l * C s) s = μ.eval F s - l * μ.eval C s := by
@@ -269,14 +305,79 @@ theorem average_of_priced_optimal {l : W} (hl : 0 ≤ l) (μ : Mixed P n) (hμ :
   rw [← h, μ.eval_sub_mul] at this
   linarith
 
+/-- Mean cost and mean gain of every policy. -/
+def points (P : Process W S A) (F C : S → W) (n : ℕ) (s : S) : Set (W × W) :=
+  {x | ∃ σ : Strategy P n, σ.Legal s ∧ (σ.eval C s, σ.eval F s) = x}
+
+theorem points_finite (P : Process W S A) (F C : S → W) :
+    ∀ (n : ℕ) (s : S), (points P F C n s).Finite
+  | 0, s => (Set.finite_singleton (C s, F s)).subset (by rintro _ ⟨σ, -, rfl⟩; cases σ; rfl)
+  | n + 1, s => by
+    classical
+    have h : (⋃ a ∈ (P.acts s : Set A), (fun f : P.Out a → W × W =>
+        ((P.law s a).expect fun o => (f o).1, (P.law s a).expect fun o => (f o).2)) ''
+        Set.univ.pi fun o => insert 0 (points P F C n (P.move s a o))).Finite :=
+      (P.acts s).finite_toSet.biUnion fun a _ =>
+        (Set.Finite.pi fun o => (points_finite P F C n _).insert 0).image _
+    refine ((Set.finite_singleton (C s, F s)).union h).subset ?_
+    rintro _ ⟨σ, hσ, rfl⟩
+    cases σ with
+    | stop => exact .inl rfl
+    | act a next =>
+      -- results that can't happen count as (0, 0)
+      refine .inr (Set.mem_biUnion hσ.1 ⟨fun o => if 0 < (P.law s a).p o then
+        ((next o).eval C (P.move s a o), (next o).eval F (P.move s a o)) else 0, fun o _ => ?_, ?_⟩)
+      · dsimp only
+        split_ifs with ho
+        · exact .inr ⟨next o, hσ.2 o ho, rfl⟩
+        · exact .inl rfl
+      · exact Prod.ext (expect_congr_supp _ fun o ho => by simp [ho])
+          (expect_congr_supp _ fun o ho => by simp [ho])
+
+/-- **Two policies are enough**: for every average budget there is one price, and two policies without
+randomising that are both optimal at it, such that picking between them with the right chance is optimal
+for the budget. It is spent exactly, unless gold is worth nothing. -/
+theorem average_two_policies (P : Process W S A) (F : S → W) (n : ℕ) (hs : C s ≤ B) :
+    ∃ (l t : W) (h0 : 0 ≤ t) (h1 : t ≤ 1) (σ τ : Strategy P n), 0 ≤ l ∧
+      (σ.Legal s ∧ σ.eval (fun s => F s - l * C s) s = P.priced F C l n s) ∧
+      (τ.Legal s ∧ τ.eval (fun s => F s - l * C s) s = P.priced F C l n s) ∧
+      (Mixed.two t h0 h1 σ τ).eval C s ≤ B ∧ (l = 0 ∨ (Mixed.two t h0 h1 σ τ).eval C s = B) ∧
+      (Mixed.two t h0 h1 σ τ).eval F s = P.priced F C l n s + l * B ∧
+      IsAverage P F C B n s ((Mixed.two t h0 h1 σ τ).eval F s) := by
+  obtain ⟨l, t, hl, h0, h1, _, ⟨σ, hσ, rfl⟩, _, ⟨τ, hτ, rfl⟩, hσl, hτl, hB, hlB⟩ :=
+    exists_price_and_mix (points_finite P F C n s) (B := B) ⟨_, ⟨.stop, trivial, rfl⟩, hs⟩
+  obtain ⟨ρ, hρ, he⟩ := P.exists_optimal (fun s => F s - l * C s) n s
+  have opt : ∀ σ : Strategy P n, σ.Legal s →
+      (∀ z ∈ points P F C n s, z.2 - l * z.1 ≤ σ.eval F s - l * σ.eval C s) →
+      σ.eval (fun s => F s - l * C s) s = P.priced F C l n s := fun σ hσ h =>
+    (P.eval_le_V σ s hσ).antisymm (by
+      rw [← he, ρ.eval_sub_mul, σ.eval_sub_mul]
+      exact h _ ⟨ρ, hρ, rfl⟩)
+  have hσ' := opt σ hσ hσl
+  have hτ' := opt τ hτ hτl
+  simp only [← Mixed.eval_two (h0 := h0) (h1 := h1)] at hB hlB
+  have h : (Mixed.two t h0 h1 σ τ).eval F s = P.priced F C l n s + l * B := by
+    have h := (Mixed.two t h0 h1 σ τ).eval_sub_mul F C l s
+    rw [Mixed.eval_two, hσ', hτ'] at h
+    rcases hlB with rfl | hB
+    · linarith
+    · rw [hB] at h
+      linarith
+  have legal : (Mixed.two t h0 h1 σ τ).Legal s := Fin.forall_fin_two.2 ⟨hσ, hτ⟩
+  exact ⟨l, t, h0, h1, σ, τ, hl, ⟨hσ, hσ'⟩, ⟨hτ, hτ'⟩, hB, hlB, h, ⟨_, legal, hB, rfl⟩,
+    fun v hv => (average_le_priced hl hv).trans_eq h.symm⟩
+
 /-- **Proposition 1, the equality**: the average budget is worth the least of the priced bounds, and some
-price reaches it. Linear programming duality; see the README for ways to prove it. -/
+price reaches it. -/
 theorem average_duality (hs : C s ≤ B) :
     ∃ v, IsAverage P F C B n s v ∧
       IsLeast {b | ∃ l, 0 ≤ l ∧ b = P.priced F C l n s + l * B} v := by
-  sorry
+  obtain ⟨l, t, h0, h1, σ, τ, hl, -, -, -, -, he, hv⟩ := average_two_policies P F n hs
+  refine ⟨_, hv, ⟨l, hl, he⟩, ?_⟩
+  rintro _ ⟨l', hl', rfl⟩
+  exact average_le_priced hl' hv.1
 
-/-- More average budget is never worth more than the budget before it. Rests on `average_duality`. -/
+/-- More average budget is never worth more than the budget before it. -/
 theorem average_concave {B' v v' v'' t : W} (ht : 0 ≤ t) (ht' : t ≤ 1) (hs : C s ≤ B) (hs' : C s ≤ B')
     (h : IsAverage P F C B n s v) (h' : IsAverage P F C B' n s v')
     (h'' : IsAverage P F C (t * B + (1 - t) * B') n s v'') : t * v + (1 - t) * v' ≤ v'' := by

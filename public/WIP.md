@@ -24,8 +24,11 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 
 - ~~shouldn't be that hard, hard part (for me) is the cp formula for other stuff~~
 
-- will probably use a hidden gold per cp derived from a given budget since the exact <= budget is kinda impossible at least for honing
+- ~~will probably use a hidden gold per cp derived from a given budget since the exact <= budget is kinda impossible at least for honing~~
+
 - ARK GRID AHH
+
+this is way more complicated than i thought
 
 ## Forecast mode
 

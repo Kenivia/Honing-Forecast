@@ -2,13 +2,15 @@
 //! combat_power_hard_budget/README.md, "Steps" and "Gems"). One JSON line per play of a policy.
 //! args: scenarios JSON from its gen.py, plays, threads, part, parts, then optionally a mode ("all",
 //! "exact": fixed budgets, "optimum": only the optimum at those: nothing owned, two gems; every
-//! part does all, or "free": no budget, for what a price spends left alone) and the policies
+//! part does all, "free": no budget, for what a price spends left alone, or
+//! "at 1,2.5,free": these budgets, in millions) and the policies
 //! (default "gems first,mixed,prices"), and "log" for every step or
 //! "branch <n>": from one state of every play, every step of its menu played on n times by "gems
 //! first" on the same luck (README, "Branching"); "branch <n> wider <count> <ids>": instead, steps
 //! off the menu from that many start states, on the luck a plain run gave them (its ids, a JSON file)
 //! Policies: "gems first", "mixed" (any order; "mixed 3": three gems a menu), "explore" (the same, a
-//! quarter of the steps at random), "prices" (ten fixed prices, gems before and after honing), and to
+//! quarter of the steps at random), "prices" (ten fixed prices, gems before and after honing; "price": only before;
+//! "price then": also each price and then the next with the gold left, and "rising", all in turn), and to
 //! branch from, "start" (the state every play starts in).
 //! Work units are shuffled over the parts, then run longest first by how slow the scenario's grid is.
 use hf_combat_power::astrogems::cut::{REROLL, myopic_table};
@@ -134,21 +136,35 @@ fn state_json(a: &Account, s: &State) -> Value {
         "grid": s.bag.grid, "bought": s.bought})
 }
 
-/// one play of a policy from a state, its first step forced if asked
+/// One play of a policy from a state, its first step forced if asked. `prices`: each in turn, once the
+/// one before has nothing more to do.
 fn play_on(
     a: &Account,
-    (policy, price): (&str, Option<(usize, &Fixed)>),
+    (policy, prices): (&str, &[(usize, Fixed)]),
     from: &State,
     first: Option<Choice>,
     seed: u64,
     cuts: &mut Cuts,
 ) -> Play {
-    let mut staged = Staged::new(a, price, policy.contains("honing first"));
+    let staged = |price| Staged::new(a, price, policy.contains("honing first"));
+    let mut stages: Vec<Staged> = (prices.iter())
+        .map(|(k, f)| staged(Some((*k, f))))
+        .collect();
+    if stages.is_empty() {
+        stages.push(staged(None));
+    }
     let wide = policy.split(' ').nth(1).and_then(|w| w.parse().ok());
     let explore = if policy == "explore" { EXPLORE } else { 0.0 };
     let mut next = |s: &State, cuts: &mut Cuts| {
         if policy.contains("first") {
-            staged.next(s, cuts)
+            while let Some(stage) = stages.first_mut() {
+                let step = stage.next(s, cuts);
+                if step.is_some() {
+                    return step;
+                }
+                stages.remove(0);
+            }
+            None
         } else {
             a.mixed(s, wide.unwrap_or(1), explore, seed, cuts)
         }
@@ -238,6 +254,11 @@ fn main() {
     if mode == "free" {
         accounts.iter_mut().for_each(|a| a.budgets = vec![1e12]);
     }
+    if let Some(list) = mode.strip_prefix("at ") {
+        let at = |x: &str| x.parse().map_or(1e12, |m: f64| m * 1e6);
+        let budgets: Vec<f64> = list.split(',').map(at).collect();
+        (accounts.iter_mut()).for_each(|a| a.budgets = budgets.clone());
+    }
     if mode == "optimum" {
         optimum(&scenarios, &accounts);
         eprintln!("optimum {:.0} s", clock.elapsed().as_secs_f64());
@@ -271,10 +292,11 @@ fn main() {
     for s in 0..scenarios.len() {
         for i in 0..plays as u64 {
             let (prices, ours): (Vec<&str>, Vec<&str>) =
-                policies.split(',').partition(|p| *p == "prices");
+                policies.split(',').partition(|p| p.starts_with("price"));
             let ours = (0..accounts[s].budgets.len())
                 .flat_map(|j| ours.iter().map(move |p| What::Policy(j, p)));
-            let prices = (0..prices.len() * PRICES).map(What::Price);
+            let then = policies.contains("then") as usize;
+            let prices = (0..prices.len() * (PRICES + then)).map(What::Price);
             for w in ours.collect::<Vec<_>>().into_iter().chain(prices) {
                 if mix_hash(77, n) as usize % parts == part {
                     units.push((s, i, w));
@@ -302,7 +324,7 @@ fn main() {
             let (state, step, steps) = if policy == "start" {
                 (a.begin(), 0, 0)
             } else {
-                let mut p = play_on(a, (policy, None), &a.begin(), None, seed, &mut cuts);
+                let mut p = play_on(a, (policy, &[]), &a.begin(), None, seed, &mut cuts);
                 if p.log.is_empty() {
                     return None;
                 }
@@ -395,7 +417,7 @@ fn main() {
                 let (a, mut cuts, clock) = (at(b.s, b.j), Cuts::default(), Instant::now());
                 let mut one = |first: Option<Choice>, m: usize| {
                     let seed = mix_hash(mix_hash(6, *id as u64), m as u64);
-                    let p = play_on(a, ("gems first", None), &b.state, first, seed, &mut cuts);
+                    let p = play_on(a, ("gems first", &[]), &b.state, first, seed, &mut cuts);
                     [p.score, p.pct]
                 };
                 let ms = m..n.min(m + CHUNK);
@@ -431,7 +453,7 @@ fn main() {
                     let seed = mix_hash(mix_hash(6, id as u64), m as u64);
                     let steps = b.menu.iter().map(|x| Some(Choice::of(x.0.clone())));
                     let mut one = |first| {
-                        let gems = ("gems first", None);
+                        let gems: (&str, &[_]) = ("gems first", &[]);
                         let p = play_on(a, gems, &b.state, first, seed, &mut cuts);
                         [p.score, p.pct]
                     };
@@ -449,12 +471,11 @@ fn main() {
         let (base, sc) = (&accounts[*s], &scenarios[*s]);
         let seed = mix_hash(mix_hash(5, *s as u64), *i);
         let mut cuts = Cuts::default();
-        let mut run = |j: usize, policy: &str, k: Option<usize>| {
+        let mut run = |j: usize, policy: &str, ks: std::ops::Range<usize>| {
             let clock = Instant::now();
             let a = at(*s, j);
-            let fixed = k.map(|k| (k, base.f.with_g(g(k))));
-            let price = fixed.as_ref().map(|(k, f)| (*k, f));
-            let p = play_on(a, (policy, price), &a.begin(), None, seed, &mut cuts);
+            let prices: Vec<(usize, Fixed)> = ks.map(|k| (k, base.f.with_g(g(k)))).collect();
+            let p = play_on(a, (policy, &prices), &a.begin(), None, seed, &mut cuts);
             let order: String = (p.log.iter())
                 .map(|l| match &l.outcome {
                     Outcome::Honed(_) => 'h',
@@ -470,7 +491,7 @@ fn main() {
             let mut out = json!({"name": sc.name, "band": sc.band, "budget": base.budgets[j], "j": j,
                 "play": i, "policy": policy, "gems": sc.uncut.len(), "pct": p.pct, "added": p.added, "score": p.score,
                 "gem_pct": p.end.bag.pct, "gem_gold": cuts.map(|c| c.gold).sum::<f64>(), "order": order,
-                "left": a.b.gold(&p.end.spot), "spent": a.b.spent(&p.end.spot), "sells": base.sells,
+                "bought": p.end.bought, "left": a.b.gold(&p.end.spot), "spent": a.b.spent(&p.end.spot), "sells": base.sells,
                 "secs": clock.elapsed().as_secs_f64()});
             if logged && !policy.contains("price") {
                 let log: Vec<Value> = p.log.iter().map(|l| log_json(a, l)).collect();
@@ -479,11 +500,20 @@ fn main() {
             println!("{out}");
         };
         match what {
-            What::Policy(j, policy) => run(*j, policy, None),
+            What::Policy(j, policy) => run(*j, policy, 0..0),
             What::Price(k) => {
                 for j in 0..base.budgets.len() {
-                    run(j, &format!("price{k} gems first"), Some(*k));
-                    run(j, &format!("price{k} honing first"), Some(*k));
+                    if *k == PRICES {
+                        run(j, "price rising gems first", 0..PRICES);
+                        continue;
+                    }
+                    run(j, &format!("price{k} gems first"), *k..k + 1);
+                    if policies.contains("then") && k + 1 < PRICES {
+                        run(j, &format!("price{k} then gems first"), *k..k + 2);
+                    }
+                    if policies.contains("prices") {
+                        run(j, &format!("price{k} honing first"), *k..k + 1);
+                    }
                 }
             }
         }
