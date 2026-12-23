@@ -1,0 +1,2 @@
+# src/target/ is source, not build output
+!src/target/

@@ -20,6 +20,8 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 
 - get rid of the move at some point
 
+- need to rework the whole ui for new patch
+
 ## CP
 
 - ~~shouldn't be that hard, hard part (for me) is the cp formula for other stuff~~
@@ -29,6 +31,7 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 - ARK GRID AHH
 
 this is way more complicated than i thought
+
 
 ## Forecast mode
 

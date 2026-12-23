@@ -15,11 +15,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scanner_setup/game_files"))
 from game import ROOT, table, text
 
-OUT = ROOT / "research/combat power/game_data.json"
+OUT = ROOT / "research/experiments/combat power/game_data.json"
 AXES = {1: "dps", 2: "support"}  # BattlePoint.PrimaryKey
 # BattlePoint.Type, by how its row holds the value. Basis points of combat power, but for the bases; those of a stat line are
 # per 1% of the stat, the points' and combat stats' per point, an orb's [B, C] is B + C/100 per million Paradise points.
-# A support's "hp" ones multiply its HP part, the rest its attack part (research/combat power/README.md, "The CP model").
+# A support's "hp" ones multiply its HP part, the rest its attack part (research/experiments/combat power/README.md, "The CP model").
 # Left out: 12, 13, 14, 25 (systems removed from the game), 24 (no values); 29-31 are in cores and gem_nodes
 SCALARS = {
     1: "base", 2: "base_hp", 5: "evolution_point", 6: "enlightenment_point", 7: "leap_point", 8: "karma_evolution_rank",

@@ -1,70 +1,63 @@
 # Part 2 (2부) update
 
-**INCOMPLETE: research as of 2026-12-09.** Many numbers the calculator needs are not yet public. Update this note (and its gaps list) after each of:
+The Korean live game since 2026-12-23. The site still models Part 1, which is what the West plays until its transition.
 
-- **2026-12-16**: West Powerpass sales end; look for a West Part 2 date on playlostark.com.
-- **2026-12-19**: LOA ON Winter (KINTEX), where growth systems not yet shown are to be explained.
-- **~2026-12-23**: KR "신들의 전쟁" launch; the 2부 patch notes (업데이트 노트) should hold rates, costs and conversion ratios. Also read the in-game honing UI.
-- **West launch** (unannounced; Maxroll's "Jan 20" is a guess): check whether West numbers match KR.
-- **Summer 2027**: first honing cap expansion and Elgic 5.
-
-When updating, mark each item as official (notice/patch notes) or stream/fan recap, and remove gaps that are filled.
+**Numbers are in `research/experiments/combat power/part2/tables.json`** (honing, polishing, infusion, gems, CP weights, conversions, item ids, raid gold), each part marked official, datamined, derived or community. How CP is counted: `research/experiments/combat power/README.md`, "Part 2".
 
 ## Timing
 
-- KR: no official 2부 maintenance date. 신들의 전쟁 rolls out from 12/23 and Part 2 is very likely tied to it, but no source states that.
-- West: official article (12/4) says the date will be announced later. Powerpass sales end 12/16.
+- **West:** maintenance starts 2027-01-18 (UTC; Jan 17 in the Americas), reopening aimed at 2027-01-20, now run by Smilegate. Part 2 comes with it. That Western numbers match Korea's is an assumption.
+- **Korea:** 2027-01-20 a new raid and Consecration (축성, a random upgrade that can destroy the item, numbers unknown); first honing cap increase in summer 2027.
 
-## Honing (confirmed, official)
+## Gear and growth
 
-- Honing moves from gear to **slots**: swapping gear keeps the honing level. Honing raises slot power, not item level.
-- **Advanced honing and special honing are removed.** Leapstones and shard XP are gone.
-- Item level comes from **grade + polishing (연마)**: each grade is +25 item level, each polish +5, up to 5 polishes, 100% success (feed a duplicate item). Ancient polish 5 = 1825. Combat power (전투력), not item level, gates content and rewards.
-- 16 slots. Honed (left side): Weapon, Vambraces, Helm, Pauldrons, Chest, Pants, Gloves, Belt (new). Right side (accessories, Relic 성물, Seal 인장) grows by Magick Infusion (마력 주입), not honing.
-- Carry-over: each slot keeps its honing level and Artisan's Energy. Vambraces keep their own level. **Belt starts at +0.** No item level goes down (e.g. 1785–1790 → Ancient polish 0 at 1800; 1795–1800 → Ancient polish 3 at 1815).
-- Esther → Sidereal weapon: evolution and conversion removed; from Elgic 4 it grows by polishing, which also raises the weapon slot's honing level. Evolution 9/10 + Elgic 3 → honing +25. An Esther weapon ≥1800 grants the weapon-derived pieces as if from a +25 weapon.
-- Materials:
-  - T3 materials removed; Honor Shards → Silver.
-  - Fusion, Destruction/Guardian stones, Breaths → new Part 2 materials at an undisclosed ratio, "same performance".
-  - Leapstones, Destiny Shards, Metallurgy/Tailoring, special honing materials, quality materials, Karma, bracelet reroll tickets → Part 2 exchange tokens. Extra tokens per slot from the highest-quality piece.
-  - Quality is removed.
+- **16 slots, no quality, nothing tradable.** Weapon power: weapon, vambrace, relic (성물), seal (인장). Main stat: helmet, pauldrons, chest, pants, gloves, belt (new), necklace, 2 earrings, 2 rings, bracelet.
+- **Item level comes from grade and polishing (연마) only.** 25 a grade (uncommon 1675 to ancient 1800), 5 a polish, 5 polishes, always succeeds, costs an unpolished copy and gold. Ancient gear opens a random line per polish, rerolled for a tuning stone and gold.
+- **Honing (재련) is per slot:** weapon, vambrace and the 6 armour slots, 0-25. It gives attack amplification, no item level, and stays when gear is swapped.
+  - The rate is fixed: no bonus after a failure. Artisan's rises by rate / 2.15 (as before) and the tap after it fills succeeds.
+  - All the juice doubles the rate (an amount that differs by level; each unit adds its share).
+  - Costs are stones, fusion, silver and gold. No shards, leapstones, books, advanced or special honing.
+  - Weapon, vambrace and armour have a table each; all 6 armour slots share one.
+- **Infusion (마력 주입) is per slot:** relic, seal and the 6 accessories. 3 random lines, up to 3 alterations before saving; phases 1-11 raise the lines by 15% each and add base attack %.
+- **Engravings:** no stones. 5 slots of level 0-7 per character, always succeeds. Relic grade is given to all; relic books still count.
+- **Gems:** one kind, the slot decides damage or cooldown. New levels 11 (3 of level 10) and 12 (2 of level 11). 11 slots for tradable gems are shared by the whole roster; bound gems are per character and can't be fused.
+- **Ark grid:** cores, cutting odds and fusion odds are the same; node effects are stronger.
+- **Gone:** accessory polishing, bracelets as random items, ability stones, card sets (now a passive), karma, evolution, leap, runes, the auction house (gems are on the market).
+- **CP gates content.** Raids need item level and CP. Hourly and daily income goes by a "reward CP" in 9 tiers.
 
-## Honing (stream and fan recaps, not official text)
+## What transfers
 
-- Pity: +1% per failure from the first failure (now 0.5% rising to 1% over 10).
-- Odds curve: about 3% between steps at +21 and above, about 2% at +15 and below.
-- Must reach +25 to start the next tier (a gate; no cap stated).
-- Cap not raised at launch; first expansion summer 2027, then yearly (left side each summer, right side each winter). After an expansion odds start hard and ease later. Lower tiers get easier, possibly via next-tier materials raising odds (under consideration).
-- Token rates set from market prices over the weeks before the change; tokens keep the old binding; a bound → roster-bound route for grown characters.
-- Kakao.gg: intent to keep the cost of equal growth similar for at least a year (not market prices).
-- One UI example (Loseii only): Helmet +11→+12, 5.00% success, Artisan's 6.97%, 118 + 7 of two materials, 22,567 silver, 1,565 gold per tap, optional "위대한 바늘" ×20 per tap, one- and three-tap buttons.
-
-## Gaps
-
-1. No success rate table (base rate per level; whether Artisan's still fills at about 46.5% of the rate; full-pity rule).
-2. No cost per tap (materials, silver, gold); whether special slots cost more and by how much.
-3. New material names and count; whether weapon and armor still use separate stones.
-4. Conversion ratios (stones, Fusion, Breath → new materials) and token amounts; the market-price formula.
-5. Token shop contents, prices, limits.
-6. Whether Breaths still add success chance and how much; whether books are gone; what "위대한 바늘" is.
-7. What +25 and a "tier" of slot honing mean past the gate.
-8. Lower-tier easing method (undecided).
-9. Vambraces honed above the weapon (open).
-10. Item level / combat power per honing level per slot.
-11. Suspect table cells: Esther evolution 7 / Elgic 3 lists 1785 (Jan 2026 patch notes say 1745); KR notice rows for Ancient polish 1 and Relic polish 0/1 were unreadable in extraction; the 12/8 revision deleted a "mis-stated" armor item level line.
-12. Whether the West matches KR.
-13. Binding and tradability of new materials. Auction House listings are cancelled at the update; sources disagree on whether its removal is permanent (official West, Maxroll) or temporary (Gametoc, Loseii).
+- **Gear** by item level, never lower: 1770-1775 to relic 1785, 1785-1790 to ancient 1800, 1795-1800 to ancient 1815. The weapon also gives vambrace, belt, relic, seal and bracelet; helmet the necklace; pauldrons and chest the earrings; pants and gloves the rings.
+- **Honing level and Artisan's** stay with the slot. The vambrace keeps its own, the belt starts at 0.
+- **Accessories:** ancient, quality 67 or more, with valid lines become infusion scrolls of grade 1 (high/high/high) to 6, trades left kept. The best bracelet becomes a seal scroll of grade 1-21. The rest becomes silver.
+- **Ability stone** (best one only, total of its two engravings): 5 to 2 slots at level 7, 6 to 3 (4 + 2) or 4 (3 + 3), 7 to all 5, 8 to all 5 and an item; 4 or less to one slot at level 3-5.
+- **Gems:** tier 4 the same level, tier 3 two lower, binding kept.
+- **Stones, fusion and breaths** become the new materials with their binding. **Leapstones, shard pouches and books** become Growth Coin I, tradable ones for twice what bound ones give, so opening tradable pouches early loses value. **Quality and bracelet materials** become Growth Coin II. Honor shards become silver.
+- Auction listings are cancelled and mailed back at the West transition.
 
 ## Effect on the calculator
 
-The current model (advanced and special honing, leapstone/shard costs, pity ramping over 10 failures) is obsolete for KR from about 12/23. Slot state carries over cleanly (honing level + Artisan's per slot, Belt new at +0). Polishing is deterministic: a cost lookup, not a simulation. If taps remain "base rate + per-failure bonus + Artisan's", the normal honing core likely survives with new tables (inference).
+- **Honing:** the model of a success chance plus Artisan's survives with new tables. The failure bonus, books, leapstones, shards, advanced and special honing go; vambrace and belt join.
+- **Combat power:** new base attack formula and weights; accessories, bracelet, stone, karma, evolution and the supports' HP part go; polishing lines and infusion are new random upgrades.
+- **Gems:** shared by the roster, so characters no longer buy a set each.
+- **Market:** new item ids. Auction and accessory collection has nothing to read.
+- **Income:** new raid gold and reward CP tiers.
+
+## Gaps
+
+1. The client's own CP table (`EFTable_BattlePoint`): exact weights, supports above all, the special polishing lines and Esther weapons.
+2. Engraving slot costs above level 1.
+3. Coins given for the quality of worn gear.
+4. What each scroll grade holds, officially. A scroll sets a slot's phase and its 3 lines. On pages of the first day, DPS accessories repeat six sets, at phases 1, 2, 3, 5, 7 and 9, so likely grades 6 to 1; seals repeat about a dozen (`ignored/part2_kr/scripts/scrolls.py`).
+5. Base attack % from companions (about 1.6-2.1% on big rosters).
+6. The coin shop's limits, its special exchange tab, and which coin buys what.
+7. Whether the West matches Korea.
 
 ## Sources
 
-- Official KR notice 13608 (11/25, revised 11/27, 12/7, 12/8): https://m-lostark.game.onstove.com/News/Notice/Views/13608
-- Official West article (12/4): https://www.playlostark.com/en-gb/news/articles/part-2-changes-gear-growth-systems
-- Maxroll (12/4): https://maxroll.gg/lost-ark/news/list-of-major-overhauls-for-lost-ark-part-2-update
-- Loseii On-Air recap (11/20): https://www.loseii.com/loa-part-2-rework/
-- Inven On-Air summary (11/20): https://www.inven.co.kr/board/webzine/6271/4325564
-- Gametoc (11/20): https://www.gametoc.co.kr/news/articleView.html?idxno=113277 ; (12/3, 12/23 date): https://www.gametoc.co.kr/news/articleView.html?idxno=113691
-- Kakao.gg (11/7): https://www.kakao.gg/games/lostark/%EB%A1%9C%EC%8A%A4%ED%8A%B8%EC%95%84%ED%81%AC-8%EC%A3%BC%EB%85%84-2%EB%B6%80-%EA%B0%9C%ED%8E%B8-%EC%A0%95%EB%A6%AC-%EC%84%B1%EC%9E%A5-%EC%9D%B4%EA%B4%80%EB%B3%B4%EB%8B%A4-%EC%A4%91%EC%9A%94%ED%95%9C-%EC%84%B1%EC%9E%A5%EC%9D%98-%EC%9D%B4%EC%9C%A0
+- **Raw copies:** `ignored/part2_kr/` (gitignored): notices, guides and probability pages as text (`txt/`; `gear.txt` has the full gear and Esther tables, `acc.txt` the accessory ones), character pages (`chars/`), datamined pages (`datamine/`).
+- Official Korean: patch notes https://m-lostark.game.onstove.com/News/Notice/Views/13623 , conversions and shop /13608 and /13625, maintenance of 12/24 /13630.
+- Official West: https://www.playlostark.com/en-gb/news/articles/transition-key-dates , .../part-2-changes-gear-growth-systems , .../part-2-services-and-shop-changes
+- **Datamined by the community (SekwahAR):** https://sekwahar.github.io/loa_datamining/ : slot honing, item conversions, reward CP tables of Paradise, class and engraving changes. Updated within hours of a Korean patch, so look here first after one.
+- Calculators: https://loalogol.kr/refining , https://loagg.com/calc/slot-honing . loalogol says juice triples the rate; it doesn't (datamined, and 6.00% on a 3% vambrace tap in game).
+- loasplit's API refuses automated tools: don't use it.

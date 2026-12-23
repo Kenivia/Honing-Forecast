@@ -5,7 +5,7 @@ The combat power (CP) problem stated mathematically, and its proofs in Lean. The
 - **`problem.tex`** (and `problem.pdf`, not in git): the statement to read. `latexmk -pdf problem.tex`, then `latexmk -c`.
 - **`lean/`**: the same definitions and propositions, checked. Follows the statement: change both together.
 
-Measured results and the policies themselves are in `../combat power/README.md`, `../combat_power_hard_budget/README.md` and `../combat_power_target/README.md`.
+Measured results and the policies themselves are in `../experiments/combat power/README.md`, `../experiments/combat_power_hard_budget/README.md` and `../experiments/combat_power_target/README.md`.
 
 ## Decisions (user, 2026-12-20)
 
@@ -62,7 +62,7 @@ Everything in `Axioms.lean` is proved; there is no `sorry`.
 
 **What the bounds can't do:** both measure against the average budget, so they include what the hard limit costs any policy. Small means G is good enough; large does not mean it is not. Separating the two needs an upper bound on W(B) better than the price bound, or W(B) itself. Also, the policy in the theorem stops for good; the real one can go on to something cheaper, which only helps if that is done well.
 
-**Open (user, 2026-12-21): whether to correct for lumps at all.** To be considered together with luck, now that both are bounded. Measured the same day on 90 accounts (`../combat_power_hard_budget/README.md`, "Following one price"): a well-chosen G loses 0.07-0.17 %CP, 5% of the gain at 1M gold and under 1% from 16M; choosing among four Gs by plays under the budget leaves 0.02. The bound clears few accounts, as most of it is the cost of the limit itself.
+**Open (user, 2026-12-21): whether to correct for lumps at all.** To be considered together with luck, now that both are bounded. Measured the same day on 90 accounts (`../experiments/combat_power_hard_budget/README.md`, "Following one price"): a well-chosen G loses 0.07-0.17 %CP, 5% of the gain at 1M gold and under 1% from 16M; choosing among four Gs by plays under the budget leaves 0.02. The bound clears few accounts, as most of it is the cost of the limit itself.
 
 **What is proved about a target** (the least mean gold to surely reach a gain):
 
@@ -70,7 +70,7 @@ Everything in `Axioms.lean` is proved; there is no `sorry`.
 - **Projects whose gain is luck go first** (`unsure_first`), then the cheapest set for what is missing, if the sure ones can always finish the job. What is left is a problem of the unsure ones alone (`firstCost`).
 - **Prices bound it** as they do the budget (`target_ge_priced`), the loss from following one being at most the overshoot (`target_loss_le_overshoot`). On average the target and the budget are one problem (`average_inverse`).
 - **To compute it, let missing cost a lot** (`Process.missing`): a lower bound at any amount, exact at a large one. The bounds of `Shortcuts.lean` apply to it.
-- **Not covered: owned stock,** which makes prices change with use. Measured to matter little in most cases (`../combat_power_target/README.md`); no bound yet.
+- **Not covered: owned stock,** which makes prices change with use. Measured to matter little in most cases (`../experiments/combat_power_target/README.md`); no bound yet.
 
 The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint and so no need for general linear programming duality. If more constraints ever need it: Mathlib had only Farkas' lemma for closed cones over `ℝ` when checked (2026-12-21), and [madvorak/duality](https://github.com/madvorak/duality) (Apache 2.0) proves it over any ordered field, but for Lean 4.18, so parts would have to be ported.
 
@@ -99,7 +99,7 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 
 - **Systems that only touch attack count as one number,** `g`, the log of all they multiply attack by. Only honing armour and the vambrace also touch health (accessories and bracelets do too, but are not upgrades).
 - **On the 30 scenarios of `support.json`,** every honing upgrade on offer done, adding up is too low by (median / worst) 0.005 / 0.019 %CP at `g` = 2%, 0.022 / 0.060 at 5% and 0.079 / 0.160 at 10%. Attack shares there are 0.70 to 0.91, so the condition of at least one half holds.
-- **Plays are scored exactly** (`CpModel::total` in `crates/combat_power`); only decisions add up. The hard-budget policy takes `s`, and so every worth, anew after each step, which the bound does not use yet: it is for one fixed share.
+- **Plays are scored exactly** (`CpModel::total` in `../experiments/combat_power_crate`); only decisions add up. The hard-budget policy takes `s`, and so every worth, anew after each step, which the bound does not use yet: it is for one fixed share.
 
 ## Open: sources that share a percentage (DPS and supports)
 
