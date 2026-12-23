@@ -1,7 +1,7 @@
 {
-  "_about": "Part 2 systems, Korean client of 2026-12-23. status: official = notice, probability page or tooltip; datamined = community read of the client; derived = worked out from character pages; community = calculator sites. README.md explains.",
+  "_about": "Part 2 systems, Korean client of 2026-12-23. status: client = read from the game's own tables (snapshot kr-2026-12-23); official = notice, probability page or tooltip; datamined = community read of the client; derived = worked out from character pages; community = calculator sites. README.md explains.",
   "honing": {
-    "status": "datamined (sekwahar.github.io/loa_datamining, slot_honing); 3 costs and the vambrace's 6.00% with juice checked against in-game screenshots",
+    "status": "client (ItemEquipSlotEnhance and its Option)",
     "note": "Index n is the tap from level n to n + 1. The rate is fixed; all the juice doubles it. Artisan's rises by rate / 2.15, and when full the next tap succeeds. amplification and vigor are the totals at level n + 1. armour is each of helmet, pauldrons, chest, pants, gloves, belt.",
     "materials": {
       "weapon": ["Life Destruction Stone 66420011", "Lumenter Fusion 66420015", "Great Ember 66420013"],
@@ -55,15 +55,16 @@
     "esther": "weapon power 187707 at 1865, and a +10% that its tooltip does not show"
   },
   "polishing": {
-    "status": "official; gold below ancient is community",
+    "status": "client (ItemEnhanceSecond and its Option, EstherMaterial)",
     "note": "0-5, always succeeds, +5 item level a step. Costs one unpolished copy and gold. From ancient on, each step opens a line; a reroll keeps the line's place. flash 5%: the best value, kept by the line for good; otherwise 6 even values from low to high.",
     "grade_item_level": {"uncommon": 1675, "rare": 1700, "epic": 1725, "legendary": 1750, "relic": 1775, "ancient": 1800},
     "weapon_types": ["weapon", "vambrace", "relic", "seal"],
     "gold": {
       "ancient": {"weapon_types": 15000, "other": 4500},
-      "below": {"weapon_types": 5000, "other": 1500},
-      "esther": {"gold": 10000, "esther_energy": 12, "romantic_kits": 3700}
+      "relic": {"weapon_types": 5000, "other": 1500}, "legendary": {"weapon_types": 2500, "other": 750}, "epic": {"weapon_types": 2000, "other": 600},
+      "esther": {"gold": 10000, "esther_energy": 12, "romantic_kits": [3100, 3300, 3500, 3700, 3900]}
     },
+    "silver": {"rare": {"weapon_types": 5000, "other": 1500}, "uncommon": {"weapon_types": 4000, "other": 1200}},
     "reroll": {"tuning_stones": 1, "gold": {"weapon_types": 1000, "other": 300}},
     "lines_1_2_4": {
       "chance_pct": {"weapon_power_pct": 5, "flat_attack": 8, "main_stat": 12, "mana": 25, "hp": 25, "stagger": 25},
@@ -72,7 +73,7 @@
     },
     "lines_3_5": {
       "chance_pct": {"special": 5, "weapon_power_pct": 8, "flat_attack": 12, "mana": 25, "hp": 25, "stagger": 25},
-      "special": "extreme (극대화) / blessing (가호) on weapon and armour, mastery (숙련도) / stigma (성흔) on relic, seal, accessories",
+      "special": "extreme (극대화) / blessing (가호) on weapon and armour, mastery (숙련도) / stigma (성흔) on relic, seal, accessories; the first of each pair counts for a DPS, the second for a support",
       "weapon_types": {"special": [15, 30, 45], "weapon_power_pct": [0.4, 0.8, 1.2], "flat_attack": [600, 1200, 1800]},
       "other": {"special": [5, 10, 15], "weapon_power_pct": [0.13, 0.26, 0.4], "flat_attack": [200, 400, 600]}
     },
@@ -80,7 +81,7 @@
     "special_ancient_gear": "+3 / 7 / 10% of the piece's base effect, from nightmare extra chests at 2.4 / 0.5 / 0.1% and the golden compass"
   },
   "infusion": {
-    "status": "official; values from tooltips and loalogol, accessory skill damage a little uncertain",
+    "status": "client (ItemEquipSlotEnchant and its Option, GradeGroup, OptionGroup)",
     "slots": {"treasure": ["relic", "seal"], "accessory": ["necklace", "earring1", "earring2", "ring1", "ring2", "bracelet"]},
     "cost": {
       "treasure": {"cores": 10, "gold": 3000},
@@ -94,20 +95,30 @@
     "values": {
       "treasure": {
         "skill_power": [0.33, 0.45, 0.56, 1.11, 1.5],
-        "skill_damage": [0.3, 0.4, 0.5, 1, 1.5],
-        "flat_attack": [520, 690, 865, 1730, 2600],
-        "main_stat": [2550, 3400, 4250, 8500, 12750]
+        "skill_damage": [0.24, 0.32, 0.4, 1.11, 1.5],
+        "flat_attack": [520, 690, 860, 1730, 3250],
+        "main_stat": [2550, 3400, 4250, 8500, 17000]
       },
       "accessory": {
-        "skill_power": [0.11, 0.15, 0.19, 0.37, 0.5],
-        "skill_damage": [0.08, 0.1, 0.14, 0.33, 0.5],
-        "flat_attack": [173, 230, 280, 577, 867],
-        "main_stat": [850, 1133, 1410, 2833, 4250]
+        "skill_power": [0.11, 0.15, 0.18, 0.37, 0.5],
+        "skill_damage": [0.08, 0.11, 0.14, 0.37, 0.5],
+        "flat_attack": [170, 230, 280, 570, 1080],
+        "main_stat": [850, 1130, 1410, 2830, 5670]
       }
+    },
+    "support_values_note": "what a support's skill power and damage lines show instead; same CP",
+    "support_values": {
+      "treasure": {"skill_power": [0.11, 0.15, 0.18, 0.37, 0.5], "skill_damage": [0.08, 0.11, 0.14, 0.37, 0.5]},
+      "accessory": {"skill_power": [0.04, 0.05, 0.06, 0.12, 0.17], "skill_damage": [0.03, 0.04, 0.05, 0.12, 0.17]}
     },
     "phase": {
       "max": 11,
-      "attack_pct_per_phase_above_1": {"treasure": 0.2333, "accessory": 0.0777},
+      "attack_pct": {
+        "treasure": [0, 0.23, 0.47, 0.7, 0.93, 1.16, 1.4, 1.63, 1.86, 2.09, 2.33],
+        "accessory": [0, 0.08, 0.16, 0.23, 0.31, 0.39, 0.47, 0.54, 0.62, 0.7, 0.78]
+      },
+      "mean_infusions_1_to_11": 516,
+      "most_infusions_1_to_11": 1121,
       "xp_needed_from_phase_1": [10000, 11000, 12000, 13000, 14000, 15000, 16000, 17000, 18000, 19000],
       "infusion_instant_pct": [2.7, 2.7, 2.7, 2.7, 1.8, 1.8, 1.8, 1.0, 1.0, 1.0],
       "infusion_xp": [180, 180, 180, 180, 140, 140, 140, 100, 100, 100],
@@ -116,10 +127,10 @@
     }
   },
   "engraving_slots": {
-    "status": "official; only the 0 to 1 cost is known",
+    "status": "client (EngraveSlotEnhance)",
     "levels": 7,
     "always_succeeds": true,
-    "cost_0_to_1": {"engraving_secrets": 140, "silver": 100000},
+    "cost_to_level_1_to_7": {"engraving_manual (각인 비법서, 65221001)": [100, 140, 180, 240, 300, 360, 450], "silver": [50000, 100000, 200000, 500000, 1000000, 2000000, 5000000]},
     "unlock_item_level": [1, 500, 900, 1340, 1520]
   },
   "gems": {
@@ -132,28 +143,49 @@
     "slots": "11 for tradable gems shared by the roster; bound gems are per character and can't be fused"
   },
   "combat_power": {
-    "status": "derived: fit.py on 274 DPS; exact numbers need EFTable_BattlePoint",
+    "status": "client (BattlePoint) for the weights; the formula is exact on most characters",
     "base_attack": "(sqrt(main stat x weapon power / 6) + flat) x (1 + amplification / 14000) x (1 + attack %); main stat = (gear + lines) x (1 + avatar %), weapon power = gear x (1 + %)",
-    "dps": {
-      "scale_at_level_70": 771,
-      "stats_bp_per_point": 3,
-      "engraving_bp": {"relic_step_0": 1400, "relic_step_4": 1700, "slot_level_7": [517, 525]},
-      "grudge_bp": {"relic_step_0": 1800, "relic_step_4": 2100, "slot_level_7": [525, 545]},
-      "gem_bp": {"3": 147, "6": 305, "7": 349, "8": 391, "9": 434, "10": 478, "11": [485, 511], "12": 544},
-      "node_bp_at_120": {"attack": [600, 630], "additional": [935, 940], "boss": [1250, 1253]},
-      "infusion_bp_per_pct": {"skill_damage": [99, 100], "skill_power": [123, 129]},
-      "orb_cp_flat": 10,
-      "orb_cp_per_million_power": {"너른너울": 3.61, "천둥채움": 4.35, "햇빛향기": 3.29},
-      "cards_bp": "500 for a full set, 300 for a lower rank"
-    },
-    "support": {
-      "note": "provisional: 41 characters, about 29 numbers fitted",
-      "scale_at_level_70": 1200,
-      "hp_part": 0,
-      "gem_bp_per_level": 48,
-      "node_bp_at_120": {"brand": 980, "ally_damage": 1440, "ally_attack": 1370},
-      "infusion_bp_per_pct": {"skill_power_support": 390, "skill_damage_support": 134}
-    }
+    "weights": "weights.json, which weights.py writes; the formula is in ../README.md"
+  },
+  "companions": {
+    "status": "client (CompanionPCEffect)",
+    "note": "base attack % each companion gives, by its group and at level 1, 50, 100, 150",
+    "attack_pct": {"1000": [0.04, 0.08, 0.12, 0.2], "2000": [0.05, 0.1, 0.15, 0.25], "3000": [0.06, 0.12, 0.18, 0.3], "4000": [0.08, 0.16, 0.24, 0.4], "5000": [0.1, 0.2, 0.3, 0.5]}
+  },
+  "scrolls": {
+    "status": "client (ItemEquipSlotEnchantScroll); every scroll of a grade holds the same",
+    "note": "Accessory scrolls are for necklace, earring, ring or bracelet, the same four times over; the market sells the first three. Using one sets the slot's phase and lines and clears its xp. lines: [kind, grade 0-4]; none is a defence line, without CP",
+    "accessory": [
+      {"grade": 1, "phase": 9, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 2, "phase": 8, "lines": [["skill_power", 4], ["skill_power", 4], ["none", 2]]},
+      {"grade": 3, "phase": 7, "lines": [["skill_power", 3], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 4, "phase": 5, "lines": [["skill_power", 4], ["skill_power", 1], ["skill_damage", 0]]},
+      {"grade": 5, "phase": 3, "lines": [["skill_power", 3], ["skill_power", 1], ["skill_damage", 0]]},
+      {"grade": 6, "phase": 1, "lines": [["skill_damage", 3], ["skill_damage", 2], ["skill_damage", 1]]}
+    ],
+    "seal": [
+      {"grade": 1, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_power", 4]]},
+      {"grade": 2, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_power", 3]]},
+      {"grade": 3, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_damage", 3]]},
+      {"grade": 4, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 3], ["skill_power", 3]]},
+      {"grade": 5, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_power", 2]]},
+      {"grade": 6, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 3], ["skill_damage", 3]]},
+      {"grade": 7, "phase": 11, "lines": [["skill_power", 3], ["skill_power", 3], ["skill_power", 3]]},
+      {"grade": 8, "phase": 11, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 9, "phase": 11, "lines": [["skill_power", 3], ["skill_power", 3], ["skill_damage", 3]]},
+      {"grade": 10, "phase": 10, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_power", 2]]},
+      {"grade": 11, "phase": 9, "lines": [["skill_power", 3], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 12, "phase": 8, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_damage", 1]]},
+      {"grade": 13, "phase": 7, "lines": [["skill_power", 4], ["skill_power", 2], ["skill_power", 0]]},
+      {"grade": 14, "phase": 6, "lines": [["skill_power", 3], ["skill_damage", 3], ["skill_damage", 2]]},
+      {"grade": 15, "phase": 5, "lines": [["skill_power", 4], ["skill_damage", 2], ["skill_damage", 1]]},
+      {"grade": 16, "phase": 4, "lines": [["skill_damage", 3], ["skill_power", 2], ["skill_power", 1]]},
+      {"grade": 17, "phase": 3, "lines": [["skill_damage", 3], ["skill_power", 1], ["skill_damage", 2]]},
+      {"grade": 18, "phase": 2, "lines": [["skill_power", 2], ["skill_power", 2], ["skill_power", 0]]},
+      {"grade": 19, "phase": 2, "lines": [["skill_power", 2], ["skill_power", 1], ["skill_power", 0]]},
+      {"grade": 20, "phase": 1, "lines": [["skill_damage", 3], ["skill_power", 0], ["none", 2]]},
+      {"grade": 21, "phase": 1, "lines": [["skill_power", 1], ["skill_damage", 2], ["skill_damage", 0]]}
+    ]
   },
   "conversion": {
     "status": "official",
@@ -215,6 +247,7 @@
   "raids": {
     "status": "official",
     "columns": ["raid", "mode", "difficulty", "item level", "combat power", "gold", "of it bound"],
+    "limits": "2 gold raids a week per character, on 6 characters",
     "rows": [
       ["Cathedral", "companion", "normal", 1700, 1000, 30000, 30000],
       ["Cathedral", "any", "hard", 1715, 2350, 40000, 40000],

@@ -10,7 +10,7 @@ Everything tried on combat power (CP) before Part 2 (2026-12-23), kept for its f
 
 | Folder | What |
 | --- | --- |
-| `combat power/` | The Part 1 CP model on real characters (`cp_model/`), client tables, gem cutting and packing, honing policies, frozen plan loss. **`part2/` is current:** the Part 2 tables and CP fit |
+| `combat power/` | The Part 1 CP model on real characters (`cp_model/`), client tables, gem cutting and packing, honing policies, frozen plan loss. |
 | `combat_power_hard_budget/` | Policies under a hard gold budget |
 | `combat_power_target/` | The cheapest way to a CP target: choice of set, owned stock, replanning, bail-outs, gems |
 | `combat_power_crate/` (`hf-combat-power`) | The Rust code of all three, still in the cargo workspace. `src/cp.rs` is the Part 1 model |

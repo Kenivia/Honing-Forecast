@@ -1,6 +1,6 @@
 # Combat power target: research
 
-**Part 1 research, kept for reference** (`../README.md`); only `part2/` and the Part 2 section are current. Problem 1 below is now combat-power-gate, problem 2 combat-power-main.
+**Part 1 research, kept for reference** (`../README.md`); Part 2 is in `../../combat-power-gate/`. Problem 1 below is now combat-power-gate, problem 2 combat-power-main.
 
 Proofs of concept for "reach combat power (CP) X". Nothing here is a working model.
 
@@ -121,38 +121,7 @@ What the scorers are fed, for today's live game (the 2026-12-16 patch; Part 2 no
 
 ## Part 2
 
-How CP is counted in the Korean game since 2026-12-23, due in the West on 2027-01-20. Not in the crate yet: `cp.rs` is Part 1. The systems themselves: `AI notes/Part 2 update.md`; every number: `part2/tables.json`.
-
-- **Base attack** = (√(main stat × weapon power / 6) + flat) × (1 + amplification / 14,000) × (1 + attack %). Within about 0.05% on real characters.
-  - Main stat = (gear + lines) × (1 + avatar %), weapon power = gear × (1 + its %), flat from polishing and infusion lines, attack % from gems, infusion phases and companions.
-  - Amplification comes from honing alone: 10,710 with all 8 slots at 25, so +76.5%.
-  - A piece's stat is its value at 1675 × 1.02834 per 5 item levels, whatever its grade.
-- **DPS:** CP = 771 × base attack / 10⁶ × Π(1 + factor) + orb. The old product with new factors. 771 is for level 70 with a full card set; it takes in the level factor and everything constant.
-
-| Factor | bp | Before |
-| --- | --- | --- |
-| Crit, spec, swift, prowess (new) | 3 a point | 3, the first three |
-| Main DPS engraving, relic step 0 / 4 | 1400 / 1700 (Grudge 1800 / 2100) | |
-| Engraving slot, level 7 | 517-525 (Grudge 525-545), linear in the level | |
-| Skill gem level 6 / 7 / 8 / 9 / 10 / 11 / 12, either slot | 305 / 349 / 391 / 434 / 478 / 485-511 / 544 | 64 a level + 64 |
-| Grid nodes at 120: attack / additional / boss | 600-630 / 935 / 1250 | 400 / 700 / 1000 |
-| Grid cores | the same; the Chaos Sun core "Flashy Attack" may be up 20 at 17 points | |
-| Infusion, per 1%: skill damage / skill power | 100 / 123-129 | |
-| Cards | 500, or 300 for a lower rank | |
-
-- **The Paradise orb adds flat CP:** about 10 + 3.3 to 4.35 per million of its power, by orb. It is outside the product, so %CP of the rest shrinks by its share.
-- **No CP from** mana, HP, defence and stagger lines. **Unknown:** the special polishing lines (극대화 and the like) and Esther weapons, one character each.
-- **Supports are provisional** (41 characters, about 29 numbers): the HP part seems gone, leaving 1,200 × base attack / 10⁶ × Π. Gems 48 bp a level, nodes at 120 about 980 brand / 1,440 ally damage / 1,370 ally attack, engravings undetermined.
-
-**How good it is** (`part2/fit.py`, 274 DPS read off public pages on the first day):
-
-- Median error 0.11%, 75% of characters within 0.36%, 90% within 1.7%. Holding out whole rosters: 0.22%, 1.2% and 2.2%.
-- **About a fifth are off by 0.45% or more, unexplained.** The three worst (12-20%) are Destroyers, probably with cores of the other build.
-- The printed errors are too small: ranges above are what leaving three characters in or out does. The engraving level can't be told from the 771 (± 90 bp on both).
-- In game, one infusion shows +0.388% where this gives about 0.18%.
-- **Replace all of it with `EFTable_BattlePoint`** once a Part 2 client is at hand ("After a patch").
-
-**What survives here:** astrogem cutting, fusion and packing as they are, with new node weights; the framing and the three problems. Honing levels move amplification instead of item level, so their gains and costs are all new.
+Moved to `../../combat-power-gate/README.md`: the CP model for DPS and supports (exact, from the Korean client) and the data. The steps below are for Part 1; for Part 2, run `../../combat-power-gate/data/weights.py` on the new snapshot, then the tests of `hf-cp`.
 
 ## After a patch
 
@@ -179,7 +148,6 @@ Stats by number, in profiles and `SkillBuff`: 3 / 4 / 5 main stats, 6 vitality, 
 | --- | --- |
 | `game_data.json` | Client tables a CP model needs (`scripts/game_files/combat_power.py`) |
 | `cp_model/` | The CP model on real characters: `characters.py` (profiles, buffs taken off, CP factors, the crate's model, grid and gems of a character), `check.py` (against real changes, through `research/experiments/combat_power_crate/examples/cp_check.rs`), `leftovers.py` (what the formula can't explain, grouped), `scenarios.py` (the current scenario sets), `bible.py` (the formula against saved lostark.bible pages), `results/` (gitignored: holds player names) |
-| `part2/` | Part 2: `tables.json` (every number, with its source), `characters.json` (381 Korean characters of 2026-12-23, no names), `profiles.py` (makes it from saved pages), `fit.py` (the DPS CP fit, 10 s; `--cv`, `--off`). The support fit is only in `ignored/part2_kr/scripts/sup2.py` |
 | `honing_poc/` | Honing-only proof of concept: `src/main.rs` (its own cargo workspace on `hf-core`), `poc.py`, `results/` (gitignored) |
 | `research/experiments/combat_power_crate/` (`hf-combat-power`) | The policy scorer: `src/lib.rs` (state, steps, exact and paired sampled scoring), `src/policy.rs` (ordered plan, re-plan, search), `src/cp.rs`, `src/astrogems/` (the live astrogem code: gems and cores in `mod.rs`, the incremental packer in `packer.rs`, the cutting DP and `Cutter` in `cut.rs`); `src/lookahead.rs` (end tables that know the later gems, `NextGem`, the exact two-gem joint); `src/fixed.rs` (fast honing-only world: juice and tap caps, plan values); `src/target.rs` (the cheapest set to a CP target with owned stock, replanning, looking ahead, `../combat_power_target/README.md`; gems in the same order in `src/target/joint.rs`); `examples/ahead.rs` and `examples/pilot.rs` on `policy_tuning/` scenarios; `examples/anchors.rs` (the live packer and DP against the exact two-gem anchors, 3 min for `40`); `examples/replan.rs` and `examples/gems.rs`, whose inputs `poc.py replan-input` and `gems-input` write |
 | `policy_tuning/` | Scenarios for tuning honing policies on their results: `gen.py`, `summary.py` (pools runs), `results/` (gitignored); run by `research/experiments/combat_power_crate/examples/pilot.rs` on `src/fixed.rs` |

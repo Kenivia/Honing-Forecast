@@ -58,6 +58,15 @@ The honing tables (`ItemEnhanceCommon`, `ItemQualityOption`, `ItemEnhanceMateria
 
 **Which client.** The newest snapshot is `scanner_setup/game_files/snapshots/2026-12-20/` (the 2026-12-16 patch; its README lists the diff). **The scanner's and site's files are still to be run again for it** (new chests, such as the Chests II of fusion material and breaths): `tables/` and `atlas/` are from the one before, `2026-12-08/` (archives of 2026-11-25). What `combat_power.py` reads is the same in both. `2026-12-08/` differs from 2026-11-18 only in a few `GameMsg` strings and one guide background, so the generated files from the 2026-11-18 client still hold and were not run again (its README lists the diff). Older snapshots: `2026-10-19/` (with the tooling and `dump_all`), `2026-10-26/` and `2026-11-18/`.
 
+**Part 2 tables.** `scanner_setup/game_files/snapshots/kr-2026-12-23/` is the Korean client of the Part 2 patch, for research only: nothing of the site or scanner reads it. Korean archives need other keys (profile `KrPart2` in the gitignored reader). `data4` is there but not decrypted, and `GameMsg` keys are lower case, unlike in the tables that name them. What Part 2 adds:
+
+- **`BattlePoint`**: combat power (`research/combat-power-gate/README.md`, "CP in the client").
+- **`ItemEquipSlotEnhance`, `ItemEquipSlotEnhanceOption`**: honing by slot, costs and what a level gives.
+- **`ItemEnhanceSecond` and its `Option` and `EstherMaterial`**: polishing.
+- **`ItemEquipSlotEnchant` and its `Option`, `GradeGroup`, `OptionGroup`**: infusion. **`ItemEquipSlotEnchantScroll`**: what each scroll holds.
+- **`EngraveSlotEnhance`**: engraving slots. **`CompanionPCEffect`**: base attack from companions.
+- **`Consecration*`**: there, but empty.
+
 ## The icons
 
 An icon is named `<Icon>_<IconIndex>` in lower case (`use_12_91`). `IconInfo.loa` lists them all with the sheet each is on and its rectangle there. **The index is not a position**: the sheets are packed, `use_12_91` is the 30th cell of `use_12`, and `money_15` is on `money_0`.

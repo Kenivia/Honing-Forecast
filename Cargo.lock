@@ -1213,6 +1213,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hf-cp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "hf-hell"
 version = "0.1.0"
 dependencies = [

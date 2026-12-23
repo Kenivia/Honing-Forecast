@@ -1,4 +1,4 @@
-"""Part 2 characters from saved pages of the Korean site: python -E -P profiles.py <folder of .html> -> characters.json
+"""Part 2 characters from saved pages of the Korean site: python -E -P profiles.py ../../../ignored/part2_kr/chars -> characters.json
 
 A page is https://m-lostark.game.onstove.com/Profile/Character/<name>. Names are never written out:
 a roster is a number ("group"), so that a fit can hold out whole rosters.
@@ -38,7 +38,8 @@ def tooltip(x):
 
 
 def gear(equip, out):
-    """Sums every line of the worn gear; the slots' levels go to out["slots"]."""
+    """Sums every line of the worn gear; the slots' levels go to out["slots"], their lines ([kind, value], "" for one without CP) to
+    out["infusion"] and out["polish"]."""
     for key, item in equip.items():
         text = tooltip(item)
         kind = [t for t in flat(item) if t][3:4]
@@ -56,6 +57,11 @@ def gear(equip, out):
         out["esther"] += "에스더" in kind[0]
         grab = lambda p: int(m[1]) if (m := re.search(p, text)) else 0
         out["slots"][SLOTS[int(key[-3:])]] = [int(level[1]), grab(r"\[재련\] (\d+)단계"), grab(r"위상 (\d+)단계")]
+        lines = lambda head: [[LINES[m[1]] if isinstance(LINES.get(m[1]), str) else LINES[m[1]][bool(m[3])] if m[1] in LINES else "main_stat" if "힘 /" in m[1] else "", number(m[2])]
+                              for p in re.split(r" ¦ (?=ItemPartBox)", text) if head in p for l in re.split(r" ¦ | \| ", p)
+                              if (m := re.match(r"(.+?) \+([\d,.]+)(%?)$", l.strip()))]
+        slot = SLOTS[int(key[-3:])]
+        out["infusion"][slot], out["polish"][slot] = lines("마력 주입 효과"), lines("[연마]")
         for part in re.split(r" ¦ (?=ItemPartBox)", text):
             base = "기본 효과 ¦" in part and "위상" not in part
             for line in re.split(r" ¦ | \| ", part):
@@ -87,7 +93,7 @@ def parse(path):
         return None
     hp = re.search(r"최대 생명력 ([\d,]+) 캐릭터", text)
     out = {"class": who[1], "roster_level": int(who[2]), "ilvl": number(level[1] + (level[2] or "")), "cp": number(level[3] + (level[4] or "")),
-           "base_attack": number(base[2]), "hp": number(hp[1]) if hp else 0, "slots": {}, "orb": ["", 0], "avatar_pct": 0, "main_stat": 0, "line_main_stat": 0, "esther": 0}
+           "base_attack": number(base[2]), "hp": number(hp[1]) if hp else 0, "slots": {}, "infusion": {}, "polish": {}, "orb": ["", 0], "avatar_pct": 0, "main_stat": 0, "line_main_stat": 0, "esther": 0}
     for v in LINES.values():
         for k in [v] if isinstance(v, str) else v:
             out[k] = 0
@@ -97,7 +103,7 @@ def parse(path):
     gear(data["Equip"], out)
     a, b = text.find("각인 효과"), text.find("장착 중인 아크 그리드")
     # [name, slot level, relic step]
-    out["engravings"] = [[m[1], int(m[2] or 0), int(m[3])] for m in re.finditer(r"(?:각인 효과|\.) ([가-힣]+(?: [가-힣]+){0,2})(?: Lv\. ?(\d))? x (\d) ", text[a:b])] if 0 < a < b else []
+    out["engravings"] = [[m[1], int(m[2] or 0), int(m[3])] for m in re.finditer(r"(?:각인 효과|[.)]) ([가-힣]+(?: [가-힣]+){0,2})(?: Lv\. ?(\d))? x (\d) ", text[a:b])] if 0 < a < b else []
     i = text.find("장착 중인 아크 그리드 효과")
     grid = text[i:i + 420] if i > 0 else ""
     out["grid"] = {GRID[m[1]]: int(m[2]) for m in re.finditer(rf"({'|'.join(GRID)}) Lv\. (\d+)", grid)}
