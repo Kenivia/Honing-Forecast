@@ -75,6 +75,20 @@ Characters off public pages of the first day, from what they wear to the CP show
 | 16 | Infusion lines | option (11007 / 11006 relic and seal, skill power / damage; 11017 / 11016 accessories), grade 1-5, phase 1-11, bp in D |
 | 10, 11 | Unknown | |
 
+## The systems so far
+
+In `crates/combat_power/src/`, for both roles; `cargo test --release -p hf-cp` checks them all (under a minute).
+
+- **`system.rs`**: market prices with a shuffle, owned stock, a step's cost, and `Rest`, the gold still to pay by ln CP.
+- **`honing.rs`**: the best juice at each tap, exactly, and how an upgrade goes, as a `Step`. `Upgrade::ways` lists 3-5 ways from no juice to all of it, to choose from when materials are owned.
+  - Artisan's is full once the failed taps' rates sum to 21,500 bp, juice included (client); the sure tap needs no juice.
+  - All 8 slots from 0 to 25 take 4 ms at one set of prices, and cost 88M gold at the first day's.
+- **`astrogems/`**: `Pack`, the exact best grid of some gems and the gain from one more; `Cutter`, the best cutting of one gem by an end table.
+  - **Cutting odds and effects are Part 1's** (client). What changed: no extra reroll can be bought any more (the ticket is gone from the Korean client; it was worth 9% of an epic gem), and every gem costs 900 gold a process, none silver. The West may differ.
+  - **Gap: reset tickets.** One can be used per gem while cutting (two on some event gems): by its tooltip it resets the cutting under way, keeps the effects given and draws the options anew; what exactly is kept isn't checked. A roster gets a few, from shops and events. Not modelled, so a gem is worth a little more than the cutter says to someone who has one.
+  - **Exactness:** ln CP is concave in what a grid gives, so its tangent plane bounds every layout, summed factors and stat cores included. Matches brute force on 30 small grids and, with Part 1 weights, the old packer.
+  - A grid takes 4-8 ms, an epic cut 0.3 s.
+
 ## Data
 
 | `data/` | What |

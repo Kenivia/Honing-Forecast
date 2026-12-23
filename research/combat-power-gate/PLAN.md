@@ -1,6 +1,6 @@
 # Plan: the rest of combat-power-gate
 
-Awaiting the user's go. Sections are cut so that a subagent can do each from its brief here and `README.md`.
+Sections 0-2 are done; 3 on awaits the user's go. Sections are cut so that a subagent can do each from its brief here and `README.md`.
 
 ## What is new against Part 1
 
@@ -37,9 +37,9 @@ Each system is one file in `crates/combat_power/src/` and talks to the others on
 
 | # | Section | File | Who | Needs |
 | --- | --- | --- | --- | --- |
-| 0 | Shared types above: `Stock`, `Step`, `Rest`, prices with a shuffle | `system.rs` | main session | |
-| 1 | Honing | `honing.rs` | sonnet, medium | 0 |
-| 2 | Astrogems: port, new weights, both roles | `astrogems/` | sonnet, medium | 0 |
+| 0 (done) | Shared types above: `Stock`, `Step`, `Rest`, prices with a shuffle | `system.rs` | main session | |
+| 1 (done) | Honing | `honing.rs` | sonnet, medium | 0 |
+| 2 (done) | Astrogems: port, new weights, both roles | `astrogems/` | sonnet, medium | 0 |
 | 3 | Infusion and scrolls | `infusion.rs` | sonnet, medium | 0 |
 | 4 | Purchases and polishing | `purchases.rs`, `polishing.rs` | sonnet, medium | 0 |
 | 5 | Test accounts, both roles | `data/accounts.py`, `accounts.json` | sonnet, medium | 0 |
@@ -47,34 +47,26 @@ Each system is one file in `crates/combat_power/src/` and talks to the others on
 | 7 | Everything together | `gate.rs` | main session | 1-6 |
 | 8 | Experiments and write-up | `results/` | main session; sonnet for summaries | 7 |
 
-**Order:** 0; 1 + 2; 3 + 4; 5; 6; 7; 8. At most 2 sonnet or 1 opus at a time (user's limit). The main session checks each result before the next starts.
+**Order:** 3 + 4; 5; 6; 7; 8. At most 2 sonnet or 1 opus at a time (user's limit). The main session checks each result before the next starts.
 
 **Rules for every subagent:**
 
 - Read `CLAUDE.md`, `README.md` and this file. Write only in your own files, plus one line each in `lib.rs` and `Cargo.toml`.
 - Brief code, `unwrap`, no abstractions for later. `rustfmt --edition 2024` on your files.
 - No git, no Avon, nothing over 10 minutes on this PC, no new numbers: a number missing from `data/` is reported, not guessed.
+- Where the brief and the data disagree, say so; don't pick one quietly. Game rules are checked against the client's tables (`AI notes/Screen scanner/Game files.md`), not memory.
 - Finish with the checks named below, and report their output, what was simplified and what is unsure. The main session writes the notes.
 
-### 1. Honing
+### 0-2. Done
 
-One upgrade: the distribution of taps and materials for a juice amount at each tap, and the best juice for given material prices, partial juice included. State: slot, level, Artisan's.
-
-- **Checks:** mean taps and costs against a separate simulation (1M plays, within its noise); juice choice against trying every plan on a short upgrade; Artisan's against a real case from the first-day pages if one is found.
-- **Size:** all 8 slots to +25 solved in under 10 ms at fixed prices, since section 7 asks thousands of times.
-
-### 2. Astrogems, port
-
-Copy `cut.rs`, `packer.rs` and `mod.rs` from `../experiments/combat_power_crate/src/astrogems/`; keep both roles; take node and core values from `parts.rs`; replace the old `CpModel`. Cores that give stats are worth what the character makes of them, so theirs comes from `Part`. A DPS's attack and additional damage nodes add up with a core before they multiply; the old packer took every effect as a factor of its own.
-
-- **Checks:** its five existing tests pass; with Part 1 weights put in, gains equal the old crate's on 20 grids; node levels off the real pages give the same `Part` as `Character::grid`, for both roles.
+Shared types, honing and the astrogem port: README, "The systems so far".
 
 ### 3. Infusion and scrolls
 
 One slot first, exactly. Alterations (controllers) are left out (user, 2026-12-23), which makes this much smaller than it was:
 
 - **State:** phase (1-11), infusions since the last phase, worth of the saved lines. Without alterations xp is only a count: 56 to 190 infusions a phase, 1,121 in all.
-- **Saving is not a decision:** lines keep their worth against each other as the phase grows (within rounding), so the better three are kept.
+- **Saving is not a decision:** lines keep their worth against each other as the phase grows (within rounding), so the better of the two sets of three is kept (all three are replaced together).
 - **Actions left:** infuse, stop, or use a scroll (accessories but the bracelet; seal scrolls aren't sold).
 - **Scrolls:** phase and lines are exact, for 1 gold (grade 6) to 6-9M (grade 1). The notes say to use one before infusing, never after. Test that: infusing first may save buying it at all.
 - **Slots together:** skill lines of all 8 slots add up into one factor, so a slot's worth falls a little as the others grow.
@@ -99,7 +91,7 @@ From `characters.json`: 40 DPS and 20 supports spread over CP, a third of each h
 
 ### 6. Buying astrogems
 
-The best cutting when another uncut gem can be bought at any time, of six kinds and three rarities. Then a gem is worth its cut result less its price, and stopping early is cheap.
+The best cutting when another uncut gem can be bought at any time, of six kinds and three rarities. Then a gem is worth its cut result less its price, and stopping early is cheap. `Cutter` needs only another end table and price; for a target, the table comes from `rest.at(pack.ln_cp() + gain / 100)`. Reset tickets (one per gem, a few a roster) are left out.
 
 - **Deliver:** for each role, which gems to buy, how many, and what cutting a stocked one is worth, by G; whether the rule "cut against what is left to pay, later gems at the best of ten prices" still holds.
 - **Prices are thin:** epics of one kind were listed from 2.5k to 50k and more on the first day. Report how the answer moves at 1/4 to 4 times the price.

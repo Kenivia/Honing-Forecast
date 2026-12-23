@@ -22,7 +22,7 @@ The Korean live game since 2026-12-23. The site still models Part 1, which is wh
   - **Infusion scrolls** set a slot's phase and lines at once: grades 1-6 for accessories, 1-21 for seals. Every scroll of a grade holds the same.
 - **Engravings:** no stones. 5 slots of level 0-7 per character, always succeeds, for engraving manuals (각인 비법서, 100 to 450 a level) and silver (50k to 5M). Relic grade is given to all; relic books still count.
 - **Gems:** one kind, the slot decides damage or cooldown. New levels 11 (3 of level 10) and 12 (2 of level 11). 11 slots for tradable gems are shared by the whole roster; bound gems are per character and can't be fused.
-- **Ark grid:** cores, cutting odds and fusion odds are the same; node effects are stronger.
+- **Ark grid:** cores, cutting odds and fusion odds are the same; node effects are stronger. The extra reroll while cutting can't be bought any more (0 per gem in the client, its ticket gone).
 - **Ark passive** only keeps the choice between a class's two styles, plus 32 stat points to spend freely (100 of a stat each, at most 16 in one). Prowess (기량) is new beside crit, specialization and swiftness: 100 of it is +2.86% damage and +2.51% ally attack buff. It replaces suppression, endurance and expertise.
 - **Companions** (동료) add base attack: 0.04-0.5% each, by group and level.
 - **Esther weapons** stay, polished with Esther energy, romantic kits and gold.
