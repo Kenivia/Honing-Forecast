@@ -90,6 +90,7 @@ Each note describes the code as it is now. Where something was tried and failed 
 - `Screen scanner/Tooltips.md`: reading the hover tooltip, chests among it, and tying it to a slot.
 - `Screen scanner/Config and calibration.md`: the template config and brightness calibration.
 - `Screen scanner/Slot grid.md`: the scanner page's slot grid, slot statuses and manual edits.
+- `Screen scanner/Floating window.md`: the always-on-top window over the game, what a browser can and cannot do there, and the plan for the combat power optimizer's UI.
 - `Screen scanner/Game files.md`: reading items, chests and icons out of the installed game, and what to re-run after a patch.
 - `Screen scanner/Currency.md`: silver, gold and shards off the inventory, the currency window, the bar at the top of the screen and gold's tooltip.
 - `Screen scanner/Manifest.md`: the scan as materials per band and chests, merged with saved pages and other characters, the export, and the budget snapshots.

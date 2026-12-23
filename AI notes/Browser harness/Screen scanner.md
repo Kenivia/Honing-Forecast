@@ -60,6 +60,11 @@ For checks that need the real capture path, launch headed and skip the picker:
 
 The game has to be full screen for anything to be recognised.
 
+**Anything about a covered, hidden or minimised browser cannot be tested through Playwright**: it launches Chrome with background throttling off, and emulates focus. Start the installed browser yourself with its own profile and a debugging port instead:
+
+- Chrome: `--remote-debugging-port=<port> --user-data-dir=<scratch>`, driven over bare CDP. `Runtime.evaluate` with `userGesture: true` satisfies the click that screen share and the floating window ask for; `Browser.setWindowBounds` minimises. `--auto-select-desktop-capture-source=LOST ARK` shares the game window alone.
+- Firefox: `-no-remote -profile <scratch> -remote-debugging-port <port>`, driven over WebDriver BiDi (`script.evaluate` with `userActivation: true`, `browser.setClientWindowState`).
+
 ## Measuring memory
 
 - Sample the browser's processes from outside (private bytes per process, plus system available memory). The page's own heap figure misses worker and frame memory.
