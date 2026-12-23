@@ -20,6 +20,7 @@ pub mod fixed;
 pub mod floor;
 pub mod lookahead;
 pub mod policy;
+pub mod target;
 
 use ahash::{AHashMap, AHashSet};
 use astrogems::cut::{Cut, Cutter, REROLL, myopic_table};

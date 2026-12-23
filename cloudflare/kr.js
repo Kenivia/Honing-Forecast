@@ -6,12 +6,16 @@ export async function kr(env, path, body) {
     method: body ? "POST" : "GET",
     headers: { accept: "application/json", authorization: `bearer ${env.LOSTARK_KR_KEY}`, "content-type": "application/json" },
     body: body && JSON.stringify(body),
+    redirect: "manual",
   });
+  // it redirects to HTML pages: /maintenance (counted as its 503), /notfound for a removed endpoint
+  const to = res.headers.get("location");
+  if (to) throw new Error(to.endsWith("/maintenance") ? "KR API 503" : `KR API ${res.status} to ${to} (${path})`);
   if (!res.ok) throw new Error(`KR API ${res.status}`);
   return res.json();
 }
 
-// the site's materials by KR market id (category 50000), as loa-buddy's slugs; prices are per bundle, as in the west
+// the site's materials by KR market id, off the market since Part 2 (the site keeps their last price), as loa-buddy's slugs; prices are per bundle, as in the west
 export const KR_SLUGS = {
   6861012: "abidos-fusion-material",
   6861013: "superior-abidos-fusion-material",
@@ -48,10 +52,11 @@ export const KR_SLUGS = {
   66130143: "destiny-shard-pouch-l",
 };
 
-const SLOTS = { 투구: "head", 어깨: "shoulder", 상의: "upper_body", 하의: "lower_body", 장갑: "hand", 무기: "weapon", 완갑: "bracer" };
+const SLOTS = { 투구: "head", 견갑: "shoulder", 상의: "upper_body", 하의: "lower_body", 장갑: "hand", 무기: "weapon", 완갑: "bracer" };
 
 // A character sheet (filters profiles+equipment) cut down to what an import needs, null when there is no such character:
-// {name, class, ilvl, items: {slot: {honing, kind: "esther" | "serca" | "t4", adv, ilvl}}}. Serca is the 전율 set.
+// {name, class, ilvl, items: {slot: {honing, kind, ilvl}}}. Since Part 2 honing belongs to the slot and there is no
+// advanced honing: all count as Serca, the site's track without it.
 export function krCharacter(armory) {
   const profile = armory?.ArmoryProfile;
   if (!profile) return null;
@@ -60,12 +65,7 @@ export function krCharacter(armory) {
     const slot = SLOTS[e.Type];
     if (!slot) continue;
     const tip = (e.Tooltip ?? "").replace(/<[^>]+>/g, "");
-    items[slot] = {
-      honing: Number(e.Name.match(/^\+(\d+)/)?.[1] ?? 0),
-      kind: e.Grade === "에스더" ? "esther" : e.Name.includes("전율") ? "serca" : "t4",
-      adv: Number(tip.match(/\[상급 재련\] (\d+)단계/)?.[1] ?? 0),
-      ilvl: Number(tip.match(/아이템 레벨 (\d+)/)?.[1] ?? NaN),
-    };
+    items[slot] = { honing: e.EnhanceLevel, kind: "serca", ilvl: Number(tip.match(/아이템 레벨 (\d+)/)?.[1] ?? NaN) };
   }
   return {
     name: profile.CharacterName,

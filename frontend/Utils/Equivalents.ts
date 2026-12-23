@@ -36,7 +36,7 @@ export function gem_lv10(searches: GemSearch[] | undefined): number | null {
     return prices.length ? Math.min(...prices) : null;
   };
   for (let level = 10; level >= 1; level--) {
-    const prices = ["doomfire", "blazing"]
+    const prices = ["doomfire", "blazing", "brilliant"]
       .map((item) => lowest(item, level))
       .filter((p): p is number => p !== null);
     if (prices.length) return Math.min(...prices) * 3 ** (10 - level);

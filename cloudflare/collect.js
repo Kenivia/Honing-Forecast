@@ -5,7 +5,6 @@ import { kr, KR_SLUGS } from "./kr.js";
 import {
   appendSeries,
   DAY,
-  GEM,
   gzip,
   itemIds,
   join,
@@ -50,16 +49,7 @@ const krMaintWindow = (now) => {
 };
 const is503 = (e) => /KR API 503/.test(e ?? "");
 // every market category but avatars
-const KR_CATEGORIES = [40000, 50000, 60000, 70000, 90000, 100000, 110000, 140000, 160000, 170000, 220000];
-const GEM_TYPES = {
-  4: { 겁화: "doomfire", 작열: "blazing" },
-  3: { 멸화: "annihilation", 홍염: "crimson-flame" },
-};
-const GEMS = Object.entries(GEM_TYPES).flatMap(([tier, types]) =>
-  Object.keys(types).flatMap((type) =>
-    Array.from({ length: 10 }, (_, i) => `${tier}/${i + 1}레벨 ${type}의 보석`),
-  ),
-);
+const KR_CATEGORIES = [40000, 50000, 60000, 70000, 90000, 100000, 110000, 140000, 160000, 210000, 250000];
 const LOA_ITEMS = `adrenaline,all-out-attack,ambush-master,awakening,barricade,broken-bone,contender,crisis-evasion,crushing-fist,cursed-doll,disrespect,divine-protection,drops-of-ether,emergency-rescue,enhanced-shield,ether-predator,expert,explosive-expert,fortitude,grudge,heavy-armor,hit-master,keen-blunt-weapon,lightning-fury,magick-stream,mass-increase,master-brawler,master-of-escape,masters-tenacity,max-mp-increase,mp-efficiency-increase,necromancy,precise-dagger,preemptive-strike,propulsion,raid-captain,shield-piercing,sight-focus,spirit-absorption,stabilized-status,strong-will,super-charge,vital-point-hit,guardian-stone-fragment,destruction-stone-fragment,destruction-stone,guardian-stone,crystallized-guardian-stone,crystallized-destruction-stone,protection-stone,obliteration-stone,refined-protection-stone,refined-obliteration-stone,destiny-guardian-stone,destiny-destruction-stone,harmony-shard-pouch-s,harmony-shard-pouch-m,harmony-shard-pouch-l,honor-shard-pouch-s,honor-shard-pouch-m,honor-shard-pouch-l,destiny-shard-pouch-s,destiny-shard-pouch-m,destiny-shard-pouch-l,harmony-leapstone,life-leapstone,honor-leapstone,great-honor-leapstone,marvelous-honor-leapstone,radiant-honor-leapstone,destiny-leapstone,oreha-fusion-material,superior-oreha-fusion-material,prime-oreha-fusion-material,abidos-fusion-material,solar-grace,solar-blessing,solar-protection,glaciers-breath,lavas-breath,artisans-metallurgy-level-1,artisans-tailoring-level-1,artisans-metallurgy-level-2,artisans-tailoring-level-2,metallurgy-decay-16-19,tailoring-decay-16-19,metallurgy-hellfire-11-14,tailoring-hellfire-11-14,metallurgy-hellfire-15-18,tailoring-hellfire-15-18,metallurgy-hellfire-19-20,tailoring-hellfire-19-20,sidereal-energy,hp-potion,major-hp-potion,elemental-hp-potion,splendid-elemental-hp-potion,corrosive-bomb,splendid-corrosive-bomb,dark-grenade,splendid-dark-grenade,destruction-bomb,splendid-destruction-bomb,electric-grenade,splendid-electric-grenade,flame-grenade,splendid-flame-grenade,flash-grenade,splendid-flash-grenade,frost-grenade,splendid-frost-grenade,sacred-bomb,splendid-sacred-bomb,sleep-bomb,splendid-sleep-bomb,clay-grenade,splendid-clay-grenade,thunder-potion,splendid-thunder-potion,whirlwind-grenade,splendid-whirlwind-grenade,camouflage-robe,splendid-camouflage-robe,campfire,splendid-campfire,flare,splendid-flare,panacea,splendid-panacea,sacred-charm,splendid-sacred-charm,stealth-robe,splendid-stealth-robe,luteras-horn,repair-shop-portal-scroll,taunting-scarecrow,splendid-taunting-scarecrow,pheromone-essence,time-stop-potion,marching-flag,splendid-marching-flag,protective-potion,splendid-protective-potion,sprinters-robe,splendid-sprinters-robe,stimulant,atropine-potion,artisans-garlic-steak,artisans-omelet,artisans-spicy-stew,artisans-steak,artisans-stew,expert-butter-steak,masters-chewy-grilled,masters-herb-steak,masters-moist-omelet,specialist-beef,specialist-traditional-omelet,virtuoso-special-stew,virtuoso-striploin,wild-flower,shy-wild-flower,bright-wild-flower,abidos-wild-flower,timber,tender-timber,sturdy-timber,abidos-timber,iron-ore,heavy-iron-ore,strong-iron-ore,abidos-iron-ore,treated-meat,thick-raw-meat,oreha-thick-meat,abidos-thick-raw-meat,exotic-leather,crystallized-hunting-bauble,fish,redflesh-fish,oreha-solar-carp,abidos-solar-carp,crystallized-fishing-bauble,ancient-relic,rare-relic,oreha-relic,abidos-relic,crystallized-excavating-bauble,exotic-relic,apprentice-craft-kit,adept-craft-kit,expert-craft-kit,master-craft-kit,tool-crafting-part,superior-abidos-fusion-material,destiny-crystallized-destruction-stone,destiny-crystallized-guardian-stone,great-destiny-leapstone,artisans-metallurgy-level-3,artisans-tailoring-level-3,artisans-metallurgy-level-4,artisans-tailoring-level-4,metallurgy-tremor-12-15,tailoring-tremor-12-15,metallurgy-tremor-16-19,tailoring-tremor-16-19`.split(
   ",",
 );
@@ -70,7 +60,6 @@ const LOA_ITEMS = `adrenaline,all-out-attack,ambush-master,awakening,barricade,b
 const JOBS = [
   ["loa-latest", "hour", async () => ["nae", "euc"], loaLatest],
   ["kr-market", "hour", async () => KR_CATEGORIES.map((c) => `${c}/1`), krMarket],
-  ["kr-gems", "hour", async () => GEMS, krGem],
   ["bible-stats", "day", async () => ["generic"], bibleStats],
   ["loa-history", "day", loaHistoryUnits, loaHistory],
   ["kr-history", "day", krHistoryUnits, krHistory],
@@ -85,7 +74,8 @@ const CLOSE_AFTER = 15 * DAY_MS;
 const iso = (ms) => new Date(ms).toISOString();
 const addDays = (day, n) => iso(Date.parse(day) + n * DAY_MS).slice(0, 10);
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const krKey = (id) => `material/${KR_SLUGS[id] ?? `kr-${id}`}`;
+// an item is listed once per number of trades left, at its own price: a listing with any left is a series of its own
+const krKey = (id, left) => `material/${KR_SLUGS[id] ?? `kr-${id}`}${left > 0 ? `-${left}t` : ""}`;
 // a KR date (KST) as the time its day starts
 const krDay = (date) => Date.parse(`${date.slice(0, 10)}T00:00:00+09:00`) / 1000;
 
@@ -125,12 +115,17 @@ async function krMarket(env, unit, slot, now) {
   const res = await kr(env, "/markets/items", { CategoryCode: cat, PageNo: page, Sort: "GRADE", SortCondition: "ASC" });
   if (!Array.isArray(res?.Items)) throw new Error("KR market page has no items");
   const pages = Math.ceil(res.TotalCount / res.PageSize);
+  // the API sometimes answers an empty list for a page that has items: tried again next run, unless the category shrank
+  if (!res.Items.length && !(pages > 0 && page > pages)) throw new Error("KR market page is empty");
   const records = [];
   const prices = {};
   const catalog = {};
   for (const it of res.Items) {
-    records.push(record(krKey(it.Id), now / 1000, KR, { [MATERIAL.depth]: num(it.CurrentMinPrice), [MATERIAL.recent]: num(it.RecentPrice) }));
+    records.push(record(krKey(it.Id, it.TradeRemainCount), now / 1000, KR, { [MATERIAL.depth]: num(it.CurrentMinPrice), [MATERIAL.recent]: num(it.RecentPrice) }));
     if (KR_SLUGS[it.Id] && num(it.CurrentMinPrice) !== null) prices[KR_SLUGS[it.Id]] = [it.CurrentMinPrice, iso(now)];
+    // gems for /latest/gems/kr (null drops one no longer listed)
+    const gem = it.Name.match(/^(\d+)레벨 광휘의 보석$/);
+    if (gem) prices[`gem/lv-${gem[1]}-brilliant`] = it.CurrentMinPrice > 0 ? [it.CurrentMinPrice, iso(now)] : null;
     catalog[it.Id] = { name: it.Name, grade: it.Grade, bundle: it.BundleCount, cat };
   }
   const more = page === 1 ? Array.from({ length: Math.max(0, pages - 1) }, (_, i) => `${cat}/${i + 2}`) : [];
@@ -148,33 +143,19 @@ async function krHistoryUnits(env, job) {
   return Object.entries(JSON.parse(row.body)).map(([id, it]) => `${it.cat}/${id}/${since}`);
 }
 
-// up to 14 days of daily average and trades, today's (KST, partial) left out
+// up to 14 days of daily average and trades, without today (KST, partial) and a "trades left" listing's days with no trades
 async function krHistory(env, unit, slot, now) {
   const [, id, since = ""] = unit.split("/");
   const res = await kr(env, `/markets/items/${id}`);
   if (res === null) return {};
   if (!Array.isArray(res)) throw new Error("KR history not a list");
-  const entry = res.find((e) => e.TradeRemainCount == null) ?? res[0];
   const today = iso(now + KST_MS).slice(0, 10);
-  const records = (entry?.Stats ?? [])
-    .filter((s) => s.Date < today && s.Date >= since)
-    .map((s) => record(krKey(id), krDay(s.Date), KR | DAY, { [MATERIAL.avg]: num(s.AvgPrice), [MATERIAL.trades]: num(s.TradeCount) }));
+  const records = res.flatMap((e) =>
+    (e.Stats ?? [])
+      .filter((s) => s.Date < today && s.Date >= since && (s.TradeCount > 0 || !(e.TradeRemainCount > 0)))
+      .map((s) => record(krKey(id, e.TradeRemainCount), krDay(s.Date), KR | DAY, { [MATERIAL.avg]: num(s.AvgPrice), [MATERIAL.trades]: num(s.TradeCount) })),
+  );
   return { records: { kr: records } };
-}
-
-// the lowest buy-now of one gem and how many are listed
-async function krGem(env, unit, slot, now) {
-  const [tier, name] = unit.split("/");
-  const res = await kr(env, "/auctions/items", { CategoryCode: 210000, ItemTier: +tier, ItemName: name, Sort: "BUY_PRICE", SortCondition: "ASC", PageNo: 1 });
-  if (!res || !("TotalCount" in res)) throw new Error("KR auction answer has no count");
-  const [, level, type] = name.match(/^(\d+)레벨 (.+)의 보석$/);
-  const prices = (res.Items ?? []).filter((it) => it.Name === name && it.AuctionInfo?.BuyPrice > 0).map((it) => it.AuctionInfo.BuyPrice);
-  const low = prices.length ? Math.min(...prices) : null;
-  const key = `gem/lv-${level}-${GEM_TYPES[tier][type]}`;
-  const set = { [GEM.rows]: low, [GEM.listings]: num(res.TotalCount) };
-  // T4 also into latest prices for /latest/gems/kr (null drops one no longer listed)
-  const latest = tier === "4" ? { kr: { [key]: low === null ? null : [low, iso(now)] } } : {};
-  return { records: { kr: [record(key, now / 1000, KR, set)] }, prices: latest };
 }
 
 // the today rows of days over, each moved into series a few items at a time

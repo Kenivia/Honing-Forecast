@@ -98,7 +98,7 @@ impl CpModel {
     }
 
     /// base attack % at some levels, the purchases' left out
-    fn attack_pct(&self, levels: &[usize; PIECES]) -> f64 {
+    pub(crate) fn attack_pct(&self, levels: &[usize; PIECES]) -> f64 {
         let breaks = (levels[VAMBRACE] / 5).saturating_sub(1).min(3) as f64;
         (self.vambrace.as_ref()).map_or(self.attack_other, |v| v.attack_other + breaks)
     }

@@ -18,15 +18,22 @@ const region = computed(
 );
 watch(region, (r) => fetch_gems(r), { immediate: true });
 
-const KINDS = [
+const ALL_KINDS = [
   { item: "doomfire", label: "Doomfire" },
   { item: "blazing", label: "Blazing" },
+  // KR's only kind since Part 2
+  { item: "brilliant", label: "Brilliant" },
 ];
 const LEVELS = [10, 9, 8, 7, 6, 5];
 // three gems of one level fuse into one of the next, so a Lv. M gem is 3^(N-M) of a Lv. N
 const value_level = ref(10);
 
 const searches = computed(() => gem_data.value[region.value]?.searches);
+const kinds = computed(() =>
+  ALL_KINDS.filter((k) =>
+    region.value === "kr" ? k.item === "brilliant" : k.item !== "brilliant",
+  ),
+);
 function lowest(item: string, level: number): number | null {
   const s = searches.value?.find(
     (s) => s.item === item && s.gem_level === level,
@@ -41,7 +48,7 @@ const as_level = (price: number, level: number) =>
 
 // the cheapest way to a Lv. N gem, per kind
 const best = computed(() =>
-  KINDS.map((k) => {
+  kinds.value.map((k) => {
     let out: { level: number; price: number; value: number } | null = null;
     for (const level of LEVELS) {
       const price = lowest(k.item, level);
@@ -117,7 +124,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
           <thead>
             <tr class="text-left text-(--text-muted)">
               <th class="font-normal">Level</th>
-              <th v-for="k in KINDS" :key="k.item" class="font-normal">
+              <th v-for="k in kinds" :key="k.item" class="font-normal">
                 {{ k.label }}
               </th>
             </tr>

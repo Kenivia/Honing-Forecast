@@ -47,6 +47,9 @@ describe("gem_lv10", () => {
     ).toBe(600);
     expect(gem_lv10([])).toBeNull();
   });
+  it("prices KR's single kind", () => {
+    expect(gem_lv10([search("brilliant", 9, 100)])).toBe(300);
+  });
 });
 
 describe("equivalent", () => {

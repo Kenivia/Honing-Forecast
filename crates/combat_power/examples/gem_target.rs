@@ -1,7 +1,9 @@
 //! Cutting gems towards a CP target at the least mean gold, every policy valued exactly
 //! (research/combat_power_target/README.md, "Gem test"). Gems first, then the cheapest set of honing and
-//! purchases for what is missing. args: scenarios JSON, threads, part, parts, "chain" or "pair"
+//! purchases for what is missing. args: scenarios JSON, threads, part, parts, "chain", "pair" or "stock"
+//! (then the output of `target_sets curve`)
 //! "chain": the 12 rarest gems, as if they didn't compete for the grid, for every target up to 4 %CP.
+//! "stock": the 4 rarest the same way, with owned stock in the cost of what is missing.
 //! "pair": the two rarest of one side, packed for real.
 use hf_combat_power::astrogems::cut::{Cutter, REROLL, gem_at, myopic_table};
 use hf_combat_power::astrogems::{Gem, cores};
@@ -200,6 +202,93 @@ fn chain(s: &Scenario) {
     }
 }
 
+/// least gold for every target, a UNIT apart, with a stock and with nothing owned
+#[derive(Deserialize)]
+struct Curve {
+    name: String,
+    stock: String,
+    curve: Vec<f64>,
+    bare: Vec<f64>,
+}
+
+fn stock(s: &Scenario, curves: &[Curve]) {
+    let cores = cores(s.cores, &s.model);
+    let mut gems: Vec<&Uncut> = s.uncut.iter().collect();
+    gems.sort_by_key(|u| u.rarity);
+    gems.truncate(4);
+    let names = ["best", "rule", "no stock", "slope"];
+    // by stock: gold by policy as in `names`, then what a rule takes the later gems to leave, with the stock
+    // and without; and at each fixed price
+    let mut all: Vec<[Vec<f64>; 6]> = (curves.iter())
+        .map(|c| std::array::from_fn(|i| if i == 5 { &c.bare } else { &c.curve }.clone()))
+        .collect();
+    let mut one: Vec<Vec<Vec<f64>>> = curves
+        .iter()
+        .map(|c| vec![c.curve.clone(); PRICES])
+        .collect();
+    let at: Vec<Vec<usize>> = (curves.iter())
+        .map(|c| {
+            let sets = pareto(
+                (c.curve.iter().enumerate())
+                    .map(|(d, &g)| (g, d as f64 * UNIT))
+                    .collect(),
+            );
+            (0..c.curve.len())
+                .map(|d| slope(&sets, d as f64 * UNIT))
+                .collect()
+        })
+        .collect();
+    for (n, u) in gems.iter().enumerate() {
+        let table = myopic_table(&cores, &s.grid, u.base, u.side);
+        let units: Vec<usize> = table.iter().map(|x| (x / UNIT).round() as usize).collect();
+        let table: Vec<f64> = units.iter().map(|&x| x as f64 * UNIT).collect();
+        let ways: Vec<_> = (0..PRICES).map(|k| spread(u, &table, &units, k)).collect();
+        let after = |v: &[f64], d: usize| -> Vec<f64> {
+            units.iter().map(|&x| v[d.saturating_sub(x)]).collect()
+        };
+        let priced = |v: &[f64], d: usize, k: usize| {
+            if d == 0 {
+                return 0.0;
+            }
+            let (all, gold) = &ways[k];
+            let left = all.iter().map(|&(x, p)| p * v[d.saturating_sub(x)]);
+            gold + left.sum::<f64>()
+        };
+        for (i, c) in curves.iter().enumerate() {
+            let v = &all[i];
+            let rows: Vec<[f64; 6]> = (0..c.curve.len())
+                .into_par_iter()
+                .map(|d| {
+                    let by = |plan: &[f64], j: usize| {
+                        cut(u, (&after(plan, d), plan[d]), (&after(&v[j], d), v[j][d]))
+                    };
+                    let any = |v: &[f64]| (0..PRICES).map(|k| priced(v, d, k)).fold(v[d], f64::min);
+                    let best = after(&v[0], d);
+                    [
+                        cut(u, (&best, v[0][d]), (&best, v[0][d])),
+                        by(&v[4], 1),
+                        by(&v[5], 2),
+                        priced(&v[3], d, at[i][d]),
+                        any(&v[4]),
+                        any(&v[5]),
+                    ]
+                })
+                .collect();
+            all[i] = std::array::from_fn(|j| rows.iter().map(|r| r[j]).collect());
+            for (k, o) in one[i].iter_mut().enumerate() {
+                *o = (0..o.len()).map(|d| priced(o, d, k)).collect();
+            }
+            if [1, 2, 4].contains(&(n + 1)) || n + 1 == gems.len() {
+                let mut out = json!({"name": s.name, "stock": c.stock, "gems": n + 1, "sure": c.curve, "nothing owned": c.bare, "one price": one[i]});
+                for (name, v) in names.iter().zip(&all[i]) {
+                    out[*name] = json!(v);
+                }
+                println!("{out}");
+            }
+        }
+    }
+}
+
 fn pair(s: &Scenario) {
     let sets = sets(s);
     let cores = cores(s.cores, &s.model);
@@ -323,12 +412,23 @@ fn main() {
         .build_global()
         .unwrap();
     let clock = std::time::Instant::now();
+    let curves: Vec<Curve> = args.get(6).map_or(vec![], |p| {
+        let text = std::fs::read_to_string(p).unwrap();
+        text.lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    });
     let part: Vec<&Scenario> = all.iter().skip(num(3)).step_by(num(4)).collect();
     part.par_iter().with_max_len(1).for_each(|s| {
-        if args[5] == "chain" {
-            chain(s)
-        } else {
-            pair(s)
+        match args[5].as_str() {
+            "chain" => chain(s),
+            "pair" => pair(s),
+            _ => {
+                let mine = curves
+                    .chunk_by(|a, b| a.name == b.name)
+                    .find(|c| c[0].name == s.name);
+                stock(s, mine.unwrap())
+            }
         }
         eprintln!("{} {:.0} s", s.name, clock.elapsed().as_secs_f64());
     });

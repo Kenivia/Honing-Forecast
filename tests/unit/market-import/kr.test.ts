@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { KR_SLUGS, krCharacter, krRoster } from "../../../cloudflare/kr.js";
+import { kr, KR_SLUGS, krCharacter, krRoster } from "../../../cloudflare/kr.js";
 import {
   fetch_char,
   fetch_roster,
@@ -17,44 +17,41 @@ afterEach(() => vi.unstubAllGlobals());
 // what the Worker sends for each fixture, through JSON as on the wire
 const worker = (sheet: any) => JSON.parse(JSON.stringify(krCharacter(sheet)));
 
+describe("Worker: kr", () => {
+  it("names a redirect instead of parsing its HTML page", async () => {
+    const redirect = (to: string) =>
+      vi.stubGlobal(
+        "fetch",
+        async () =>
+          new Response(null, { status: 302, headers: { location: to } }),
+      );
+    redirect("https://developer-lostark.game.onstove.com/maintenance");
+    await expect(kr({}, "/news/notices")).rejects.toThrow("KR API 503");
+    redirect("https://developer-lostark.game.onstove.com/notfound");
+    await expect(kr({}, "/auctions/items", {})).rejects.toThrow(
+      /302 to .*notfound \(\/auctions\/items\)/,
+    );
+  });
+});
+
 describe("Worker: krCharacter", () => {
-  it("Serca armour, an Esther weapon and the vambrace", () => {
-    expect(worker(armory.serca)).toEqual({
-      name: "세르카",
-      class: "호크아이",
-      ilvl: 1805,
+  it("the slots' honing, without the belt and accessories", () => {
+    const armour = { honing: 22, kind: "serca", ilvl: 1795 };
+    const ancient = { honing: 25, kind: "serca", ilvl: 1815 };
+    expect(worker(armory.ancient)).toEqual({
+      name: "고대",
+      class: "서머너",
+      ilvl: 1802.5,
       items: {
-        weapon: { honing: 10, kind: "esther", adv: 0, ilvl: 1830 },
-        head: { honing: 25, kind: "serca", adv: 0, ilvl: 1800 },
-        upper_body: { honing: 25, kind: "serca", adv: 0, ilvl: 1800 },
-        lower_body: { honing: 25, kind: "serca", adv: 0, ilvl: 1800 },
-        hand: { honing: 25, kind: "serca", adv: 0, ilvl: 1800 },
-        shoulder: { honing: 25, kind: "serca", adv: 0, ilvl: 1800 },
-        // the vambrace has a tier but no item level
-        bracer: { honing: 25, kind: "serca", adv: 0, ilvl: null },
+        weapon: ancient,
+        head: armour,
+        shoulder: armour,
+        upper_body: armour,
+        lower_body: armour,
+        hand: armour,
+        bracer: ancient,
       },
     });
-  });
-
-  it("T4 relic and ancient sets with their advanced honing", () => {
-    const relic = krCharacter(armory.t4);
-    expect(relic.ilvl).toBe(1650.83);
-    expect(relic.items.weapon).toEqual({
-      honing: 11,
-      kind: "t4",
-      adv: 10,
-      ilvl: 1655,
-    });
-    expect(relic.items.bracer).toBeUndefined();
-    const ancient = krCharacter(armory.t4_ancient);
-    expect(ancient.items.head).toEqual({
-      honing: 20,
-      kind: "t4",
-      adv: 40,
-      ilvl: 1730,
-    });
-    // accessories are left out
-    expect(Object.keys(ancient.items)).not.toContain("necklace");
   });
 
   it("null when the API knows no such character", () => {
@@ -101,49 +98,25 @@ describe("KR import on the site", () => {
     return fn;
   }
 
-  it("maps the Worker's character onto pieces, sidereal and class", () => {
-    const result = kr_to_result(worker(armory.serca));
-    expect(result.class_name).toBe("Sharpshooter");
-    expect(result.achieved_ilevel).toBe("1,805.00");
+  it("maps the Worker's character onto pieces and class", () => {
+    const result = kr_to_result(worker(armory.relic));
+    expect(result.class_name).toBe("Guardianknight");
+    expect(result.achieved_ilevel).toBe("1,786.87");
     // head, shoulder, chest, pants, gloves, weapon, vambrace
-    expect(
-      result.pieces
-        .slice(0, 5)
-        .every((p) => p.plus_n === 25 && p.tier === 1 && isNaN(p.adv)),
-    ).toBe(true);
-    expect(result.pieces[5]).toMatchObject({
-      plus_n: 25,
-      tier: 1,
-      sidereal_level: 10,
-      ilevel: 1830,
-    });
-    expect(result.pieces[6]).toMatchObject({ plus_n: 25, tier: 1 });
-
-    const t4 = kr_to_result(worker(armory.t4));
-    expect(t4.class_name).toBe("Destroyer");
-    expect(t4.pieces[0]).toEqual({
-      plus_n: 10,
-      ilevel: 1650,
-      tier: 0,
-      adv: 10,
-    });
-    expect(t4.pieces[5]).toEqual({
-      plus_n: 11,
-      ilevel: 1655,
-      tier: 0,
-      adv: 10,
-    });
-    expect(t4.pieces[6].plus_n).toBe(0);
+    expect(result.pieces.map((p) => p.plus_n)).toEqual([
+      20, 20, 20, 20, 20, 21, 21,
+    ]);
+    expect(result.pieces.every((p) => p.tier === 1 && isNaN(p.adv))).toBe(true);
   });
 
   it("keeps an unknown class as the API names it", () => {
     expect(
-      kr_to_result({ ...worker(armory.t4), class: "새직업" }).class_name,
+      kr_to_result({ ...worker(armory.relic), class: "새직업" }).class_name,
     ).toBe("새직업");
   });
 
   it("fetch_char goes to the Worker's KR route, never lostark.bible", async () => {
-    const fn = serve(worker(armory.t4_ancient));
+    const fn = serve(worker(armory.relic));
     const result = await fetch_char("KR", "업화");
     expect(fn.mock.calls[0][0]).toMatch(
       /\/character\/KR\/%EC%97%85%ED%99%94\/$/,
@@ -151,9 +124,9 @@ describe("KR import on the site", () => {
     expect(typeof result).not.toBe("string");
     expect((result as any).pieces[0]).toEqual({
       plus_n: 20,
-      ilevel: 1730,
-      tier: 0,
-      adv: 40,
+      ilevel: 1785,
+      tier: 1,
+      adv: NaN,
     });
   });
 

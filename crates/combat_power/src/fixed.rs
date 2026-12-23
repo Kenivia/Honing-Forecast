@@ -264,7 +264,7 @@ pub struct Fixed {
     menu: Vec<Vec<Vec<Arc<Outcomes>>>>,
     pub(crate) ladders: Arc<Vec<Vec<Ladder>>>,
     /// rows whose price changes with use
-    curved: Vec<usize>,
+    pub(crate) curved: Vec<usize>,
     /// where gold is among them, or their number: with the flat rows
     pub(crate) gold: usize,
     info: JuiceInfo,
@@ -519,7 +519,7 @@ impl Fixed {
     }
 
     /// an upgrade with its juice, as the optimizer's evaluator has it
-    fn outcomes(&self, world: &World, u: &Upgrade) -> Outcomes {
+    pub(crate) fn outcomes(&self, world: &World, u: &Upgrade) -> Outcomes {
         let live = live_rows(u);
         let ids = &self.info.normal_uindex_to_id[u.piece_type_usize][u.upgrade_index];
         let mut out = Outcomes::default();
