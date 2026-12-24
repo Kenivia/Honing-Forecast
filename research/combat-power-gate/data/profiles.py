@@ -78,6 +78,13 @@ def gear(equip, out):
                     out[k if isinstance(k, str) else k[bool(m[3])]] += value
 
 
+def astrogem(text):
+    req = int(re.search(r"필요 의지력 : (\d+)", text)[1])
+    points = int(re.search(r"(?:질서|혼돈) 포인트 : (\d+)", text)[1])
+    (a, x), (b, y) = re.findall(rf"\[({'|'.join(GRID)})\] Lv\.(\d)", text)
+    return [req, points, GRID[a], int(x), GRID[b], int(y)]
+
+
 def parse(path):
     page = Path(path).read_text(encoding="utf8", errors="replace")
     data = re.search(r"\$\.Profile\s*=\s*(\{.*?\});\s*\n", page, re.S)
@@ -107,11 +114,15 @@ def parse(path):
     i = text.find("장착 중인 아크 그리드 효과")
     grid = text[i:i + 420] if i > 0 else ""
     out["grid"] = {GRID[m[1]]: int(m[2]) for m in re.finditer(rf"({'|'.join(GRID)}) Lv\. (\d+)", grid)}
-    cores = data.get("ArkGrid") or []
-    # [order/chaos, sun/moon/star, name, points, grade]; a core not shown with points is of the other build
-    out["cores"] = []
-    for c in cores if isinstance(cores, list) else cores.values():
+    cores = data.get("ArkGrid") or {}
+    cores = cores if isinstance(cores, dict) else dict(enumerate(cores))
+    # [order/chaos, sun/moon/star, name, points, grade]; points are the highest step reached, and a core below the first
+    # shows none and is left out here. "astrogems" has every core worn: [order/chaos, sun/moon/star, name, grade,
+    # gems of [willpower, points, effect, level, effect, level]]
+    out["cores"], out["astrogems"] = [], []
+    for key, c in cores.items():
         for o, s, name, grade in re.findall(r"NameTagBox ¦ (질서|혼돈)의 ([해달별]) 코어 : (.+?) ¦ ItemTitle ¦ (\S+) 아크", tooltip(c)):
+            out["astrogems"].append([o, s, name, grade, [astrogem(tooltip(g)) for k, g in cores.items() if str(k).startswith(f"{key}_") and g]])
             if m := re.search(re.escape(f"{o}의 {s} 코어 : {name}") + r" (\d+)P", grid):
                 out["cores"].append([o, s, name, int(m[1]), grade])
     gems = set()

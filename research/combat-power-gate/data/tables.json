@@ -78,7 +78,7 @@
       "weapon_types": {"special": [15, 30, 45], "weapon_power_pct": [0.4, 0.8, 1.2], "flat_attack": [600, 1200, 1800]},
       "other": {"special": [5, 10, 15], "weapon_power_pct": [0.13, 0.26, 0.4], "flat_attack": [200, 400, 600]}
     },
-    "values": "[low, high, flash]",
+    "values": "[low, high, flash]; the 6 even values are cut off to whole numbers, or 0.01 for percentages (official)",
     "special_ancient_gear": "+3 / 7 / 10% of the piece's base effect, from nightmare extra chests at 2.4 / 0.5 / 0.1% and the golden compass"
   },
   "infusion": {

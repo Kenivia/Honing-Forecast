@@ -1,6 +1,6 @@
 # PreToolUse guard for Bash and PowerShell: git that changes history or branches is refused in the main repo and
-# allowed in crates/market (its own local repo). Unclear targets are refused. Commands made only of `cd` and git
-# on crates/market are approved without a prompt.
+# allowed in the local repos inside it (OWN). Unclear targets are refused. Commands made only of `cd` and git on
+# those are approved without a prompt.
 import json
 import os
 import re
@@ -9,7 +9,10 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-MARKET = os.path.join(ROOT, "crates", "market")
+OWN = [
+    os.path.join(ROOT, "crates", "market"),
+    os.path.join(ROOT, "scanner_setup", "game_files", "history"),
+]
 MUTATING = {"commit", "merge", "push", "pull", "rebase", "reset", "cherry-pick", "switch", "clean", "tag", "branch", "am"}
 CD = {"cd", "chdir", "pushd", "set-location", "sl"}
 INDIRECT = re.compile(r"\$\(|`|<\(|\b(bash|sh|zsh|pwsh|powershell|cmd)(\.exe)?\b|invoke-expression|\biex\b|\beval\b", re.I)
@@ -62,7 +65,12 @@ def toplevel(d):
     if d is None or not os.path.isdir(d):
         return None
     r = subprocess.run(["git", "-C", d, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    return norm(r.stdout.strip()) if r.returncode == 0 else None
+    if r.returncode == 0:
+        return norm(r.stdout.strip())
+    # a bare repo has no work tree
+    r = subprocess.run(["git", "-C", d, "rev-parse", "--is-bare-repository", "--absolute-git-dir"], capture_output=True, text=True)
+    bare, _, folder = r.stdout.strip().partition("\n")
+    return norm(folder) if bare == "true" else None
 
 
 def git_call(w, cwd):
@@ -94,8 +102,8 @@ def git_call(w, cwd):
 def decide(cmd, cwd):
     """('deny', reason), ('allow', reason) or None."""
     cwd = os.path.normpath(cwd) if cwd else None
-    market = norm(MARKET)
-    only_market, seen = True, False
+    own = {norm(p) for p in OWN}
+    only_own, seen = True, False
     for seg in split(cmd):
         try:
             w = words(seg)
@@ -104,7 +112,7 @@ def decide(cmd, cwd):
         if not w:
             if MENTION.search(seg):
                 return ("deny", "git command could not be parsed: run git on its own, without quotes left open")
-            only_market = False
+            only_own = False
             continue
         if w[0].lower() in CD:
             args = [a for a in w[1:] if not a.startswith("-")]
@@ -114,20 +122,20 @@ def decide(cmd, cwd):
         if call is None:
             if MENTION.search(seg) and INDIRECT.search(seg):
                 return ("deny", "git inside another shell or substitution: run git directly so its repo can be checked")
-            only_market = False
+            only_own = False
             continue
         sub, d = call
         seen = True
         top = toplevel(d)
-        if top == market:
+        if top in own:
             continue
-        only_market = False
+        only_own = False
         if sub in MUTATING:
             if top is None:
                 return ("deny", f"git {sub}: could not tell which repo it acts on (use plain cd or -C with a literal path)")
-            return ("deny", f"git {sub} is not allowed in the main repo; only crates/market (its own repo) may be changed")
-    if only_market and seen:
-        return ("allow", "git on crates/market only")
+            return ("deny", f"git {sub} is not allowed in the main repo; only crates/market and scanner_setup/game_files/history (their own repos) may be changed")
+    if only_own and seen:
+        return ("allow", "git on the local repos only")
     return None
 
 

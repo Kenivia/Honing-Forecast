@@ -17,6 +17,8 @@ from dataset import d1  # noqa: E402
 MATERIALS = {66420011: "weapon stone", 66420012: "armour stone", 66420015: "fusion", 66420013: "ember", 66420014: "needle",
              66420001: "accessory core", 66420003: "treasure core"}
 SLOTS = {6611273: "necklace", 6611274: "earring", 6611275: "ring"}
+# gold for 100 crystals, bought at once: LOSPI on https://loatool.taeu.kr by hand, 2026-12-24 (the API has none)
+CRYSTALS = 23800
 GRADES = {"고급": "uncommon", "희귀": "rare", "영웅": "epic"}
 
 catalog = {int(k): v for k, v in json.loads(d1("SELECT body FROM catalog WHERE source = 'kr'")[0]["body"]).items()}
@@ -40,7 +42,7 @@ def price(i):
     return {"price": median(p[-6:]), "low": min(p), "high": max(p)}
 
 
-out = {"at": max(max(h) for h in seen.values()) * 3600, "region": "KR", "materials": {n: price(i) for i, n in MATERIALS.items()},
+out = {"at": max(max(h) for h in seen.values()) * 3600, "region": "KR", "crystals": CRYSTALS, "materials": {n: price(i) for i, n in MATERIALS.items()},
        "gems": [price(65043000 + 10 * level) for level in range(1, 13)],
        "scrolls": {s: [price(10 * k + g) for g in range(6)] for k, s in SLOTS.items()}, "books": {}, "astrogems": {}}
 for i, e in catalog.items():

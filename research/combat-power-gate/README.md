@@ -8,7 +8,8 @@ Reach a target combat power (CP) for the least gold on average, for a DPS or a s
 - **Counted as upgrades:** honing, skill gems, relic engraving books at market price, astrogems (uncut ones can be bought), infusion, accessory scrolls, and polishing as far as owned gear copies and tuning stones go (they can't be bought).
 - **Left out:** engraving slot levels, base attack from companions, seal scrolls (can't be bought), infusion controllers.
 - **Every scroll of a grade holds the same.**
-- **Korean market prices,** tests also with shuffled ones.
+- **Korean market prices,** tests also with shuffled ones. The cheapest listing, however many are bought: only gem listings could run thin, and there pheons are nearly the whole cost (user, 2026-12-24).
+- **Pheons count as gold.** Buying an uncut astrogem takes 3 / 6 / 12 by rarity (uncommon, rare, epic) and an accessory scroll 35, whatever its grade (`ItemTradeCharge` in the client; a player's post agrees for scrolls). Nothing else here has a fee. A pheon is 8.5 crystals (user), about 2,020 gold at 23,800 for 100 crystals (Korea, 2026-12-24; NAE about 24,000), so a scroll is 71k over its listing. `system.rs` adds it.
 - **CP past the target is worth nothing,** as before.
 
 ## The CP model
@@ -53,7 +54,6 @@ Characters off public pages of the first day, from what they wear to the CP show
 - **Pages slightly lower** mostly show a base attack with a temporary bonus in it, which CP doesn't count.
 - **The rest is unexplained.** The worst are Destroyers.
 - **Special polishing lines are untested:** one character has them, who also wears an Esther weapon.
-- **One in-game infusion screenshot showed +0.388%** for an earring's first lines (main stat 1,410, skill damage 0.14%), about twice what the formula gives. Unexplained.
 - **Gap: Esther weapons.** What they add to CP is not known; the crate leaves it out. The one character with one shows 9.4% more than the model.
 
 ### CP in the client
@@ -89,19 +89,169 @@ In `crates/combat_power/src/`, for both roles; `cargo test --release -p hf-cp` c
   - **Exactness:** ln CP is concave in what a grid gives, so its tangent plane bounds every layout, summed factors and stat cores included. Matches brute force on 30 small grids and, with Part 1 weights, the old packer.
   - A grid takes 4-8 ms, an epic cut 0.3 s.
 
+  - **`buy.rs`**: uncut gems bought without end (below).
+- **`infusion.rs`**: one slot, exactly, against a `Rest` (below).
+- **`purchases.rs`**: skill gems (a jump of several levels is one purchase, as each sale costs 5%) and relic books; `frontier` is the exact cheapest set for every gain.
+- **`polishing.rs`**: rerolls of opened lines with owned tuning stones (four kinds: weapon with vambrace, armour, treasure, accessory), and the worth of a step with an owned copy.
+  - Rule: each line is solved exactly with a price per stone, set again after every reroll so that expected use fits what is left. Up to 1% under the exact best on 2-3 lines; not known for all lines of a kind (5-11% under a loose bound on 10).
+  - Steps are cheap: 15k gold for 0.33% CP on weapon power pieces, 4.5k for about 0.1% on others, plus the line. So take every one there is a copy for.
+  - **The special lines matter:** if they were worth nothing against what the client says, following it would waste 28-69% of what the stones give. Check on the first character seen with them.
+  - A `Rest` enters by its slope over the next 1% CP only. That is wrong next to a tall stair: section 7 must look further.
+
+### Infusion
+
+**How it works.** Relic and seal (treasure slots) and the 6 accessories each have a phase, 1-11, and 3 saved lines; both stay with the slot. One infusion (about 16k gold on a treasure slot, 7k on an accessory) does two things:
+
+- **Rolls 3 lines.** Each has its own kind (4 of 7 kinds give CP: 40%) and grade (5, the best 5.5%), and kinds can repeat. They replace the saved 3 together, or are dropped.
+- **Moves the phase on,** at once with 1-2.7%, otherwise by xp: 56 to 190 infusions a phase at most, 516 on average from 1 to 11. A phase adds 15% to all lines and some base attack %.
+
+**What it is to the model.** Luck in the gain, nothing ever lost, no end to it:
+
+- **Saving is no decision:** keep the better three. A real choice there is worth 139 gold of 10.6M at most.
+- **So a slot is (phase, infusions since it rose, saved lines),** and the only choices are infuse, stop or use a scroll. Solved exactly in 7-13 ms, or in 1-1.5 ms with near-equal lines merged (`Chain::coarse(2e-4)`, at most 11 gold lost).
+- **It is worked at in stretches:** a slot is worth leaving soon after a phase or a good roll, hardly ever just before a phase that is sure to come.
+
+**Scrolls** set phase and lines at once. For accessories but the bracelet they are the start, not a competitor:
+
+- **Buy first, then infuse, if at all.** Infusing before a scroll loses nearly all it costs. A second scroll later is never worth it, but one over poor lines already there is.
+- **Relic, seal and bracelet have none for sale,** so there it is infusions from what they have.
+
+What is best from an empty slot, by G (gold per 1% CP; median DPS, first-day prices; a support is within a few percent):
+
+| G | Relic: infusions, gold, phase, CP | Ring: scroll, then infusions, gold in all, phase, CP |
+| --- | --- | --- |
+| 0.1M | 3, 45k, 1, +0.8% | grade 5, 0, 90k, 3, +1.0% |
+| 0.3M | 11, 173k, 1, +1.5% | grade 5, 0, 90k, 3, +1.0% |
+| 1M | 139, 2.2M, 5, +4.5% | grade 4, 0, 325k, 5, +1.7% |
+| 3M | 520, 8.4M, 11, +8.6% | grade 3, 299, 3.5M, 11, +3.5% |
+| 10M | 656, 10.6M, 11, +9.0% | grade 2, 251, 4.7M, 11, +3.8% |
+
+**Two slots at once:** one after the other loses 351 gold at most, if the first is solved against a `Rest` that knows the second will be worked at too. Without that, up to 18% of the net gain.
+
+Gaps: controllers, owned cores (one gold figure an infusion).
+
+### Buying astrogems
+
+**Pheons are most of the price:** 3 / 6 / 12 for an uncommon / rare / epic, so 6k / 12k / 24k gold on top of listings of about 0 / 0.1k / 4-12k. An opened gem can be thrown away without a process, and the first four options can't be rerolled (user, 2026-12-24; the cutter has both).
+
+Uncut gems are sold by kind and rarity; the two effects show only once a gem is opened (client). Results are for accounts that are not held out.
+
+**The rule: cut at the break-even price, not at G.** The break-even price is the least gold per 1% CP at which the best buy just pays, at the grid as it is. Buy that kind, cut it at that price, work it out again when the grid changes, and stop once it passes G. For a target, go on while `Curve` (that price against % CP still to gain) says it is cheaper than `rest`.
+
+- **Why not at G:** that keeps mediocre gems which better ones soon replace. On one small game solved exactly, of what the best policy saves:
+
+  | | Cut at G against the grid | Break-even | `Place::next` |
+  | --- | --- | --- | --- |
+  | 1M a % | 1.7% lost | 1.2% | 1.0% |
+  | Behind a tall stair | all of it (never starts) | 20% | 8% |
+
+  On real grids `next`, which looks a little further, is no better than break-even. The ten prices of the old rule add nothing once gems can be bought.
+- **On real grids at 1M a %** (12 plays, luck taken out): break-even, `next` and cutting at the present grid all save the same within noise (0.62 / 0.57 / 0.64M on DPS 5716, 1.69 / 1.74 / 1.64M on support 5003). Cutting at a tenth of G loses 37-70%. Buying epics alone loses nothing.
+- **Behind a stair on real grids** (0.3M a % up to the target and 6M for reaching it; 12 plays, luck taken out, in million gold saved):
+
+  | | Break-even | `next` | Cut at the present grid | What the curve promised |
+  | --- | --- | --- | --- | --- |
+  | DPS 5716, +4% | 2.80 ± 0.10 | 2.89 ± 0.14 | 0 (never starts) | 3.25 |
+  | Support 5003, +4% | 4.73 ± 0.05 | 4.77 ± 0.05 | 0 | 4.85 |
+  | Support 5003, +6% | 1.61 ± 0.27 | 1.57 ± 0.24 | 0 | 2.19 |
+
+  DPS 5716 rightly doesn't start for +6%. So the choice between the first two is within noise here, but looking at the target is a must. The curve promises too much, by 0.1-0.6M, most for a far target: section 7 should not trust it for a close call. Play it up to a price far over G (`MOST`), or the target looks out of reach.
+- **Time:** `Place::next` or `break_even` take about 1 s on 14 threads: once per decision, not in an inner loop. Section 7 wants a `Curve` per account: `Curve::rising` is instant but 0.6-2 times right; from played runs it takes 1-2 minutes.
+
+What it gives (8 plays each, so a few tenths of a % are noise):
+
+| G | DPS 3590 | DPS 5716 | DPS 10875 | Support 5003 | Support 7939 |
+| --- | --- | --- | --- | --- | --- |
+| 0.3M | +0.4%, 80k, 5 gems | nothing | nothing | nothing | nothing |
+| 1M | +3.1%, 1.6M, 48 | +2.0%, 1.2M, 31 | nothing | +4.0%, 1.9M, 52 | +0.2%, 0.15M, 4 |
+| 3M | +5.3%, 5.5M, 153 | +5.3%, 7.3M, 193 | +0.5%, 1.0M, 29 | +6.2%, 4.9M, 134 | +1.0%, 1.5M, 42 |
+
+- **What to buy:** epics nearly always, 안정 and 침식 (8) first, then 왜곡 and 견고 (9); 불변 and 붕괴 (10) are at most 5% of the gold at 10M a %. 안정 and 침식 rares and a few uncommons only on weak grids, below 0.3M a %.
+- **Against honing:** the first % CP costs 0.03 to 6M, 0.5M on the median DPS account and 0.4M on the median support, against 0.3-1.0M for a weapon from +10 to +17. So it is on par with honing, not clearly cheaper; only weak grids (under about 25% CP) get it for under 0.1M. It doubles about every 2% CP.
+- **Prices matter little, pheons more.** Mean % CP gained at 1M a % (24 DPS / 10 supports):
+
+  | | DPS | Support |
+  | --- | --- | --- |
+  | As it is | 3.5 | 4.3 |
+  | Listings at a quarter / four times | 3.9 / 2.8 | 4.6 / 3.5 |
+  | Pheons at half / twice | 4.3 / 2.5 | 5.1 / 3.2 |
+
+  At four times the listings, rares become worth buying beside epics.
+- **What cutting an owned gem is worth** at 1M a % (five accounts, mean over the effects it can have), epic / rare / uncommon: 20-59k / 5-24k / 0.4-5k on the present grid with none for sale; 6-20k / 1-6k / under 1k while buying goes on, as better gems will replace it. So an owned epic is worth less than the 28-36k a new one costs, and a tradable one about what it lists for.
+
+Limits: the exact game with rares and epics behind a stair was stopped after 9 minutes, so not checked; the market never runs out and prices hold; core grades stay; fusion is left out (client: three rares give an epic 9% of the time and a rare otherwise, so an epic from bought rares is about 280k against 28-36k to buy); the cutter doubles the process cost without a cap (user, 2026-12-10) while the client says at most +100%, which changes values by under 0.1%.
+
+To redo: `cargo run --release -p hf-cp --example astrogem_buy -- <prices|stock|time|rules> <plays> <accounts by CP>`; on Avon about 15 minutes for all 34 accounts and 8 plays.
+
+## Everything together
+
+`gate.rs`: the least mean gold to a target, all systems but polishing, owned uncut gems and reset tickets.
+
+**Method.** ln CP is close to a sum over systems, so a plan only needs to know how much CP is still needed:
+
+- **`Need`** is the gold still to pay by % CP needed, so one serves every target.
+- **`Sure`** makes the first one, from honing, skill gems and books with owned stock: exact sets at material prices tuned to the stock, each scored at its real mean cost. Honing only adds up amplification, so this takes about a second. It is the brute-force best with nothing owned.
+- **A system of luck turns one `Need` into the next** (`Slot::over` for an infusion slot with its scrolls, `Runs::over` for buying astrogems); the last applied is played first. Gems use played runs of buying, stopped by a rule that knows gains come in jumps and never the run's own luck.
+- **`bound`** is under any order and any replanning: every system at one price of CP, the best such price. The gems' part is not proved.
+- **`play`** pays for it on the whole character.
+
+**Test** (2026-12-24, first-day prices, 40 accounts, 5 stocks). Characters are of the patch's first day, when nearly half of all infusion slots were empty and most others in phase 1, so each is also taken **infused** wherever 1% CP cost under 1M or 3M. That is what they will look like in some weeks, and the case to go by.
+
+Mean gold over the 200 cases of each, and how much dearer it gets when something is left out:
+
+| | As they are, +1 / 4 / 8% CP | Infused to 1M | Infused to 3M |
+| --- | --- | --- | --- |
+| **Mean gold** | 72k / 554k / 1.8M | 144k / 1.1M / 3.4M | 185k / 1.8M / 6.5M |
+| No infusion | +191 / 296 / 331% | +45 / 102 / 134% | +13 / 22 / 23% |
+| No relic and seal | +38 / 45 / 42% | +3 / 9 / 10% | 0 / 7 / 10% |
+| No accessories | +21 / 27 / 39% | +5 / 9 / 40% | +11 / 14 / 11% |
+| No scrolls | +12 / 14 / 17% | +1 / 1 / 1% | 0 / 1 / 4% |
+| No astrogems bought | +1 / 3 / 5% | +13 / 11 / 13% | +21 / 14 / 15% |
+| Gems last, or between relic/seal and accessories | within 0.3% | within 0.2% | within 1% |
+| Infusion slots the other way round | +3 / 2 / 1% | +1 / 1 / 1% | 0 / 0 / 1% |
+| The bound is under it by | 30 / 11 / 8% | 23 / 11 / 8% | 24 / 12 / 9% |
+
+- **Infusion comes first in worth, not in time.** On first-day characters it is most of the plan, for supports even more than for DPS. Once done up to 3M a %, only four accounts over 10,000 CP, where 1% costs more than that, still use it when no cores are owned.
+- **The order hardly matters,** gems included. A fixed one will do: gems, relic and seal, then the accessories. Treasures before accessories is the only part worth keeping.
+- **Astrogems are worth 11-21%** once the cheap infusions are gone, and little before.
+- **Little is left to gain with nothing owned:** 3-7% over the bound at +4 and +8%. With materials owned it is 10-25%, but the bound is loose there.
+- **Gold really paid is as planned** without owned cores: between -0.9 and +1.5% (120 cases of 200 plays each).
+
+**Known faults:**
+
+- **Owned infusion cores are planned badly:** all given to the first slot of a kind, and again in each phase a scroll sets. The plan is 9% too dear to 8% too cheap. Playing shares them rightly.
+- **Slots are left for good** once the next is begun, and honing is not planned again after each upgrade.
+- **Pooled means lean on the dearest accounts,** the few over 12,000 CP.
+- **Not in it yet:** polishing, owned uncut gems. Prices not shuffled, held-out accounts not used.
+
+To redo: `gate runs 16 5e6 > results/runs.jsonl` (24 minutes on 48 cores), `gate orders results/runs.jsonl 8 200 > results/orders.jsonl` (4 minutes), with `gate` = `cargo run --release -p hf-cp --example gate --`; then `python summary_orders.py results/orders.jsonl`.
+
 ## Data
 
 | `data/` | What |
 | --- | --- |
 | `tables.json` | Every number of the systems, each part marked client, official, datamined, derived or community |
-| `weights.json` | The CP weights, written by `weights.py` from a client snapshot (`AI notes/Screen scanner/Game files.md`). Run it again after a patch |
+| `weights.json` | The CP weights, written by `weights.py [tag]` from a client in the game files' history (`AI notes/Screen scanner/Game files.md`). Run it again after a patch |
 | `prices.json` | Korean prices, written by `prices.py` from what the site's collector stored in D1 (read only; needs wrangler signed in). First-day prices: they still move a lot |
-| `characters.json` | 381 characters without names, with every infusion and polishing line by slot, written by `profiles.py` from `ignored/part2_kr/chars` |
+| `characters.json` | 381 characters without names, with every infusion and polishing line by slot and every astrogem worn, written by `profiles.py` from `ignored/part2_kr/chars` |
+| `accounts.json` | The test accounts, written by `accounts.py`, read by `accounts.rs` (below) |
 
 - **Infusion lines:** all lines and phases on the pages add up exactly with the table.
 - **Accessory scrolls** of grade 6 to 1 are phase 1, 3, 5, 7, 8, 9, with the same lines on every accessory. Seal scrolls have 21 grades, phase 1 to 11.
-- **A scroll sets the slot's phase and lines and clears its xp,** so it is a starting point: buy it before infusing, never after.
+- **A scroll sets the slot's phase and lines and clears its xp,** so it is a starting point: buy it before infusing.
 - **Gaps, left open (user, 2026-12-23):** Esther weapons, Consecration, and the coins.
+
+### Test accounts
+
+40 DPS (CP 1,031 to 13,259) and 20 supports (1,288 to 13,195), a third of each held out by whole rosters: for the last check only. `cargo run --release -p hf-cp --example accounts_check` lists them.
+
+- **Real:** the whole character, exact in CP (0.0005% off at worst). Its astrogems add up to the grid shown on all 381 pages, 4 a core at most, so up to 24. The exact packer finds at most 0.19% CP more in them than the player did.
+- **Seven stocks each:**
+  - **Two real ones** (`western`, `western rich`): saved states of Western accounts, the honing level the same or as near as there is (2-3 off on average, 12 at most, since a third of the accounts are honed less than any state). Converted as the patch does. Three states with amounts that look typed in (over 15M gold) are left out. They hold no infusion cores.
+  - **Made up from a need:** half, just enough, double, each material 0.1-10 times, and nothing. The need is 2 more levels on 3 slots, half without juice and half with all of it, and 300 cores of each kind.
+- **Made up, as pages don't show them:** 1-8 tuning stones of each kind, copies for 2-5 slots, 6-30 uncut astrogems.
+- **Targets:** 1, 2, 4 and 8% more CP, the next raid and the next reward tier, up to 60% more.
+- **Only 11 rosters have a support** that can be used, so what holds for supports is less sure.
 
 ## What 1% CP costs
 

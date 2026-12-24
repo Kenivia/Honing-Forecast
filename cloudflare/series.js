@@ -7,6 +7,8 @@ export const LOA = 1;
 export const KR = 2;
 // RU prices typed in by lostark.pro's developer, seeded once (scripts/market/seed-ru.mjs)
 export const LOSTARK_PRO = 3;
+// KR daily candles of the lowest price with the official trade counts, seeded once (scripts/market/seed-loachart.mjs)
+export const LOACHART = 4;
 // tag flag: the record is a whole day, its time the day's start in the source's own timezone (KR: KST)
 export const DAY = 256;
 // fields per kind, after the 2 header values

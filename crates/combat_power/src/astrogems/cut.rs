@@ -496,6 +496,8 @@ struct Exact<'a> {
     reroll: f64,
     /// all but the first process by `expect_some`
     near: bool,
+    /// counted into the gold: what follows each finished gem, and a raw one
+    after: Option<&'a (Vec<f64>, f64)>,
     memo: &'a mut Memo,
     cls: &'static [u32],
     graph: &'static [Class],
@@ -507,11 +509,12 @@ impl Exact<'_> {
     fn v(&mut self, c: usize, n: usize, r: usize, t: usize, first: bool) -> (f64, f64) {
         let graph = self.graph;
         let at = &graph[c];
-        let fin = (self.term[at.ti], 0.0);
+        let fin = (self.term[at.ti], self.after.map_or(0.0, |a| a.0[at.ti]));
         if t == 0 {
             return fin;
         }
-        let stop = if first { (0.0, 0.0) } else { fin };
+        let raw = (0.0, self.after.map_or(0.0, |a| a.1));
+        let stop = if first { raw } else { fin };
         let g = gold(n);
         // even the best reachable gem doesn't pay for this process
         if self.ub[t][c] - g * self.price <= stop.0 {
@@ -628,22 +631,29 @@ pub(super) fn gem_of(base: usize, lv: [i32; 4], sl: [usize; 2]) -> Gem {
 /// The end table: %CP of adding each finished gem of this base cost (0-2: 8-10) to `side` of the grid, by
 /// (levels, effect slots), and 0 for leaving it raw.
 pub fn myopic_table(p: &Pack, base: usize, side: usize) -> Vec<f64> {
+    seen_table(p, base, side, |g| g)
+}
+
+/// the same when a finished gem turns into another one
+pub fn seen_table(p: &Pack, base: usize, side: usize, as_: fn(Gem) -> Gem) -> Vec<f64> {
     let mut keys: Vec<Gem> = vec![];
     let mut seen = std::collections::HashSet::new();
     for i in 0..625 {
         for sl in slot_pairs() {
-            let g = gem_of(base, lv_of(i), sl);
+            let g = as_(gem_of(base, lv_of(i), sl));
             if seen.insert(g) {
                 keys.push(g);
             }
         }
     }
     let v = p.gains(&keys, side);
+    // a gain by rounding is none
+    let v = v.into_iter().map(|x| if x < 1e-9 { 0.0 } else { x });
     let of: HashMap<Gem, f64> = keys.into_iter().zip(v).collect();
     let mut t = vec![0.0; 10000];
     for i in 0..625 {
         for sl in slot_pairs() {
-            t[ti(lv_of(i), sl)] = of[&gem_of(base, lv_of(i), sl)];
+            t[ti(lv_of(i), sl)] = of[&as_(gem_of(base, lv_of(i), sl))];
         }
     }
     t
@@ -703,6 +713,7 @@ pub struct Cutter {
     price: f64,
     reroll: Option<f64>,
     near: bool,
+    after: Option<(Vec<f64>, f64)>,
     memo: Memo,
     /// expected worth minus gold · price, from the root
     pub value: f64,
@@ -754,12 +765,22 @@ impl Cutter {
             price,
             reroll,
             near,
+            after: None,
             memo: Memo::new(),
             value: 0.0,
             gold: 0.0,
         };
         out.start(rarity, sl);
         out
+    }
+
+    /// The same cutting, but `gold` has added to it what follows each finished gem (by index) and a raw one:
+    /// what a policy made for one end table costs by another.
+    /// Call `start` before anything else.
+    pub fn followed_by(mut self, after: Vec<f64>, raw: f64) -> Cutter {
+        self.after = Some((after, raw));
+        self.memo = Memo::new();
+        self
     }
 
     /// Now for a gem of another rarity or start effects; most of its states are solved already.
@@ -779,6 +800,7 @@ impl Cutter {
             price: self.price,
             reroll: self.reroll.unwrap_or(0.0),
             near: self.near,
+            after: self.after.as_ref(),
             memo: &mut self.memo,
             cls: &classes().0,
             graph: graph(),

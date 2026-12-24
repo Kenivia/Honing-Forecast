@@ -47,7 +47,12 @@ pub struct Character {
     pub cores: Vec<(String, String, String, usize, String)>,
     pub damage_gems: Vec<usize>,
     pub cooldown_gems: Vec<usize>,
+    /// every core worn: order or chaos, sun moon or star, name, grade, its gems
+    pub astrogems: Vec<(String, String, String, String, Vec<Astrogem>)>,
 }
+
+/// willpower cost, points, then both effects (by the names of `grid`) with their levels
+pub type Astrogem = (u32, u32, String, u32, String, u32);
 
 fn kind(name: &str) -> Kind {
     match name.trim_end_matches("_support") {
@@ -111,6 +116,32 @@ impl Character {
             Line(k, grade)
         });
         (phase, lines.collect())
+    }
+
+    /// with a slot infused otherwise; the base attack and CP shown move along
+    pub fn infuse(&mut self, slot: &str, phase: usize, lines: &[Line]) {
+        let (before, old) = (self.total(), self.infusions());
+        let treasure = Self::treasure(slot);
+        let name = |k: Kind| match k {
+            Kind::SkillPower => "skill_power",
+            Kind::SkillDamage => "skill_damage",
+            Kind::FlatAttack => "flat_attack",
+            Kind::MainStat => "main_stat",
+            Kind::None => "none",
+        };
+        let shown = lines.iter().map(|l| {
+            let x = if l.0 == Kind::None {
+                0.0
+            } else {
+                parts::value(treasure, *l, phase)
+            };
+            (name(l.0).to_string(), x)
+        });
+        self.infusion.insert(slot.to_string(), shown.collect());
+        self.slots.get_mut(slot).unwrap().2 = phase;
+        let now = before - old + self.infusions();
+        self.base_attack = now.base_attack();
+        self.cp = now.cp(self.orb());
     }
 
     pub fn honing(&self) -> Part {

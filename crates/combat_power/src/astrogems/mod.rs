@@ -1,6 +1,7 @@
-//! Astrogems on the ark grid: gems, cores and their wearer, the exact packer (packer.rs) and the one-gem
-//! cutting DP (cut.rs). Effect levels are of the three effects the wearer's CP counts: attack, additional damage
-//! and boss damage for a DPS; ally damage, brand and ally attack for a support.
+//! Astrogems on the ark grid: gems, cores and their wearer, the exact packer (packer.rs), the one-gem cutting DP
+//! (cut.rs) and buying uncut ones without end (buy.rs). Effect levels are of the three effects the wearer's CP
+//! counts: attack, additional damage and boss damage for a DPS; ally damage, brand and ally attack for a support.
+pub mod buy;
 pub mod cut;
 pub mod packer;
 
@@ -66,6 +67,14 @@ fn add(a: Stats, b: Stats) -> Stats {
 pub struct Core {
     energy: u32,
     stats: [Stats; 21],
+}
+
+impl Core {
+    /// an empty place: no gem fits and nothing comes of it
+    pub const NONE: Core = Core {
+        energy: 0,
+        stats: [[0.0; 6]; 21],
+    };
 }
 
 /// Who wears the grid: everything they have but the grid, and their Paradise orb.

@@ -1,26 +1,25 @@
-"""The exact CP weights, out of a Part 2 client: python weights.py [snapshot] -> weights.json, which crates/combat_power reads
+"""The exact CP weights, out of a Part 2 client: python weights.py [tag in the game files' history] -> weights.json, which crates/combat_power reads
 
 BattlePoint holds everything: PrimaryKey 1 is DPS, 2 support, all factors in bp. What the types are: "CP in the client" in ../README.md.
 """
 import json
 import re
-import sqlite3
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SNAPSHOT = sys.argv[1] if len(sys.argv) > 1 else "kr-2026-12-23"
-FILES = {p.stem[8:]: p for p in (ROOT / "scanner_setup/game_files/snapshots" / SNAPSHOT / "decrypted").glob("data2*/EFGame_Extra/ClientData/TableData/*.db")}
+sys.path.insert(0, str(ROOT / "scanner_setup/game_files"))
+import history  # noqa: E402
+
 ROLES = {1: "dps", 2: "support"}
 
 
 def rows(table, where=""):
-    db = sqlite3.connect(f"file:{FILES[table].as_posix()}?mode=ro", uri=True)
-    db.row_factory = sqlite3.Row
-    return db.execute(f"SELECT * FROM {table} {where}").fetchall()
+    return history.table(SNAPSHOT, table).execute(f"SELECT * FROM {table} {where}").fetchall()
 
 
-db = sqlite3.connect(f"file:{FILES['GameMsg'].as_posix()}?mode=ro", uri=True)
+db = history.table(SNAPSHOT, "GameMsg")
 MSG = dict(db.execute("SELECT KEY, MSG FROM " + db.execute("SELECT name FROM sqlite_master WHERE name LIKE 'GameMsg%'").fetchone()[0]))
 name = lambda key: re.sub("<[^>]+>", "", str(MSG[key.lower() if key.lower() in MSG else key])).strip()
 

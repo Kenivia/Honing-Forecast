@@ -2,11 +2,62 @@
 
 `scanner_setup/game_files` builds the scanner's chest table and icon art from the installed game's own files. Nothing reads `scanner_setup/codex` (old downloads from lostarkcodex.com, git-ignored).
 
+## Reading the game files
+
+For anything that needs the game's own data (items, drops, skills, costs, texts, icons), whatever it is for. Read them through `game.py` or `history.py`, never by a path under `snapshots/`: that folder is a cache which may be empty. Do not extract the installed client for this; `pnpm run check-game-files` stores it.
+
+**Pick the client first.** `python scanner_setup/game_files/history.py list` has them.
+
+| Client | What it is | How |
+| --- | --- | --- |
+| the scanner's | what the tracked scanner files were last made from; can be patches behind the game | `game.py` as it is (reads `tables/`, `atlas/`) |
+| `latest` | the newest NA client stored: what is live, if `check-game-files` ran since the last patch | `CLIENT=latest` |
+| a tag | any stored one, the Korean Part 2 client (`kr-2026-12-23`) among them | `CLIENT=<tag>` |
+
+```python
+import sys
+sys.path.insert(0, "scanner_setup/game_files")  # from the repo root
+import game, history
+
+game.table("Item").execute("select * from Item where PrimaryKey = 66110225").fetchone()  # sqlite3.Row
+game.load_index(); game.text(key); game.box(item_id); game.icon_art("use_12_85")
+old, new = (history.table(tag, "Item") for tag in ("2026-12-08", "latest"))  # several clients at once
+history.file("latest", "XmlData/IconInfo.loa")  # any other file, by the end of its path
+```
+
+- `CLIENT` is an environment variable read when `game` is imported (`CLIENT=latest python ...` in bash, `$env:CLIENT='latest'` in PowerShell, which stays set). It works for every script that uses `game.py`, but **a generator still writes its usual tracked file**: with an old client that puts old data there, so look at the `git diff`.
+- `game.table` without `CLIENT` has only the tables listed in `extract/Program.cs`. The history has all of a client's (nearly 1000), so use `CLIENT=latest` for others before adding to that list. To find one, `history.tree(tag)` has every path: a table is `.../TableData/EFTable_<name>.db/<name>.jsonl`.
+- The first read of a table restores it to `snapshots/<tag>/` (some seconds; `GameMsg` and the first icon, which brings all sheets, take longest); after that it is opened as it is. The connections are read only: write nothing into `snapshots/`.
+- `TableData/KOR`, `DEV` and `jss` hold other versions of some tables under the same names. `table` takes the one in `TableData` itself.
+- The Korean client has other text tables (`GameMsg` has no English, keys in lower case) and no icon sheets, so `game.text`, `load_index` and `icon_art` do not work on it: use `history.table` as `research/combat-power-gate/data/weights.py` does.
+- `fonts.py` reads the scanner's client only.
+
+## Checking for a patch
+
+`pnpm run check-game-files` (`check.py`, about a minute) says whether the installed client has anything that changes the scanner. It runs `extract.py`, `chests.py`, `decoys.py` and `fonts.py` into `scanner_setup/game_files/check/` (`GAME_FILES` and `TEMPLATES` point `game.py` there) and compares with the tracked files, so nothing is touched until it is answered with "y".
+
+- **"y" does steps 1 to 5 below**: the new templates and fonts, `tables/`, `fonts/`, `atlas/` and `icons.npz`, then `make_msg_pack.py` and `pnpm run wasm`. The site's generators (steps 6 to 8) and step 9 stay by hand.
+- **Whatever the answer, a Steam build the history does not have is stored there** ("The history" below); decrypting it starts while the question waits.
+- **What needs a look by hand** is listed apart: a material of `items.json` with other art, rarity or no item, and new items drawn like a material or of its category. After a "y" the new client is what the next check compares with, so these are not listed again.
+- **Expired chests** are told from a patch by running `chests.py` on `tables/` too, so `tables/` has to be the client the tracked files came from: running `extract.py` alone breaks that.
+- A build with nothing found is kept in `checked.txt` with a hash of the templates and is not looked at twice (`--force` does). It exits with 1 when something was found and not put in.
+- It cannot see a change to how the game draws its windows (anchors, tooltips): that is `pnpm scanner-check` on a new capture.
+
+## The history
+
+Every client is a commit in the bare git repo `scanner_setup/game_files/history/` (local, gitignored, no copy anywhere else), through `history.py`, whose docstring has the commands (`list`, `diff`, `restore`, `import`, `verify`). NA clients are on branch `na`, the Korean one on `kr`. A tag is a client: `2026-12-20` for the imported ones, `<date>-b<Steam build>` for those `check.py` stores.
+
+- **To read an old client**, `history.py restore <tag> [part of a path]...` writes it into `snapshots/<tag>/` (`restore 2026-12-20 _Item.db` for one table), laid out as `decrypted/<archive>/...` and `extracted/atlas/`. What is there already is left as it is. That folder can be deleted again. Scripts do this by themselves ("Reading the game files").
+- **What a patch changed**: `history.py diff <tag> <tag>` counts rows by table; `git -C scanner_setup/game_files/history diff <tag> <tag> -- '*/Item.jsonl'` shows them.
+- **Tables are text there**, a row a line in `<name>.db/<table>.jsonl` with `schema.json`, because git then keeps only the rows that changed. A restored `.db` has the same schema, rows and row ids, not the same bytes. Everything else is byte for byte.
+- **Not stored**: the encrypted `.lpk`s (`decrypted/` is what they hold; the Korean `data4.lpk`, which was never decrypted, is stored), and `extracted/tables` and `fonts`, which are copies of files in `decrypted/`.
+- `dump_all/` is the program that decrypts whole archives.
+
 ## After a patch
 
 Every generated file comes from the installed client, so a patch means running them all again, in this order, and reading the `git diff` of what they write:
 
-1. `python scanner_setup/game_files/extract.py` pulls the tables, the fonts and the icon sheets (below). Keep the client as `scanner_setup/game_files/snapshots/<export date>/` (raw `.lpk`s and decrypted tables, with a `README.md`) and diff its tables with the last snapshot's, to see what the patch added (`dump_all` in `scanner_setup/game_files/snapshots/2026-10-19/` decrypts an archive whole). A script that needs a table not yet extracted adds it to `extract/Program.cs`.
+1. `python scanner_setup/game_files/extract.py` pulls the tables, the fonts and the icon sheets (below). `check.py` stores the client in the history; `history.py diff` says what the patch added. A script that needs a table not yet extracted adds it to `extract/Program.cs`.
 2. `fonts.py` cuts the fonts down for the slot-number reader (`public/fonts/`).
 3. `chests.py` writes `scanner_setup/templates/chests.json` and `ChestIcons/`: every chest that opens to something the scanner counts, and every other chest drawn like one of those.
 4. `decoys.py` writes `decoys.json` and `DecoyIcons/`: what we do not count that looks like one of our templates.
@@ -36,7 +87,7 @@ Claude Code will not run a downloaded exe on its own: `umodel_lostark_v7.exe` is
 
 - **`scanner_setup/game_files/tables/`**: the SQLite tables the scripts read in `EFGame/data2.lpk`, decrypted, and `IconInfo.loa` from `data3.lpk`. The list is in `extract/Program.cs`; a script that needs another table has to add it there. The scripts open the `.db` files as they are (`game.table`).
 - **`scanner_setup/game_files/fonts/`**: everything under `Binaries/Fonts` in `font.lpk`, by its path there (languages share file names): the fonts and a `FontMap.xml` per language folder, which maps the UI's text styles to files (the root's is Korean). `fonts.py` cuts each language's main style (`$YG760`) down to "0123456789+" into `public/fonts/<Language>.ttf` for the slot-number shape reader (`Pipeline.md`), which the native bins and the shape test read too. These are shipped and tracked.
-- **`scanner_setup/game_files/atlas/`**: the textures of the `EFUI_IconAtlas_*` packages as PNG, in `<package>/Texture2D/<sheet>.png`. umodel takes a package by its real name only with `-nameresolve`; on disk the files have scrambled names.
+- **`scanner_setup/game_files/atlas/`**: the textures of the `EFUI_IconAtlas_*` packages as PNG, in `<package>/Texture2D/<sheet>.png`. It exports one package (A to Z) at a time, since umodel has crashed on the wildcard. umodel takes a package by its real name only with `-nameresolve`; on disk the files have scrambled names.
 
 Vite watches the whole project, so big folders are in `server.watch.ignored` in `vite.config.ts` (`scanner_setup/game_files`, `scanner_setup/test_stills`, `scanner_setup/codex`, `ignored`, `crates`, `target`).
 
@@ -48,7 +99,7 @@ Every table has `PrimaryKey` and `SecondaryKey`; text columns hold keys into `Ga
 - **Expiry is in `Item` too.** `ExpireType` 0 is none, 3 a fixed date in `ExpireDeadline` (UTC by the one tooltip compared: "Expires: 10/14/2026 06:00"), 1 a duration in `ExpireTime` in seconds; 5 and 6 were not looked at. An item that expires has a clock on its slot (`Pipeline.md`, "Overlays"; seen for type 3 only, on "[Event] Artisan's Metallurgy: Level 4"). The expiring item is drawn with the plain one's art and differs in title by "[Event]", and one title is several rows with different deadlines, so a title says that a stack expires and not when. Only `chests.py` reads these columns, to leave out chests past their deadline.
 - **`GameMsg`**: one table per language, `GameMsg_English` with `KEY` and `MSG`. The text has markup, which `game.text` strips.
 - **`RandomBoxBase`**: one row per chest, keyed by the item id (a few keys are of no item). `Type` is how it opens: 3 select one, 2 random, 0 and 1 obtain all (a few of those say otherwise in `ComponentDesc`, which nothing reads). The contents are under `RandomBoxEntityId`, or else under `DropIndex`.
-- **`RandomBoxEntity`**: the choices, one row each: `NormalId` and `NormalMinCount`.
+- **`RandomBoxEntity`**: the choices, one row each: `NormalId` and `NormalMinCount`. It has no index, unlike the others, so `game.box_entities` reads it once.
 - **`DropBase`, `DropEntity`**: `DropBase` by `DropIndex`, then `DropEntity` by its `EntityIndex`. **The amount is `NormalMinCount` times `DropBase.Repetition`**: Destiny Shard Pouch (S) is 200 shards five times over.
 - **`Money`**: a content with no `NormalId` is a currency, `NormalMoneyType` into here (18 is Destiny Shard, 14 Honor Shard, 2 gold, 1 silver). Its `Icon` and `IconIndex` are the large item art (`etc_14` silver, `money_4` gold, `money_15` Destiny Shard). The small single coins the inventory, the currency window and the HUD draw are not among the icon atlases; they are probably in UI packages `extract.py` does not pull.
 
@@ -56,9 +107,9 @@ Contents that differ by class sit in one column per class (each ending in `Id`) 
 
 The honing tables (`ItemEnhanceCommon`, `ItemQualityOption`, `ItemEnhanceMaterial`) are read by `scripts/game_files/honing.py`: see `Calculator core/Further learnings/Honing data in the game files.md`.
 
-**Which client.** The newest snapshot is `scanner_setup/game_files/snapshots/2026-12-20/` (the 2026-12-16 patch; its README lists the diff). **The scanner's and site's files are still to be run again for it** (new chests, such as the Chests II of fusion material and breaths): `tables/` and `atlas/` are from the one before, `2026-12-08/` (archives of 2026-11-25). What `combat_power.py` reads is the same in both. `2026-12-08/` differs from 2026-11-18 only in a few `GameMsg` strings and one guide background, so the generated files from the 2026-11-18 client still hold and were not run again (its README lists the diff). Older snapshots: `2026-10-19/` (with the tooling and `dump_all`), `2026-10-26/` and `2026-11-18/`.
+**Which client.** `history.py list` has them all. **The scanner's and site's files are still to be run again for the patch of 2026-12-16** (new chests, such as the Chests II of fusion material and breaths): `tables/` and `atlas/` are from `2026-12-08` (archives of 2026-11-25). What `combat_power.py` reads is the same in both. `2026-12-08` differs from `2026-11-18` only in a few `GameMsg` strings and one guide background, so the generated files from the 2026-11-18 client still hold and were not run again. The `README.md` of an imported client lists its diff.
 
-**Part 2 tables.** `scanner_setup/game_files/snapshots/kr-2026-12-23/` is the Korean client of the Part 2 patch, for research only: nothing of the site or scanner reads it. Korean archives need other keys (profile `KrPart2` in the gitignored reader). `data4` is there but not decrypted, and `GameMsg` keys are lower case, unlike in the tables that name them. What Part 2 adds:
+**Part 2 tables.** `kr-2026-12-23` in the history (read by `weights.py`) is the Korean client of the Part 2 patch, for research only: nothing of the site or scanner reads it. Korean archives need other keys (profile `KrPart2` in the gitignored reader). `data4` is there but not decrypted, and `GameMsg` keys are lower case, unlike in the tables that name them. What Part 2 adds:
 
 - **`BattlePoint`**: combat power (`research/combat-power-gate/README.md`, "CP in the client").
 - **`ItemEquipSlotEnhance`, `ItemEquipSlotEnhanceOption`**: honing by slot, costs and what a level gives.
@@ -71,7 +122,7 @@ The honing tables (`ItemEnhanceCommon`, `ItemQualityOption`, `ItemEnhanceMateria
 
 An icon is named `<Icon>_<IconIndex>` in lower case (`use_12_91`). `IconInfo.loa` lists them all with the sheet each is on and its rectangle there. **The index is not a position**: the sheets are packed, `use_12_91` is the 30th cell of `use_12`, and `money_15` is on `money_0`.
 
-- The file is a 16-byte header with the count at offset 12, then per icon: name (`Use_12_91.png`), sheet, x, y, width, height, language, 8 zero bytes. A string is a 4-byte length and that many bytes ending in a NUL; an empty one is the length alone.
+- The file is a 16-byte header with the count at offset 12, then per icon: name (`Use_12_91.png`), sheet, x, y, width, height, language, a key and an int. A key (`DecI`) means the icon is encrypted, on a sheet `__Enc_DecI_13` the packages do not have: art of what is not released yet, which `game.icon_info` leaves out (`game.icon_list` names them). A string is a 4-byte length and that many bytes ending in a NUL; an empty one is the length alone.
 - Item icons are 64 px on 1024 px sheets, or 128 px (`shop_icon_*`).
 - An icon with text on it has a sheet per language, named `<icon>_usa_english`; `game.icon_art` takes that one when there is one.
 - A few of the icons that items name are not on the sheets. The art is lossless.
@@ -114,6 +165,7 @@ The Serca books ("Metallurgy: Tremor [12-15]" and the like) are drawn with the H
 `python scanner_setup/game_files/decoys.py`, after `chests.py` and after any change to `items.json`: a decoy is whatever is not ours, so the list follows the tables. What the scanner does with it is in `Pipeline.md`, "Slots".
 
 - **The pool** is every icon of a named item on every rarity some item has it on. The art and rarity of any item titled like a material of `items.json` are left out, since our material art is a lossy copy of the game's and would be its own decoy.
+- **Only pairs that can come within `NEAR` are scored in full**: the difference of block means is never more than that of the images, so it rules out the rest.
 - **A decoy** is a pair that renders within `NEAR` (0.93) of one of our templates and under `SAME` (0.99, the same picture, which a duplicate of our art under another name is). Rendered as a template is at 1080p, 46x29 without its outermost pixels, and scored as the scanner scores a slot. The margin under the slot limit covers a slot scoring a little off what its template would (`Further learnings/Icon matching bench tried.md`).
 - **A chest template's art on another rarity is a decoy however far** (still under `SAME`; 23 of them, from 0.89 up). Under the hover highlight such a slot can pass as the template, and only a decoy that wins on the next clean look undoes that (`Pipeline.md`, "Slots"). Three rarities of chest art are the same picture as a template and stay out: `use_4_220@rare` (`shop_icon_31@rare`), `use_4_225@legendary` (`use_4_224@legendary`), `use_6_182@relic` (its legendary).
 - **A row** of `decoys.json` is `icon`, `rarity`, the template it is `like` and how `alike`. The art goes to `scanner_setup/templates/DecoyIcons/<icon>.png`.

@@ -1,1 +1,338 @@
-//! Skill gems and relic engraving books.
+//! What gold buys outright: skill gems and relic books. Both are sure gain for sure cost. A gem is sold (5% fee)
+//! when a better one is bought, a jump of several levels being one purchase. The frontier is exact: gems change
+//! only the base attack and the gem sum and books only multiply, so without the orb ln CP gained is the one's
+//! plus the other's, and the orb keeps that order.
+use crate::character::Character;
+use crate::cp::Part;
+use crate::parts;
+use crate::system::{Amounts, Market, Outcome, Step};
+
+pub const GEM_SLOTS: usize = 11;
+/// what a sold gem brings of its price
+const SOLD: f64 = 0.95;
+
+/// one thing bought: a gem over another (from 0 for an empty slot), or books up to a relic step
+#[derive(Clone, Debug)]
+pub struct Purchase {
+    pub what: What,
+    pub from: usize,
+    pub to: usize,
+    pub step: Step,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum What {
+    Gem(usize),
+    Books(String),
+}
+
+/// a set on the frontier: the gems worn after it (levels ascending) and each engraving's step
+#[derive(Clone, Debug)]
+pub struct Plan {
+    pub gold: f64,
+    /// ln CP gained
+    pub gain: f64,
+    pub gems: Vec<usize>,
+    pub books: Vec<usize>,
+}
+
+fn worn(c: &Character) -> Vec<usize> {
+    let mut levels: Vec<usize> = (c.damage_gems.iter().chain(&c.cooldown_gems))
+        .copied()
+        .collect();
+    levels.resize(levels.len().max(GEM_SLOTS), 0);
+    levels.sort();
+    levels
+}
+
+fn gem(level: usize) -> Part {
+    match level {
+        0 => Part::default(),
+        _ => parts::gem(level),
+    }
+}
+
+fn gem_price(market: &Market, level: usize) -> f64 {
+    match level {
+        0 => 0.0,
+        _ => market.gems[level - 1],
+    }
+}
+
+fn buy(what: What, from: usize, to: usize, gold: f64, part: Part) -> Purchase {
+    let outcome = Outcome {
+        p: 1.0,
+        gold,
+        used: Amounts::default(),
+    };
+    Purchase {
+        what,
+        from,
+        to,
+        step: Step {
+            part,
+            outcomes: vec![outcome],
+        },
+    }
+}
+
+/// Every single purchase open to a character. Those of one gem slot or one engraving exclude each other.
+pub fn options(c: &Character, market: &Market) -> Vec<Purchase> {
+    let mut all = vec![];
+    for (slot, &from) in worn(c).iter().enumerate() {
+        for to in from + 1..=12 {
+            let gold = gem_price(market, to) - SOLD * gem_price(market, from);
+            all.push(buy(What::Gem(slot), from, to, gold, gem(to) - gem(from)));
+        }
+    }
+    for (name, slot, step) in &c.engravings {
+        let Some(price) = market.books.get(name) else {
+            continue;
+        };
+        let at = |s| parts::engraving(c.role(), name, s, *slot);
+        for to in step + 1..=4 {
+            let gold = 5.0 * (to - step) as f64 * price;
+            let what = What::Books(name.clone());
+            all.push(buy(what, *step, to, gold, at(to) - at(*step)));
+        }
+    }
+    all
+}
+
+/// (gold, gain, which) by rising gold, only those that gain more than every cheaper one
+fn pareto<T>(mut points: Vec<(f64, f64, T)>) -> Vec<(f64, f64, T)> {
+    points.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
+    let mut most = f64::NEG_INFINITY;
+    points.retain(|p| {
+        let better = p.1 > most + 1e-12;
+        most = most.max(p.1);
+        better
+    });
+    points
+}
+
+/// every sorted set of gems reachable: gem by gem none lower than the sorted ones worn
+fn gem_sets(old: &[usize], new: &mut Vec<usize>, each: &mut impl FnMut(&[usize])) {
+    let i = new.len();
+    if i == old.len() {
+        return each(new);
+    }
+    for level in old[i].max(new.last().copied().unwrap_or(0))..=12 {
+        new.push(level);
+        gem_sets(old, new, each);
+        new.pop();
+    }
+}
+
+/// what turning the worn gems into these costs: those of a level in both are kept
+pub fn gems_cost(market: &Market, old: &[usize], new: &[usize]) -> f64 {
+    (1..=12)
+        .map(|l| {
+            let count = |g: &[usize]| g.iter().filter(|x| **x == l).count() as f64;
+            let more = count(new) - count(old);
+            more.max(0.0) * gem_price(market, l) + more.min(0.0) * SOLD * gem_price(market, l)
+        })
+        .sum()
+}
+
+/// The cheapest sets for every ln CP gained, by rising gold; the first buys nothing.
+pub fn frontier(c: &Character, market: &Market) -> Vec<Plan> {
+    let (total, orb, old) = (c.total(), c.orb(), worn(c));
+    // the orb is added on top of the product, so sets are compared by the product and only then turned into CP
+    let ln = |p: Part| p.cp(0.0).ln();
+    let product = total.cp(0.0);
+    let bare = total - c.gems();
+
+    let mut gems = vec![];
+    gem_sets(&old, &mut vec![], &mut |new| {
+        let part = bare + new.iter().map(|l| gem(*l)).sum();
+        gems.push((
+            gems_cost(market, &old, new),
+            ln(part) - ln(total),
+            new.to_vec(),
+        ));
+    });
+
+    let mut books = vec![(0.0, 0.0, vec![])];
+    for (name, slot, step) in &c.engravings {
+        let at = |s| parts::engraving(c.role(), name, s, *slot);
+        let choices: Vec<_> = match market.books.get(name) {
+            Some(price) => (*step..=4)
+                .map(|to| {
+                    let gain = at(to).log - at(*step).log;
+                    (5.0 * (to - step) as f64 * price, gain, to)
+                })
+                .collect(),
+            None => vec![(0.0, 0.0, *step)],
+        };
+        let joined = books
+            .iter()
+            .flat_map(|(gold, gain, steps): &(_, _, Vec<_>)| {
+                choices.iter().map(move |(more, up, to)| {
+                    let mut steps = steps.clone();
+                    steps.push(*to);
+                    (gold + more, gain + up, steps)
+                })
+            });
+        books = pareto(joined.collect());
+    }
+
+    let gems = pareto(gems);
+    let pairs = (gems.iter().enumerate()).flat_map(|(i, g)| {
+        let books = books.iter().enumerate();
+        books.map(move |(j, b)| (g.0 + b.0, g.1 + b.1, (i, j)))
+    });
+    (pareto(pairs.collect()).into_iter())
+        .map(|(gold, gain, (i, j))| Plan {
+            gold,
+            gain: ((product * gain.exp() + orb) / (product + orb)).ln(),
+            gems: gems[i].2.clone(),
+            books: books[j].2.clone(),
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tables::Role;
+
+    fn characters() -> Vec<Character> {
+        Character::read(include_str!(concat!(
+            env!("HF_ROOT"),
+            "/research/combat-power-gate/data/characters.json"
+        )))
+    }
+
+    #[test]
+    fn a_jump_and_a_book_by_hand() {
+        let market = Market::korea();
+        for role in [Role::Dps, Role::Support] {
+            let c = characters()
+                .into_iter()
+                .find(|c| {
+                    c.role() == role
+                        && worn(c).iter().any(|l| (1..=10).contains(l))
+                        && c.engravings
+                            .iter()
+                            .any(|e| e.2 < 4 && market.books.contains_key(&e.0))
+                })
+                .unwrap();
+            let all = options(&c, &market);
+            let jump = (all.iter())
+                .find(|p| matches!(p.what, What::Gem(_)) && p.from > 0 && p.to == p.from + 2)
+                .unwrap();
+            let gold = market.gems[jump.to - 1] - 0.95 * market.gems[jump.from - 1];
+            assert_eq!(jump.step.outcomes[0].gold, gold);
+            let book = (all.iter())
+                .find(|p| matches!(p.what, What::Books(_)) && p.to == p.from + 1)
+                .unwrap();
+            let What::Books(name) = &book.what else {
+                unreachable!()
+            };
+            assert_eq!(book.step.outcomes[0].gold, 5.0 * market.books[name]);
+
+            // the gain against CP computed with the gem swapped by hand
+            let mut d = c.clone();
+            let swap = |g: &mut Vec<usize>| match g.iter().position(|l| *l == jump.from) {
+                Some(i) => {
+                    g[i] = jump.to;
+                    true
+                }
+                None => false,
+            };
+            if !swap(&mut d.damage_gems) {
+                assert!(swap(&mut d.cooldown_gems));
+            }
+            // `total` of the changed character would take the gain back as unexplained attack
+            let by_hand = (c.total() - c.gems() + d.gems()).cp(c.orb());
+            let through = (c.total() + jump.step.part).cp(c.orb());
+            assert!((by_hand / through - 1.0).abs() < 1e-9);
+            println!(
+                "{role:?} gem {}->{}: {gold} gold, +{:.4}% CP; book {name}: +{:.4}%",
+                jump.from,
+                jump.to,
+                (through / c.total().cp(c.orb()) - 1.0) * 100.0,
+                ((c.total() + book.step.part).cp(c.orb()) / c.total().cp(c.orb()) - 1.0) * 100.0
+            );
+        }
+    }
+
+    /// 3 gems of high levels and all books, every combination through `Part`
+    #[test]
+    fn frontier_matches_brute_force() {
+        let market = Market::korea();
+        for role in [Role::Dps, Role::Support] {
+            let mut c = characters()
+                .into_iter()
+                .find(|c| c.role() == role && c.engravings.iter().filter(|e| e.2 < 3).count() >= 2)
+                .unwrap();
+            c.damage_gems = vec![10; 8];
+            c.damage_gems.extend([8, 9, 9]);
+            c.cooldown_gems = vec![];
+            c.engravings
+                .iter_mut()
+                .skip(3)
+                .for_each(|e| e.2 = e.2.max(2));
+            let (total, orb) = (c.total(), c.orb());
+            let old = worn(&c);
+            // every slot's own target, every engraving's own step
+            let mut all: Vec<(f64, Part)> = vec![(0.0, total)];
+            for (i, &from) in old.iter().enumerate() {
+                let mut next = vec![];
+                for (gold, part) in &all {
+                    for to in from..=12 {
+                        let cost = if to == from {
+                            0.0
+                        } else {
+                            gem_price(&market, to) - 0.95 * gem_price(&market, from)
+                        };
+                        next.push((gold + cost, *part + gem(to) - gem(from)));
+                    }
+                }
+                all = next;
+                // keep the brute force small: the 8 gems at 10 stay
+                if i == 2 {
+                    break;
+                }
+            }
+            for (name, slot, step) in &c.engravings {
+                let at = |s| parts::engraving(c.role(), name, s, *slot);
+                let price = market.books[name];
+                all = (all.iter())
+                    .flat_map(|(gold, part)| {
+                        (*step..=4).map(move |to| {
+                            let cost = 5.0 * (to - step) as f64 * price;
+                            (gold + cost, *part + at(to) - at(*step))
+                        })
+                    })
+                    .collect();
+            }
+            let base = total.cp(orb).ln();
+            let brute = pareto(
+                all.iter()
+                    .map(|(g, p)| (*g, p.cp(orb).ln() - base, ()))
+                    .collect(),
+            );
+            // the frontier also raises the gems left alone above, so it is never dearer; where it keeps them
+            // it is the same
+            let front = frontier(&c, &market);
+            let kept: Vec<usize> = old[3..].to_vec();
+            let mut same = 0;
+            for b in &brute {
+                let f = front.iter().find(|f| f.gain >= b.1 - 1e-9).unwrap();
+                assert!(f.gold <= b.0 + 1e-6);
+                same += ((f.gold - b.0).abs() < 1e-6) as usize;
+            }
+            for f in front.iter().filter(|f| f.gems.ends_with(&kept)) {
+                let b = brute.iter().find(|b| b.1 >= f.gain - 1e-9).unwrap();
+                assert!((b.0 - f.gold).abs() < 1e-6, "{} {}", b.0, f.gold);
+            }
+            println!(
+                "{role:?}: brute {} points ({same} same gold), frontier {}",
+                brute.len(),
+                front.len()
+            );
+        }
+    }
+}

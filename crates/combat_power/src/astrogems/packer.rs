@@ -5,6 +5,7 @@
 // layout whose bound beats the best exact score, and those are scored exactly. Once built, the gain from adding
 // one gem only searches layouts holding it.
 use super::*;
+use rayon::prelude::*;
 use std::sync::OnceLock;
 
 // extra depth of the stored side layouts, so most gains reuse them
@@ -581,18 +582,23 @@ impl<'a> Pack<'a> {
         });
         let mut zero: Vec<Gem> = vec![];
         let mut out = vec![0.0; keys.len()];
-        for i in order {
-            let g = keys[i];
-            let over = self.gems[side].iter().filter(|e| dominates(e, &g, 0, 1));
-            let v = if zero.iter().any(|z| dominates(z, &g, 0, 1)) || over.count() >= 12 {
-                0.0
-            } else {
-                self.gain(&g, side)
+        for some in order.chunks(32) {
+            let gain = |&i: &usize| {
+                let g = keys[i];
+                let over = self.gems[side].iter().filter(|e| dominates(e, &g, 0, 1));
+                if zero.iter().any(|z| dominates(z, &g, 0, 1)) || over.count() >= 12 {
+                    0.0
+                } else {
+                    self.gain(&g, side).max(0.0)
+                }
             };
-            if v <= 0.0 {
-                zero.push(g);
+            let v: Vec<f64> = some.par_iter().map(gain).collect();
+            for (&i, v) in some.iter().zip(v) {
+                if v <= 0.0 {
+                    zero.push(keys[i]);
+                }
+                out[i] = v;
             }
-            out[i] = v.max(0.0);
         }
         out
     }

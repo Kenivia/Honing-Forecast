@@ -3,7 +3,7 @@ import { WORKER_URL } from "./Constants";
 // The Worker's market price series (format: cloudflare/series.js): every month of one item in one region, fetched once
 // and kept for the session, so a chart can show all of it and zoom without fetching again.
 
-export const SOURCES = ["scanner", "loa-buddy", "kr", "lostark.pro"] as const;
+export const SOURCES = ["scanner", "loa-buddy", "kr", "lostark.pro", "loachart"] as const;
 // field indices per kind, as series.js
 export const MATERIAL = {
   depth: 0,

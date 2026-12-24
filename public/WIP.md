@@ -6,7 +6,9 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 - rework market page and maybe even merge roster with market?
 
 - ~~timestamp manual input and only replace if newer~~
-
+- transfre preview
+  - remove unnecessary tests on jan 20th
+  
 - RU prices some how
 - improve choices page UI
   - ~~add mari to market scanner~~
@@ -31,7 +33,6 @@ If you'd like to help with any of the below, feel free to get in touch via [Disc
 - ARK GRID AHH
 
 this is way more complicated than i thought
-
 
 ## Forecast mode
 

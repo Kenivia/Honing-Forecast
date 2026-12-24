@@ -9,6 +9,7 @@
     "scanner-profile": "node scanner_setup/browser/profile_scanner.mjs",
     "scanner-compare": "node scanner_setup/browser/scan_compare.mjs",
     "scanner-suite": "python scanner_setup/scanner/suite.py",
+    "check-game-files": "python scanner_setup/game_files/check.py",
     "scanner-check": "cargo run --release -p hf-scanner --bin scanner_check --",
     "game-capture": "cargo run --release -p hf-market --bin game_capture --",
     "perf": "node scripts/perf/bench.mjs",

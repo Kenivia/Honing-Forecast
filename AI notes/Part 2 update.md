@@ -60,7 +60,7 @@ That the West will match Korea is assumed, not known.
 
 ## Sources
 
-- **The Korean client of 2026-12-23:** `scanner_setup/game_files/snapshots/kr-2026-12-23/` (gitignored), from a community member. Which tables hold what: `Screen scanner/Game files.md`, "Part 2 tables".
+- **The Korean client of 2026-12-23:** `kr-2026-12-23` in the game files' history (`Screen scanner/Game files.md`, "The history"), from a community member. Which tables hold what: `Screen scanner/Game files.md`, "Part 2 tables".
 - **Raw copies:** `ignored/part2_kr/` (gitignored): notices, guides and probability pages as text (`txt/`; `gear.txt` has the full gear and Esther tables, `acc.txt` the accessory ones), character pages (`chars/`), datamined pages (`datamine/`).
 - Official Korean: patch notes https://m-lostark.game.onstove.com/News/Notice/Views/13623 , conversions and shop /13608 and /13625, maintenance of 12/24 /13630.
 - Official West: https://www.playlostark.com/en-gb/news/articles/transition-key-dates , .../part-2-changes-gear-growth-systems , .../part-2-services-and-shop-changes

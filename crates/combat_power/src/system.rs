@@ -23,6 +23,11 @@ pub const NEEDLE: usize = 4;
 pub const ACCESSORY_CORE: usize = 5;
 pub const TREASURE_CORE: usize = 6;
 
+/// pheons to buy an uncut astrogem (epic, rare, uncommon) and an accessory scroll: the client's ItemTradeCharge.
+/// Nothing else here has a fee.
+pub const GEM_PHEONS: [f64; 3] = [12.0, 6.0, 3.0];
+const SCROLL_PHEONS: f64 = 35.0;
+
 /// one number per material
 pub type Amounts = [f64; MATERIALS.len()];
 
@@ -30,11 +35,14 @@ pub type Amounts = [f64; MATERIALS.len()];
 #[derive(Clone)]
 pub struct Market {
     pub materials: Amounts,
+    /// gold for one, at 8.5 crystals
+    pub pheon: f64,
     /// skill gems by level from 1
     pub gems: [f64; 12],
-    /// by slot, then grade from 1
+    /// by slot, then grade from 1; pheons included
     pub scrolls: HashMap<String, [f64; 6]>,
     pub books: HashMap<String, f64>,
+    /// the listings alone, without pheons
     pub astrogems: HashMap<String, f64>,
 }
 
@@ -43,11 +51,13 @@ impl Market {
         let by_name = |m: &HashMap<String, Price>| -> HashMap<String, f64> {
             m.iter().map(|(k, p)| (k.clone(), p.price)).collect()
         };
+        let pheon = 0.085 * PRICES.crystals;
         Market {
+            pheon,
             materials: MATERIALS.map(|m| PRICES.materials[m].price),
             gems: PRICES.gems.map(|p| p.price),
             scrolls: (PRICES.scrolls.iter())
-                .map(|(slot, p)| (slot.clone(), p.map(|p| p.price)))
+                .map(|(slot, p)| (slot.clone(), p.map(|p| p.price + SCROLL_PHEONS * pheon)))
                 .collect(),
             books: by_name(&PRICES.books),
             astrogems: by_name(&PRICES.astrogems),
@@ -60,6 +70,7 @@ impl Market {
         let mut f = || by.powf(rng.random_range(-1.0..=1.0));
         let mut m = self.clone();
         m.materials.iter_mut().for_each(|p| *p *= f());
+        m.pheon *= f();
         let gems = f();
         m.gems.iter_mut().for_each(|p| *p *= gems);
         let mut slots: Vec<_> = m.scrolls.iter_mut().collect();

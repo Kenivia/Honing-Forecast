@@ -197,6 +197,8 @@ pub struct Price {
 
 #[derive(Deserialize)]
 pub struct Prices {
+    /// gold for 100 crystals
+    pub crystals: f64,
     pub materials: HashMap<String, Price>,
     /// skill gems by level from 1
     pub gems: [Price; 12],
