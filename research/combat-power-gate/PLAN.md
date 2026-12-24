@@ -65,11 +65,12 @@ README, "The systems so far" and "Test accounts".
 
 Done (README, "Everything together"): the sure sets with stock, all systems of luck through `Need`, orders compared, the bound, gold really paid. The order is settled: fixed.
 
+Owned materials are counted too, owned cores at a shared price, and tested from nothing to 30 times the need. Replanning is worth 0-1.4%.
+
 Left:
 
-1. **Owned infusion cores** shared between slots in the plan too.
-2. **Where the gap to the bound comes from with stock:** replanning after every upgrade, looking ahead and bail-outs (2.6% in Part 1), against a tighter bound.
-3. **Polishing and owned uncut gems.** Polishing's price must look past the next stair (`polishing::price_of` takes the next 1% only).
+1. **Planning honing again after every tap** in whole plans, giving up included (README, "Middling stocks"): `Sure::finish` only does so after every upgrade.
+2. **The real CP checked before a slot is left** (README, known faults).
 
 ### 8. Experiments
 
@@ -79,6 +80,8 @@ Before them, run `data/prices.py` again: first-day prices still move a lot.
 
 ## Decided (user, 2026-12-23)
 
+- **Polishing** is no upgrade option (2026-12-24): copies that drop are used, its gold is negligible.
+- **Owned stock** is swept over a wide range (2026-12-24): it must work at the start of the update and later.
 - **Buying uncut astrogems** is in scope.
 - **Infusion controllers** are ignored for now, owned ones too.
 - **Theory** is out of scope for now.

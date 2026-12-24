@@ -86,9 +86,6 @@ pub static SETS: LazyLock<Sets> = LazyLock::new(|| {
 pub struct Chain {
     /// gold an infusion
     pub cost: f64,
-    /// owned cores: enough for so many infusions, at this gold each, from this phase on. About right: they are the
-    /// first there and in every phase a scroll sets, so rising early loses some.
-    pub owned: (usize, usize, f64),
     /// per phase below the top: infusions that surely raise it, and the chance of each to raise it at once
     pub rise: Vec<(usize, f64)>,
     pub prob: Vec<f64>,
@@ -145,7 +142,6 @@ impl Chain {
         });
         Chain {
             cost: GOLD[t] + CORES * market.materials[core],
-            owned: (0, 0, 0.0),
             rise: rises(),
             prob: SETS.prob.clone(),
             stop,
@@ -156,17 +152,6 @@ impl Chain {
 }
 
 impl Chain {
-    /// gold of an infusion at a phase (from 0) with so many since it rose
-    fn paid(&self, phase: usize, count: usize) -> f64 {
-        let (from, owned, gold) = self.owned;
-        let here = phase == from || self.scrolls.iter().any(|s| s.1 == phase);
-        if here && count < owned {
-            gold
-        } else {
-            self.cost
-        }
-    }
-
     /// A quicker chain of fewer sets: those within `width` of ln CP at phase 6 count as one, a scroll's
     /// lines stay on their own. Also which of them each set is.
     pub fn coarse(&self, width: f64) -> (Chain, Vec<usize>) {
@@ -195,7 +180,6 @@ impl Chain {
         };
         let chain = Chain {
             cost: self.cost,
-            owned: self.owned,
             rise: self.rise.clone(),
             stop: mean(&self.stop),
             worth: mean(&self.worth),
@@ -386,23 +370,22 @@ impl Solved<'_> {
                 .collect();
             let mut best: Vec<usize> = (0..n).collect();
             for x in (0..count).rev() {
-                let cost = chain.paid(p, x);
                 let layer = self.first[p] + x;
                 let (low, high) = self.values.split_at_mut((layer + 1) * n);
                 let (now, same) = (&mut low[layer * n..], &high[..n]);
                 if x == count - 1 {
                     for i in 0..n {
-                        now[i] = floor[i].max(risen[i] - cost);
+                        now[i] = floor[i].max(risen[i] - chain.cost);
                     }
                     continue;
                 }
                 let on = |i: usize, stay: f64| {
-                    floor[i].max(chance * risen[i] + (1.0 - chance) * stay - cost)
+                    floor[i].max(chance * risen[i] + (1.0 - chance) * stay - chain.cost)
                 };
                 match self.keep {
                     // `expect_best` in one pass, as the order is that of the positions
                     Keep::Now => {
-                        let (stay, fail) = (1.0 - chance, cost);
+                        let (stay, fail) = (1.0 - chance, chain.cost);
                         let mut above = 0.0;
                         let each = (now.iter_mut().zip(same))
                             .zip(below.iter().zip(&prob))
@@ -459,6 +442,228 @@ impl Solved<'_> {
             Keep::Now => self.at[phase - 1][new] > self.at[phase - 1][old],
         };
         if better { new } else { old }
+    }
+}
+
+/// A slot with owned cores: its infusions are cheap while they last, so what is left of them is part of the state.
+/// Without any left it is a `Solved`. Followed in steps of `each` infusions.
+pub struct Owned {
+    pub each: usize,
+    /// steps it takes for a phase, and the layers before each
+    counts: Vec<usize>,
+    first: Vec<usize>,
+    sets: usize,
+    /// by steps owned from 0; a phase's part is by set in its order, then steps since it rose
+    values: Vec<Vec<f32>>,
+    /// by steps owned from 1: value of the best scroll, and which
+    scroll: Vec<(f64, usize)>,
+    cost: f64,
+    at: Vec<Vec<usize>>,
+}
+
+impl Chain {
+    /// By steps of owned cores (`stops`: the value of stopping by phase and set, for each from 0): the value from a
+    /// state, and all values if `record`. An infusion costs `cost`, or `cheap` while cores are owned.
+    pub fn owned(
+        &self,
+        cheap: f64,
+        each: usize,
+        stops: &[Vec<Vec<f64>>],
+        (phase, count, set): (usize, usize, usize),
+        record: bool,
+    ) -> (Vec<f64>, Owned) {
+        let without = self.solve(Keep::Now);
+        let (n, top) = (self.prob.len(), self.rise.len());
+        let near = |x: usize| (x + each / 2) / each;
+        let mut counts: Vec<usize> = self.rise.iter().map(|r| near(r.0).max(1)).collect();
+        counts.push(1);
+        let first: Vec<usize> = (0..=top).map(|p| counts[..p].iter().sum()).collect();
+        let layers = first[top] + 1;
+        // the best of a step's rolls
+        let mut prob = vec![vec![0.0; n]; top + 1];
+        let mut below = vec![vec![0.0; n]; top + 1];
+        for p in 0..=top {
+            let (mut sum, mut last) = (0.0f64, 0.0);
+            for (i, s) in without.order[p].iter().enumerate() {
+                sum += self.prob[*s];
+                below[p][i] = sum.min(1.0).powi(each as i32);
+                prob[p][i] = below[p][i] - last;
+                last = below[p][i];
+            }
+        }
+        // where a set is in the next phase's order
+        let up: Vec<Vec<usize>> = (0..top)
+            .map(|p| {
+                without.order[p]
+                    .iter()
+                    .map(|s| without.at[p + 1][*s])
+                    .collect()
+            })
+            .collect();
+        let start = near(count).min(counts[phase - 1] - 1);
+        let steps = stops.len() - 1;
+        let mut old = vec![0.0; layers * n];
+        for p in 0..=top {
+            let most = self.rise.get(p).map_or(1, |r| r.0);
+            for x in 0..counts[p] {
+                let from = without.layer(p, (x * each).min(most - 1));
+                for (i, v) in from.iter().enumerate() {
+                    old[first[p] * n + i * counts[p] + x] = *v;
+                }
+            }
+        }
+        let mut now = old.clone();
+        let mut values = vec![without.value(phase, count, set)];
+        let mut out = Owned {
+            each,
+            sets: n,
+            values: vec![],
+            scroll: vec![],
+            cost: cheap,
+            at: without.at.clone(),
+            counts,
+            first,
+        };
+        let cost = cheap * each as f64;
+        let kept = |v: &[f64]| v.iter().map(|x| *x as f32).collect::<Vec<f32>>();
+        if record {
+            out.values.push(kept(&old));
+        }
+        let (mut risen, mut floor) = (vec![0.0; n], vec![0.0; n]);
+        for (k, stops) in stops.iter().enumerate().skip(1) {
+            // what can be reached from the start by then
+            let reach = |p: usize| (steps - k) + 2 + if p + 1 == phase { start } else { 0 };
+            for p in (0..=top).rev() {
+                (floor.iter_mut().zip(&without.order[p])).for_each(|(f, s)| *f = stops[p][*s]);
+                if p < top {
+                    let next = &old[out.first[p + 1] * n..];
+                    let next = |i: usize| next[i * out.counts[p + 1]];
+                    let mut above = 0.0;
+                    let mut stay = vec![0.0; n];
+                    for i in (0..n).rev() {
+                        stay[i] = next(i) * below[p + 1][i] + above;
+                        above += prob[p + 1][i] * next(i);
+                    }
+                    (risen.iter_mut().zip(&up[p])).for_each(|(r, i)| *r = stay[*i]);
+                }
+                let count = out.counts[p];
+                let far = count.min(reach(p));
+                let block = out.first[p] * n..(out.first[p] + count) * n;
+                let chance = self
+                    .rise
+                    .get(p)
+                    .map_or(0.0, |r| 1.0 - (1.0 - r.1).powi(each as i32));
+                let stay = 1.0 - chance;
+                // all but the step that surely rises, side by side; at the top a step stays where it is
+                let (on, skip) = if p < top {
+                    (far.min(count - 1), 1)
+                } else {
+                    (1, 0)
+                };
+                let mut above = vec![0.0; on];
+                let rows = now[block.clone()]
+                    .chunks_exact_mut(count)
+                    .zip(old[block].chunks_exact(count));
+                for (i, (to, same)) in rows.enumerate().rev() {
+                    let (rise, keep) = (chance * risen[i] - cost, stay * below[p][i]);
+                    let (floor, prob) = (floor[i], prob[p][i]);
+                    for ((to, same), above) in
+                        to[..on].iter_mut().zip(&same[skip..]).zip(&mut above)
+                    {
+                        let v = rise + keep * same + stay * *above;
+                        *to = if v > floor { v } else { floor };
+                        *above += prob * same;
+                    }
+                    if p < top && far == count {
+                        to[count - 1] = (risen[i] - cost).max(floor);
+                    }
+                }
+            }
+            let used = self.scrolls.iter().map(|&(price, phase, set)| {
+                now[out.first[phase] * n + without.at[phase][set] * out.counts[phase]] - price
+            });
+            let (w, scroll) = best(used);
+            if w > f64::NEG_INFINITY {
+                now.iter_mut().for_each(|v| *v = v.max(w));
+            }
+            let at = without.at[phase - 1][set] * out.counts[phase - 1] + start;
+            values.push(now[out.first[phase - 1] * n + at]);
+            out.scroll.push((w, scroll));
+            if record {
+                out.values.push(kept(&now));
+            }
+            std::mem::swap(&mut old, &mut now);
+        }
+        (values, out)
+    }
+}
+
+impl Owned {
+    /// infusions the steps cover
+    pub fn covers(&self) -> usize {
+        self.each * (self.values.len() - 1)
+    }
+
+    /// The value of infusing once more with cores left for `left`, 1 to `covers`, between steps on lines; and that
+    /// of the best scroll, and which it is.
+    pub fn on(&self, chain: &Chain, left: usize, at: (usize, usize, usize)) -> (f64, (f64, usize)) {
+        let k = (left - 1) as f64 / self.each as f64;
+        let (low, part) = (k as usize, k.fract());
+        // after so many infusions in a phase, by position
+        let value = |p: usize, count: usize, i: usize| {
+            let most = chain.rise.get(p).map_or(1, |r| r.0);
+            let x = count as f64 / most as f64 * self.counts[p] as f64;
+            let at = |k: usize, x: usize| {
+                let row = self.first[p] * self.sets + i * self.counts[p];
+                self.values[k][row + x.min(self.counts[p] - 1)] as f64
+            };
+            let line = |k: usize| {
+                let y = x.fract();
+                at(k, x as usize) * (1.0 - y) + at(k, x as usize + 1) * y
+            };
+            match part {
+                0.0 => line(low),
+                _ => line(low) * (1.0 - part) + line(low + 1) * part,
+            }
+        };
+        let scroll =
+            self.scroll[((left + self.each / 2) / self.each).clamp(1, self.scroll.len()) - 1];
+        (expect(chain, &self.at, at, value) - self.cost, scroll)
+    }
+}
+
+/// mean value after an infusion, `value` by phase from 0, infusions since it rose and position in the phase's order
+fn expect(
+    chain: &Chain,
+    place: &[Vec<usize>],
+    (phase, count, set): (usize, usize, usize),
+    value: impl Fn(usize, usize, usize) -> f64,
+) -> f64 {
+    let p = phase - 1;
+    let mean = |p: usize, count: usize| -> f64 {
+        let (at, saved) = (&place[p], place[p][set]);
+        let below: f64 = (at.iter().zip(&chain.prob))
+            .filter(|x| *x.0 <= saved)
+            .map(|x| x.1)
+            .sum();
+        let better = (at.iter().zip(&chain.prob)).filter(|x| *x.0 > saved);
+        below * value(p, count, saved) + better.map(|(i, q)| q * value(p, count, *i)).sum::<f64>()
+    };
+    match chain.rise.get(p) {
+        None => mean(p, 0),
+        Some((most, _)) if count + 1 >= *most => mean(p + 1, 0),
+        Some((_, q)) => q * mean(p + 1, 0) + (1.0 - q) * mean(p, count + 1),
+    }
+}
+
+impl Solved<'_> {
+    /// as `Owned::on`, without cores
+    pub fn on(&self, at: (usize, usize, usize)) -> (f64, (f64, usize)) {
+        let value = |p: usize, count: usize, i: usize| self.layer(p, count)[i];
+        (
+            expect(self.chain, &self.at, at, value) - self.chain.cost,
+            (self.w, self.scroll),
+        )
     }
 }
 
@@ -555,7 +760,7 @@ impl Solved<'_> {
                         continue;
                     }
                     out.infusions += total;
-                    out.gold += total * chain.paid(p, x);
+                    out.gold += total * chain.cost;
                     let (count, chance) = chain.rise[p];
                     let q = if x == count - 1 { 1.0 } else { chance };
                     for (phase, to, count, share) in [
@@ -636,7 +841,6 @@ mod tests {
         ] {
             let chain = Chain {
                 cost: 40.0,
-                owned: (0, 0, 0.0),
                 rise: vec![(3, 0.2), (4, 0.1)],
                 prob: vec![0.5, 0.25, 0.2, 0.05],
                 stop: (worth.iter())
@@ -686,6 +890,86 @@ mod tests {
             }
             let stats = solved.stats(1, 0, 0);
             assert!((stats.stop - stats.gold - solved.value(1, 0, 0)).abs() < 1.5);
+        }
+    }
+
+    /// owned cores on a tiny chain, against the same worked out state by state
+    #[test]
+    fn owned_against_value_iteration() {
+        let worth = vec![
+            vec![0.0, 1.0, 2.0, 5.0],
+            vec![1.0, 2.0, 3.0, 7.0],
+            vec![2.0, 4.0, 5.0, 10.0],
+        ];
+        for scrolls in [vec![], vec![(30.0, 0, 2), (150.0, 1, 3)]] {
+            let chain = Chain {
+                cost: 40.0,
+                rise: vec![(3, 0.2), (4, 0.1)],
+                prob: vec![0.5, 0.25, 0.2, 0.05],
+                stop: (worth.iter())
+                    .map(|p| p.iter().map(|w| 100.0 * w).collect())
+                    .collect(),
+                worth: worth.clone(),
+                scrolls,
+            };
+            // what is left over is worth something too
+            let stops: Vec<Vec<Vec<f64>>> = (0..=9)
+                .map(|n| {
+                    let more = |w: &f64| 100.0 * w + 3.0 * n as f64;
+                    worth.iter().map(|p| p.iter().map(more).collect()).collect()
+                })
+                .collect();
+            let (values, owned) = chain.owned(10.0, 1, &stops, (1, 0, 0), true);
+            let solved = chain.solve(Keep::Now);
+            let mut old: Vec<Vec<Vec<f64>>> = (0..3)
+                .map(|p| {
+                    let at = |x| (0..4).map(|s| solved.value(p + 1, x, s)).collect();
+                    (0..[3, 4, 1][p]).map(at).collect()
+                })
+                .collect();
+            for n in 1..=9 {
+                let mut now = old.clone();
+                for p in 0..3 {
+                    for x in 0..now[p].len() {
+                        for s in 0..4 {
+                            let mut on = -10.0;
+                            for new in 0..4 {
+                                let q = match p {
+                                    2 => 0.0,
+                                    _ if x + 1 == chain.rise[p].0 => 1.0,
+                                    _ => chain.rise[p].1,
+                                };
+                                let b = s.max(new);
+                                let up = if q > 0.0 { old[p + 1][0][b] } else { 0.0 };
+                                let same = match p {
+                                    2 => old[2][0][b],
+                                    _ if q == 1.0 => 0.0,
+                                    _ => old[p][x + 1][b],
+                                };
+                                on += chain.prob[new] * (q * up + (1.0 - q) * same);
+                            }
+                            now[p][x][s] = on.max(stops[n][p][s]);
+                        }
+                    }
+                }
+                let used = (chain.scrolls.iter()).map(|&(price, to, set)| now[to][0][set] - price);
+                let w = used.fold(f64::NEG_INFINITY, f64::max);
+                now.iter_mut()
+                    .flatten()
+                    .flatten()
+                    .for_each(|v| *v = v.max(w));
+                // scrolls without cores are settled within a gold
+                assert!(
+                    (values[n] - now[0][0][0]).abs() < 1.5,
+                    "{n}: {} {}",
+                    values[n],
+                    now[0][0][0]
+                );
+                let (on, scroll) = owned.on(&chain, n, (1, 0, 0));
+                let best = on.max(scroll.0).max(stops[n][0][0]);
+                assert!((best - now[0][0][0]).abs() < 1.5, "{n}: {best}");
+                old = now;
+            }
         }
     }
 }

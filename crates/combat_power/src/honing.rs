@@ -61,7 +61,7 @@ impl Upgrade {
     }
 
     /// bp of rate a unit of juice adds
-    fn unit(&self) -> usize {
+    pub fn unit(&self) -> usize {
         self.rate_bp / self.juice
     }
 
