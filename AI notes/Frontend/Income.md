@@ -28,7 +28,7 @@ Code: `Components/Character/Income/` (`Income.vue`, `IncomeGraph.vue`, `IncomeJo
 
 Semi-functional: there to see how it is used, **numbers still to be checked**. From `Data/income.json` (client, `scripts/game_files/income.py`) and the hand-kept `Data/income_community.json` (`Game/Community.md`). Settings per character in `income_sources` (only what was edited).
 
-- Sources: raids (gold only for a gold earner; a ticked bonus chest adds materials and pays its gold), chaos and guardian runs, cube and hourglass, Crucible (dated), playtime, weekly mission, guild shop, Clear Medal shop, event shop, gems and hell keys behind their toggles (`Frontend/Choices.md`, "Equivalents"). Not counted: the login track.
+- Sources: raids (gold only for a gold earner; a ticked bonus chest adds materials and pays its gold), chaos and guardian runs, cube and hourglass, Crucible (dated), playtime, weekly mission, guild shop, Clear Medal shop, event shop, gems and hell keys unless ignored (`Frontend/Choices.md`, "Equivalents"). Not counted: the login track.
 - Materials char bound, silver roster bound, raid gold in the client's band.
 - The Hell key count and other rates are constants in `IncomeSources.ts`. A new live event shop must be added to the generator (`Game/Generated data.md`).
 

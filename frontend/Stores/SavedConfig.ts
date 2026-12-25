@@ -143,7 +143,7 @@ export interface SavedConfig {
   show_suggestions: boolean;
   hide_free_tap_hint: boolean;
   shop_settings: ShopSettings;
-  equivalents: Equivalents;
+  ignored_equivalents: Equivalents;
 }
 
 // ============================================================================
@@ -447,7 +447,7 @@ export function to_saved(config: RosterConfig): Omit<SavedConfig, "version"> {
     show_suggestions: config.show_suggestions,
     hide_free_tap_hint: config.hide_free_tap_hint,
     shop_settings: config.shop_settings,
-    equivalents: config.equivalents,
+    ignored_equivalents: config.ignored_equivalents,
   };
 }
 
@@ -553,7 +553,10 @@ export function from_saved(saved: Partial<SavedConfig>): RosterConfig {
   out.show_suggestions = saved.show_suggestions ?? out.show_suggestions;
   out.hide_free_tap_hint = saved.hide_free_tap_hint ?? out.hide_free_tap_hint;
   out.shop_settings = { ...out.shop_settings, ...saved.shop_settings };
-  out.equivalents = { ...out.equivalents, ...saved.equivalents };
+  out.ignored_equivalents = {
+    ...out.ignored_equivalents,
+    ...saved.ignored_equivalents,
+  };
   fill_default_names(out);
 
   return out;

@@ -1,44 +1,31 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
-import { EQUIVALENT_NAMES, type Equivalents } from "@/Utils/EquivalentSettings";
+import {
+  EQUIVALENT_NAMES,
+  ignored_text,
+  type Equivalents,
+} from "@/Utils/EquivalentSettings";
 
-// Toggles for what gems, battle items, hell keys and brews count as (saved, global), with what each means.
+// Toggles to ignore gems, battle items, hell keys and brews (saved, global), with what the ones set do.
 defineProps<{ keys: (keyof Equivalents)[] }>();
 const { roster_config } = storeToRefs(useRosterStore());
-
-const GOLD: (keyof Equivalents)[] = ["gems", "brilliant", "battle_items"];
 </script>
 
 <template>
   <div class="flex flex-col gap-1">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span class="text-(--text-muted)">Count</span>
+      <span class="text-(--text-muted)">Ignore</span>
       <label v-for="key in keys" :key="key" class="flex items-center gap-1">
         <input
+          v-model="roster_config.ignored_equivalents[key]"
           type="checkbox"
-          :checked="roster_config.equivalents[key]"
-          @change="
-            roster_config.equivalents[key] = (
-              $event.target as HTMLInputElement
-            ).checked
-          "
         />
         {{ EQUIVALENT_NAMES[key] }}
       </label>
     </div>
-    <span
-      v-if="keys.some((key) => GOLD.includes(key))"
-      class="w-0 min-w-full text-(--text-muted)"
-    >
-      {{ keys.includes("battle_items") ? "Gems and battle items" : "Gems" }}
-      count as gold at market price, even if bound.
-    </span>
-    <span
-      v-if="keys.includes('hell_keys') || keys.includes('brews')"
-      class="w-0 min-w-full text-(--text-muted)"
-    >
-      Hell keys and brews count as the materials they give on average.
+    <span class="w-0 min-w-full text-(--text-muted)">
+      {{ ignored_text(keys, roster_config.ignored_equivalents) }}
     </span>
   </div>
 </template>

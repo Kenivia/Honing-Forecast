@@ -208,7 +208,7 @@ const auto = computed(() =>
     item_level.value,
     tier.value,
     now_snapshot.value.at,
-    { on: equivalents.value.on, lv10: equivalents.value.lv10 },
+    { ignored: equivalents.value.ignored, lv10: equivalents.value.lv10 },
   ),
 );
 const auto_rate = (label: string, band_at: number) =>

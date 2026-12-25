@@ -23,7 +23,7 @@ Split by lifetime:
 | Per character | upgrade grids, keyed upgrades, bound budgets, free taps, chests, forbidden chest keys, tier, band values, optimizer settings |
 | Per roster | roster-owned and tradable materials, roster chests, region, name, scanner pages and currencies, budget snapshots, manual roster-bound and tradable income, custom choice |
 | Per region | prices per bundle, chosen bundle, last market response, typed-price stamps (`manual_prices`) |
-| Global | UI flags, active character index, last seen version, `analytics`, `shop_settings`, `equivalents` |
+| Global | UI flags, active character index, last seen version, `analytics`, `shop_settings`, `ignored_equivalents` |
 
 ## Identity, names and labels
 

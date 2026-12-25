@@ -8,7 +8,7 @@ import { fetch_gems, gem_data, type GemSearch } from "./GemDataFetcher";
 import type { Equivalents } from "./EquivalentSettings";
 export * from "./EquivalentSettings";
 
-// What items that are not honing materials are worth, each behind its own toggle (saved, global): gems and battle
+// What items that are not honing materials are worth, unless ignored (saved, global): gems and battle
 // items as tradable gold at the market's price, hell keys and brews as the materials they give on average.
 
 // what one of an item is worth: materials, and gold counted as tradable
@@ -17,7 +17,7 @@ export interface Equivalent {
   gold: number;
 }
 export interface EquivalentContext {
-  on: Equivalents;
+  ignored: Equivalents;
   item_level: number;
   // a Lv. 10 gem's price, null when unknown
   lv10: number | null;
@@ -148,7 +148,7 @@ export function hell_key(grade: string, item_level: number): Bag | undefined {
 export const chaos_run = (item_level: number) =>
   highest(COMMUNITY.chaos, item_level)?.bag as Bag | undefined;
 
-// what one of the item named is worth, if it is one of these and its toggle is on
+// what one of the item named is worth, if it is one of these and not ignored
 export function equivalent(
   name: string,
   ctx: EquivalentContext,
@@ -158,23 +158,23 @@ export function equivalent(
     plain.match(/^Lv\. (\d+) (?:Doomfire|Blazing) Gem$/) ??
     plain.match(/^T4 Gem Chest \(Lv\. (\d+)\)$/);
   if (gem)
-    return ctx.on.gems && ctx.lv10 !== null
+    return !ctx.ignored.gems && ctx.lv10 !== null
       ? { bag: {}, gold: gem_gold(ctx.lv10, Number(gem[1])) }
       : undefined;
   const brilliant = plain.match(/^Lv\. (\d+) Brilliant Gem$/);
   if (brilliant)
-    return ctx.on.brilliant && ctx.lv10 !== null
+    return !ctx.ignored.brilliant && ctx.lv10 !== null
       ? { bag: {}, gold: gem_gold(ctx.lv10, Number(brilliant[1])) }
       : undefined;
   if (BATTLE_ITEMS.includes(slug(plain))) {
     const price = ctx.battle[slug(plain)];
-    return ctx.on.battle_items && price !== undefined
+    return !ctx.ignored.battle_items && price !== undefined
       ? { bag: {}, gold: price }
       : undefined;
   }
   const key = plain.match(/^(Rare|Epic|Legendary) Hell Key of Destiny/);
   if (key) {
-    const bag = ctx.on.hell_keys
+    const bag = !ctx.ignored.hell_keys
       ? hell_key(key[1].toLowerCase(), ctx.item_level)
       : undefined;
     return bag && { bag, gold: 0 };
@@ -182,7 +182,7 @@ export function equivalent(
   if (
     /^(Aura of Resonance Recov(ery|\.)|Rest Bonus Recovery) Brew/.test(plain)
   ) {
-    const bag = ctx.on.brews ? chaos_run(ctx.item_level) : undefined;
+    const bag = !ctx.ignored.brews ? chaos_run(ctx.item_level) : undefined;
     return bag && { bag, gold: 0 };
   }
   return undefined;
@@ -203,17 +203,17 @@ export function drop_gold(text: string | undefined, lv10: number | null) {
   return count * gem_gold(lv10, Number(m[3]));
 }
 
-// the context for the active region and the item level given, fetching the prices a toggle on needs
+// the context for the active region and the item level given, fetching the prices it needs
 export function use_equivalents(item_level: () => number) {
   const store = useRosterStore();
-  const on = computed(() => store.roster_config.equivalents);
+  const ignored = computed(() => store.roster_config.ignored_equivalents);
   const region = computed(() => store.active_region);
   watch(
     () =>
       [
         region.value,
-        on.value.gems || on.value.brilliant,
-        on.value.battle_items,
+        !ignored.value.gems || !ignored.value.brilliant,
+        !ignored.value.battle_items,
       ] as const,
     ([name, gems, battle]) => {
       if (gems) fetch_gems(name);
@@ -222,7 +222,7 @@ export function use_equivalents(item_level: () => number) {
     { immediate: true },
   );
   return computed<EquivalentContext>(() => ({
-    on: on.value,
+    ignored: ignored.value,
     item_level: item_level(),
     lv10: gem_lv10(gem_data.value[region.value]?.searches),
     battle: battle_prices.value[region.value] ?? {},

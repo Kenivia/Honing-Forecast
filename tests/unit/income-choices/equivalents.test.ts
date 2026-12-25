@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import HELL from "@/Data/hell_keys.json";
 import COMMUNITY from "@/Data/income_community.json";
 import {
-  default_equivalents,
+  default_ignored,
   drop_gold,
   equivalent,
   gem_lv10,
+  ignored_text,
   named_gold,
   type EquivalentContext,
+  type Equivalents,
 } from "@/Utils/Equivalents";
 import { auto_income, config_of } from "@/Utils/IncomeSources";
 import { gold_with, resolve, type ShopNode } from "@/Utils/Shop";
@@ -19,13 +21,15 @@ const search = (item: string, gem_level: number, buy_now: number) => ({
   gem_level,
   rows: [{ buy_now }],
 });
-const all_on = () => {
-  const on = default_equivalents();
-  for (const key of Object.keys(on) as (keyof typeof on)[]) on[key] = true;
-  return on;
-};
+const all = (value: boolean): Equivalents => ({
+  gems: value,
+  brilliant: value,
+  battle_items: value,
+  hell_keys: value,
+  brews: value,
+});
 const ctx = (over: Partial<EquivalentContext> = {}): EquivalentContext => ({
-  on: all_on(),
+  ignored: all(false),
   item_level: 1750,
   lv10: 2187_000,
   battle: { "splendid-dark-grenade": 300 },
@@ -83,8 +87,8 @@ describe("equivalent", () => {
     ).toEqual(rift);
     expect(equivalent("Rest Bonus Recovery Brew", ctx())?.bag).toEqual(rift);
   });
-  it("is nothing with its toggle off or no price", () => {
-    const off = ctx({ on: default_equivalents() });
+  it("is nothing when ignored or without a price", () => {
+    const off = ctx({ ignored: all(true) });
     for (const name of [
       "Lv. 3 Doomfire Gem",
       "Lv. 8 Brilliant Gem",
@@ -107,6 +111,24 @@ describe("equivalent", () => {
     expect(drop_gold("15-18 lvl-1", 19_683)).toBe(16.5);
     expect(drop_gold("7 lvl-3 gem chests", 2187_000)).toBe(7000);
     expect(drop_gold(undefined, 1)).toBe(0);
+  });
+});
+
+describe("ignored_text", () => {
+  const shop = ["gems", "battle_items", "hell_keys", "brews"] as const;
+  it("says what the toggles do as they are set", () => {
+    expect(ignored_text([...shop], default_ignored())).toBe(
+      "Gems, hell keys and brews are considered with their gold price or average rewards and battle items are ignored.",
+    );
+    expect(ignored_text([...shop], all(true))).toBe(
+      "Gems, battle items, hell keys and brews are ignored.",
+    );
+    expect(ignored_text(["brilliant"], all(false))).toBe(
+      "Brilliant gems are considered with their gold price.",
+    );
+    expect(ignored_text([...shop], { ...all(true), brews: false })).toBe(
+      "Brews are considered with their average rewards and gems, battle items and hell keys are ignored.",
+    );
   });
 });
 
@@ -156,7 +178,7 @@ describe("in the Auto income", () => {
   it("adds gems as tradable gold and hell keys as character-bound bags", () => {
     const off = auto_income(config, 1750, 1, 0);
     const on = auto_income(config, 1750, 1, 0, {
-      on: all_on(),
+      ignored: all(false),
       lv10: 19_683,
     });
     // Guardian's Shade II: 11-12 lvl-1 a run, 2 runs

@@ -2,7 +2,7 @@
 
 Sync of the whole save for users signed in with lostark.bible. Client `frontend/Utils/CloudSync.ts`, Worker `cloudflare/users.js` (schema `users_schema.sql`, D1 `hf-users`, binding `USERS`). The Worker only stores; which save to load is the client's call.
 
-**State (checked 2026-12-25):** live on the test site, not released: the `Production` branch is from before it. The production Worker has older `/user/` routes, without the account's switch: before releasing, apply `users_schema.sql` to `hf-users` (`accounts_off`), then deploy it, then the site. To be released together with the Part 2 preview.
+**State (checked 2026-12-25):** live on the test site, not released: the `Production` branch is from before it. The production Worker and `hf-users` are ready for it, the account's switch included. To be released together with the Part 2 preview.
 
 ## The user's decisions
 

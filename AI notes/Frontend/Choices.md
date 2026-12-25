@@ -33,7 +33,7 @@ Code: `Components/Character/Choices/` (`Choices.vue`, `Paradise.vue`, `Shop.vue`
 
 ## Equivalents
 
-What items that are not honing materials count as, each behind a global toggle, all off by default (`Utils/Equivalents.ts`, `EquivalentSettings.ts`, `EquivalentToggles.vue`).
+What items that are not honing materials count as, each with a global "Ignore" toggle (`ignored_equivalents`), only battle items ignored by default (`Utils/Equivalents.ts`, `EquivalentSettings.ts`, `EquivalentToggles.vue`).
 
 | Item | Counts as |
 | --- | --- |
@@ -43,7 +43,7 @@ What items that are not honing materials count as, each behind a global toggle, 
 | Hell keys | materials of `hell_keys.json` at the key tier the item level reaches (an average, fixed pick) |
 | Brews | one unrested chaos run from `income_community.json` |
 
-Gold counted so is taken outside the run, like a price, even for bound items (the toggle text says so). Used by the Shop (all but Brilliant), Paradise (Brilliant) and Income's Auto income (gems, hell keys).
+Gold counted so is taken outside the run, like a price, even for bound items. The line under the toggles is built from how they are set (`ignored_text`). Used by the Shop (all but Brilliant), Paradise (Brilliant) and Income's Auto income (gems, hell keys).
 
 ## Don't try
 

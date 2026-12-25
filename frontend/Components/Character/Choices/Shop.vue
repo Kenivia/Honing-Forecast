@@ -236,9 +236,7 @@ const time_left = (until: number) => {
       </span>
       <template v-else>
         <!-- w-0 min-w-full: the table sets the card's width, not this text -->
-        <span class="w-0 min-w-full text-(--text-main)">
-          What each F4 shop offer is worth to this character after its price.
-        </span>
+
         <span
           v-if="no_upgrades"
           class="self-center text-center text-(--warning)"

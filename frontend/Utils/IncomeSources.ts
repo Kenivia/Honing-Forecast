@@ -220,13 +220,15 @@ export function auto_income(
   item_level: number,
   tier: number,
   now: number,
-  // gems as tradable gold (a Lv. 10 gem's price) and hell keys, by the toggles (Equivalents.ts)
-  counted?: { on: Equivalents; lv10: number | null },
+  // gems as tradable gold (a Lv. 10 gem's price) and hell keys, unless ignored (Equivalents.ts)
+  counted?: { ignored: Equivalents; lv10: number | null },
 ) {
   const sources: Source[] = [];
   // a drop's gems as tradable gold, `times` a week, when counted
   const gems_gold = (text: string | undefined, times: number) =>
-    counted?.on.gems ? drop_gold(text, counted.lv10) * times : 0;
+    counted && !counted.ignored.gems
+      ? drop_gold(text, counted.lv10) * times
+      : 0;
   const gems_text = (text: string | undefined, unit: string, gold: number) =>
     `gems ${text} ${unit}, ${gold ? `≈ ${Math.round(gold).toLocaleString("en-US")} tradable gold a week` : "not counted"}`;
   const with_gold = (bags: Bag[] | undefined, gold: number) =>
@@ -379,10 +381,10 @@ export function auto_income(
     "Paradise Hell",
     !key
       ? "Needs 1640"
-      : counted?.on.hell_keys
+      : counted && !counted.ignored.hell_keys
         ? `${HELL_KEYS} rare keys a week, each its average bag (the chest picked in a fixed order)`
-        : "Not counted (turn on Hell keys)",
-    key && counted?.on.hell_keys
+        : "Ignored (untick Hell keys)",
+    key && counted && !counted.ignored.hell_keys
       ? split(key, 0).map((bag) => add({}, bag, HELL_KEYS))
       : undefined,
   );

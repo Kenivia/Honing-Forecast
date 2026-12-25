@@ -17,7 +17,7 @@ import { ilevel } from "@/Utils/HoningUtil";
 import { fill_default_names, RosterConfig } from "./RosterConfig";
 import { from_saved, SavedColumn, SavedConfig, to_saved } from "./SavedConfig";
 import { default_shop_settings } from "@/Utils/ShopSettings";
-import { default_equivalents } from "@/Utils/EquivalentSettings";
+import { default_ignored } from "@/Utils/EquivalentSettings";
 import { transfer_save } from "@/Utils/Part2";
 
 // the Part 2 transfer is the step from 15 to 16, taken by the deploy that turns it on
@@ -660,10 +660,10 @@ function migrate_13_to_14(data: any): any {
   return data;
 }
 
-// The Choices page's Shop tab keeps its settings, and what gems, battle items, hell keys and brews count as.
+// The Choices page's Shop tab keeps its settings, and which of gems, battle items, hell keys and brews are ignored.
 function migrate_14_to_15(data: any): any {
   data.shop_settings ??= default_shop_settings();
-  data.equivalents ??= default_equivalents();
+  data.ignored_equivalents ??= default_ignored();
   data.version = 15;
   return data;
 }
