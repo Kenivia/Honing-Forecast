@@ -80,11 +80,13 @@ export function click_cell(row: UpgradeStatus[], col: number, locked: boolean) {
   }
 }
 
-// The status a whole column shows: the least advanced of its rows, the vambrace and belt ignored.
-export function column_status(grid: StatusGrid, col: number): UpgradeStatus {
-  const cells = grid
-    .filter((_, row) => row < NUM_ADV_PIECES)
-    .map((row) => row[col]);
+// The status a whole column shows: the least advanced of its first `rows` rows. The default leaves the vambrace out.
+export function column_status(
+  grid: StatusGrid,
+  col: number,
+  rows = NUM_ADV_PIECES,
+): UpgradeStatus {
+  const cells = grid.slice(0, rows).map((row) => row[col]);
   if (cells.every((status) => status === FetchedDone)) return FetchedDone;
   return [NotYet, Want, Done].find((status) =>
     cells.some((cell) => level(cell) === level(status)),
@@ -92,12 +94,15 @@ export function column_status(grid: StatusGrid, col: number): UpgradeStatus {
 }
 
 // A header click: each row at the column's status is clicked, the rows past it are left alone.
-export function click_column(grid: StatusGrid, col: number, locked: boolean) {
-  const status = column_status(grid, col);
-  grid.forEach((row, index) => {
-    if (index < NUM_ADV_PIECES && level(row[col]) === level(status))
-      click_cell(row, col, locked);
-  });
+export function click_column(
+  grid: StatusGrid,
+  col: number,
+  locked: boolean,
+  rows = NUM_ADV_PIECES,
+) {
+  const status = column_status(grid, col, rows);
+  for (const row of grid.slice(0, rows))
+    if (level(row[col]) === level(status)) click_cell(row, col, locked);
 }
 
 // Done below +done (fetched below +fetched_below, or all if fetched), then Want below +want.

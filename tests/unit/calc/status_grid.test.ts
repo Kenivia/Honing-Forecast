@@ -55,6 +55,13 @@ describe("columns", () => {
     expect(g.map(text).slice(0, 3)).toEqual(["DNN", "DNN", "DNN"]);
   });
 
+  it("in Part 2 a header click takes the vambrace and belt too", () => {
+    const g = grid("DD", "DD", "DD", "DD", "DD", "DD", "DN");
+    expect(column_status(g, 1, 8)).toBe(UpgradeStatus.NotYet);
+    click_column(g, 1, true, 8);
+    expect(g.slice(5).map(text)).toEqual(["DD", "DW", "WWNN"]);
+  });
+
   it("a header click over locked fetched cells does nothing", () => {
     const g = grid("FW", "FW", "FW", "FW", "FW", "FW");
     click_column(g, 0, true);

@@ -13,7 +13,7 @@ Pages: `/chars/<region>/<char>/calc`, `/market-mats`, `/roster-setup` (and `/sav
 - **Instruction rows**: groups named by upgrade (`Helmet +16`, `Helmet Advanced +10 - 20`). Only the first shows details; others need "Show input anyway". Lists collapse to 10: click `Show all N upgrades` after every reload.
 - `Main` / `Alt` carry `aria-pressed` and appear twice (groups `Treat as` and `Treating as`). `getByText("Custom")` also hits the Region option.
 - Override columns: groups `Juice Usage`, `Book Usage`, `Adv Juice Usage`, `Adv Scroll Usage`, `Special Usage`. `Special leaps owned` has no row group.
-- Roster page: card groups `Roster N`; `Go to character <name>`, `Make a copy of <name>`, `Delete <name>`. Sync pairing dialog `Match your characters`. Save files: groups `Overwritten save from Device N` with `Load` (match exactly: it is inside "Download"), `Download`, `Delete`; dialogs `Confirm load`, `Confirm delete`, `Choose a save`.
+- Roster page: card groups `Roster N`; `Go to character <name>`, `Make a copy of <name>`, `Delete <name>`. Sync pairing dialog `Match your characters`. Cloud Sync: groups `Overwritten save from Device N` with `Load` (match exactly: it is inside "Download"), `Download`, `Delete`; dialogs `Confirm load`, `Confirm delete`, `Choose a save`.
 - A second tab of the site shows an "open in another tab" banner.
 
 ## The optimizer

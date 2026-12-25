@@ -4,7 +4,7 @@ The shape of the frontend state and how it is saved.
 
 ## Pages and routes
 
-- Roster setup (characters, rosters, imports; Save files tab for cloud saves), Market & mats (roster-owned and tradable materials, prices), Info (guide, overview, change logs), and one page per character with sub-pages: calculator (main), scanner, Income, Choices.
+- Roster setup (characters, rosters, imports; Cloud Sync tab for cloud saves), Market & mats (roster-owned and tradable materials, prices), Info (guide, overview, change logs), and one page per character with sub-pages: calculator (main), scanner, Income, Choices.
 - **Income and Market Gems are dev only** (`import.meta.env.DEV`); snapshotting runs in every build.
 - Character urls are `/chars/<region>/<key>/<sub-page>`, region `NA` / `EU` / `Custom`. The key is not the name (see "Names and labels"). The router encodes it. Old `/chars/<name>` and `/<name>` urls redirect to NA, and the guard moves a name missing there to where it is; redirects run before the save is loaded, so they must not look characters up.
 - One global `router.beforeEach` (`Router/index.ts`) checks character names and change-log versions.
@@ -86,7 +86,8 @@ The site before and after the West's Part 2 update, one build flag: `VITE_PART2_
 
 **The user's decisions:** honing only (no combat power); the transfer is triggered by a deploy, not a date; all regions at once, KR the same; released together with cloud saves. The preview is on `main`, not yet released (checked 2026-12-25).
 
-- **Off: a preview per character** ("Preview Part 2"). `enter_preview` (`Utils/Part2.ts`) turns the gear into slot levels and puts the real tier and grids aside in the profile's `part1`. So `part1 != null` means "in the preview", and **anything asking about real gear (snapshots, imports) must read `part1` first**. Leaving restores it, keeping only the wanted levels in `part2_wants`.
+- **Off: a preview per character** ("Preview Part 2"). `enter_preview` (`Utils/Part2.ts`) turns the gear into slot levels and puts the real tier and grids aside in the profile's `part1`. So `part1 != null` means "in the preview", and **anything asking about real gear (snapshots, imports) must read `part1` first**. Leaving restores it. Only wanted levels are shared, both ways: written to the old gear on leaving (`gear_wants`), read from it on entering (`slot_wants`). `part2_wants` keeps what the old gear can't express (belt, T4 vambrace, sidereal weapon, slots past T4's 16). Artisan and done levels never go back; a level only marked done in the preview comes back wanted.
+  - The grid's column buttons include the vambrace and belt only in Part 2.
   - Stock is never converted in the store: the payload counts T4 and Serca by `PART2_SOURCES`. Progress deducts nothing. An import applies to the real gear, then previews again.
   - Only the calculator exists at tier 2: the router sends the other sub-pages there.
 - **On: the transfer.** Each save goes through `transfer_save` once: gear to slots, materials converted keeping their binding, the rest zeroed. The save from before is kept in `hf_before_part2` and offered for download. It cannot be undone. An import never lowers a slot.

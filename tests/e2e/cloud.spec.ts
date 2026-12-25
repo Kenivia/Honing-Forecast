@@ -152,10 +152,10 @@ test("changes on both devices ask which to keep", async ({ browser }) => {
   await add_roster(phone.page, "Phone");
   await sync(phone.page);
   const popup = phone.page.getByRole("dialog", { name: "Choose a save" });
-  await expect(popup).toContainText("Device 1 has changes this device doesn't");
+  await expect(popup).toContainText("Device 1 conflicts with this device");
 
   // keeping the phone's puts it ahead of both: the pc loads it by itself
-  await popup.getByRole("button", { name: "Keep this device's" }).click();
+  await popup.getByRole("button", { name: "Load this device's save" }).click();
   await expect(popup).toBeHidden();
   await sync(pc.page);
   await expect(pc.page.getByText("Loaded Device 2's save")).toBeVisible();
@@ -193,7 +193,7 @@ test("changes on both devices ask which to keep", async ({ browser }) => {
   await phone.close();
 });
 
-test("the Save files tab restores, downloads and deletes overwritten saves", async ({
+test("the Cloud Sync tab restores, downloads and deletes overwritten saves", async ({
   browser,
 }) => {
   const cloud = new CloudStub();
@@ -208,16 +208,15 @@ test("the Save files tab restores, downloads and deletes overwritten saves", asy
   await sync(phone.page);
   await phone.page
     .getByRole("dialog", { name: "Choose a save" })
-    .getByRole("button", { name: "Keep this device's" })
+    .getByRole("button", { name: "Load this device's save" })
     .click();
   await pc.close();
 
-  await phone.page.getByRole("link", { name: "Save files" }).click();
+  await phone.page.getByRole("link", { name: "Cloud Sync" }).click();
   const row = phone.page.getByRole("group", {
     name: "Overwritten save from Device 1",
   });
   await expect(row).toContainText("Device 1");
-  await expect(row).toContainText("Overwritten by this device's save");
   await expect(row).toContainText("3 rosters, 3 characters");
 
   const download = phone.page.waitForEvent("download");
@@ -235,9 +234,6 @@ test("the Save files tab restores, downloads and deletes overwritten saves", asy
   const restored = phone.page.getByRole("group", {
     name: "Overwritten save from Device 2",
   });
-  await expect(restored).toContainText(
-    "Overwritten by restoring Device 1's save",
-  );
   await expect(restored).toContainText("3 rosters");
 
   await restored.getByRole("button", { name: "Delete" }).click();

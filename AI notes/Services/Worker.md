@@ -14,9 +14,9 @@ Proxies hold no parsing logic: the frontend parses what comes back. Upstream req
 
 ## Deploying and testing
 
-- `pnpm cloudflare-deploy`. Schema files are applied by hand from `cloudflare/` (`wrangler d1 execute <db> --remote --file <schema>`): `schema.sql` → `hf-analytics`, `market_schema.sql` → `hf-market`, `users_schema.sql` → `hf-users`.
+- `pnpm cloudflare-deploy`; the test site's Worker: `pnpm cloudflare-deploy-test` (`Cloud saves.md`, "Test site"). Schema files are applied by hand from `cloudflare/` (`wrangler d1 execute <db> --remote --file <schema>`): `schema.sql` → `hf-analytics`, `market_schema.sql` → `hf-market`, `users_schema.sql` → `hf-users`.
 - Secrets `LOSTARK_KR_KEY`, `DISCORD_BOT_TOKEN`; var `DISCORD_CHANNEL_ID`.
-- `pnpm cloudflare-dev` runs the Worker remotely. Cloud saves use `hf-users-preview` there; the other two databases have no preview id, so assume they are the real ones (unverified).
+- `pnpm cloudflare-dev` runs the Worker remotely. Cloud saves use `test-hf-users` there; the other two databases have no preview id, so assume they are the real ones (unverified).
 - Local testing of the cron: `Market data.md`, "Collector".
 
 ## Don't try

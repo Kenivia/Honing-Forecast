@@ -63,7 +63,7 @@ const router = createRouter({
       name: "roster",
       component: RosterView,
     },
-    // RosterView shows the Save files tab in place of the rosters
+    // RosterView shows the Cloud Sync tab in place of the rosters
     {
       path: "/roster-setup/saves",
       name: "roster-saves",

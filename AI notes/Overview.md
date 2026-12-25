@@ -33,8 +33,8 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/`, `docs
 
 - `pnpm dev` builds the wasm, then starts Vite. **Rust changes need `pnpm run wasm` again.**
 - Checks: `Working in this repo.md`, "Checks". One-off browser scripts: `pnpm browse` (`Browser harness/Overview.md`). Latency: `pnpm perf`.
-- `pnpm deploy` checks for a clean `main`, then force-pushes it to `Production`, which the hosted site serves. It runs no tests. `pnpm no-test-build` builds wasm and site first. The user deploys and commits.
-- `pnpm cloudflare-deploy` deploys the Worker; `pnpm cloudflare-dev` runs it remotely, on the preview database for cloud saves (`Services/Worker.md`).
+- `pnpm deploy` checks for a clean `main` whose `dist/` is not a staging build, then force-pushes it to `Production`, which the hosted site serves. It runs no tests. `pnpm no-test-build` builds wasm and site first ("No matching HTML proxy module": the shell's folder has a lowercase drive, `cd` to `C:/...`). The user deploys and commits.
+- `pnpm cloudflare-deploy` deploys the Worker; `pnpm cloudflare-dev` runs it remotely, on the test database for cloud saves (`Services/Worker.md`). The test site's are `pnpm staging-build` and `pnpm cloudflare-deploy-test` (`Services/Cloud saves.md`, "Test site").
 - `pnpm pull-analytics` downloads **and deletes** the analytics uploads; `pnpm analytics` does the same, then shows the plots (`Services/Analytics.md`).
 - `pnpm market-dataset`, `pnpm forecast`: the forecasting dataset and its GUI (`Forecasting/`).
 - `pnpm lab`: optimizer investigations (`Calculator core/Optimizer lab.md`).

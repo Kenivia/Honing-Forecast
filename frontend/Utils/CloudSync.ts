@@ -50,11 +50,12 @@ export interface Overwritten {
   summary: Summary;
 }
 
-// only the real site: pages.dev, staging and dev builds (which use the production API) never sync, so an unreleased
-// save format can't reach production; a dev build against a local Worker does, and one whose page sets
+// only the real site, and staging builds, whose Worker has its own database: pages.dev and dev builds (which use the
+// production API) never sync, so an unreleased save format can't reach production; a dev build against a local Worker does, and one whose page sets
 // hf_cloud_test (tests/e2e/cloud.spec.ts, which stubs the routes)
 export const cloud_allowed =
   location.hostname === "honing-forecast.com" ||
+  import.meta.env.MODE === "staging" ||
   (import.meta.env.DEV &&
     (/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(WORKER_URL + "/") ||
       !!(window as any).hf_cloud_test));

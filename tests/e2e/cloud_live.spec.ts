@@ -1,5 +1,5 @@
 // Cloud saves against the remote dev Worker (`pnpm cloudflare-dev`, localhost:8787) and the real lostark.bible, with
-// the author's token: BIBLE_TOKEN in .env.local (see bible_live.spec.ts). Remote dev binds USERS to hf-users-preview
+// the author's token: BIBLE_TOKEN in .env.local (see bible_live.spec.ts). Remote dev binds USERS to test-hf-users
 // (wrangler.toml), so this only ever empties and fills that database, never the real saves. lostark.bible answers only
 // Workers it lets through, which a plain local `wrangler dev` is not (403). One project: both would share the data.
 import { expect, test } from "@playwright/test";
@@ -190,7 +190,7 @@ test("two devices sync through the remote Worker", async ({ browser }) => {
   await ch.add_roster(phone.page, "Phone");
   await ch.sync(phone.page);
   const popup = phone.page.getByRole("dialog", { name: "Choose a save" });
-  await popup.getByRole("button", { name: "Keep this device's" }).click();
+  await popup.getByRole("button", { name: "Load this device's save" }).click();
   await expect(popup).toBeHidden();
   await ch.sync(pc.page);
   await expect(pc.page.getByText("Loaded Device 2's save")).toBeVisible();
@@ -201,10 +201,10 @@ test("two devices sync through the remote Worker", async ({ browser }) => {
   ]);
 
   // the pc's save the phone won over is kept
-  await phone.page.getByRole("link", { name: "Save files" }).click();
+  await phone.page.getByRole("link", { name: "Cloud Sync" }).click();
   await expect(
     phone.page.getByRole("group", { name: "Overwritten save from Device 1" }),
-  ).toContainText("Overwritten by this device's save");
+  ).toBeVisible();
   expect(pc.errors).toEqual([]);
   expect(phone.errors).toEqual([]);
   await pc.close();

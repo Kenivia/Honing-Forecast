@@ -51,6 +51,16 @@ function serca() {
   rekey();
   profile.keyed_upgrades["0,15,true,1"].starting_artisan = 0.42;
 }
+// a T4 helmet at +20 with 3 advanced steps, wanting +22 and the 4th
+function t4() {
+  profile.tier = 0;
+  for (const row of profile.adv_grid) row.fill(UpgradeStatus.NotYet);
+  for (const row of profile.normal_grid) apply_done_want(10, 10, row, true);
+  for (const piece of [6, 7]) apply_done_want(0, 0, profile.normal_grid[piece]);
+  apply_done_want(20, 22, profile.normal_grid[0], false, 10);
+  profile.adv_grid[0] = [0, 0, 0, 1];
+  rekey();
+}
 const levels = (want: boolean) =>
   profile.normal_grid.map((row) => row_level(row, want));
 
@@ -108,17 +118,77 @@ describe("the preview", () => {
     expect([levels(false)[0], levels(true)[0]]).toEqual([10, 13]);
   });
 
-  it("leaves everything as it was, and remembers what was wanted", () => {
+  it("leaves everything as it was when nothing was changed", () => {
+    for (const setup of [serca, t4]) {
+      setup();
+      const before = JSON.stringify(to_saved(store.roster_config).profiles[0]);
+      toggle_preview(profile);
+      toggle_preview(profile);
+      const after = to_saved(store.roster_config).profiles[0];
+      expect(JSON.stringify({ ...after, part2_wants: null })).toBe(before);
+      profile.part2_wants = null;
+    }
+  });
+
+  it("shares a Serca character's wants both ways", () => {
     serca();
-    const before = JSON.stringify(to_saved(store.roster_config).profiles[0]);
     toggle_preview(profile);
     apply_done_want(0, 5, profile.normal_grid[7]);
     apply_done_want(15, 15, profile.normal_grid[0]);
+    apply_done_want(15, 19, profile.normal_grid[1]);
+    apply_done_want(12, 16, profile.normal_grid[6]);
+    // only marked done in the preview: still to do
+    apply_done_want(16, 16, profile.normal_grid[2]);
     toggle_preview(profile);
-    const after = to_saved(store.roster_config).profiles[0];
-    expect(JSON.stringify({ ...after, part2_wants: null })).toBe(before);
+    expect(levels(false)).toEqual([15, 15, 15, 15, 15, 20, 12, 0]);
+    expect(levels(true)).toEqual([15, 19, 16, 17, 17, 20, 16, 0]);
+    expect(Object.keys(profile.keyed_upgrades)).toHaveLength(13);
+
+    apply_done_want(15, 18, profile.normal_grid[0]);
+    apply_done_want(15, 15, profile.normal_grid[1]);
     toggle_preview(profile);
-    expect(levels(true)).toEqual([15, 17, 17, 17, 17, 20, 14, 5]);
+    // the belt has no old gear, so its own want is kept
+    expect(levels(true)).toEqual([18, 15, 16, 17, 17, 20, 16, 5]);
+  });
+
+  it("shares a T4 character's wants both ways", () => {
+    t4();
+    const adv = () => row_level(profile.adv_grid[0], true);
+    toggle_preview(profile);
+    // 1590 + 100 + 30 done, 1590 + 110 + 40 wanted
+    expect([levels(false)[0], levels(true)[0]]).toEqual([9, 13]);
+    apply_done_want(9, 15, profile.normal_grid[0]);
+    toggle_preview(profile);
+    expect([levels(true)[0], adv()]).toEqual([24, 4]);
+
+    // past what T4 reaches: all of it, and the preview keeps its own
+    toggle_preview(profile);
+    apply_done_want(9, 20, profile.normal_grid[0]);
+    toggle_preview(profile);
+    expect([levels(true)[0], adv()]).toEqual([25, 4]);
+    toggle_preview(profile);
+    expect(levels(true)[0]).toBe(20);
+    toggle_preview(profile);
+    apply_done_want(20, 23, profile.normal_grid[0]);
+    toggle_preview(profile);
+    expect(levels(true)[0]).toBe(14);
+
+    apply_done_want(9, 9, profile.normal_grid[0]);
+    toggle_preview(profile);
+    expect([levels(true)[0], adv()]).toEqual([20, 3]);
+  });
+
+  it("keeps a started advanced step when its wants are cleared", () => {
+    t4();
+    profile.keyed_upgrades["0,3,false,0"].adv_progress = [50, 0, false, false];
+    toggle_preview(profile);
+    expect(levels(false)[0]).toBe(10);
+    apply_done_want(10, 10, profile.normal_grid[0]);
+    toggle_preview(profile);
+    expect(levels(true)[0]).toBe(20);
+    expect(profile.keyed_upgrades["0,3,false,0"].adv_progress[0]).toBe(50);
+    toggle_preview(profile);
+    expect([levels(false)[0], levels(true)[0]]).toEqual([10, 10]);
   });
 
   it("survives a save, and a save from before the belt", () => {
@@ -178,6 +248,11 @@ describe("the preview", () => {
     expect(profile.tier).toBe(2);
     expect(levels(false)).toEqual([18, 18, 18, 18, 18, 18, 18, 0]);
     expect(row_level(profile.part1.normal_grid[0], false)).toBe(18);
+    // wants past the fetched levels stay
+    apply_done_want(18, 20, profile.normal_grid[0]);
+    apply_results(profile, Array(7).fill({ ...piece, plus_n: 19 }), true);
+    expect(levels(true).slice(0, 2)).toEqual([20, 19]);
+    expect(row_level(profile.part1.normal_grid[0], true)).toBe(20);
   });
 
   it("keeps fetched levels fetched, and hand ticks past them not", () => {

@@ -69,3 +69,38 @@ test("previewing Part 2 costs and going back changes nothing", async ({
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("column buttons take the vambrace and belt in the preview only, and wants are shared", async ({
+  page,
+}) => {
+  await hf.stub_market(page);
+  await hf.open(page);
+  await page.getByRole("button", { name: "Convert to T4.5 Serca" }).click();
+  const column = page
+    .getByRole("group", { name: "Normal honing" })
+    .getByRole("button", { name: "+15", exact: true });
+  const statuses = () =>
+    Promise.all(
+      ["Helmet", "Weapon", "Vambrace"].map((piece) =>
+        hf.cell_status(page, "normal", piece, 15),
+      ),
+    );
+  await column.click();
+  expect(await statuses()).toEqual(["Want", "Want", "NotYet"]);
+  await column.click();
+  await column.click();
+  expect(await statuses()).toEqual(["NotYet", "NotYet", "NotYet"]);
+
+  await page.getByRole("button", { name: "Preview Part 2" }).click();
+  await column.click();
+  expect(await statuses()).toEqual(["Want", "Want", "Want"]);
+  expect(await hf.cell_status(page, "normal", "Belt", 15)).toBe("Want");
+
+  // what is wanted is shared with the real gear, both ways
+  await page.getByRole("button", { name: "Back to Serca" }).click();
+  expect(await statuses()).toEqual(["Want", "Want", "Want"]);
+  await hf.cell(page, "normal", "Helmet", 17).click();
+  await page.getByRole("button", { name: "Preview Part 2" }).click();
+  expect(await hf.cell_status(page, "normal", "Helmet", 17)).toBe("Want");
+  expect(await hf.cell_status(page, "normal", "Belt", 15)).toBe("Want");
+});

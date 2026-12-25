@@ -8,15 +8,15 @@ Sync of the whole save for users signed in with lostark.bible. Client `frontend/
 
 - lostark.bible sign-in only. Same Worker as everything else.
 - The whole save, snapshots included; a conflict is a choice between whole saves.
-- The Save files tab lists only "Saves overwritten by conflict" (empty: "No conflicts have occurred."). No device list, no status in the header.
+- The Cloud Sync tab lists only "Saves overwritten by conflict" (empty: "No conflicts have occurred."). No device list, no status in the header.
 - Delete confirmations say it is irreversible. Loading an overwritten save keeps the current one, and its tooltip says so.
-- Sync only on `honing-forecast.com`, never pages.dev (even with `?stay`).
+- Sync only on `honing-forecast.com` and the test site, never pages.dev (even with `?stay`).
 - A newer deploy is reloaded into, with a banner (`Frontend/Updates and changelogs.md`).
 - Live tests run through `pnpm cloudflare-dev` with a real token, not one-off checks.
 
 ## Invariants
 
-- **`cloud_allowed`**: dev and staging builds use the production API, so they must never sync, or an unreleased save format reaches production. Exceptions: a dev build against a local Worker, or with `window.hf_cloud_test` (e2e stubs).
+- **`cloud_allowed`**: dev builds use the production API, so they must never sync, or an unreleased save format reaches production. Exceptions: a local Worker, or `window.hf_cloud_test` (e2e stubs). Staging builds do sync: their Worker has its own database.
 - **Auth**: the lostark.bible bearer token. The Worker asks `/api/oauth/user` for the id and trusts the token's SHA-256 for a day, so a token revoked there still works here for up to a day. Sign-out calls `DELETE /user/session`.
 - **Rows**: one save per device (`saves`), plus the newest 6 per user that a conflict or restore discarded (`overwritten`). Limits at the top of `users.js` (body under D1's 2 MB row, 20 devices).
 - **Counters** (`{device: uploads}` on each save) decide: a save is loaded without asking when this device is fresh, or unedited and the other save includes all of its uploads; otherwise the conflict popup (`decide`). Loading "theirs" after a conflict uploads at once, so the other device sees it was taken.
@@ -25,17 +25,13 @@ Sync of the whole save for users signed in with lostark.bible. Client `frontend/
 - A save of a newer format reloads the page once a session, then errors.
 - `hf_cloud` (device id, enabled, counters, synced fingerprint) is in localStorage outside the save, so it is never exported or loaded.
 
-## Test site (branch `test`, not merged into `main`, checked 2026-12-25)
+## Test site
 
-What branch `test` adds, so that `main` doesn't have it yet:
-
-- **`test.honing-forecast.com`** serves the committed `dist/` of branch `test`, built with `pnpm staging-build` (`.env.staging`, mode `staging`: cloud saves on, since it has its own database; analytics uploads off).
+- **`test.honing-forecast.com`** serves the committed `dist/` of branch `test` (Pages deploys a push only when `dist/` changed), built with `pnpm staging-build` (`.env.staging`, mode `staging`: cloud saves on, analytics uploads off).
 - **Its Worker** is `[env.test]` in `wrangler.toml`, at `test-api.honing-forecast.com`, deployed with `pnpm cloudflare-deploy-test`. Databases `test-hf-users` and `test-hf-analytics`; `hf-market` is production's, only read (no cron). No KR key, so KR lookups fail.
-- `pnpm cloudflare-dev` and `cloud_live.spec.ts` use `test-hf-users` there instead of `hf-users-preview`: the spec empties the token's account, test-site saves included.
-- `pnpm deploy` refuses a staging `dist/`: rebuild with `pnpm no-test-build` after merging `test`.
-- **When merging:** its note edits are to the old layout and are all covered here. Keep `main`'s notes, then make this section and "Invariants" (staging syncs) the normal state.
+- **After merging `test` into `main`, rebuild `dist/` with `pnpm no-test-build`**: the merge brings the staging build along, which `pnpm deploy` refuses.
 
 ## Testing
 
 - `tests/e2e/cloud.spec.ts` stubs the routes (part of `pnpm test:e2e`).
-- `tests/e2e/cloud_live.spec.ts`: needs `pnpm cloudflare-dev` on localhost:8787 (`CLOUD_LIVE_URL` if another port) and `BIBLE_TOKEN` in `.env.local`, else skipped. It works on `hf-users-preview` only, which it empties. lostark.bible refuses a local `wrangler dev`, so it cannot run against one.
+- `tests/e2e/cloud_live.spec.ts`: needs `pnpm cloudflare-dev` on localhost:8787 (`CLOUD_LIVE_URL` if another port) and `BIBLE_TOKEN` in `.env.local`, else skipped. It works on `test-hf-users` only, shared with the test site: it empties the token's account there, test-site saves included. lostark.bible refuses a local `wrangler dev`, so it cannot run against one.

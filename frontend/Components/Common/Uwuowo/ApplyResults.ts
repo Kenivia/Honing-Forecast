@@ -74,10 +74,10 @@ export function apply_results(
   target_profile.sidereal_ilevel =
     target_profile.sidereal_level === null ? null : weapon.ilevel;
   if (target_profile.part1) {
-    // the gear of a preview is what was fetched, seen through it again
+    // the gear of a preview is what was fetched, seen through it again with the same wants
     leave_preview(target_profile);
     apply_results(target_profile, results, true, class_name, keep_tier);
-    enter_preview(target_profile);
+    enter_preview(target_profile, target_profile.part2_wants);
     return grid_change_callback(dont_run);
   }
   if (target_profile.tier === PART2) {
