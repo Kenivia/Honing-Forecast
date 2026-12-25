@@ -99,8 +99,12 @@ const t4_gains = computed(() =>
 const t4_gain = (label: string, band: number) =>
   t4_gains.value[label]?.[band] ?? 0;
 // shown only when there is any
-const t4_line = (amount: number) =>
-  amount > 0 ? [{ amount, text: tier.value === PART2 ? "(old)" : "(T4)" }] : [];
+const t4_line = (amount: number) => {
+  if (amount <= 0) return [];
+  return tier.value === PART2
+    ? [{ amount, text: "(old)", color: "var(--text-bright)" }]
+    : [{ amount, text: "(T4)" }];
+};
 
 // what each band under the shown one holds (stock, chests, T4), one line per band
 const LOWER_TAGS = [
