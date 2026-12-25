@@ -16,6 +16,7 @@ const CORS = {
 class CloudStub {
   saves = new Map<string, any>();
   overwritten: any[] = [];
+  on = true;
   next_n = 1;
   next_id = 1;
   clock = 1_000;
@@ -47,6 +48,10 @@ async function stub_cloud(page: Page, cloud: CloudStub) {
     const meta = () => JSON.parse(req.headers()["x-save-meta"]);
     const now = () => (cloud.clock += 1_000);
     if (kind === "session") return ok();
+    if (kind === "account") {
+      cloud.on = req.postData() === "on";
+      return ok();
+    }
     if (kind === "overwritten") {
       if (method === "GET" && !key) return json(cloud.kept());
       const o = cloud.overwritten.find((x) => x.id === Number(key));
@@ -72,10 +77,12 @@ async function stub_cloud(page: Page, cloud: CloudStub) {
       cloud.overwritten = cloud.overwritten.slice(0, 6);
       return ok();
     }
-    if (method === "GET" && !key) return json(cloud.list());
+    if (method === "GET" && !key)
+      return json({ on: cloud.on, saves: cloud.list() });
     const save = key && cloud.saves.get(key);
     if (method === "GET") return body(save?.body);
     if (method === "PUT") {
+      if (!cloud.on) return route.fulfill({ status: 409, headers: CORS });
       const m = meta();
       cloud.puts.push({ device: key, meta: m });
       const row = {
@@ -91,6 +98,7 @@ async function stub_cloud(page: Page, cloud: CloudStub) {
       return json({ n: row.n, saved_at: row.saved_at });
     }
     if (method === "DELETE") {
+      cloud.on = false;
       cloud.saves.clear();
       cloud.overwritten = [];
       return ok();
@@ -251,15 +259,54 @@ test("the Cloud Sync tab restores, downloads and deletes overwritten saves", asy
     phone.page.getByText("No conflicts have occurred."),
   ).toBeVisible();
   expect(cloud.saves.size).toBe(0);
-  // which also stops syncing this device, until ticked again
-  const box = phone.page.getByRole("checkbox", { name: "Sync this device" });
-  await expect(box).not.toBeChecked();
-  await expect(
-    phone.page.getByText("this device stopped syncing"),
-  ).toBeVisible();
-  await box.check();
+  // which also stops syncing the account, until ticked again; the device's own setting stays
+  const account = phone.page.getByRole("checkbox", {
+    name: "Sync this account",
+  });
+  const own = phone.page.getByRole("checkbox", { name: "Sync this device" });
+  await expect(account).not.toBeChecked();
+  await expect(own).toBeChecked();
+  await expect(own).toBeDisabled();
+  await expect(phone.page.getByText("All cloud saves deleted")).toBeVisible();
+  await account.check();
   await expect.poll(() => cloud.saves.size).toBe(1);
   expect(phone.errors).toEqual([]);
+  await phone.close();
+});
+
+test("turning the account off stops every device and keeps the saves", async ({
+  browser,
+}) => {
+  const cloud = new CloudStub();
+  const pc = await device(browser, cloud);
+  await add_roster(pc.page, "Main");
+  await sync(pc.page);
+  const phone = await device(browser, cloud);
+  await expect(phone.page.getByText("Loaded Device 1's save")).toBeVisible();
+
+  const account = (page: Page) =>
+    page.getByRole("checkbox", { name: "Sync this account" });
+  await pc.page.getByRole("link", { name: "Cloud Sync" }).click();
+  await account(pc.page).uncheck();
+  await expect.poll(() => cloud.on).toBe(false);
+  expect(cloud.saves.size).toBe(1);
+
+  // the phone changes: nothing is uploaded, and its tab shows why
+  await add_roster(phone.page, "Phone");
+  await sync(phone.page);
+  expect(cloud.puts).toHaveLength(1);
+  await phone.page.getByRole("link", { name: "Cloud Sync" }).click();
+  await expect(account(phone.page)).not.toBeChecked();
+
+  // back on from the phone: its change goes up, and the pc loads it
+  await account(phone.page).check();
+  await expect.poll(() => cloud.puts.length).toBe(2);
+  await sync(pc.page);
+  await expect(pc.page.getByText("Loaded Device 2's save")).toBeVisible();
+  await expect(account(pc.page)).toBeChecked();
+  expect(pc.errors).toEqual([]);
+  expect(phone.errors).toEqual([]);
+  await pc.close();
   await phone.close();
 });
 

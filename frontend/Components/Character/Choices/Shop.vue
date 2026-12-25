@@ -237,9 +237,7 @@ const time_left = (until: number) => {
       <template v-else>
         <!-- w-0 min-w-full: the table sets the card's width, not this text -->
         <span class="w-0 min-w-full text-(--text-main)">
-          What each offer of the F4 shop is worth to this character, after its
-          price, best first. Mari's deals on sale now are highlighted; the
-          others were sold before and may come back.
+          What each F4 shop offer is worth to this character after its price.
         </span>
         <span
           v-if="no_upgrades"

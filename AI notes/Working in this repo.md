@@ -91,4 +91,4 @@ Two properties the node suites protect, both once real bugs:
 
 ## Build output
 
-`dist/` is committed and is what the hosted site serves. A local `vite build` rewrites it: restore it afterwards with `git checkout -- dist/` and delete the untracked assets.
+`dist/` is committed and is what the hosted site serves. Wait for the build process to exit before committing it: Vite prints "built" about 30 s before the scanner's `.br` files are written. A local `vite build` rewrites it: restore it afterwards with `git checkout -- dist/` and delete the untracked assets.

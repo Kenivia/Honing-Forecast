@@ -82,8 +82,8 @@ const rows = computed(() =>
       </template>
     </div>
     <span v-if="active_profile.part1">
-      Leaps, shards, books and special leaps are converted to coins and are not
-      considered, as such the costs here are pessimistic
+      Leaps, shards, books and special leaps become coins, which are not
+      counted, so real costs should be lower
     </span>
   </div>
 </template>

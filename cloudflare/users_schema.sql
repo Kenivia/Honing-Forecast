@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS users (
   next_n INTEGER
 );
 
+-- users who turned syncing off for the whole account: no device may upload
+CREATE TABLE IF NOT EXISTS accounts_off (
+  user_id INTEGER PRIMARY KEY
+);
+
 -- one save per device: the gzipped save JSON, its format version, its per-device counters
 -- (JSON {device: uploads}) and summary (JSON {rosters, chars}); saved_at is the Worker's clock
 CREATE TABLE IF NOT EXISTS saves (

@@ -18,7 +18,7 @@ defineProps<{
   >
     <span class="text-(--text-muted)">{{ piece }}</span>
     <div
-      class="relative"
+      class="relative h-6.75 w-6.75 shrink-0"
       v-tip="
         grade &&
         `${grade.rarity[0].toUpperCase()}${grade.rarity.slice(1)} gear, Refine Lv. ${grade.polish}, item level ${grade.ilevel}`

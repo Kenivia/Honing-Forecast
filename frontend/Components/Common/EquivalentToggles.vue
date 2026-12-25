@@ -31,17 +31,14 @@ const GOLD: (keyof Equivalents)[] = ["gems", "brilliant", "battle_items"];
       v-if="keys.some((key) => GOLD.includes(key))"
       class="w-0 min-w-full text-(--text-muted)"
     >
-      Gems and battle items count as tradable gold at the market's price (a gem
-      as a Lv. 10 of the cheaper kind / 3 per level below), though bound ones
-      can't be sold and the gold isn't really there.
+      {{ keys.includes("battle_items") ? "Gems and battle items" : "Gems" }}
+      count as gold at market price, even if bound.
     </span>
     <span
       v-if="keys.includes('hell_keys') || keys.includes('brews')"
       class="w-0 min-w-full text-(--text-muted)"
     >
-      Hell keys and brews count as the materials they give on average (a key's
-      chest picked in a fixed order; a brew is one unrested Kurzan Front / Chaos
-      Rift run).
+      Hell keys and brews count as the materials they give on average.
     </span>
   </div>
 </template>

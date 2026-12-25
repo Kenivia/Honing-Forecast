@@ -9,6 +9,7 @@ Sync of the whole save for users signed in with lostark.bible. Client `frontend/
 - lostark.bible sign-in only. Same Worker as everything else.
 - The whole save, snapshots included; a conflict is a choice between whole saves.
 - The Cloud Sync tab lists only "Saves overwritten by conflict" (empty: "No conflicts have occurred."). No device list, no status in the header.
+- Syncing can be turned off for the account or for one device. "Delete all cloud saves" turns the account off, so the cloud stays empty, and leaves each device's own setting.
 - Delete confirmations say it is irreversible. Loading an overwritten save keeps the current one, and its tooltip says so.
 - Sync only on `honing-forecast.com` and the test site, never pages.dev (even with `?stay`).
 - A newer deploy is reloaded into, with a banner (`Frontend/Updates and changelogs.md`).
@@ -16,6 +17,7 @@ Sync of the whole save for users signed in with lostark.bible. Client `frontend/
 
 ## Invariants
 
+- **The account's switch** (`accounts_off`, `PUT /user/account` with `on` or `off`): the Worker refuses uploads while it is off, and `GET /user/saves` returns it (`{on, saves}`), so other devices learn it on their next sync. Loading and exporting overwritten saves still works.
 - **`cloud_allowed`**: dev builds use the production API, so they must never sync, or an unreleased save format reaches production. Exceptions: a local Worker, or `window.hf_cloud_test` (e2e stubs). Staging builds do sync: their Worker has its own database.
 - **Auth**: the lostark.bible bearer token. The Worker asks `/api/oauth/user` for the id and trusts the token's SHA-256 for a day, so a token revoked there still works here for up to a day. Sign-out calls `DELETE /user/session`.
 - **Rows**: one save per device (`saves`), plus the newest 6 per user that a conflict or restore discarded (`overwritten`). Limits at the top of `users.js` (body under D1's 2 MB row, 20 devices).
@@ -34,4 +36,4 @@ Sync of the whole save for users signed in with lostark.bible. Client `frontend/
 ## Testing
 
 - `tests/e2e/cloud.spec.ts` stubs the routes (part of `pnpm test:e2e`).
-- `tests/e2e/cloud_live.spec.ts`: needs `pnpm cloudflare-dev` on localhost:8787 (`CLOUD_LIVE_URL` if another port) and `BIBLE_TOKEN` in `.env.local`, else skipped. It works on `test-hf-users` only, shared with the test site: it empties the token's account there, test-site saves included. lostark.bible refuses a local `wrangler dev`, so it cannot run against one.
+- `tests/e2e/cloud_live.spec.ts`: needs `pnpm cloudflare-dev` on localhost:8787 (`CLOUD_LIVE_URL` if another port) and `BIBLE_TOKEN` in `.env.local`, else skipped. It works on `test-hf-users` only, shared with the test site: it empties the token's account there, test-site saves included. lostark.bible refuses a local `wrangler dev`: against one (`CLOUD_LIVE_URL`), put the token's SHA-256 in its local `tokens` table with a far-off `checked_at` and leave out the token test. More than one run a minute hits the 60 a minute limit.
