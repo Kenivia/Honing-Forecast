@@ -426,18 +426,17 @@ export function unit_prices(
   return out;
 }
 
-// Cheapest bundle per unit, which is what a fetch selects.
+// Cheapest bundle per unit, which is what a fetch selects. 0 is no price, not free.
 export function cheapest_bundles(
   bundle_prices: Record<string, number>,
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const label of ALL_MATERIAL_LABELS) {
     const sizes = MATERIALS[label].bundle_sizes;
+    const unit = (size: number) =>
+      (bundle_prices[bundle_key(label, size)] || Infinity) / size;
     out[label] = sizes.reduce((best, size) =>
-      bundle_prices[bundle_key(label, size)] / size <
-      bundle_prices[bundle_key(label, best)] / best
-        ? size
-        : best,
+      unit(size) < unit(best) ? size : best,
     );
   }
   return out;

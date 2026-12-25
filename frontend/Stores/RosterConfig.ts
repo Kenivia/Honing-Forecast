@@ -19,7 +19,12 @@ import { toRaw } from "vue";
 import { CharProfile, new_char_profile } from "./CharacterProfile";
 import { clean_char_name, first_free, route_labels } from "@/Utils/Helpers";
 
-import { MarketRegions, start_fetch } from "@/Utils/MarketDataFetcher";
+import {
+  custom_for_ru,
+  MarketRegions,
+  offer_custom_copy,
+  start_fetch,
+} from "@/Utils/MarketDataFetcher";
 import { linked_now } from "@/Utils/BibleAuth";
 import { market_to_uwuowo_region } from "@/Components/Common/Uwuowo/UwuowoUtils";
 
@@ -554,6 +559,8 @@ export const useRosterStore = defineStore("roster", {
     set_region(roster_id: string, region: MarketRegions) {
       const config = this.roster_config;
       if (config.all_regions[roster_id] === region) return;
+      if (config.all_regions[roster_id] === "Custom" && region === "ru")
+        offer_custom_copy.value = custom_for_ru().length > 0;
       config.all_regions[roster_id] = region;
       const taken = new Set(
         config.profiles

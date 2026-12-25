@@ -8,6 +8,7 @@ import { storeToRefs } from "pinia";
 import { default_prices, useRosterStore } from "@/Stores/RosterConfig";
 import { input_column_to_num, parse_input } from "./InputColumn";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
+import { ref } from "vue";
 
 // the Worker caches /prices for a minute too
 const FETCH_MARKET_COOLDOWN_MS = 60 * 1000;
@@ -176,4 +177,33 @@ export function set_price(region: MarketRegions, key: string, typed: string) {
   column.values[key] = value.toLocaleString();
   if (value === market || region === "Custom") delete manual[key];
   else manual[key] = Date.now();
+}
+
+// CopyCustomPopup.vue is open
+export const offer_custom_copy = ref(false);
+
+// Prices typed under Custom (0 until typed) that RU could take: not those already typed for RU, nor equal ones.
+export function custom_for_ru(): { key: string; custom: number; ru: number }[] {
+  const { mats_prices, manual_prices } = useRosterStore().roster_config;
+  const custom = input_column_to_num(mats_prices.Custom, true);
+  const ru = input_column_to_num(mats_prices.ru, true);
+  return Object.keys(custom)
+    .filter(
+      (key) =>
+        key !== bundle_key("Gold", 1) &&
+        custom[key] > 0 &&
+        custom[key] !== ru[key] &&
+        manual_prices.ru?.[key] === undefined,
+    )
+    .map((key) => ({ key, custom: custom[key], ru: ru[key] }));
+}
+
+// Copied as if typed now, so only a newer RU price replaces them.
+export function copy_custom_to_ru() {
+  const { roster_config } = useRosterStore();
+  for (const { key, custom } of custom_for_ru())
+    set_price("ru", key, String(custom));
+  roster_config.selected_bundles.ru = cheapest_bundles(
+    input_column_to_num(roster_config.mats_prices.ru, true),
+  );
 }

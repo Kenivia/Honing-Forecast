@@ -30,6 +30,7 @@ import { bible_auth, sign_in, signed_in } from "./Utils/BibleAuth";
 import BibleSyncPopup from "./Components/Common/Uwuowo/BibleSyncPopup.vue";
 import { after_launch, cloud_edited, cloud_sign_out } from "./Utils/CloudSync";
 import CloudConflictPopup from "./Components/Common/CloudConflictPopup.vue";
+import CopyCustomPopup from "./Components/Common/CopyCustomPopup.vue";
 
 const roster_store = useRosterStore();
 roster_store.init();
@@ -244,6 +245,7 @@ FETCHABLE_REGIONS.forEach((region) => start_fetch(region));
     <ScanSwitchDialog />
     <BibleSyncPopup />
     <CloudConflictPopup />
+    <CopyCustomPopup />
     <HoverTip
       :ref="(c) => (tip.layer = c as any)"
       class="hidden"

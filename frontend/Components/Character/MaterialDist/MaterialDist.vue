@@ -102,7 +102,7 @@ const t4_gain = (label: string, band: number) =>
 const t4_line = (amount: number) => {
   if (amount <= 0) return [];
   return tier.value === PART2
-    ? [{ amount, text: "(old)", color: "var(--text-bright)" }]
+    ? [{ amount, text: "(old)", color: "var(--free-tap-bright)" }]
     : [{ amount, text: "(T4)" }];
 };
 

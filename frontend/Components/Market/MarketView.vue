@@ -2,7 +2,12 @@
 import { useRosterStore as useRosterStore } from "@/Stores/RosterConfig";
 import { storeToRefs } from "pinia";
 import { computed, ref } from "vue";
-import { MarketRegions, start_fetch } from "@/Utils/MarketDataFetcher";
+import {
+  custom_for_ru,
+  MarketRegions,
+  offer_custom_copy,
+  start_fetch,
+} from "@/Utils/MarketDataFetcher";
 import Sidebar from "../Common/Sidebar.vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import RegionSelector from "../Common/RegionSelector.vue";
@@ -79,6 +84,13 @@ const selected_region = computed(
               }}
             </span>
           </div>
+          <button
+            v-if="selected_region === 'ru' && custom_for_ru().length > 0"
+            class="generic-button w-full text-center"
+            @click="offer_custom_copy = true"
+          >
+            Copy prices from Custom
+          </button>
           <template v-if="selected_region !== 'Custom'">
             <label class="flex cursor-pointer flex-row items-start gap-2">
               <input

@@ -15,8 +15,9 @@
 - The raw response is kept in the store (so in localStorage) with its time, reused for a minute across reloads. A failed fetch applies the saved response, however old.
 - A fetch writes only the bundles the response lists. Silver, Gold, special leaps and unlisted books keep what the user typed.
 - **Typed prices** go through `set_price`, which stamps `manual_prices[region][bundle key]`. A fetch replaces a stamped price only when the source's scan time (`at`, not the fetch time) is newer and `overwrite_manual_prices` is on (default on). Typing the market price, or emptying the box, drops the stamp. Custom never stamps.
+- **Custom to RU** (`CopyCustomPopup.vue`; RU was once only possible as Custom): offered when a roster goes from Custom to RU, and by a button on the market page. It copies what was typed under Custom (0 until typed) through `set_price`, stamped now, skipping prices already typed for RU. Custom has no stamps, so how old its prices are is unknown: hence asking.
 - The label under a price (age and source, "Manual", "Default fallback") is decided by value: the price is compared with the saved response's, then the region default.
-- Shards come in several bag sizes; each fetch selects the cheapest per shard.
+- Shards come in several bag sizes; each fetch selects the cheapest per shard, skipping bags at 0 (RU lists only the 3,000 one; 0 is no price).
 - Serca prices are not synced with T4: only an effective price, the cheaper of buying and converting (`effective_unit_prices`).
 
 ## Don't try

@@ -70,7 +70,7 @@ function scroll_to_bands() {
           class="generic-button py-0 text-sm"
           :class="
             !active_profile.part1 &&
-            'border-(--text-void)! bg-(--tick-green)! font-bold text-(--text-bright)! [-webkit-text-stroke:3px_var(--text-void)] [paint-order:stroke_fill] hover:bg-(--achieved)!'
+            'border-(--text-void)! bg-(--free-tap)! text-(--text-void)! hover:bg-(--free-tap-bright)!'
           "
           @click="toggle_preview(active_profile)"
         >
