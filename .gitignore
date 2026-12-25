@@ -35,6 +35,7 @@ cloudflare/.dev.vars
 
 
 
+
 scanner_setup/brightness/
 scanner_setup/game_files/tables/
 scanner_setup/game_files/atlas/
@@ -78,3 +79,6 @@ cloudflare/relay
 # run logs
 research/**/*.out
 avon-run/
+
+
+CLAUDE.md
