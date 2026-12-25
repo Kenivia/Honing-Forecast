@@ -1,6 +1,12 @@
 # Combat power experiments (Part 1)
 
-Everything tried on combat power (CP) before Part 2 (2026-12-23), kept for its findings. Not maintained. Current work is in `../combat-power-gate/` and `../combat-power-main/`; the maths of both is in `../theory/`.
+Everything tried on combat power (CP) before Part 2, kept for its findings. **Archived 2026-12-23, not maintained.** Current work is in `../combat-power-gate/` and `../combat-power-main/`; the maths of both is in `../theory/`.
+
+## Status
+
+- **Figures are Part 1's** and no run since has checked them.
+- **Carries over:** the methods (in each README's status), the astrogem packer and cutter (a newer copy is in `crates/combat_power`) and the proofs in `../theory/`.
+- **Before reusing anything:** check the CP stats of the set it was measured on (`combat power/README.md`, Inputs), the prices, and the game rules it assumes. `combat power/cp_model/scenarios.py` is still imported by `../combat-power-gate/data/accounts.py`.
 
 | Problem | Now called | Here |
 | --- | --- | --- |

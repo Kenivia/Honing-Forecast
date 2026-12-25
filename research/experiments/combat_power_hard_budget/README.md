@@ -1,10 +1,16 @@
 # Combat power within a hard gold budget
 
-**Part 1, set aside** (user, 2026-12-23): the target comes first, `../../combat-power-gate/README.md`; the budget again after it, `../../combat-power-main/README.md`.
+## Status
+
+- **Archived, set aside 2026-12-23** (user): the target comes first, `../../combat-power-gate/README.md`; the budget again after it, `../../combat-power-main/README.md`. Nothing here is continued unasked.
+- **Figures are Part 1's,** on out-of-date CP stats (Inputs, below); not re-run.
+- **Carries over:** the library of plans valued by simulation, the control variates, why a price tuned to mean spend fails, and what was learnt on order and upper bounds. Not the Rust planner as it is: the gate's is for a target.
+- **Where it stood:** order hardly matters, so a learned network with branching is shelved (2026-12-15). Of the steps proposed then, headroom was looked at (Upper bound, Branching). Validation and whether it can run on the site were not done. The user declined prices above 5M and asked to regroup before the held-out set: ask before `mixed_held` or any Avon run.
+- **Overview pages** (the user's, private): https://claude.ai/artifact/49f720ed-38e3-4bcc-8455-e099b88d9ab9 (hard budget), https://claude.ai/artifact/ff495880-39e2-4b3e-9059-47e6cee6b33a (gem choice and pricing).
 
 The same question turned round, the least gold for a CP target, is in `../combat_power_target/README.md` (2026-12-22). The two stand side by side: neither replaces the other (user).
 
-Revisits the budget question of `../combat power/README.md`: the policy that maximises mean combat power (CP) gain while never spending more than a gold budget, counting bound materials and bound gold. Honing, gems and purchases run in one framework, in any order (Steps). The focus is data and shortcuts for a later policy, likely a neural network with exact branch exploration (user, 2026-12-14), not the strongest policy now.
+Revisits the budget question of `../combat power/README.md`: the policy that maximises mean combat power (CP) gain while never spending more than a gold budget, counting bound materials and bound gold. Honing, gems and purchases run in one framework, in any order (Steps). The focus was the framework and data for shortcuts, not the strongest policy (user, 2026-12-14).
 
 **Method.** Keep a library of complete plans, value each by simulating it to the end under the real budget, and take the step that leaves the best plan's value highest; repeat after every result. For honing this reaches 99.9% of the exact optimum wherever one could be computed, and 1-4% more CP than the best single gold price (G) where that comparison is fair (Honing policy, the price range).
 
@@ -285,7 +291,7 @@ What a player loses by following one price (G) under a hard budget, against the 
 - **The bound as a warning:** correlation with the loss 0.84. Under 0.2 %CP (127 of 446 cells) the loss was over 0.1 in 4 and 0.16 at most. Over 0.2 it says little: most such cells lose nothing. It needs the plays of every price, so it is no cheaper than trying the four.
 - **Luck hardly matters where skill gems are for sale** (0.01 %CP), but is 0.1 of 1.0-1.3 on accounts with every gem at 10 and 1-2M, where a few upgrades are all there is.
 
-**The bracelet stand-in** (user: 200k a try, 1% for +5 %CP, so 4M a 1% CP; not simulated but worked out from the same plays, `bracelet` in `summary_bound.py`), all 90 accounts, `flat3`:
+**The bracelet stand-in** (user: 200k a try, 1% for +5 %CP, so 4M a 1% CP; real bracelets succeed once only; not simulated but worked out from the same plays, `bracelet` in `summary_bound.py`), all 90 accounts, `flat3`:
 
 | Budget | Adds within the budget, once / any number of times | Loss of the best single price, without / once / any number | Average budget over the hard one, once / any number |
 | --- | --- | --- | --- |
@@ -376,8 +382,8 @@ What a player loses by following one price (G) under a hard budget, against the 
 2. Done: the honing policy.
 3. Done: gems, and every system in one framework with steps in any order (Steps).
 4. **Branching data:** the pilot is done and the gem fault it found is mostly fixed (Branching). Its later states would need branching again with the fixed build: their plays depend on the menu.
-5. **A learned value function** in place of `Account::worth`, with exact branching over the menu, once the errors left are more than the noise of the data: so far about 0.01 %CP of signal against 0.018 of noise.
-6. On hold: the held-out set (`mixed_held`) once, for whichever policy is final. Prices above 5M for the comparison are not needed (user, 2026-12-16): cells where the top price is best stay left out. Bar, set before it: it beats the best single price by more than two standard errors across scenarios, and no scenario loses more than both 1% and three of its own standard errors.
+5. Shelved: **a learned value function** in place of `Account::worth`, with exact branching over the menu, once the errors left are more than the noise of the data: so far about 0.01 %CP of signal against 0.018 of noise.
+6. On hold, ask first: the held-out set (`mixed_held`) once, for whichever policy is final. Prices above 5M for the comparison are not needed (user, 2026-12-16): cells where the top price is best stay left out. Bar, set before it: it beats the best single price by more than two standard errors across scenarios, and no scenario loses more than both 1% and three of its own standard errors.
 
 ## Leftover gold and artisan
 

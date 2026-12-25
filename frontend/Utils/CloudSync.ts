@@ -1,5 +1,5 @@
 // Cloud saves for lostark.bible users on honing-forecast.com: each device uploads its whole save to its own slot
-// (cloudflare/users.js) and loads another device's when that one is ahead. See AI notes "External services", "Cloud saves".
+// (cloudflare/users.js) and loads another device's when that one is ahead. See AI notes "Services/Cloud saves".
 import { computed, reactive, shallowRef, toRaw } from "vue";
 import { bible_auth, sign_out, signed_in } from "./BibleAuth";
 import { auto_refresh, sync_rosters } from "./BibleSync";

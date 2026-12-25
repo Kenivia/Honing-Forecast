@@ -1,5 +1,5 @@
 // Reloads into a newer deploy: dist/version.json is compared with this page's build id (vite.config.ts) on
-// focus and every 30 minutes, and a newer build is loaded at a safe moment. See AI notes "External services".
+// focus and every 30 minutes, and a newer build is loaded at a safe moment. See AI notes "Frontend/Updates and changelogs".
 import { shallowRef } from "vue";
 import { jobs_left } from "@/WasmInterface/OptimizerJobs";
 import { useRuntimeStore } from "@/Stores/RuntimeState";

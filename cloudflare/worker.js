@@ -19,7 +19,7 @@ const ROUTE_LIMITS = [
   [null, /^\/user\//, "LIMIT_USER"],
 ];
 
-// The market scanner's passes, from the relay over its service binding: nothing on the internet reaches this
+// Our own market passes, over a service binding: nothing on the internet reaches this
 export class Scans extends WorkerEntrypoint {
   store(scan) {
     return handleScan(scan, this.env);

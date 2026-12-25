@@ -7,18 +7,6 @@
     "pw-firefox": {
       "command": "node",
       "args": ["node_modules/@playwright/mcp/cli.js", "--browser", "firefox"]
-    },
-    "lostark-market": {
-      "command": "target/release/market_mcp.exe",
-      "args": []
-    },
-    "lostark-home": {
-      "command": "target/release/market_mcp.exe",
-      "args": ["--remote", "home"]
-    },
-    "lostark-borry": {
-      "command": "target/release/market_mcp.exe",
-      "args": ["--remote", "borry-laptop"]
     }
   }
 }

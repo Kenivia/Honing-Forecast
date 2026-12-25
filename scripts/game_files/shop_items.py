@@ -1,10 +1,10 @@
 """
 Writes frontend/Data/shop_items.json ({item id: [title, "icon@rarity" or null]}) and public/Icons/Shop/<icon>.webp:
 the English title and art of the items the Lost Ark Shop's products hold, for the Choices page's Shop tab to show what
-is not a material (mounts, potions, tickets, random chests...) and each offer's art. The market scanner reads the
-products and Mari's deals by packets, every entry with its id (currencies have Money ids, under 1000, and are left
+is not a material (mounts, potions, tickets, random chests...) and each offer's art. Our own
+passes hold the products and Mari's deals, every entry with its id (currencies have Money ids, under 1000, and are left
 out). Ids are taken from what was seen: the live /shop of each region and /mari, the passes kept in
-ignored/market/passes, scans (passes before 2026-12-14) and the market crate's decoded capture. Run after scanner_setup/game_files/extract.py, and again when the shop lists new things.
+ignored/market/passes, scans (passes before 2026-12-14) and a decoded capture kept beside them. Run after scanner_setup/game_files/extract.py, and again when the shop lists new things.
 
     python scripts/game_files/shop_items.py
 """

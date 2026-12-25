@@ -1,7 +1,7 @@
 """
 Writes scanner_setup/templates/decoys.json and the art in scanner_setup/templates/DecoyIcons: item icons of the game that we
 do not count and that look like a template of ours. A slot that is closer to a decoy than to any
-template holds nothing we count (Pipeline.md, "Decoys").
+template holds nothing we count (Pipeline.md, "Slots").
 Run chests.py first, and this again after it or after a change to items.json.
 
     python scanner_setup/game_files/decoys.py

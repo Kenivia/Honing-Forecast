@@ -1,8 +1,6 @@
 # Arena
 
-`crates/arena` (`hf-arena`) is the native test harness for `crates/core`, run as `pnpm arena <command>` (`cargo run --release -p hf-arena --`; `--help` lists the commands and their flags). It measures **correctness** (the evaluator against Monte Carlo), **accuracy** (the optimizer's result against the best known) and **speed**, and keeps every result in `research/optimizer/arena.sqlite` (gitignored, deletable; snapshots then need taking again).
-
-What was ruled out, and the measurements behind the traps below, are in `Further learnings/Arena tried.md`.
+`crates/arena` (`hf-arena`) is the native test harness for `crates/core`, run as `pnpm arena <command>` (`cargo run --release -p hf-arena --`; `--help` lists the commands and their flags). It measures **correctness** (the evaluator against Monte Carlo), **accuracy** (the optimizer's result against the best known) and **speed**, and keeps every result in `research/optimizer/arena.sqlite` (gitignored, deletable; snapshots then need taking again). Dead ends: "Don't try" at the end.
 
 ## Variants and snapshots
 
@@ -12,13 +10,12 @@ What was ruled out, and the measurements behind the traps below, are in `Further
 
 ## How a run executes
 
-The binary is driver and worker. The driver loads scenarios, starts one worker process per job (a variant's exe run as `worker`, one job as JSON on stdin, one JSON line a result on stdout) and alone writes the database.
+One binary: a driver that loads scenarios, starts one worker process per job (a variant's exe run as `worker`, job JSON on stdin, one JSON line a result) and alone writes the database.
 
-- **Fields added to `Job` or `StepResult` need a serde default**, or old snapshots stop working. The stored state is `StateEssence` (JSON field names are API for the same reason).
-- A panic kills one job; it is recorded with its stderr as `died`.
-- Jobs go seed by seed, variants taking turns, so `--jobs 1` has no drift between variants and a session stopped early covers every scenario about equally.
-- **A run with an invalid state is never the best known**: the driver checks every state (`optimizer::lab::check::invalid`) and records an `error` starting `invalid state`.
-- `run --resume` reuses the latest session started with exactly the same arguments; Ctrl-C stops cleanly; `--first-seed N` adds seeds in a new session. A one-step scenario only needs `--mode cold`.
+- **Fields added to `Job` or `StepResult` need a serde default**, or old snapshots stop working. The stored state is `StateEssence`, so its JSON field names are API too.
+- A panic kills one job, recorded with its stderr as `died`. A state failing `optimizer::lab::check::invalid` is recorded as `invalid state` and is never the best known.
+- Jobs go seed by seed, variants taking turns, so `--jobs 1` has no drift between variants and a session stopped early covers every scenario about evenly.
+- `run --resume` reuses the latest session with exactly the same arguments; `--first-seed N` adds seeds in a new session. A one-step scenario only needs `--mode cold`.
 
 ## The advanced honing table
 
@@ -26,22 +23,19 @@ The binary is driver and worker. The driver loads scenarios, starts one worker p
 
 ## Scenarios
 
-`research/optimizer/scenarios/*.json`, each `{ "steps": [payload, ...] }`. Folders are not descended, so a generated folder is run with `--scenarios research/optimizer/scenarios/<set>` or through a set. `pnpm arena dummy` writes the placeholder (four chest stacks of each kind).
+`research/optimizer/scenarios/*.json`, each `{ "steps": [payload, ...] }`. Folders are not descended: run a generated folder with `--scenarios research/optimizer/scenarios/<set>` or through a set. `pnpm arena dummy` writes the placeholder.
 
-- Every scenario runs **cold** (each step alone) and **chained** (each step handed a `Previous` of the step before; `Optimizer.md`, chained runs), seeded the same in both. **A star** (`meta.star`) hands every step its first step's `Previous`: the Choices page's run without a choice, then its options.
+- Each scenario runs **cold** (each step alone) and **chained** (each step handed the step before as `Previous`, `Optimizer.md`), same seeds. **A star** (`meta.star`) hands every step its first step's `Previous`: the Choices page's run without a choice, then its options.
 - **Best known is per payload**, hashed from the serialised `Payload` with sorted keys. Editing a payload, or adding or removing a `Payload` field, makes new cases with no history.
-- A Serca payload needs the four Serca books among its materials (`python scripts/arena/add_serca_books.py`).
-- `research/optimizer/scenarios/regressions` holds payloads that broke the evaluator: `pnpm arena run --scenarios research/optimizer/scenarios/regressions --mode cold --seeds 3`.
+- A Serca payload needs the four Serca books among its materials, or `MaterialTable::new` asserts (`python scripts/arena/add_serca_books.py` adds them; each becomes a new case).
+- `scenarios/regressions` holds payloads that broke the evaluator: `pnpm arena run --scenarios research/optimizer/scenarios/regressions --mode cold --seeds 3`.
 
 ## Generated scenarios
 
 `pnpm arena gen <set> --singles N --chains N --steps N [--sweeps] [--stress] [--chests] [--no-adv] [--weekly N] [--offset N]` (`generate.rs`).
 
-- **A case is a point on 18 axes** (`AXES`, documented there; kept in `meta.axes`), which `build` turns into a payload. Owned amounts are quantiles read off the evaluator, so **regenerating after an evaluator change gives other payloads**.
-- Singles and chains are Sobol points (`--offset` for a disjoint set). **A chain replays a player**: solve, do the upgrade the plan wants next (`next_up`, `play`), apply one outcome; other steps are income, a price move, a goal change (`meta.kinds`). **Sweeps** move one axis around three anchors; **stress** is every upgrade a character has; `--weekly` writes constant-income chains (`generate::weekly`, `week_inc_*` and `week_hone_*`). Chests are off unless `--chests`.
-- A case whose generation panics is left out; a chain step the optimizer panics on is kept, the player following the default state.
-
-The folders:
+- **A case is a point on the axes of `AXES`** (kept in `meta.axes`). Owned amounts are quantiles read off the evaluator, so **regenerating after an evaluator change gives other payloads**.
+- Singles and chains are Sobol points (`--offset` for a disjoint set). **A chain replays a player**: solve, do the upgrade the plan wants next, apply an outcome; other steps are income, a price move, a goal change (`meta.kinds`). Sweeps move one axis around three anchors; stress is every upgrade a character has; `--weekly` writes constant-income chains. A case whose generation panics is left out.
 
 | Folder | Made by |
 | --- | --- |
@@ -49,42 +43,37 @@ The folders:
 | `normal` | `gen normal --singles 500 --offset 3000 --no-adv` |
 | `weekly` | `gen weekly --weekly 24 --steps 30` |
 | `chests` | `gen chests --singles 300 --chains 60 --steps 8 --sweeps --chests --offset 1000`, less sweeps without chests |
-| `seeded` | `nh_dev` with `v0`'s seed-0 state given in each payload (`seed_` names) |
+| `seeded` | `nh_dev` with `v0`'s seed-0 state in each payload |
 | `tiny` | `pnpm arena tiny` |
-| `choices`, `income` | `pnpm exec vitest run --config scripts/arena/vitest.export.config.ts`: the real save `tests/income-fixture.json` through the pages' own job builders (`export_pages.test.ts`), all at streak 10 |
-| `b10` | `speed_dev` and `speed_test` at `min_resolution` 10 (`b10_` names) |
-| `real`, `real_income` | `vitest.export_real.config.ts` (`export_real.test.ts`): real characters from `research/income/scanner analytics` pulls, half at streak 1 |
-| `real3` | `vitest.export_real3.config.ts` (`export_real3.test.ts`): every pull, snapshots grouped into families; singles `r3_`, income chains `r3inc_`, family chains `r3seq_`, each at `_s1` and `_s10`; rosters split 50/50 into `_dev`/`_test` sets. Rebuild after a new pull |
+| `choices`, `income` | `pnpm exec vitest run --config scripts/arena/vitest.export.config.ts`: `tests/income-fixture.json` through the pages' own job builders |
+| `b10` | `speed_dev` and `speed_test` at `min_resolution` 10 |
+| `real`, `real_income` | `vitest.export_real.config.ts`: real characters from `research/income/scanner analytics`, half at streak 1 |
+| `real3` | `vitest.export_real3.config.ts`: every pull, snapshots grouped into families; singles `r3_`, income chains `r3inc_`, family chains `r3seq_`, each at `_s1` and `_s10`; rosters split into `_dev`/`_test`. Rebuild after a new pull |
 
-How each export picks and builds its payloads is in the test file's header. `python research/optimizer/explore_report.py [session] [folder]` and `chest_report.py [session] [--by choice|stacks|kind]` summarise a run by axis or chest shape.
+How each export builds its payloads is in the test file's header. `python research/optimizer/explore_report.py [session] [folder]` and `chest_report.py [session] [--by choice|stacks|kind]` summarise a run by axis or chest shape.
 
 ## Sets
 
-`research/optimizer/sets/<name>.txt`: a scenario name a line (`name:4` for its first 4 steps, `#` comments, the first saying what it is for). Names are found in every scenario folder, so a set can mix them. `pnpm arena sets` lists them with that comment; `--set <name>` works on `run`, `verify`, `carry`, `bench`, `stress`. `pnpm arena define <name> --note ... --kind single --where n=32..41 --where juice_owned=0.4..0.7 --steps 4 --limit 12` writes one from filters and keeps the command in the file.
+`research/optimizer/sets/<name>.txt`: a scenario name a line (`name:4` for its first 4 steps; the first comment says what it is for). Names are found in every folder. `pnpm arena sets` lists them; `--set <name>` works on `run`, `verify`, `carry`, `bench`, `stress`; `pnpm arena define <name> --note ... --kind single --where n=32..41 --where juice_owned=0.4..0.7 --steps 4 --limit 12` writes one and keeps the command in the file.
 
-The ones to know: `pilot` (a quick first look), `small`, `quick_dev` (about 380 payloads, 2 minutes a variant and seed at 16 jobs), `opt_dev`/`opt_test`, `real3_*` (iteration 3's judges), `cpu_check` (CPU time at `--jobs 1`), and the regime sets `advanced`, `free_taps`, `juice`, `large`.
+`pilot` (quick first look), `small`, `quick_dev` (about 380 payloads, 2 minutes a variant and seed at 16 jobs), `opt_dev`/`opt_test`, `real3_*` (the judges since lab iteration 3), `cpu_check` (CPU time at `--jobs 1`), and the regime sets `advanced`, `free_taps`, `juice`, `large`.
 
-## Against a fixed baseline
+## Comparing, carrying over, re-planning
 
-The best known moves whenever any run finds something new, so compare against a frozen snapshot instead: `python research/optimizer/diff_report.py <sessions> [--base <label>] [--by n|kind|week] [--like text] [--strip text] [--worst 10] [--db file]`.
+The best known moves whenever a run finds something new, so compare against a frozen snapshot: `python research/optimizer/diff_report.py <sessions> [--base <label>] [--by n|kind|week] [--like text] [--strip text] [--worst 10] [--db file]`. `diff` is signed: a variant's mean over seeds less the baseline's on the same seeds, per payload, as a share of the baseline's flow. `hit`, `x10`, `gap` are against the best known and still move; `spread` and `same` are run-to-run variance.
 
-- `diff` is signed: a variant's mean over seeds less the baseline's on the same seeds, per payload, as a share of the baseline's flow. It depends on nothing else in the database.
-- `hit`, `x10`, `gap` are against the best known (within `eps`, within ten times it, mean) and still move. `spread` and `same` are the run-to-run variance.
-
-## Carrying a plan over, and re-planning
-
-- `pnpm arena carry [--set chains] [--rows]`: each chain step's best known state carried onto the next step (`carry::carried`, the same rule as `Plan::carry`) and scored against its default and best under `Tuning::reference()`. `recovered` is the share of the way from default to best. Needs runs in the database.
-- `pnpm arena replan --set replan --paths 30 --every 1` (`replan.rs`): plays each scenario's first step to the end many times, re-solving from the carried plan every `--every` upgrades. The gain of a re-plan is `resolved - carried`; a `control` solve that learns nothing measures the optimizer's slack, and the first paths are re-scored exactly. Rows in the `replan` table (path -1 the starting plan). Not covered: chests, re-planning inside an advanced upgrade, planning knowing it will be re-planned.
+- `pnpm arena carry [--set chains] [--rows]`: each chain step's best known state carried onto the next (`carry::carried`, the rule of `Plan::carry`), scored against its default and best under `Tuning::reference()`. Needs runs in the database.
+- `pnpm arena replan --set replan --paths 30 --every 1`: plays a step to the end many times, re-solving from the carried plan. A re-plan gains `resolved - carried`; a `control` solve that learns nothing measures the optimizer's slack. Rows in table `replan`. Not covered: chests, re-planning inside an advanced upgrade.
 
 ## The measurements
 
-- **Correctness** (`verify`): the given state and scrambles (`optimizer::scramble`) simulated and compared per material and in total, the evaluator at `Tuning::reference()`. A row passes within `z` standard errors plus `rel_tol`. `run --mc` checks the first seed's result. A failing row is usually the method, not the simulation: look at which method the material got; `max_lattice_work=2000000000` answers exactly.
-- **Accuracy** (`run`): the gap to the best metric any run reached on the payload, every result re-scored at `Tuning::reference()` (`metric_ref`, 1e-5 of flow at worst), so a state exploiting the optimizer's own approximation does not score. `hit %` is within `--eps` (1e-4). Runs also store `gross` (every leftover worthless) and `flow` (market value of what the state uses), which gaps are divided by; dividing by the metric is meaningless near zero. `pnpm arena rescore` fills these for old runs.
-- **Probabilities** (`stress`, `stress.rs`): every material's probability at some 70 thresholds, for the given state and scrambles 20, 200 and 2000 moves away, against an exact convolution; plus `leftover` rows, E[(t - S)+] by the metric's own route. Lattice, brute and trivial must be exact. Reads and writes no database. It sees what `verify` cannot (thresholds other than the payload's, no Monte Carlo noise).
-- **Speed**: thread CPU time around `solve`, plus exact counters (`Probe`). `eval_s` (inside `StateBundle::evaluate`) and the rest of `wall_s` split evaluating from deciding; `us_<key>` counters are `Probe::time` phases. **`ReferenceUs`** is the machine's speed: each driver thread times fixed work (`worker::reference_s`, free of hf-core on purpose, never to be changed) before its first job and every 5 minutes. `cpu_s / ReferenceUs` compares across batches, roughly; trust it on sessions of 10 minutes or more, and keep a plain baseline in each batch anyway.
-- **The evaluator alone** (`bench`): `pnpm arena bench [--set name] [--filter text] [--tuning key=value] [--states file] [--out file] [--jobs 1]` evaluates each step's given state, two scrambles and any `--states` (`"scenario:step"` to essences) for counters and time; `--out` writes metric, seconds and flow a state (`python research/optimizer/bench_diff.py before.tsv after.tsv`). Pass `max_memo_size=0` or the repeats time the memo. `--solve <seed>` runs whole solves: their `--out` metrics before and after a refactor must be identical.
+- **Correctness** (`verify`): the given state and scrambles simulated and compared per material and in total with the evaluator at `Tuning::reference()`; a row passes within `z` standard errors plus `rel_tol`. `run --mc` checks the first seed's result. A failing row is usually the method, not the simulation: `max_lattice_work=2000000000` answers exactly.
+- **Accuracy** (`run`): the gap to the best metric any run reached on the payload, everything re-scored at the reference (`metric_ref`), so a state exploiting the optimizer's approximation does not score. `hit %` is within `--eps` (1e-4). `gross` (leftovers worthless) and `flow` (market value of what the state uses) are stored; gaps are divided by flow (the metric is near zero too often). `pnpm arena rescore` fills these for old runs.
+- **Probabilities** (`stress`): every material at some 70 thresholds, for the given state and scrambles 20, 200 and 2000 moves away, against exact convolution, plus `leftover` rows by the metric's own route. Lattice, brute and trivial must be exact. No database. It sees what `verify` cannot.
+- **Speed**: thread CPU time around `solve`, plus exact counters (`Probe`). `eval_s` and the rest of `wall_s` split evaluating from deciding; `us_<key>` are `Probe::time` phases. **`ReferenceUs`** is the machine's speed (fixed work, `worker::reference_s`, free of hf-core on purpose and never to be changed, before the first job and every 5 minutes): `cpu_s / ReferenceUs` compares across batches, roughly, on sessions of 10 minutes or more. Keep a plain baseline in each batch anyway.
+- **The evaluator alone** (`bench`): `pnpm arena bench [--set name] [--filter text] [--tuning key=value] [--states file] [--out file] [--jobs 1]` evaluates each step's given state, two scrambles and any `--states`; `--out` writes metric, seconds and flow (`python research/optimizer/bench_diff.py before.tsv after.tsv`). Pass `max_memo_size=0` or repeats time the memo. `--solve <seed>` runs whole solves: their metrics before and after a refactor must be identical.
 
-**After any change to the evaluator**, against the build before: CPU at `--jobs 1` on `pilot` and `stress`; the same search with the memo off; `bench --out` state by state; `stress`; `verify`; a full pass of `explore`.
+**After any evaluator change**, against the build before: CPU at `--jobs 1` on `pilot` and `stress`; the same search with the memo off; `bench --out` state by state; `stress`; `verify`; a full pass of `explore`.
 
 ## The state space
 
@@ -98,15 +87,22 @@ The best known moves whenever any run finds something new, so compare against a 
 
 ## Looking inside a run
 
-`Probe` (`crates/core/src/probe.rs`, filled only with the `trace` feature): `count(Counter::X)` (add a name to `counters!`), `put`/`put_text` rows at the iteration of the last `at(..)` (into the `trace` and `trace_text` tables), per-iteration rows only under `if probe.detail()` (`--detail`). `pnpm arena trace <run id> [key]` prints a run's rows as CSV; `pnpm arena compare [variants] [--session N]` a session's tables. Counters and tuning are JSON columns (`json_extract`).
+`Probe` (`crates/core/src/probe.rs`, filled only with the `trace` feature): `count(Counter::X)` (add a name to `counters!`), `put`/`put_text` rows at the iteration of the last `at(..)` (tables `trace`, `trace_text`), per-iteration rows only under `if probe.detail()` (`--detail`). `pnpm arena trace <run id> [key]` prints rows as CSV; `pnpm arena compare [variants] [--session N]` a session's tables. Counters and tuning are JSON columns (`json_extract`).
 
-## Studies
-
-- `arena income` (`income.rs`): random weekly income against the Income page's constant average. See `AI notes/Forecasting/Income variance.md`.
+`arena income` (`income.rs`) is the random-income study: `Forecasting/Income variance.md`.
 
 ## Traps
 
 - **A seed must repeat exactly**: no global `rand::random_*`, no float sums in hash-map order (`brute.rs` uses fixed hasher seeds). `a_seed_repeats_exactly` guards it.
-- **CPU time needs `--jobs 1`**; many workers inflate it about threefold, and Windows counts thread time in 15 ms ticks. `--jobs` defaults to half the logical cores; pass the core count for a long run.
-- **Monte Carlo samples normal honing from the upgrade's own tap distribution**, so it does not check that distribution itself; and it reads the bands and free-tap budget of the given chest state, so `resolve_chests` has its own unit test.
+- **CPU time needs `--jobs 1`** (many workers inflate it about threefold; Windows counts thread time in 15 ms ticks). `--jobs` defaults to half the logical cores.
+- **Monte Carlo samples normal honing from the upgrade's own tap distribution**, so it does not check that distribution; it reads the bands and free-tap budget of the given chest state, so `resolve_chests` has its own unit test.
 - **Read medians, the 90th percentile and hit rate, not a mean gap over flow**: a few near-zero-flow payloads rule the mean. Where everything is owned the true metric is zero and gaps are noise.
+
+## Don't try
+
+More: `research/optimizer/TRIED.md`, "From the Arena note".
+
+- Don't read a hit rate across days: the best known moves. Compare with a frozen snapshot.
+- Don't keep results of generated payloads across an evaluator change: regenerating `explore` moved the owned amounts of two thirds of the singles and sweeps, and everything was run again.
+- Don't trust `ReferenceUs` on a session under 5 minutes (only opening readings; one read 2.24 s against about 0.9 s), and don't read it as more than a correction: 8 to 16 jobs slowed solves x1.70, the reading x1.83. Heat and boost move `cpu_s` by 10% or more within a run.
+- Don't copy a new driver over the one a run is using.

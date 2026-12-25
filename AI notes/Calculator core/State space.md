@@ -1,6 +1,6 @@
 # State space of normal honing
 
-The shape of the metric over one upgrade's state, the streak restriction (`Optimizer.md`, "Rules a neighbour move must respect"), and how the exact best plan of one upgrade is found. The arena tools that measure it are in `crates/arena/src/space.rs` (`Arena.md`, "The state space"). What not to repeat is in `Further learnings/State space tried.md`; read it only when trying something new here.
+The shape of the metric over one upgrade's state, the streak restriction (`Optimizer.md`, "Rules a neighbour move must respect"), and how the exact best plan of one upgrade is found. The arena tools that measure it are in `crates/arena/src/space.rs` (`Arena.md`, "The state space"). Dead ends: "Don't try" at the end.
 
 ## What a plan is
 
@@ -43,3 +43,13 @@ This is the core's `optimizer/response.rs`, with one evaluation pass per table, 
 
 - Moves that go from one pity to the next, and a state without the dead slots.
 - Chests with a choice and advanced honing were left as given throughout the measurements.
+
+## Don't try
+
+More: `research/optimizer/TRIED.md`, "From the State space note".
+
+- Don't hill-climb a streak length as if the metric were smooth: it is a sawtooth (20,661 interior peaks on `chain_0011_t4_n7`), and with books or part-owned juice up to three quarters of the peaks are where an owned amount runs out, not at a pity.
+- Don't widen the search to every plan to gain accuracy: 82 of 90 exhaustively solved small cases have a streak plan as best, the rest lose 0.0001% to 0.24% of flow. Reach them with the response.
+- Don't enumerate plans, or fill the response's tables with one material evaluation an entry (0.01 to 0.6 s): one pass over the other upgrades' sum fills a whole table.
+- Don't expect a response started from nothing to find the free-tap order: 11 of its 13 misses on small cases (up to 14%) were the order.
+- Don't trust the table where the lattice does not answer on long upgrades: off by sd 170 to 1200 gold on the 219-tap ones.

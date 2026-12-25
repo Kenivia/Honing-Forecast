@@ -4,7 +4,7 @@ What there is, how good it is and every gap by number: `README.md`, "State and g
 
 ## Next
 
-The user decides what to run and when; Avon only with their go each time.
+The user decides what to run and when; nothing starts, Avon least of all, without their go. Report after each round. Long runs: one job a thread, longest first, after a smoke test on the user's PC.
 
 1. **Astrogems again** (user, 2026-12-25: to be revisited). First, runs of buying for planning and others for playing (gap 1), enough of them that their own luck shows. Then what they are worth, with the scorer.
 2. **The sweeps again** with the present planner and right errors (gap 2): owned stock, middling stocks, coins. `gate stocks` and `gate coins` already use the score and give every case its own luck; far fewer plays do than before.
@@ -20,6 +20,7 @@ Smaller, if they turn out to matter: groups split at big steps (gap 6), planning
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **Owned stock** is used first and worth nothing left over.
+- **Before optimizing another system,** look in the patch notes and the client's texts for a button like consecutive honing: a strategy that needs a decision the game does not offer in one press will not be followed.
 
 The proof that gems go first (`../theory/`, Proposition 6) covers neither infusion nor bought astrogems, as both are retries without end.
 
@@ -37,4 +38,4 @@ The proof that gems go first (`../theory/`, Proposition 6) covers neither infusi
 
 ## For subagents
 
-Only if the user asks; at most 2 sonnet or 1 opus. They read `CLAUDE.md`, `README.md` and this file, write only in files named to them, use no git and no Avon, run nothing over 10 minutes, and report a missing number instead of guessing it. Game rules are checked against the client's tables (`AI notes/Screen scanner/Game files.md`). The main session checks the results and writes the notes.
+Only if the user asks; at most 2 sonnet or 1 opus. They read `CLAUDE.md`, `README.md` and this file, write only in files named to them, use no git and no Avon, run nothing over 10 minutes, and report a missing number instead of guessing it. Game rules are checked against the client's tables (`AI notes/Game/Game files.md`). The main session checks the results and writes the notes.

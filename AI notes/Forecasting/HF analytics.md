@@ -1,6 +1,6 @@
 # HF analytics
 
-What the site's own analytics uploads offer for forecasting income and progression (as of the 2026-11-05 pull: 2026-10-22 to 11-05, 62 rosters, 447 characters, 431 snapshots). How they are collected, pulled and loaded is in `Frontend/External services.md`, "Analytics uploads"; the scripts are `scripts/analytics/` (`pnpm analytics`).
+What the site's own analytics uploads offer for forecasting income and progression (as of the 2026-11-05 pull: 2026-10-22 to 11-05, 62 rosters, 447 characters, 431 snapshots). How they are collected, pulled and loaded is in `Services/Analytics.md`; the scripts are `scripts/analytics/` (`pnpm analytics`).
 
 - **Own exports are what count**: a character's bound budget is only rescanned on its own export (`by`). 101 characters have one, about 20 have them a day or more apart, 6 a week. Material time series are thin.
 - **Upgrades come from the gear lookups, not the grids**: users don't keep the snapshot grids current (big spends with no grid change). The lostark.bible lookups are richer (136 Serca characters looked up a day or more apart) and give when a piece was honed, to the hour of the loadout's update.
@@ -21,10 +21,10 @@ Each roster's latest "After export", characters' item levels from the gear looku
 
 ## Income and spending against the models (2026-12-21 pull: 183 rosters, 2026-10-22 to 12-21)
 
-The analytics page's Income and Spending tabs (`Frontend/External services.md`, "Analysing"); gold values at NAE prices of 2026-12-02; income model `income.table`, honing costs the `simple` rule's means.
+The analytics page's Income and Spending tabs (`Services/Analytics.md`, "Analysing"); gold values at NAE prices of 2026-12-02; income model `income.table`, honing costs the `simple` rule's means.
 
 - **Bound income runs above the model**: 89 covered windows with no honing (54 at 1770+). Seen over model, medians at 1750+: Red 1.7-2.1, Blue 2.1-2.2, Leaps 1.6-1.8, Shards 1.2, Fusion 0.55, all bound materials 1.7. Bound gold sits near 0 past 1730 (spent as it comes). Unexplained: extra content, events, or the model short on bound sources.
 - **Tradable stock says little**: roster windows scatter widely around the model (sales and buys); tradable materials barely move at 1770+.
 - **Holdings in weeks of model income** (latest own export, medians): 1770+ about 16 Red / Blue, 14 Leaps, 21 Shards, 11 all bound; 1700-1769 5-10.
-- **HF users spend about 2-3x their bound income**: cost of honing seen per character-week at 1770+ 1.4M (75% of characters honed between first and last lookup, median 2.5 weeks), 1750-1769 0.9M, 1730-1749 0.3M. Lobby players at 1770+ 0.98M (48% honed over about 1.2 weeks; `scripts/lobby_stats`, Gear tab), the same order.
+- **HF users spend about 2-3x their bound income**: cost of honing seen per character-week at 1770+ 1.4M (75% of characters honed between first and last lookup, median 2.5 weeks), 1750-1769 0.9M, 1730-1749 0.3M. Our own data gives the same order for players at 1770+ (private notes: `AI notes/ignored/`).
 - **Bound holdings show about a third of the cost**: (model income - change) / expected cost, median 0.35 at 1770+, 0.6 at 1750-1769; the rest comes from roster / tradable stock and buying, or the `simple` means run high. Vambrace +20 to +25 (about 9.3M each) between lookups on 2026-12-03 to 12-05 on 10+ characters dominates the largest windows; holdings rose in some of those windows, so it may have come with free materials: unchecked.

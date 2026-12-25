@@ -1,6 +1,6 @@
 # Income variance
 
-Does modelling weekly income as a constant (the Income page) bias the forecast? It was measured in Nov 2026 by `arena income` (`crates/arena/src/income.rs`). Inputs, results and the report are in `research/income/income_noise/` (`report.md`).
+Does modelling weekly income as a constant (the Income page) bias the forecast? It was measured (November 2026) by `arena income` (`crates/arena/src/income.rs`). Inputs, results and the report are in `research/income/income_noise/` (`report.md`).
 
 ## Conclusion
 

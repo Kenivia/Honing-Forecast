@@ -1,6 +1,25 @@
 # combat-power-gate
 
-Reach a target combat power (CP) for the least gold on average, for a DPS or a support under Part 2 (live in Korea since 2026-12-23, in the West from 2027-01-20). What is next, and how: `PLAN.md`. The game systems: `AI notes/Part 2 update.md`.
+Reach a target combat power (CP) for the least gold on average, for a DPS or a support under Part 2 (live in Korea since 2026-12-23, in the West from 2027-01-20). What is next, and how: `PLAN.md`. The game systems: `AI notes/Game/Part 2 update.md`. Why this problem first: CP gates content in Part 2.
+
+## Status
+
+- **Ongoing.** Last checked against code and data 2026-12-25. Research code, not used by the site. Research and learning come before a usable product (user).
+- **Can be relied on:**
+  - The CP formula and weights, as far as "To recheck" says they were tested.
+  - **The score,** for comparing honing and infusion policies within this model.
+  - **The planner's figure** to about half a percent: 0.4 to 0.7% too cheap on average, more next to a big step of cost.
+  - **Owned stock has to be counted,** cores as part of the state; one order of turns does; replanning by streaks adds under 1%.
+- **Recheck before building on it:** the CP model against game data ("To recheck", the user asked for it), astrogem gains behind a whole plan (gap 1), every section marked "Older code", and anything resting on first-day prices.
+- **Several sessions may work here:** re-read this file before writing, and check a claim against the code or data before relying on it.
+
+## How to test a method
+
+- **Test where owned stock runs out partway** (user: "a very important weakness we must address"). A method right with nothing owned and with plenty owned can be badly wrong between, neither mostly using nor mostly buying. Sweep owned / needed through 0.25-3 and report that range by itself, not only pooled. One price for owned cores looked fine at both ends and lost 11-12% in the worst tenth of small exact cases between ("Middling stocks"). The old juice optimizer had the same weakness, handled there.
+- **Solve small cases exactly** when there is a gap to a bound, to tell a bad policy from a loose bound ("Middling stocks").
+- **Judge by the score** (`Paid::score`, "Judging a policy"), never by planned cost alone.
+- **Set the number of plays beforehand,** give each case its own luck, and compare policies of a case on the same luck.
+- **Say plainly when an earlier claim turns out wrong:** several have.
 
 ## Scope (user, 2026-12-23)
 
@@ -8,19 +27,14 @@ Reach a target combat power (CP) for the least gold on average, for a DPS or a s
 - **Counted as upgrades:** honing, skill gems, relic engraving books at market price, astrogems (uncut ones can be bought), infusion, accessory scrolls, and polishing as far as owned gear copies and tuning stones go (they can't be bought).
 - **Left out:** engraving slot levels, base attack from companions, seal scrolls (can't be bought), infusion controllers.
 - **Every scroll of a grade holds the same.**
-- **Korean market prices,** tests also with shuffled ones. The cheapest listing, however many are bought: only gem listings could run thin, and there pheons are nearly the whole cost (user, 2026-12-24).
-- **Pheons count as gold.** Buying an uncut astrogem takes 3 / 6 / 12 by rarity (uncommon, rare, epic) and an accessory scroll 35, whatever its grade (`ItemTradeCharge` in the client; a player's post agrees for scrolls). Nothing else here has a fee. A pheon is 8.5 crystals (user), about 2,020 gold at 23,800 for 100 crystals (Korea, 2026-12-24; NAE about 24,000), so a scroll is 71k over its listing. `system.rs` adds it.
+- **Silver isn't counted.**
+- **Korean market prices, held constant for now,** tests also with shuffled ones. The cheapest listing, however many are bought: only gem listings could run thin, and there pheons are nearly the whole cost (user, 2026-12-24).
+- **Pheons count as gold.** Buying an uncut astrogem takes 3 / 6 / 12 by rarity (uncommon, rare, epic) and an accessory scroll 35, whatever its grade (`ItemTradeCharge` in the client; a player's post agrees for scrolls). Nothing else here has a fee. A pheon is 8.5 crystals (user), about 2,020 gold at 23,800 for 100 crystals (Korea, 2026-12-24; NAE about 24,000), so a scroll is 71k over its listing. `system.rs` adds it. For a newer price: the Korean one from https://loatool.taeu.kr (LOSPI, by hand), else NAE's.
 - **CP past the target is worth nothing,** as before.
 
 ## State and gaps (2026-12-25)
 
-**What there is:** a planner for one account, a target and owned stock (`Sure`, `plan`), the policy it stands for played for real (`play`), and a scorer proved unbiased that tells two policies apart in tens of plays (`Luck`, `Paid::score`). Research code; the site does not use it.
-
-**What can be relied on:**
-
-- **The score,** for comparing honing and infusion policies within this model.
-- **The planner's figure** to about half a percent: 0.4 to 0.7% too cheap on average, more next to a big step of cost.
-- **Owned stock has to be counted,** cores as part of the state; one order of turns does; replanning by streaks adds under 1%.
+**What there is:** a planner for one account, a target and owned stock (`Sure`, `plan`), the policy it stands for played for real (`play`), and a scorer proved unbiased that tells two policies apart in tens of plays (`Luck`, `Paid::score`). Charts of the results for the user: https://claude.ai/artifact/AeN6sbqHTPWcWijdTjtvvZ (made by a script that is not in the repo).
 
 Average gold for the full plan, with the stock of a Western account like it, cheap infusions (1M a % CP) done first:
 
@@ -32,6 +46,8 @@ Average gold for the full plan, with the stock of a Western account like it, che
 | Support, 7,550 CP | 509k | 3.2M | 8.6M |
 | DPS, 11,227 CP | 313k | 3.3M | 9.2M |
 | Support, 13,195 CP | 1.4M | 6.3M | 15.5M |
+
+The table came with the charts; no command here prints it. It is within a few percent of the "western" stock, infused to 1M, in `results/stocks.jsonl`.
 
 **Gaps in what is measured:**
 
@@ -49,8 +65,8 @@ Average gold for the full plan, with the stock of a Western account like it, che
 
 **Gaps in the model of the game:**
 
-9. **Not modelled:** reset tickets for astrogems, infusion controllers, Esther weapons in CP, Consecration.
-10. **Coins:** the rate of loose Destiny Shards is assumed (3 per 1,000); what karma and quality give is not known in full, and the test accounts own none of it, though it may be the most.
+9. **Not modelled:** reset tickets for astrogems, infusion controllers, Esther weapons in CP, Consecration, cards below a full set, character levels but 70.
+10. **Coins and chests** are partly covered ("Growth coins"): the split is made by `gate coins` only, `plan` and `play` take plain stock. No other chest is defined. The rate of loose Destiny Shards is assumed (3 per 1,000); what karma and quality give is not known in full, and the test accounts own none of it, though it may be the most.
 11. **The West** may have other cutting odds and prices; everything here is Korea's first day. Every scroll of a grade is taken to hold the same.
 12. **Test accounts** are first-day characters infused by a rule, not how players will really look in some weeks, and few are supports (11 rosters).
 
@@ -77,7 +93,7 @@ CP = 246 / 10⁶ × level factor (2.6983 at 70) × (base attack + the core "Atta
 | Boss nodes | 1300 at 120, DPS only |
 | Ally damage / brand / ally attack nodes | 630 / 970 / 1300 at 120, each its own factor, supports only |
 | Grid core | by core, grade and points. The core "Weapon" adds weapon power instead |
-| Cards | 1500 for a full set, less for lower ranks |
+| Cards | 1500 for a full set, less for lower ranks. The model gives everyone 1500 (`parts::cards`) |
 | Special polishing lines | 2 a point: 극대화 and 숙련도 for a DPS, 가호 and 성흔 for a support |
 
 - **Supports** use the same formula with their own engravings, cores, cards and nodes. There is no HP part any more.
@@ -94,7 +110,8 @@ Characters off public pages of the first day, from what they wear to the CP show
 | Support | 41 | 29 | 9 | 3 (2.4 to 6.2%) |
 
 - **Pages slightly lower** mostly show a base attack with a temporary bonus in it, which CP doesn't count.
-- **The rest is unexplained.** The worst are Destroyers.
+- **The rest is unexplained.** The worst are Destroyers. The user takes characters far off the model for errors of the website.
+- **"Exact" is given the base attack shown:** `Character::total` puts what gear and gems don't explain into attack %. So the factors are tested exactly, the base attack only as far as that remainder is small (0.24 to 4.1% for nine in ten DPS).
 - **Special polishing lines are untested:** one character has them, who also wears an Esther weapon.
 - **Gap: Esther weapons.** What they add to CP is not known; the crate leaves it out. The one character with one shows 9.4% more than the model.
 
@@ -116,6 +133,30 @@ Characters off public pages of the first day, from what they wear to the CP show
 | 14 | Paradise orbs | flat / 10⁴, per million / 10⁶ |
 | 16 | Infusion lines | option (11007 / 11006 relic and seal, skill power / damage; 11017 / 11016 accessories), grade 1-5, phase 1-11, bp in D |
 | 10, 11 | Unknown | |
+
+`weights.py` reads types 1-6, 8, 9, 14 and 16. The attack and additional damage nodes come from `ArkGridGemOption`, the cores that give stats from `ArkGridCore` and `ArkGridCoreOption`.
+
+### To recheck
+
+The user wants the CP model on game file data checked again. What stands on what:
+
+| Checked (2026-12-25) | How |
+| --- | --- |
+| The accuracy table above | `cargo test --release -p hf-cp` (all pass, about 1.5 minutes with the build) |
+| The 60 test accounts, to 0.0005% | The same run |
+| Formula, factor table and orb here match `cp.rs`, `parts.rs` and `weights.json`; the type table matches `weights.py` | Read side by side |
+| Exact packer against brute force (30 grids); polishing against the exact best (2-3 lines); sure sets and replanning against brute force | Tests of the same run |
+| Tables of "Everything together", uncut astrogems, coins and "Judging a policy" | Their summary scripts, run again on the files in `results/` |
+
+Not checked:
+
+- **`weights.json` and `tables.json` against the client:** neither was made or read again. `weights.py` picks rows by ids and by assumptions (gems of tier 4, one value for every Order core of a place).
+- **The meaning of types 10, 11 and 13,** and whether any CP source is missing from the model.
+- **What an upgrade adds:** only whole characters of one day have been matched. No character before and after an upgrade (Part 1 had that).
+- **The unexplained characters,** special polishing lines, Esther weapons, the few supports.
+- **Costs, chances and cutting odds** (the odds are Part 1's), pheon charges, the coins' rate.
+- **The West:** everything is the Korean client and pages of its first day.
+- **Other tables here:** owned materials, middling stocks, infusion, buying astrogems, polishing, "What 1% CP costs", the group widths. `results/*.jsonl` is gitignored, so results are on the user's PC only; the infusion and astrogem figures have no result files (their examples print them).
 
 ## The systems so far
 
@@ -143,6 +184,8 @@ In `crates/combat_power/src/`, for both roles; `cargo test --release -p hf-cp` c
   - A `Rest` enters by its slope over the next 1% CP only. That is wrong next to a tall stair: `gate.rs` uses `Need` instead.
 
 ### Infusion
+
+*Older code: the figures were not run again after `infusion.rs` last changed (`cargo run --release -p hf-cp --example infusion_check`).*
 
 **How it works.** Relic and seal (treasure slots) and the 6 accessories each have a phase, 1-11, and 3 saved lines; both stay with the slot. One infusion (about 16k gold on a treasure slot, 7k on an accessory) does two things:
 
@@ -199,7 +242,7 @@ Uncut gems are sold by kind and rarity; the two effects show only once a gem is 
   | Support 5003, +4% | 4.73 ± 0.05 | 4.77 ± 0.05 | 0 | 4.85 |
   | Support 5003, +6% | 1.61 ± 0.27 | 1.57 ± 0.24 | 0 | 2.19 |
 
-  DPS 5716 rightly doesn't start for +6%. So the choice between the first two is within noise here, but looking at the target is a must. The curve promises too much, by 0.1-0.6M, most for a far target: don't trust it for a close call. Play it up to a price far over G (`MOST`), or the target looks out of reach.
+  DPS 5716 rightly doesn't start for +6%. So the choice between the first two is within noise here, but looking at the target is a must. The curve promises too much, by 0.1-0.6M, most for a far target: don't trust it for a close call. Play it up to a price far over G (`most` of `Place::run`), or the target looks out of reach.
 - **Time:** `Place::next` or `break_even` take about 1 s on 14 threads: once per decision, not in an inner loop. Section 7 wants a `Curve` per account: `Curve::rising` is instant but 0.6-2 times right; from played runs it takes 1-2 minutes.
 
 What it gives (8 plays each, so a few tenths of a % are noise):
@@ -239,7 +282,7 @@ To redo: `cargo run --release -p hf-cp --example astrogem_buy -- <prices|stock|t
 - **`bound`** is under any order and any replanning: every system at one price of CP, the best such price. The gems' part is not proved.
 - **`play`** pays for it on the whole character.
 
-**Test** (2026-12-24, before the planner's faults were dealt with; first-day prices, 40 accounts, 5 stocks; owned cores still planned badly, as free ones). Characters are of the patch's first day, when nearly half of all infusion slots were empty and most others in phase 1, so each is also taken **infused** wherever 1% CP cost under 1M or 3M. That is what they will look like in some weeks, and the case to go by.
+**Test** (older code: 2026-12-24, before the planner's faults were dealt with; first-day prices, 40 accounts, 5 stocks; owned cores still planned badly, as free ones). Characters are of the patch's first day, when nearly half of all infusion slots were empty and most others in phase 1, so each is also taken **infused** wherever 1% CP cost under 1M or 3M. That is what they will look like in some weeks, and the case to go by.
 
 Mean gold over the 200 cases of each, and how much dearer it gets when something is left out:
 
@@ -261,6 +304,8 @@ Mean gold over the 200 cases of each, and how much dearer it gets when something
 - **Little is left to gain with nothing owned:** 3-7% over the bound at +4 and +8%.
 
 ### Owned materials
+
+*Older code: the test below was made before the planner's two faults were dealt with ("State and gaps", gap 2).*
 
 **Method:**
 
@@ -289,6 +334,8 @@ Mean gold over the 200 cases of each, and how much dearer it gets when something
 - **The bound** is 5-7% under what is paid at +4% with nothing owned, 10-17% with honing materials (20-32% with 30 times the need), 6-16% with cores. How much of that can be gained is not known.
 
 ### Owned uncut astrogems
+
+*Older code: the figures are from before the planner's two faults were dealt with (gap 2).*
 
 In `plan` (`Pile`): the pile is cut first, before anything is bought, and buying goes on from what it gave.
 
@@ -334,7 +381,7 @@ To redo, with `gate` = `cargo run --release -p hf-cp --example gate --`, times o
 - Rolls of lines are thin: up to 2 infusions in a row in 14 cases on 3 accounts, one in more.
 - Whole plays at +4%, the present code, 400 on each of 40 cases, set beforehand: gold less score +0.19 ±0.25%, no case over 2 standard errors off. Earlier runs, on partly the same luck, hinted at 1 to 2%; it did not come back on fresh luck.
 
-**Noise,** 40 accounts by 4 stocks, half of the 160 cases, 8 plays or more each (`play_check noise`), median case:
+**Noise,** 40 accounts by 4 stocks, half of the 160 cases, 8 plays or more each (`play_check noise`), median case (older code, `results/play_noise.jsonl`; `play_noise_after.jsonl` gives much the same):
 
 | | +1% | +4% | +8% |
 | --- | --- | --- | --- |
@@ -401,6 +448,8 @@ This bent decisions and the plan's own figure, never the score: the curve is onl
 
 ### Growth coins and selection chests
 
+*Older code: the test is from before the last slot was fixed (gap 2).*
+
 `chests.rs`. A chest is owned stock that turns into one of its options, so it is split before anything is planned; when best to open one is not looked at. Coins are chests of fractions: 20 coins I give 6 destruction, 60 guardian, 1 fusion, 0.16 accessory or 0.053 treasure cores; 150 coins II give 3 accessory or 1 treasure core.
 
 **The rule** (`splits`): plan with a handful of splits, 17 on average, and keep the cheapest plan.
@@ -424,7 +473,7 @@ This bent decisions and the plan's own figure, never the score: the curve is onl
 - **Coins matter,** about 12,000 (the median of the Western states) save 3 to 12%.
 - **The rule is as good as the best of all 70 splits into quarters:** within 0.1% pooled. Over 5% dearer in 6 of 2,400 plans, the worst 16%, all on accounts under 2,700 CP. It takes about 33 s a case on one core.
 - **Guardian stones only while few coins and few stones are owned.** With more, most go to destruction and fusion, about a fifth to accessory cores, next to none to treasure cores.
-- **Coins II go to accessory cores:** all of them there is within 0.1% pooled of the best split (720 cases). At +4% on a Western stock 30,000 save 8%, 100,000 18%. Karma alone was seen to give 48,000 and 122,800 (`AI notes/Part 2 update.md`, Gaps); the test accounts own none.
+- **Coins II go to accessory cores:** all of them there is within 0.1% pooled of the best split (720 cases). At +4% on a Western stock 30,000 save 8%, 100,000 18%. Karma alone was seen to give 48,000 and 122,800 (`AI notes/Game/Part 2 update.md`, Gaps); the test accounts own none.
 - **A coin saves far less than its market worth of 33 gold** once there are many: at +4% with nothing owned 25 gold at 3,000 coins, 14 at 30,000, 7 at 100,000.
 - **Assumed:** loose Destiny Shards give 3 coins per 1,000, as character-bound pouches do. The notices say they become coins, but no rate was found. Tradable coins, which sell at a fixed 10 gold, are treated as bound ones.
 
@@ -433,6 +482,8 @@ This bent decisions and the plan's own figure, never the score: the curve is onl
 To redo: `gate coins results/runs.jsonl 4 32 > results/coins.jsonl` (75 minutes on 40 cores), `COIN=2 gate coins results/runs.jsonl 10 32 > results/coins_two.jsonl` (27 minutes), `python summary_coins.py <file>`.
 
 ### Middling stocks
+
+*Older code: both the small cases and the whole characters are from before the planner's two faults were dealt with.*
 
 The hard case: enough owned to change the plan, not enough to finish it (user, 2026-12-24: don't trust success at the two ends). Solved exactly on small cases, to see what is lost and where.
 
@@ -464,7 +515,7 @@ Clearly dearer (2 sigma) in 4 of 1,440, cheaper in 108.
 
 **Honing** (`honing_small`: three real upgrades of 12% or more a tap and purchases, any order, juice or not, giving up at any time; 80 cases a cell).
 
-**A plan is played in streaks,** as the game's consecutive honing (`AI notes/Part 2 update.md`) lets a player: one piece, no juice or all of it, until it succeeds or something owned runs out. Only then is it planned again (`Within::Streak`).
+**A plan is played in streaks,** as the game's consecutive honing (`AI notes/Game/Part 2 update.md`) lets a player: one piece, no juice or all of it, until it succeeds or something owned runs out. Only then is it planned again (`Within::Streak`).
 
 - **The button itself costs nothing.** A failed tap tells nothing new, Artisan's rises by a fixed amount, so streaks of chosen lengths can play any plan by taps. Only the number of choices matters.
 - **No juice or all of it is enough:** at most 0.3% dearer than the best mix of any level from +8 on at market prices, 1.9% with juice at a quarter to twice its price.
@@ -498,7 +549,7 @@ To redo: `cargo run --release -p hf-cp --example gate_small -- 2` (and `3`), `EV
 | `data/` | What |
 | --- | --- |
 | `tables.json` | Every number of the systems, each part marked client, official, datamined, derived or community |
-| `weights.json` | The CP weights, written by `weights.py [tag]` from a client in the game files' history (`AI notes/Screen scanner/Game files.md`). Run it again after a patch |
+| `weights.json` | The CP weights, written by `weights.py [tag]` from a client in the game files' history (`AI notes/Game/Game files.md`). Run it again after a patch |
 | `sources.json` | What requests, compass, Paradise, Guardian Frontier, Ark Booster and the shops give, written by `sources.py [tag]` from a client. Run it again after a patch |
 | `prices.json` | Korean prices, written by `prices.py` from what the site's collector stored in D1 (read only; needs wrangler signed in). First-day prices: they still move a lot |
 | `characters.json` | 381 characters without names, with every infusion and polishing line by slot and every astrogem worn, written by `profiles.py` from `ignored/part2_kr/chars` |

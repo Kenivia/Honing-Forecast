@@ -1,6 +1,6 @@
 # Floating window
 
-An always-on-top window over the game, so the user need not look back at the site. Today it shows how the inventory scan is going. It is meant to become where the combat power optimizer (`research/experiments/combat power/README.md`) shows its next step.
+An always-on-top window over the game, so the user need not look back at the site. Today it shows how the inventory scan is going. **It is the proof of concept of the combat power optimizer's UI:** once the research (`research/combat-power-gate/README.md`) gives a policy maker fit for use, this window shows its next step. Set aside until then; the user chose it over a downloadable click-through overlay.
 
 Code: `FloatingWindow.vue`, opened from the capture card (`Stream.vue`). It is a Document Picture-in-Picture window: the site's stylesheets are cloned into it and the content is teleported from the page, so it reads the same stores. It closes with the scanner page.
 

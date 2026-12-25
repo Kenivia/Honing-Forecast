@@ -1,6 +1,13 @@
 # Combat power target: research
 
-**Part 1 research, kept for reference** (`../README.md`); Part 2 is in `../../combat-power-gate/`. Problem 1 below is now combat-power-gate, problem 2 combat-power-main.
+## Status
+
+- **Archived 2026-12-23, not maintained** (`../README.md`). Part 2 is in `../../combat-power-gate/`; problem 1 below is now combat-power-gate, problem 2 combat-power-main.
+- **Figures are Part 1's.** Policy results are on older sets with out-of-date CP stats (Inputs). "Next" at the end is a record of open ideas, not a plan.
+- **Still in use:** the West plays Part 1 until 2027-01-20, so "The CP model" and "After a patch" hold there until then. `cp_model/scenarios.py` feeds the gate's test accounts.
+- **Carries over:** tuning a policy on its results with control variates, lessons of the honing experiments, the gem packer and cutting DP (cutting odds; Part 2 has no extra reroll).
+- **Check before reuse:** CP weights (Part 2's differ), prices, and any %CP gain.
+- **Pages of results** (the user's, private; older than the findings here): https://claude.ai/artifact/AQDPGnuweJ3bgi51MdxP7y (framework maths), https://claude.ai/artifact/NFmMsx8DTkHwVM9xRfoJNZ (gem lookahead on real grids).
 
 Proofs of concept for "reach combat power (CP) X". Nothing here is a working model.
 
@@ -49,7 +56,9 @@ Three, told apart by what gives when luck is bad (agreed with the user, 2026-12-
 - **Re-planning is the product's loop.** The user enters their state, gets the next steps, does them and reports back. A plan only has to hold until the next report.
 - **The policy outputs the order and each step's instructions** (juice plan, how to cut), looking at the whole state and the whole plan; that is the lookahead. For now an exhaustive search over every order on small cases; heuristics, likely a learned (neural) policy, later.
 - **The cost distribution is the Monte Carlo `gold_samples`** (`crates/core/src/ui/gold_dist.rs`) for now.
-- **Out of scope:** bracelets (removed in Part 2); the exchange of honing materials for astrogems (small); raid extra boxes (for now).
+- **Out of scope:** bracelets (removed in Part 2); the exchange of honing materials for astrogems (small); raid extra boxes (for now); special leaps.
+- **Gem cutting** (user, 2026-12-12): a half-cut gem can be resumed later in the game; silver of roster-bound gems is ignored; fusion is left out. Players typically hold under 30 uncut gems and most never cut uncommons or rares, hence a least profit per gem. Show gains also as a % over the baseline, as strong grids gain less only because they are harder to improve.
+- **Targets for the astrogem advice** (user, 2026-12-10): first advice under 1 s natively, later steps under 100 ms, single-threaded; tables of about 10 MB compressed are fine; under 1% of the gain lost against the exact DP; G from 50k to 1M and free.
 - **The PoCs below were built for a hard budget** (chance of a target within B, or mean CP within B). Their findings on plan shapes and frozen-plan loss still hold.
 
 ## Inputs
@@ -71,7 +80,7 @@ What the scorers are fed, for today's live game (the 2026-12-16 patch; Part 2 no
 
 ## The CP model
 
-`research/experiments/combat_power_crate/src/cp.rs` (honing, vambrace, advanced honing), `src/astrogems/mod.rs` (ark grid) and `src/floor.rs` (skill gems), for both roles. Coefficients: `combat_power` in `game_data.json`, from the client's `EFTable_BattlePoint`. `cp_model/characters.py` makes the model of a real character; `cp_model/check.py` tests it.
+CP follows the game's rules even where real damage differs (additional damage sources multiply in CP; user confirmed). `research/experiments/combat_power_crate/src/cp.rs` (honing, vambrace, advanced honing), `src/astrogems/mod.rs` (ark grid) and `src/floor.rs` (skill gems), for both roles. Coefficients: `combat_power` in `game_data.json`, from the client's `EFTable_BattlePoint`. `cp_model/characters.py` makes the model of a real character; `cp_model/check.py` tests it.
 
 - **Base attack** = (√(main stat × weapon power / 6) + flat) × (1 + attack %). Flat is the vambrace's; attack % is skill gems, stone and the vambrace's limit breaks (+1% at 10, 15, 20).
 - **Main stat and weapon power carry percentages** (main stat 9% on half the characters, less on the rest; weapon power about 7%), which multiply what honing adds.
@@ -100,7 +109,7 @@ What the scorers are fed, for today's live game (the 2026-12-16 patch; Part 2 no
 - **HP feasts** are +10,000 HP, with +10 points of HP % or without. Without a feast HP % is 119 at most.
 - **Flat HP and vitality from no worn piece** (roster-wide) tell the rest apart: 8,000-13,000 HP on nearly everyone, 30,600 vitality at most. A combination of food and feast is right if it leaves that. These limits, and the order of likely foods, are read off profiles (`ROSTER_HP`, `ROSTER_VITALITY`, `HP_PCT`, `FOODS` in `characters.py`).
 
-**Checks** (`cp_model/check.py`, a minute, on the profiles `crates/market` decodes into `ignored/market/lobbies/merged.sqlite`). Pairs of one character's profiles where one system changed and nothing else seen did; the crate's own %CP against the real one:
+**Checks** (`cp_model/check.py`, a minute, on profiles of real characters; private notes: `AI notes/ignored/`). Pairs of one character's profiles where one system changed and nothing else seen did; the crate's own %CP against the real one:
 
 | System | DPS: changes | Median error, of the step | 75th percentile | Support: changes | Median error | 75th percentile |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -127,8 +136,8 @@ Moved to `../../combat-power-gate/README.md`: the CP model for DPS and supports 
 
 How to bring the CP model up to date, and find what a patch changed in how CP is counted. Each script takes a minute or two.
 
-1. **New tables.** `python scanner_setup/game_files/extract.py`, keep a snapshot (`AI notes/Screen scanner/Game files.md`), then `python scripts/game_files/combat_power.py` and read the diff of `game_data.json`: new factors, cores, feasts and foods come by themselves. A `BattlePoint.Type` not listed at the top of that script is a new kind of factor, and needs a line there and in `characters.factors`.
-2. **New profiles.** CP only means something in profiles from after the patch, so let the lobby monitor collect some and merge them (`pnpm lobby-stats`, or its `lobby_merge` step; `crates/market/notes/Remote.md`, "Decoding"), then run `python characters.py`. Keep to those after the patch day when reading the results.
+1. **New tables.** `python scanner_setup/game_files/extract.py`, keep a snapshot (`AI notes/Game/Game files.md`), then `python scripts/game_files/combat_power.py` and read the diff of `game_data.json`: new factors, cores, feasts and foods come by themselves. A `BattlePoint.Type` not listed at the top of that script is a new kind of factor, and needs a line there and in `characters.factors`.
+2. **New profiles.** CP only means something in profiles from after the patch, so collect some first (how: private notes, `AI notes/ignored/`), then run `python characters.py`. Keep to those after the patch day when reading the results.
 3. **See what still fits.** `python leftovers.py` gives the share that is exact, by role. Near 99% means nothing changed. `python check.py` then tests upgrades, and `python bible.py <page.html>` a few saved character pages.
 4. **If much is off, read the groups `leftovers.py` prints.** A missing rule is off by the same amount on many characters; chance and stale CP are not. What each kind of group means:
    - **Weapon power nothing adds up to:** a new feast, bracelet effect or gear table. The value is the exact amount before percentages. Look it up as `PassiveOptionValue` of stat 151 in `SkillBuff`, or `OptionValue` in `Ability`.
@@ -670,7 +679,7 @@ Rough plans, not yet settled.
   - **Concentrated:** the best tenth of the weak grids hold 84% (10 gems) and 95% (30 gems) of their gain; the median weak grid gains 0.003 %CP with 30 gems.
   - It takes as long as myopic and spends no more gold (30 gems: 69k against 72k). 4.4 h at 15 threads. The held-out half is now used.
 - **Pending:** pausing a half-cut gem for another (allowed in the game, not in the framework; resuming was worth almost nothing in honing); supports.
-- **Accounts:** the equipped grids of 907 real characters (item level 1680 to 1790+), kept in `crates/market` (its own repo; see its notes). `gen.py` keeps the 667 with six cores and no support core, half of them held out, in bands from 1700, 1740, 1760 and 1780; a Chaos Star core whose CP goes through weapon power is scored as a regular Chaos core. Uncut and spare gems are not known, so those stay synthetic. About a quarter are supports, whose effects the CP model here lacks. DPS grids from 1720 up have the willpower cost and points of the strong synthetic accounts (mean cost 3.8-4.2, points 4.3-4.9; strong 3.8-4.3 and 4.0-4.6, mid 4.2-5.0 and 3.2-4.2) but, below 1780, the DPS effect levels of the mid ones (3.4-4.3).
+- **Accounts:** the equipped grids of 907 real characters (item level 1680 to 1790+), kept privately (private notes: `AI notes/ignored/`). `gen.py` keeps the 667 with six cores and no support core, half of them held out, in bands from 1700, 1740, 1760 and 1780; a Chaos Star core whose CP goes through weapon power is scored as a regular Chaos core. Uncut and spare gems are not known, so those stay synthetic. About a quarter are supports, whose effects the CP model here lacks. DPS grids from 1720 up have the willpower cost and points of the strong synthetic accounts (mean cost 3.8-4.2, points 4.3-4.9; strong 3.8-4.3 and 4.0-4.6, mid 4.2-5.0 and 3.2-4.2) but, below 1780, the DPS effect levels of the mid ones (3.4-4.3).
 - **Left out:** fusion (leftover gems are worth 0 here; three fuse into one), silver.
 
 **Smaller gaps:** artisan left on an abandoned piece is worth 0 here but kept in the game; `Replan` and `Search` respect bail-outs but never propose one. The held-out honing scenarios have been used once; more analytics data is expected.

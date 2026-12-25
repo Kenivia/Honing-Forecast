@@ -1,5 +1,5 @@
 //! Paradise Hell by the game's rules: the descent, its altars, and the reward chests offered at
-//! the end. The 10th floor gamble is never taken. See `AI notes/Forecasting/Paradise Hell.md`.
+//! the end. The 10th floor gamble is never taken. See `AI notes/Game/Paradise Hell.md`.
 
 use rand::Rng;
 use rand::seq::index::sample;

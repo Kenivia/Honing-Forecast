@@ -1,6 +1,6 @@
 # Weekly income of one character by item level and date, per material, band (character-bound / roster-bound / tradable)
 # and scope (character, or roster: once per roster, for processing later). Today's amounts (frontend/Data/
-# income_community.json, income.json) rolled back with the dates of AI notes/Forecasting/Domain knowledge.md and the
+# income_community.json, income.json) rolled back with the dates of AI notes/Game/Domain knowledge.md and the
 # patch notes; what is not known is a parameter (PARAMS). Hell from hell.py.
 import json
 import re

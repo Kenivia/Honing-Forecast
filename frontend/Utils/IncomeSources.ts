@@ -64,7 +64,7 @@ const CRUCIBLE = GAME.crucible as {
 const RAID_SLOTS = 3;
 // event tokens per Chaos Dungeon, Kurzan Front, Chaos Rift or guardian clear
 const EVENT_TOKENS = 100;
-// rare hell keys a week (every character the same, Forecasting/Paradise Hell.md)
+// rare hell keys a week (every character the same, AI notes/Game/Paradise Hell.md)
 const HELL_KEYS = 3;
 
 export interface RaidPick {

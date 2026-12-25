@@ -1,65 +1,61 @@
 # Scanner config and calibration
 
-The scanner recognises things by comparing screen crops with stored templates. This note covers where those templates and the brightness constants come from. All of it is developer tooling; end users do not calibrate anything. What was ruled out is in `Further learnings/Config and calibration tried.md`; read it only when trying something new here.
+Where the scanner's templates and brightness constants come from. All developer tooling; users calibrate nothing.
 
 ## ScannerConfig.msgpack
 
-`public/ScannerConfig.msgpack` is a list of templates. Each has raw RGBA pixels (`data`, a msgpack bin, `bytes` in Python), a name, a tag, an offset rectangle, and an optional required confidence. The scripts also write a `normalized` flag, which nothing reads. The required confidence overrides the default limit of whichever comparison the template goes through (slot, fixed-position or template matching). Page tabs have 0.8 (set with the anchor script, below), the book icons have `confidence` of their `items.json` rows, everything else has none. The frontend fetches the config on the first visit to the scanner page (not on app load; the getters in `LoadStorage.ts` are memoised) and hands it to Rust when the scanner starts. The OCR model is loaded the same way.
+`public/ScannerConfig.msgpack` is a list of templates: raw RGBA (`data`, a msgpack bin), name, tag, offset rectangle and an optional required confidence that overrides the default limit. The frontend fetches it, like the OCR model, on the first visit to the scanner page. A build ships both brotli-compressed (`brotli_files` in `vite.config.ts`, decompressed by `load_file`); `public/` keeps them raw for the Rust and Python tools. A `text/html` response counts as a failed download (a missing file comes back as `index.html`).
 
-A build replaces both files in `dist/` with brotli copies (`<name>.br`, by the `brotli_files` plugin in `vite.config.ts`), since Cloudflare does not compress either type on its own. Outside dev, `load_file` fetches the `.br` and decompresses it with `brotli-dec-wasm` (imported on demand), unless the response came with `Content-Encoding` (as `vite preview` sends it), in which case the browser already did. The dev server serves the raw files, and `public/` keeps them raw for the Rust and Python tools. A `text/html` response counts as a failed download: a missing file comes back as the app's `index.html`. The scanner page shows the download's progress (`downloads` / `download_note`) and only renders once the config is in; a failed download throws and is not memoised, so the page offers to try again for the config, and a capture start tries the model again (it stops the capture with an error if it fails again).
+Tags (matched literally):
 
-Three tags exist:
+- **Icon:** one per material or chest art, matched against slots.
+- **Decoy:** a look-alike we do not count, `~<icon>@<rarity>` (`Pipeline.md`, "Slots").
+- **Anchor:** fixed UI and page tabs, offsets at 1440p. A tab's offset is from its window's origin; an anchor's is from the root it gives (the window origin, or the UI block's top left for the Storage button). Sizes divisible by 4 scale cleanly to 1080p; a text template that is not loses several points of score.
 
-- **Icon**: one per material, a fixed-size square. Matched against inventory slots.
-- **Decoy**: a look-alike of an icon that we do not count, made like an icon from `scanner_setup/templates/decoys.json` and `scanner_setup/templates/DecoyIcons` and named `~<icon>@<rarity>`. Matched against slots beside the icons (`Pipeline.md`, "Slots"); nothing else reads them.
-- **Anchor**: fixed pieces of UI used to locate things, and page tabs. Offsets are at the reference resolution. A page tab's offset is relative to its inventory window's origin. An anchor's offset is relative to the root it produces: the window origin for anything that locates a window, the UI block's top-left (so plain screen coordinates on a 16:9 capture) for the Storage button. Template sizes divisible by 4 scale cleanly to 1080p; a text template that is not loses several points of match score. A size that does not is cut down to whole pixels before matching (`whole_pixel_crop`, `Pipeline.md`), so it costs a fraction of its border rather than its accuracy.
-
-Template **names are a contract** with the Rust constants: anchor and page-tab names are looked up by string (`anchor_defs.rs`; the lone inventory's sort button is "Char Inventory Anchor 1"), and a missing name panics. The tag strings are matched literally too.
+**Template names are a contract** with the Rust constants (`anchor_defs.rs` looks them up by string; "Char Inventory Anchor 1" is the lone inventory's sort button): a missing name panics.
 
 ## How it is produced
 
-The file is built from two sources, in this order:
+1. **Icons and decoys:** `scanner_setup/templates/make_msg_pack.py` composites art over its rarity background and replaces those templates, leaving the rest. Its inputs:
+   - `items.json`: a row per in-game item: tooltip `title`, `icon` (a file in `templates/Icons`), `rarity`. Rows may share an icon; a row without one is only a title the tooltip reader accepts. An optional `confidence` must be the same on every row of an icon (the books have it, their slots score a little lower). A book row's `body` is its gear and levels as the tooltip describes them.
+   - `chests.json` with `ChestIcons/` (each "top" row is a template `<icon>@<rarity>`), and `decoys.json` with `DecoyIcons/`, both generated (`Game/Generated data.md`).
+2. **Anchors:** `scanner_setup/anchor setup/anchors.py` edits them in place:
+   - `add <still> <name> <x> <y> <w> <h> --offset <x> <y> [--brightness 70] [--confidence 0.8]` cuts a whole-pixel rectangle out of a 1440p still, normalises it from the still's setting, and adds or replaces the anchor.
+   - `locate <still> <name>` finds a stored anchor and says how far the pixels are apart, which gives the rectangle to cut again and checks the still's setting.
+   - `list`, `confidence <name> <value|none>`, `remove <name>`, `export` (every anchor as PNG in `anchor setup/anchors/`).
 
-1. **Icons, from Python.** `scanner_setup/templates/items.json` is the item table: one row per in-game item with its tooltip `title`, its `icon` (a file in `scanner_setup/templates/Icons`) and the `rarity` background. `scanner_setup/templates/chests.json` is the chest table, written from the game's files together with the art in `scanner_setup/templates/ChestIcons` (`Game files.md`); each of its "top" rows makes a template named `<icon>@<rarity>`, and a slot with such an icon is a chest. `scanner_setup/templates/make_msg_pack.py` composites each distinct icon over its background and replaces the Icon templates in `public/ScannerConfig.msgpack` in place, leaving every other template alone. Rows may share an icon (books of one kind, a material and its event or roster-bound namesakes), and a row without an icon is only a title the tooltip reader accepts. A row's optional `confidence` becomes the template's required confidence, and has to be the same on every row of an icon. The book rows have it because their slots score a little under the other icons' (`Further learnings/Icon matching bench tried.md`). A book row's `body` is its gear and honing levels as the tooltip's description gives them. Both tables are compiled into the scanner crate. The same run makes the Decoy templates from `decoys.json` (written by `decoys.py`).
-2. **Anchors, from Python.** `scanner_setup/anchor setup/anchors.py` edits the Anchor templates of `public/ScannerConfig.msgpack` in place and leaves the icons alone:
-   - `add <still> <name> <x> <y> <width> <height> --offset <x> <y> [--brightness 70] [--confidence 0.8]` cuts a whole-pixel rectangle out of a 1440p still, normalises it from the setting the still was taken at with the gamma law, and adds it, or replaces the anchor of that name where it stands. `--offset` is what the config stores: where the template sits relative to the root it gives.
-   - `locate <still> <name>` finds a stored anchor in a still and says how far apart the pixels are, which gives the rectangle to cut again and checks the still's setting.
-   - `list`, `confidence <name> <value|none>`, `remove <name>`, `export`.
-   - Every anchor is also kept as `scanner_setup/anchor setup/anchors/<name>.png` for review (`export` writes them all).
+Adding an item: art in `templates/Icons`, a row in `items.json`, for a material `chests.py` and `decoys.py`, `make_msg_pack.py`, then `pnpm run wasm` (the tables are compiled in). The icon's file name is the template name the app sees. The TypeScript copies of scanner structs (`LoadStorage.ts`) are hand-written and unchecked.
 
-## Where each anchor template was cut from
+Adding an anchor: its entry in `anchor_defs.rs` and a brightness curve. A bound must be at least the template's size; slack beyond is free. UI greyed or recoloured in another context needs its own template.
 
-The older anchor templates are cut from the stills in `scanner_setup/test_stills/resolutions/1440p`, at whole pixels, and normalised from setting 70 with the gamma law. The stills carry no record of their setting; 70 is read off the sort button's flat face, which is level 62 in every one of them (62.4 at setting 70 on the 1080p captures; one level is about 1.5 settings).
+## Where the anchor templates were cut from
 
-- `storage page 1.png` to `storage page 4.png` (pet menu): the storage page tabs, the pet Storage button, and the two storages' top-right icon groups. Each tab's active template is from the still with that page open, its inactive one from another.
-- `storage npc.png`: the NPC Storage button.
-- `inventory top left.png`: the sort button, the search button, character page 1 active and page 2 inactive.
-- `pet icon.png`: character page 2 active and page 1 inactive.
-- There is no 1440p still with roster page 2 open, so "Roster page 1 inactive" and "Roster page 2 active" are character-storage tab pixels, which look the same.
-- `scanner_setup/test_stills/currency 1440p/*.png` (**setting 50**, read off the sort button with `locate`): the currency templates. `Basic currency header` and `Currency window tab` (the currency window's anchor, offsets from the game's top left) and `Destiny shard` from `currency breakdown default position .png`; `Gold coin`, `Silver coin` and the three `Bar ...` icons from `char inventory no hover.png`; `Gold tooltip title` from `hovered in inventory tooltip left.png`. The coins are cut with their rim and 2 px around it (`Currency.md`). The icons' offsets are not read: their bounds are in `currency.rs`. None has a brightness curve. The game's own files only have the large item art of these currencies (`Game files.md`), so they were cut from stills.
+- Older ones: `scanner_setup/test_stills/resolutions/1440p`, normalised from setting **70** (read off the sort button's flat face, level 62 in all of them; the stills carry no record).
+  - `storage page 1-4.png` (pet menu): storage tabs, pet Storage button, storage icon groups. `storage npc.png`: NPC Storage button. `inventory top left.png`: sort and search buttons, character tabs 1 active / 2 inactive. `pet icon.png`: the other two tab states.
+  - No still has roster page 2 open, so its tabs are character-storage pixels, which look the same.
+- Currency templates: `test_stills/currency 1440p/*.png`, setting **50**; window anchors and shard from `currency breakdown default position .png`, coins and bar icons from `char inventory no hover.png`, the gold tooltip title from `hovered in inventory tooltip left.png`. Coins are cut with rim and 2 px around. None has a curve. The game's files only hold the large currency art.
 
-## Rarity backgrounds
+## Brightness
 
-`scanner_setup/templates/Backgrounds/<rarity>.webp` is what a slot of that rarity shows behind the art. The ancient one was rebuilt from recordings (`Further learnings/Config and calibration tried.md`); the others are the stored files.
+The game's brightness slider changes every pixel. The setting is estimated from the mean of matched anchors through a fitted curve per variant (`anchor_defs.rs`), and each crop is remapped to a reference setting before comparing. The model is in `How the game draws.md`; the gamma ratio and greyscale weights of a fit must match the Rust side.
 
-## Brightness calibration
+- Curves of the sort, search and NPC Storage buttons are fitted over all 21 settings on both sweeps in `test_stills/brightness sweep`. To fit a new one, temporarily print the matched patch's mean in the anchor search over both sweeps. A variant may have no curve (the icon groups): it says nothing about brightness. The pet Storage button keeps a model-derived curve for lack of captures.
+- **Calibrate at the resolution that matters:** a curve fitted at 1080p reads 2 to 3 settings high at 1440p.
 
-The game's brightness slider changes every pixel, so a template captured at one setting will not match at another. The approach:
+## Art and backgrounds
 
-1. Estimate the player's brightness setting from the mean brightness of a matched anchor, using a fitted curve per anchor.
-2. Remap each observed crop to a fixed reference brightness before comparing.
+Older `templates/Icons` are lossy copies from lostarkcodex.com; new ones are cut lossless from the game's sheets. `templates/Backgrounds/<rarity>.webp` is what shows behind a slot's art; the ancient one was rebuilt from recordings.
 
-The fitted curves are per-variant constants in `anchor_defs.rs`. A variant can also have none, and then says nothing about the brightness; the icon groups have none (see `Pipeline.md`).
+## Don't try
 
-The curves of the sort button, the search button and the NPC Storage button were fitted to the mean of the matched patch at all 21 settings, over both 1080p sweeps in `scanner_setup/test_stills/brightness sweep` (`1080p inventory`, the lone inventory, and `1080p storage`, the storage layout at the NPC). The means came from a temporary print of each matched patch's mean in the anchor search; to fit a new anchor, print the same over both sweeps and fit the curve the others use (`anchor_defs.rs`). The pet menu's Storage button has no such captures and keeps a curve derived from the brightness model.
+**Templates and calibration**
+- Don't capture anchors from a live share: it stores screen positions, so offsets need hand editing. Cut them from stills.
+- Don't trust a stored background without checking it against recordings: the ancient one was 20 to 38 levels too dark, so everything ancient scored 0.93 to 0.95. The fix: fit a cubic in x, y per channel to the median of the pixels the art leaves bare, over 20 normalised slots (`slot_scores --dump`). Refitting the other rarities only moved them by the fit's own error (3 to 8 levels).
+- Don't calibrate a curve from the brightness model alone: up to 9 settings off.
 
-Calibrate at the resolution that matters most: a curve fitted at 1080p reads a button 2 to 3 settings high at 1440p. A new anchor needs a sweep of stills at all 21 settings, taken in game (`Developing and testing.md`).
-
-The fit's greyscale weights and the gamma ratio must match the Rust side. The model is described in `Pipeline.md`.
-
-## Keeping things in sync
-
-- **Where the art comes from.** The older templates in `scanner_setup/templates/Icons` are lossy copies from lostarkcodex.com; new ones are cut lossless from the game's icon sheets by the scripts in `scanner_setup/game_files` (`Game files.md`). Both book templates are lossless files.
-- Adding an item means putting its art in `scanner_setup/templates/Icons`, adding a row to `scanner_setup/templates/items.json` and running `make_msg_pack.py`. A new material also changes which chests matter, so run `scanner_setup/game_files/chests.py` and `decoys.py` first. The icon's file name is the template name the rest of the app sees. Rebuild the wasm afterwards, since the table is compiled in.
-- Adding or renaming an anchor means updating its entry in the Rust anchor list (`anchor_defs.rs`) and rerunning brightness calibration for it. A bound must be at least the size of its template; slack beyond that is free, because the match position sets the root. The same template may be used by several anchors, but a piece of UI that is greyed out or recoloured in another context needs its own template.
-- The TypeScript interfaces describing scanner structs (`LoadStorage.ts`) are hand-written copies of the Rust ones and are not checked against them.
+**Icon matching** (bench of seven lossless 1080p captures, hard cases few)
+- Don't match by score alone: highest non-template slot 0.966 against lowest true match 0.946 (chest trims, same art on another rarity, small art on a shared background). With decoys it is 0.924, and the 0.935 limit gets every slot right: the result to beat.
+- Don't look for a better score: 24 were tried, the best got 1 to 3 slots wrong against 5, and worse on other captures. Weighting by art alone throws away the rarity.
+- Don't soften or rescale the template: softening halves a true match's error but helps look-alikes as much.
+- Don't lower the decoy threshold below 0.93: the gap grows but 0.93 (757 decoys) suffices against 6,530 at 0.90.
+- Don't trust end records' labels for hard slots; corrections are in `LABELS` of `scanner_setup/scanner/icon_data.py`.

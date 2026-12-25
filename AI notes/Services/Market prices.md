@@ -1,0 +1,28 @@
+# Market prices on the site
+
+`frontend/Utils/MarketDataFetcher.ts`, Worker side `handlePrices` (`cloudflare/market.js`).
+
+## Sources
+
+- `GET /prices/<region>?items=<slugs>` returns per item the newer of loa-buddy (live upstream) and `latest` `prices` in hf-market (`source` `"hf"`: our own passes, `AI notes/ignored/`). Either failing leaves the other; both failing is a 502.
+- NAE and EUC use live loa-buddy, not the collector's hourly copy (that is for analysis).
+- KR: only the collector's hourly lowest listings (`KR_SLUGS`, `cloudflare/kr.js`; bundles as in the west). None of those items is on the KR market since Part 2, so they are frozen at 2026-12-22; the new materials are only in the series as `material/kr-<id>`.
+- RU: lostark.pro's hand-entered table, seeded once (`Market data.md`, "RU seed"). No character import, gems or shop for RU.
+
+## Rules
+
+- Regions in `FETCHABLE_REGIONS` (NAE, EUC, KR, RU) are fetched on load; Custom never. There is no auto-fetch switch: typed prices are protected by stamps.
+- The raw response is kept in the store (so in localStorage) with its time, reused for a minute across reloads. A failed fetch applies the saved response, however old.
+- A fetch writes only the bundles the response lists. Silver, Gold, special leaps and unlisted books keep what the user typed.
+- **Typed prices** go through `set_price`, which stamps `manual_prices[region][bundle key]`. A fetch replaces a stamped price only when the source's scan time (`at`, not the fetch time) is newer and `overwrite_manual_prices` is on (default on). Typing the market price, or emptying the box, drops the stamp. Custom never stamps.
+- The label under a price (age and source, "Manual", "Default fallback") is decided by value: the price is compared with the saved response's, then the region default.
+- Shards come in several bag sizes; each fetch selects the cheapest per shard.
+- Serca prices are not synced with T4: only an effective price, the cheaper of buying and converting (`effective_unit_prices`).
+
+## Don't try
+
+- Don't pass the cached `[timestamp, response]` tuple to the parser on a failed fetch: prices fall back to the hard-coded table.
+- Don't start `market_fetch_failed` as `true` and require it false for a cache hit: the saved response never applies and every reload fetches.
+- Don't write every bundle key on a fetch, fallbacks included: it resets typed prices of unlisted items.
+- Don't parse the response outside the `try`: a 200 that is not a list leaves `is_fetching` true for the session.
+- Don't keep one global `is_fetching` / `market_fetch_failed`: regions fetch in parallel.

@@ -1,4 +1,4 @@
-// Refresh and roster sync for signed-in users; see AI notes "External services", "Character import".
+// Refresh and roster sync for signed-in users; see AI notes "Services/Character import".
 import { reactive, ref } from "vue";
 import { fresh_profile_id, useRosterStore } from "@/Stores/RosterConfig";
 import { CharProfile } from "@/Stores/CharacterProfile";

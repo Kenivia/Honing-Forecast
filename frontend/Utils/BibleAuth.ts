@@ -1,4 +1,4 @@
-// Optional "Login with lostark.bible" (OAuth public client + PKCE); see AI notes "lostark.bible OAuth API".
+// Optional "Login with lostark.bible" (OAuth public client + PKCE); see AI notes "Services/lostark.bible OAuth API".
 import * as oauth from "oauth4webapi";
 import { computed, shallowRef } from "vue";
 import { StorageSerializers, useStorage } from "@vueuse/core";

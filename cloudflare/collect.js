@@ -387,7 +387,7 @@ export async function collect(env, now) {
   return { jobs: jobs.map((j) => [j.name, JSON.parse(j.units).length, j.error]), records: keys.length, fetches: FETCHES - budget };
 }
 
-// one Discord message through the relay's bot (cloudflare/relay); without its token, the log only
+// one Discord message through our bot; without its token, the log only
 export async function alert(env, lines) {
   if (!lines.length) return;
   const content = ["**Market collector**", ...lines.map((l) => `- ${l}`)].join("\n").slice(0, 1900);

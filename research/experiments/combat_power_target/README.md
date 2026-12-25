@@ -1,6 +1,11 @@
 # Combat power target at the least gold
 
-**Part 1, no longer worked on:** the same question under Part 2 is in `../../combat-power-gate/README.md`.
+## Status
+
+- **Archived 2026-12-23, not maintained.** The same question under Part 2 is `../../combat-power-gate/README.md`; start there. The user's decisions below still hold.
+- **Figures are Part 1's,** on several sets with out-of-date CP stats; not re-run.
+- **Carries over:** gems first (proved, see the limits), sure upgrades as a choice of set, tuned prices for owned stock, cutting against the real cost of what is left, replanning and looking ahead.
+- **Check before reuse:** the proofs cover neither owned stock nor luck in the gain without end (Part 2's infusion and bought gems). "The site's optimizer writes the juice" and the percentages saved are of Part 1's honing.
 
 The question (user, 2026-12-22): how to reach a combat power (CP) of X for the least gold on average. It turns round the budget question of `../combat_power_hard_budget/README.md`. It is the first of the three problems of `../combat power/README.md` (The problems the site will solve). Stated and proved in `../../theory/` (`problem.tex` section 6; `Target.lean`, `Stages.lean`, `UnsureFirst.lean`).
 

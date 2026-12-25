@@ -1,5 +1,5 @@
 # Expected materials of honing seen as level changes, from the `simple` rule's mean cost of each upgrade
-# (research/forecasting/costs.py level_costs, built on first use). Shared with scripts/lobby_stats.
+# (research/forecasting/costs.py level_costs, built on first use). Shared with other stats pages.
 import os
 import sys
 

@@ -1,4 +1,4 @@
-// Shared by the D1 pulls (pull-analytics, pull-scans) and the series backfill: pages a table up to its highest id into one
+// Shared by the D1 pulls (pull-analytics and others) and the market seeds: pages a table up to its highest id into one
 // JSON file, then deletes what was pulled. Flags: --keep skips the delete, --local reads `wrangler dev`'s database.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

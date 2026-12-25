@@ -1,6 +1,6 @@
 # Evaluator experiments (October 2026)
 
-An archive, not a working tree. Nothing here builds or runs as is: the Rust files are the evaluator as it stood before the cleanup of 16 October 2026, which depend on a crate that has since moved on. It is gitignored; the AI notes (`AI notes/Calculator core/Evaluation pipeline.md`) point here.
+An archive, not a working tree. Nothing here builds or runs as is: the Rust files are the evaluator as it stood before the cleanup of 16 October 2026, which depend on a crate that has since moved on. Tracked except for `snapshot/`'s code. **Its conclusion on the saddlepoint has since been reversed:** the metric no longer uses one. Current state: `AI notes/Calculator core/Evaluation pipeline.md`.
 
 ## What is here
 

@@ -1,4 +1,4 @@
--- D1 hf-market (binding MARKET): market data from the scanner (by the relay, worker.js Scans) and the 5-minute collector (collect.js).
+-- D1 hf-market (binding MARKET): market data from our own passes (worker.js Scans) and the 5-minute collector (collect.js).
 -- Price series records are binary (cloudflare/series.js).
 
 -- every item key ever seen ("material/<slug>", "gem/lv-<level>-<type>", "exchange/crystal"), for short ids in blobs
@@ -39,8 +39,8 @@ CREATE TABLE IF NOT EXISTS latest (
   PRIMARY KEY (region, kind)
 );
 
--- scanner passes taken in the last 30 days, so one sent twice counts once (the relay keeps them whole; body is only in
--- rows from before 2026-12-14, pulled by scripts/pull-scans.mjs); ids continue from
+-- our own passes taken in the last 30 days, so one sent twice counts once (kept whole by their sender; body is only in
+-- rows from before 2026-12-14); ids continue from
 -- hf-analytics market_scans' (sqlite_sequence set to 10000 when made)
 CREATE TABLE IF NOT EXISTS passes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

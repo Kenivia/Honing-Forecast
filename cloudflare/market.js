@@ -8,7 +8,7 @@ import {
   unhex,
 } from "./series.js";
 
-// Market data for the site, from D1 hf-market (format: series.js; written by collect.js and the scanner's passes here).
+// Market data for the site, from D1 hf-market (format: series.js; written by collect.js and our own passes here).
 
 const MARKET_URL =
   "https://marketdata-api.yrzhao1068589.workers.dev/v1/prices/latest";
@@ -74,10 +74,10 @@ export async function handlePrices(region, items, env) {
   return reply(JSON.stringify(Object.values(best)), 200, "application/json");
 }
 
-// One market scanner pass, from the relay (which keeps it whole); noted in passes for 30 days, so one sent twice
+// One of our own market passes (kept whole by its sender); noted in passes for 30 days, so one sent twice
 // counts once. Its records appended to the region's today row; its
 // materials' lowest listings, gem searches and exchange into latest; Mari and the shop's products. One batch. The
-// relay has checked it (badPass). Passes are sent oldest first, so a later pass's prices win.
+// sender has checked it. Passes are sent oldest first, so a later pass's prices win.
 export async function handleScan(scan, env) {
   const region = scan.region;
   const db = env.MARKET;

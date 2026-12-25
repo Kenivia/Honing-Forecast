@@ -2,21 +2,6 @@
   "attribution": false,
   "permissions": {
     "allow": ["Bash(umodel_lostark_v7.exe)"],
-    "deny": ["Read(./docs/**)", "Edit(./docs/**)", "Edit(./CLAUDE.md)"]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/git_guard.py\"",
-            "timeout": 20,
-            "onFailure": "block"
-          }
-        ]
-      }
-    ]
+    "deny": ["Edit(./CLAUDE.md)"]
   }
 }

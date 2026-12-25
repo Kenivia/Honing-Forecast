@@ -68,7 +68,7 @@ database_id = "09a84269-0331-4ef0-824f-2bd3af24f10b"
 preview_database_id = "ca384152-1914-4f83-aa6f-55e96af1bbd2"
 
 # every 5 minutes: the market collector (collect.js), and once an hour the lostark.bible follow-ups (analytics.js, followUp)
-# secrets: LOSTARK_KR_KEY, DISCORD_BOT_TOKEN (the relay's bot, cloudflare/relay); alerts go to DISCORD_CHANNEL_ID
+# secrets: LOSTARK_KR_KEY, DISCORD_BOT_TOKEN; alerts go to DISCORD_CHANNEL_ID
 [triggers]
 crons = ["*/5 * * * *"]
 

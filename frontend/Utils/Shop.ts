@@ -6,7 +6,7 @@ import { WORKER_URL } from "./Constants";
 import type { Equivalent } from "./Equivalents";
 
 // The F4 shop's offers (Mari's Secret Shop and the Royal Crystal packages, GET /mari and /shop/<region>) turned into
-// materials, and priced in gold or cash. The market scanner reads both by packets: the game's titles, every entry with
+// materials, and priced in gold or cash. Both hold the game's titles, every entry with
 // its id (an Item id, or a currency's Money id) and the contents of its chests, a chest's kind when not obtain all.
 
 export interface ShopNode {

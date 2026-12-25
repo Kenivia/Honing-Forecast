@@ -1,4 +1,4 @@
-# What changed when (AI notes/Forecasting/Domain knowledge.md): the honing path per era and the cost rules by date
+# What changed when (AI notes/Game/Domain knowledge.md): the honing path per era and the cost rules by date
 import pandas as pd
 
 D = pd.Timestamp

@@ -1,117 +1,94 @@
 # Working in this repo
 
-Environment traps and the checks that catch things. Read this before a large edit.
+How notes are kept, environment traps, and the checks that catch things. Read this before a large edit.
+
+## Notes and memory
+
+`CLAUDE.md` has the rules; this is how they work out here.
+
+- **Where things go:**
+
+| What | Where |
+| --- | --- |
+| The site, calculator, scanner, services, game knowledge | `AI notes/`, by subject (`Overview.md`, "Index") |
+| A research topic | `research/<topic>/README.md`, its next steps in a plan file beside it if long |
+| What must not be pushed (`CLAUDE.md` lists it) | `AI notes/ignored/`; its `Index.md` says what is where, `crates/market/notes/` included (own local git repo) |
+| A procedure for a tool or system, needed now and then | a skill: `.claude/skills/` (tracked), `~/.claude/skills/` if private or useful in other projects |
+| How the agent should behave in every session | memory, and only that |
+
+- **Write the current state,** short, for someone about to change the thing. No changelog, no session story. Say how to redo or check something rather than when it was done.
+- **What failed goes in "Don't try"** at the end of the note it protects: "Don't X: why", with the one number that shows it. Not in a separate file: those were almost never opened. Long evidence goes to `research/`, with a link.
+- **Before ending a turn,** update every note and memory your work made wrong, without asking.
+- `docs/` is out of date: never a source.
+
+### Ongoing projects
+
+Findings of a project still under way go stale quickly, and several sessions may work on it at once. Now: **combat power**, mainly `research/combat-power-gate/`.
+
+- **Its README starts with a Status block:** ongoing or archived, the date it was last checked, what can be relied on, what has to be checked again. Update it with your work.
+- **Treat its notes as claims.** Before building on one, check it against the code, data or a small run. Say in the note how it was checked; mark what wasn't `(unverified)`.
+- **When something turns out wrong, correct it everywhere** (search the topic's folder), and say plainly in your report that an earlier claim was wrong. Mark results made by replaced code as out of date, or remove them.
+- **Re-read a note right before writing it,** edit only the lines you mean to, and don't undo what you don't recognise: another session may have written it.
+- When the project settles, cut the README down to what holds.
 
 ## Line endings: LF everywhere
 
-`.gitattributes` has `* text=auto eol=lf`, the repo-local `core.autocrlf` is `false`
-(overriding Git for Windows' system-wide `true`), and VS Code's `files.eol` is `\n`.
-Index and working tree are both LF; `git ls-files --eol` should show no `w/crlf` or
-`w/mixed`.
+`.gitattributes` has `* text=auto eol=lf`, `core.autocrlf` is `false` here, VS Code writes `\n`. If a file has CRLF, convert it; never write CRLF back. CRLF makes multi-line replacements silently miss.
 
-CRLF can still be introduced by Windows tools that write the platform newline:
+- Python text-mode writes emit `\r\n`: pass `newline="\n"` to `open()` or `Path.write_text`. Printed output ends in `\r\n` too: `tr -d '\r'` before feeding it to bash.
+- PowerShell `Set-Content`, `Out-File` and `Add-Content` write `\r\n`.
+- Check with `git ls-files --eol | grep -E 'w/(crlf|mixed)'`, in `crates/market` too.
 
-- Python text-mode writes on Windows emit `\r\n`. Pass `newline="\n"` to `open()`, or
-  use `Path.write_text(..., newline="\n")`.
-- PowerShell `Set-Content` / `Out-File` / `Add-Content` join lines with `\r\n`.
-- If an edit script half-matches a file, suspect a mixed-ending file first. Check raw
-  bytes (`python -c "print(open(f,'rb').read()[:200])"`); `sed` and `cat -A` in Git Bash
-  can hide `\r`.
-- Fix stray files with `git ls-files --eol | grep -E 'w/(crlf|mixed)' | cut -f2 | xargs dos2unix`.
-  Git sees no diff from that, since the blobs are already LF.
+## Searching
 
-## `.tmp/`
+- **`git grep` searches every tracked file in about a second.** `grep -r` or `find` from the root does not finish: `research/optimizer/lab` alone is 23 GB, and the game files are large. Name folders for what isn't tracked (`crates/market`, `ignored/<folder>`).
 
-`.tmp/` is gitignored scratch space for throwaway scripts, bundles and dumps. Put
-temporary work there and nowhere else, and clear it when done using `pnpm run remove-tmp` instead of a direct command (it may be blocked). The test
-runner also builds into `.tmp/tests/` and wipes it on each run.
+## Scratch space
 
-Do **not** invent another scratch directory in the repo root: it would not be ignored.
+`.tmp/` is gitignored, for throwaway scripts that must sit in the repo (for example `pnpm browse` scripts that import a package). Clear it with `pnpm run remove-tmp`. The test runner builds into `.tmp/tests/`. Make no other scratch folder in the root: it would not be ignored.
 
-## Paths from the repo root in Rust
+## Rust
 
-`.cargo/config.toml` sets `HF_ROOT` (`[env]`, `relative = true`) to the repo root, absolute and
-with a trailing separator, for every crate Cargo builds here, wasm-pack included. Write paths from
-the root as `concat!(env!("HF_ROOT"), "/scanner_setup/...")` for `include_str!`, or through the
-arena's and scanner's `ROOT` (`env!("HF_ROOT")`) at runtime, never with chains of `../`. A build
-outside the repo (an archived copy) needs `.cargo/config.toml` with it.
+- **After editing Rust, format every file,** as rust-analyzer does on save (plain defaults, edition 2024): `git ls-files -z '*.rs' | xargs -0 rustfmt --edition 2024`, and `crates/market`'s own files the same way with `git -C`. `cargo fmt` misses what is outside the workspace.
+- `.cargo/config.toml` sets `HF_ROOT` to the repo root, absolute, with a trailing separator. Write paths as `concat!(env!("HF_ROOT"), "/scanner_setup/...")` for `include_str!`, or through the arena's and scanner's `ROOT`, never with chains of `../`. A copy built outside the repo needs `.cargo/config.toml` with it.
+- rust-analyzer has its own `target/rust-analyzer` and checks only the saved file's package, so errors in dependent crates show only once you build. Cargo never removes stale builds: `cargo clean` when `target/` grows past about 30 GB.
+- Windows locks a running exe. Build beside it with `CARGO_TARGET_DIR=<scratch>`.
 
-## rust-analyzer and `target/`
+## Dev server
 
-`.vscode/settings.json` gives rust-analyzer its own `target/rust-analyzer`
-(`cargo.targetDir: true`), so its checks never hold the build lock CLI builds need. It also
-checks only the saved file's package (`check.workspace: false`): a workspace check rebuilds
-`hf-core` with codegen for `crates/wasm/build.rs` and reruns that precompute, about 35 s per
-`hf-core` save. Errors in dependent crates show only once you save a file there or build. VS Code
-does not watch `target/`. Cargo never removes stale builds: `target/` reached 35 GB with ~90
-copies of each crate before a `cargo clean` on 2026-10-27, so clean it again when it grows.
+- `pnpm dev` (port 5173) is usually the user's: leave it running. Start your own with `pnpm exec vite --port 5180 --strictPort` as a background task, and point tools at it with `BASE_URL=http://localhost:5180`.
+- Vite does not watch `crates/`. After `pnpm run wasm` adds or renames an export, a running server still serves the old module: start a fresh one on another port.
 
 ## Checks
 
-| Command              | What it covers                                                           |
-| -------------------- | ------------------------------------------------------------------------ |
-| `pnpm check`         | `vue-tsc --noEmit`: the `.ts` layer **and** `.vue` template expressions. |
-| `pnpm test`          | Every suite below in turn: Rust, node, Vitest, browser.                  |
-| `pnpm test:node`     | The node-side suites in `tests/`. See `tests/` below.                    |
-| `pnpm test:unit`     | Vitest unit and component tests in `tests/unit/`. See `tests/` below.    |
-| `pnpm test:e2e`      | Playwright browser tests, fully parallel on 4 workers (more use too much memory). |
-| `pnpm test:rust`     | Rust unit tests for the core and scanner, and the arena's short checks.  |
-| `pnpm arena`         | The core's test harness. See `Calculator core/Arena.md`.                 |
-| `pnpm arena stress`  | The evaluator's probabilities against an exact convolution.              |
-| `pnpm scanner-suite` | The scanner over every capture and still, natively; compares two runs. `pnpm scanner-check` holds it to known answers (`Screen scanner/Developing and testing.md`). |
+| Command | What it covers |
+| --- | --- |
+| `pnpm check` | `vue-tsc --noEmit`: the `.ts` layer and `.vue` template expressions |
+| `pnpm test` | Every suite below in turn |
+| `pnpm test:rust` | Rust unit tests of the core and scanner, the arena's short checks |
+| `pnpm test:node` | Node suites in `tests/` |
+| `pnpm test:unit` | Vitest unit and component tests in `tests/unit/` |
+| `pnpm test:e2e` | Playwright, both browsers, 4 workers (more run out of memory); about 12 minutes, so run it in the background |
+| `pnpm arena`, `pnpm arena stress` | The core's test harness; the evaluator against an exact convolution (`Calculator core/Arena.md`) |
+| `pnpm scanner-check`, `pnpm scanner-suite` | The scanner against known answers; two runs compared (`Screen scanner/Developing and testing.md`) |
 
-TypeScript is pinned to 5.x because `vue-tsc` needs the `./lib/tsc` entry point that
-TypeScript 6 removed. Do not upgrade TypeScript without checking `pnpm check` still runs.
+- TypeScript stays on 5.x: `vue-tsc` needs the `./lib/tsc` entry that 6 removed.
+- Recheck a flaky e2e test alone with `--repeat-each=N`. The suite reuses whatever server is on 5173, with its `VITE_WORKER_URL`.
 
 ### What the type checker cannot see
 
-`strict` and `noImplicitAny` are both off. The consequence worth remembering:
-**`obj[expr]` on a type with no index signature is allowed and yields `any`.** So
-`some_input_column[tier]` and `record_keyed_by_label[0]` both type-check and both return
-`undefined` at runtime. `vue-tsc` will not help with either, and a payload field that is
-`undefined` surfaces as a Rust panic (`invalid type: unit value, expected i64`), not a
-JS error. When changing an indexing convention, grep for the old shape rather than
-trusting a clean type check, and load the page.
-
-Template expressions in `.vue` files _are_ checked, but only for names and property
-access — extra props passed to a component are not rejected, because the generated props
-type is intersected with `Record<string, unknown>`.
+`strict` and `noImplicitAny` are off, so **`obj[expr]` on a type with no index signature is allowed and yields `any`**: `some_input_column[tier]` and `record_keyed_by_label[0]` type-check and are `undefined` at runtime. A payload field that is `undefined` shows up as a Rust panic (`invalid type: unit value, expected i64`). When changing an indexing convention, grep for the old shape and load the page. Extra props passed to a component are not rejected either.
 
 ## tests/
 
-`pnpm test:node` bundles each `tests/*.test.ts` with esbuild and runs it under node
-with `tests/shim.mjs` (localStorage, `self`, a stub `Worker`, and Vite's `import.meta.glob` as an empty glob, so `Utils/Changelog.ts` loads and `LATEST_VERSION` is undefined). `tests/helpers.ts` has
-`check` / `equal` / `differences` (paths where two values differ, keys in any order) / `done`; a suite exits non-zero if any check failed. `node tests/run.mjs
-<substring>` runs one suite.
+- **Node suites:** `tests/run.mjs` bundles each `tests/*.test.ts` with esbuild and runs it with `tests/shim.mjs`. `node tests/run.mjs <substring>` runs one. The migration suites run real saves of each version (`tests/V7 config` and so on) through the chain and skip themselves if the file is absent. They fail if `to_saved(from_saved(migrated))` differs from the migrated save; the V7 one can't, as its chain leans on load fallbacks.
+- **Vitest:** `tests/unit/<module>/`, jsdom, can mount `.vue` files (`tests/unit/mount.ts`). `npx vitest run tests/unit/<folder>` runs one folder. `it.fails` pins a suspected bug: it passes while the bug is there.
 
-- `migration.test.ts`: a hand-built V7 payload through the real migration and save path, and a synthetic V10 save through V10 to V11.
-- `live.test.ts`: the same against `tests/V7 config`, a real save; `live_v8.test.ts` runs V8 onwards on `tests/v8 config`; `live_v10.test.ts` runs V10 onwards on `tests/V10 config` and `tests/V10 config 2` (from the production site); `live_v11.test.ts` runs V11 onwards on `tests/V11 config`; `live_v12.test.ts` runs V12 onwards on `tests/v12 config.json`, a plain (uncompressed) export, through both `import_config` and a load from the V12 key. An old save's `choice_seed` is expected to be dropped. The V8, V10, V11 and V12 suites fail if `to_saved(from_saved(migrated))` differs from the migrated save anywhere, i.e. if anything came from a load fallback; the V7 one cannot, since its chain still leans on them. Each skips itself if its file is absent.
-- `relations.test.ts`: cross-tier conversion, bundle pricing, material deduction, a Serca character counting and spending its T4 stock.
-- `chests.test.ts`, `choices.test.ts`, `income.test.ts`, `scans.test.ts`: chest processing, taking a choice's option, income from snapshots, the manifest merge and snapshots.
+Two properties the node suites protect, both once real bugs:
 
-`pnpm test:unit` runs Vitest (`vitest.config.ts`, merged over `vite.config.ts`) with jsdom
-and `@vue/test-utils`, over `tests/unit/**/*.test.ts`, one folder per frontend module. Unlike
-the node suites it can mount `.vue` files. It runs in the `vmThreads` pool, one jsdom per worker rather than
-per file, which halves the run; each file still gets a fresh module graph. `tests/unit/setup.ts` stubs `Worker` and the
-`v-tooltip` directive and clears localStorage before each test; `tests/unit/mount.ts`
-mounts with a fresh pinia and a memory router carrying the app's route names. Outside the dev
-server plugin-vue turns `<img src="/x.png">` into an import; an alias in `vitest.config.ts` points
-those at `public/`, so components with absolute image paths mount without mocks. A test
-written as `it.fails` pins a suspected bug: it passes while the bug is there. `npx vitest
-run tests/unit/<folder>` runs one folder.
-
-Two properties the node suites exist to protect, both of which were real bugs:
-
-- **Values must land on the right label, not the right index.** Real pre-V8 saves carry a
-  `keys` array that drifted out of order while `data` stayed positional, so the migration
-  reads positionally and ignores the stored keys.
-- **Load, save, load again.** A save that cannot be read back identically by the same
-  version only shows up on the _second_ load. Both suites write through `write_state` and
-  reload through `load_roster_config` twice, rather than calling `to_saved`/`from_saved`
-  in memory.
+- **Values land on the right label, not the right index.** Pre-V8 saves carry a `keys` array out of order with `data`, so the migration reads by position and ignores the keys.
+- **Load, save, load again.** A save its own version can't read back shows only on the second load.
 
 ## Build output
 
-`dist/` is committed. A local `vite build` rewrites it and leaves new hashed asset files
-behind. If you build to check something, restore it afterwards: `git checkout -- dist/`
-and delete the untracked assets the build added.
+`dist/` is committed and is what the hosted site serves. A local `vite build` rewrites it: restore it afterwards with `git checkout -- dist/` and delete the untracked assets.

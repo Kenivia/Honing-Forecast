@@ -5,7 +5,7 @@ The combat power (CP) problem stated mathematically, and its proofs in Lean. The
 - **`problem.tex`** (and `problem.pdf`, not in git): the statement to read. `latexmk -pdf problem.tex`, then `latexmk -c`.
 - **`lean/`**: the same definitions and propositions, checked. Follows the statement: change both together.
 
-Measured results and the policies themselves are in `../experiments/combat power/README.md`, `../experiments/combat_power_hard_budget/README.md` and `../experiments/combat_power_target/README.md`.
+Current work on the policy is `../combat-power-gate/README.md` (Part 2). Measured Part 1 results and policies are in `../experiments/combat power/README.md`, `../experiments/combat_power_hard_budget/README.md` and `../experiments/combat_power_target/README.md`.
 
 ## Decisions (user, 2026-12-20)
 
@@ -14,6 +14,10 @@ Measured results and the policies themselves are in `../experiments/combat power
 - **CP past a target is worth nothing** (user, 2026-12-22): for simplicity, may be revisited.
 - **Bound gold is a free stock in every problem,** though the G code treats all gold as ordinary. The G approach is revisited later.
 - **Sales are settled at the end** (nothing sold is later bought back): accepted as an approximation.
+- **Keep statement and Lean general and in step:** new game systems will be added.
+- **The user wants the propositions and proofs to be built on:** bounds on shortcuts, including ones with consequences in the policy maker. Policy theory comes after the statement is fully understood.
+- **Use external libraries (MDPLib and the like) where possible,** and leave a hard proof as `sorry` rather than force it.
+- **The user has little Lean experience:** explain results in plain words and point at definitions and theorem statements, not tactics.
 
 ## Running it
 
@@ -63,7 +67,7 @@ Everything in `Axioms.lean` is proved; there is no `sorry`.
 
 **What the bounds can't do:** both measure against the average budget, so they include what the hard limit costs any policy. Small means G is good enough; large does not mean it is not. Separating the two needs an upper bound on W(B) better than the price bound, or W(B) itself. Also, the policy in the theorem stops for good; the real one can go on to something cheaper, which only helps if that is done well.
 
-**Open (user, 2026-12-21): whether to correct for lumps at all.** To be considered together with luck, now that both are bounded. Measured the same day on 90 accounts (`../experiments/combat_power_hard_budget/README.md`, "Following one price"): a well-chosen G loses 0.07-0.17 %CP, 5% of the gain at 1M gold and under 1% from 16M; choosing among four Gs by plays under the budget leaves 0.02. The bound clears few accounts, as most of it is the cost of the limit itself.
+**Open (user, 2026-12-21): whether to correct for lumps at all.** To be considered together with luck, now that both are bounded. The user wants the size of the effect and its cost first; a heuristic case by case may be enough. The hard budget is set aside since 2026-12-23. Measured the same day on 90 accounts (`../experiments/combat_power_hard_budget/README.md`, "Following one price"): a well-chosen G loses 0.07-0.17 %CP, 5% of the gain at 1M gold and under 1% from 16M; choosing among four Gs by plays under the budget leaves 0.02. The bound clears few accounts, as most of it is the cost of the limit itself.
 
 **What is proved about a target** (the least mean gold to surely reach a gain):
 

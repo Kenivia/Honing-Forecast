@@ -1,119 +1,74 @@
 # UI components
 
-Shared pieces under `frontend/Components/Common/`, plus the tooltip content built on them.
+Shared pieces in `frontend/Components/Common/`, and the layout rules that are easy to break.
 
-## HoverTip
+## HoverTip and v-tip
 
-Every hover tooltip on the site (directly, or through `v-tip` below), including the material and gold graphs' (Chart.js's income graph draws its own on the canvas). The look is the `.tooltip-card` class in `shared.css`, taken from the original material-graph tooltip: a `--bg-bright` card with a 1px `--text-very-muted` border, a small shadow, 6px corners, and 14px text. There is no arrow and no animation.
+Every hover tooltip on the site is one of these (except Chart.js's income graph). The site uses no browser `title`. Look: `.tooltip-card` in `shared.css`.
 
-- Usage: wrap the hovered thing in the default slot (a question mark, a number, a button, a whole instruction column). The content is `text`, or the `#tip` slot for anything else (markup, inline icons, links, buttons). `text` keeps `\n` as line breaks (`whitespace-pre-line`); a template's own line breaks are dropped by Vue, so in a slot a space next to an element has to be written inside it (`full&nbsp;`).
-- `sticky` (default off): rule: only a card with something to click (a link or a button) is sticky; every informational card is not. Off, the card has `pointer-events: none` and closes as soon as the cursor leaves the trigger. On, it stays open while the cursor is on it (50ms grace to cross the gap). Sticky now: `QuestionMark` with slot content (the "Treat as" one's "here" button) and `BudgetGrid`'s price-source card (a loa-buddy link).
-- Touch: there is no hover, so a tap on the wrapper opens the card, and a tap anywhere outside it and the card closes it (a document `pointerdown` listener while open). A tap on a graph shows the tapped point; dragging scrolls the page instead.
-- `placement` (default `bottom`) is the preferred side. The card is centred on that side, 8px away. If it does not fit, `flip` tries the sides in `FALLBACKS`, in order; if none fit, it takes the one that overflows least. `shift` then keeps the card on screen.
-- `anchor`: a function returning a viewport point. When set, the card is placed against that point (a floating-ui virtual element) instead of the wrapper. `MaterialGraph` passes its hovered dot, with `placement="left"` and not sticky, so the card follows the dot in both x and y. Pass a new function whenever the point changes, so the position is recomputed.
-- Opens after 50ms. `maxWidth` caps the card (default 300px). Emits `closed` when the card closes.
-- One card at a time: a module-level `close_current` (a plain `<script>` block in `HoverTip.vue`, shared by every instance and the `v-tip` layer) closes the open card at once when another opens, even a sticky one in its 200ms grace.
-- Width: lines are balanced (`text-balance`). After every update, the content is measured with `Range.getClientRects()` and set to its widest line, because CSS keeps a box with wrapped text at its max width, leaving a gap on the right. Measuring after every update also re-fits the graph's card as its text changes. Line breaks do not change. Block elements inside `#tip` report full-width rects, so such cards stay at the max width. jsdom has no `Range.getClientRects`, so `tests/unit/setup.ts` stubs it.
-- The wrapper is an inline `<span>` and is what gets measured. In a flex layout, give it a class so it sizes like the element it wraps (the graph passes `block`).
-- Tests: the card renders on `<body>` (find it by `[data-side]`), and only while open, so slot content (and anything it reads) is not evaluated until then. Open it by triggering `mouseenter` on the wrapper `span` and advancing fake timers past 50ms (see `open_tip` in `material_graph.test.ts`). Click a wrapped button through `.find("button")`, since the component root is the wrapper.
-
-## v-tip
-
-The site has no browser `title` tooltips; a plain-text label on any element is `v-tip="text"` (`Utils/Tip.ts`, imported per component as `vTip`, so unit tests need no global registration). It puts the same card on the element with no wrapper, so layout is untouched.
-
-- One shared `HoverTip` in `App.vue` (`class="hidden"`, its `target` prop set to the hovered element) serves every `v-tip`. The directive sets `tip.el` / `tip.text`, then calls the layer's exposed `enter` / `leave` / `tap` on the next tick, after the new text has reached its props. So the behaviour is HoverTip's defaults (never sticky, 50ms, 300px, tap on touch), with the side from the argument: `v-tip:right`, or `v-tip:[side]` for a dynamic one (default `bottom`).
-- Any `dragstart` closes the card (a listener in `Tip.ts`), so it does not stay open under a dragged tab or card.
-- A `v-tip` element never contains another. In tests (`MODE === "test"`), a directive with a non-empty value at mount marks its element `data-v-tip` and throws "v-tip inside another v-tip" if an ancestor or descendant has one. It checks both directions because children mount first. Empty ones (never shown) are not checked, so `ClassIcon`'s `v-tip` inside the roster card's "Pick the class" button is fine (`large` with an unknown class has none).
-- `ClassIcon` shows its class name as a `v-tip`; `no_tip` turns it off where the name is already written beside it (the roster card's class picker).
-- An empty value (`''`, `undefined`) shows nothing, so a conditional tip is just an expression (`pinned_open ? '…' : undefined`). Static text needs quotes: `v-tip="'Delete'"`.
-- `v-tip.truncated` shows only while the element is cut off (`scrollWidth > clientWidth`, checked on hover): the Manifest item name and the sidebar header.
-- Disabled buttons fire `mouseenter` in Chrome and Firefox (checked 2026-11-28), so `v-tip` works on them directly.
-- On a component (`IconButton`), it goes on the root element. A component's own `title` prop (`OptimizerRadioButton`, used as its `aria-label`) is not a tooltip.
-- Use `HoverTip` instead for formatted or clickable content, an `anchor`, or the `closed` event (RosterView's duplicate button resets its "Copied" text on it).
-- Plain-text users: `ControlPanel`'s lock row (right), `TierConvertButton` (top; its `compact` prop is the small one-line size used in the calc page's Normal Honing header), `QuestionMark` when given `text`, and `MaterialCell`'s "+N" lines.
-
-## Built on it
-
-- `QuestionMark`: a `.question-mark` span, placed right by default. `text` goes through `v-tip`; its default slot is for content with links or buttons and makes it a sticky `HoverTip`.
-- `MaterialCell`: `tip` (HTML) puts a card on a result and underlines it, dotted. The cost distribution's chance column uses it: "X% chance to use ≤ owned" in the graph's wording, the owned total being the chance band's graph line (`owned_lines`) in the band's colour; tradable gold has two, raw cost and overall cost (overall is "…" until the optimizer's gold distribution arrives). An untraded band has no line and no card. A cell's "+N" lines share one non-sticky card saying they are not in the input box.
-- Instructions: each juice / book column (`ActualInstructions.vue`) has a card. Normal honing: what to use over which taps, the amount per tap and the total (`juice_info.all_juices[id][piece]`, a `Map` keyed by upgrade index, since Rust's `HashMap` arrives as one), and to buy them if out; "full" only when a breath is used; the pity column has none. Advanced honing: what to use on the first n (or all) grace procs or any n ordinary taps. Inline icons with "A, B and C" joining are `ItemList.vue`. The upgrade's name and icon (`InstructionRow.vue`) open `UpgradeTip.vue`: base chance (normal honing) and each material per attempt, then each optional juice or book with its amount and effect (normal: "+X% chance"; advanced: its two `adv_chances` percentages), and last the special leaps per attempt (`special_cost`, normal honing only, "free tap"). A full-width line under both lists the express event's effects: extra chance (`tap.event`) and artisan rate (`tap.artisan_percent`, normal honing only; advanced honing's `tap` is all 0), and a note when any material has a cost multiplier, shown as "×0.8" beside it (`cost_multipliers`, set in Rust's `parser` from `get_multiplier`, the table `get_data` already applied to `costs`). With none it says "No events affecting this upgrade". The payload forces `express_event` off for now, so that is what it always says.
-- The instruction rows are a `TransitionGroup`, so they slide (0.3s) to their new place when the optimizer reorders them. The rows are real subgrid boxes, which the move animation needs.
-- The instruction cards are 1032px wide, like the material dist card; the juice column is `1fr`, so it takes up the spare width. No column says which upgrades to free tap: free-tap rows show the juice instructions after an annotation block (">>>>>", "Only if all", "free taps failed", ">>>>>") that indents them; its underlined "OK" sets `hide_free_tap_hint` (global, saved) and hides the block on every row, after which only the free-tap controls in the progress column (`NormalDetails`) tell such a row apart.
-- The gold row (`GoldDist.vue`) has a question mark left of its label with the prices (`PriceTip.vue`): one row per material the upgrades use, its price each (`active_effective_prices`), and in the Part 2 preview the Serca materials it is made from (the price is still that of the cheapest source, T4 included). Unticked materials are left out.
+- **`v-tip="text"`** (`Utils/Tip.ts`, imported per component as `vTip`): plain text on any element, no wrapper, one shared card in `App.vue`. Side by argument (`v-tip:right`). Empty value shows nothing. `.truncated` shows only when cut off. Works on disabled buttons.
+- **A `v-tip` element never contains another**: in tests the directive throws.
+- **`HoverTip`**: wraps the trigger; for markup, links or buttons (`#tip` slot), an `anchor` point, or the `closed` event. In a `#tip` slot, a space next to an element must be `&nbsp;` inside it.
+- **Rule: only a card with something to click is `sticky`.** Informational cards are not.
+- Touch: a tap opens, a tap outside closes. One card is open at a time.
+- The card's width is set to its widest line after each update (`Range.getClientRects`; stubbed in `tests/unit/setup.ts`). Block elements in the slot keep it at max width.
+- The wrapper is an inline `span`: in a flex layout give it a class.
+- Tests: the card renders on `<body>` (`[data-side]`) only while open; open with `mouseenter` on the wrapper `span` and fake timers past 50 ms.
+- `QuestionMark`: `text` goes through `v-tip`, slot content makes a sticky `HoverTip`. `MaterialCell`'s `tip` (HTML) underlines a result and puts a card on it.
 
 ## MaterialGraph
 
-The small distribution graphs (costs distribution rows, free-tap, gold, the Overview demo) are a Chart.js line in `MaterialGraph.vue`. Everything in data units (slopes from the CDF, step mode, the histogram's extra first bar, hover x per point, the y top, the line's height under an annotation) is worked out by the plain functions in `MaterialDist/GraphData.ts`, and only those are unit tested; jsdom has no canvas (`tests/unit/setup.ts` stubs `getContext` to null), so the component skips creating the chart there.
+The small distribution graphs (costs rows, free-tap, gold, Overview demo). All data-unit maths is in plain functions in `MaterialDist/GraphData.ts`, which are what the unit tests cover: jsdom has no canvas, so the chart is not created there.
 
-- Steps: Chart.js `stepped: "after"` for a histogram (bar over [previous x, x]), `"middle"` for a CDF with a repeated value. The line starts with a baseline point at its left edge.
-- The baseline, the annotations (dashed line up to the curve, a dot, the label kept inside the plot by `measureText`) and the white hover line and dot are drawn by the component's own `overlay` plugin, not `chartjs-plugin-annotation`. The baseline is drawn before the datasets, so a near-zero curve covers it, and a 2px bottom padding keeps that curve on the canvas.
-- Owned snap (`snap_owned`): on each material row and the gold row, the grid point nearest the shown owned line is replaced by it, at the chance column's `chance_within` (gold: `within_budget`), and its tooltip shows the amount in the band's colour; when an end is nearest, the end stays and its tooltip adds the owned line. Rust's grid is uniform (`BUCKET_COUNT` steps), so the first slope and the histogram's first bar take the gap from the span (`grid_gap`), not from points 0 and 1, which the snap may move; the other slopes divide by their own dx.
-- Hover is not Chart.js's (`events: []`): the canvas `mousemove` turns `offsetX` into data x and takes the nearest of `hover_xs`, then redraws. The card is `HoverTip` with that dot as `anchor`.
+- Steps: `stepped: "after"` for a histogram (bar over [previous x, x]), `"middle"` for a CDF with a repeated value.
+- Baseline, annotations and hover are its own `overlay` plugin and `mousemove` (`events: []`), not Chart.js hover or the annotation plugin. The card is a `HoverTip` anchored on the dot.
+- The grid point nearest the owned line is replaced by it (`snap_owned`), so slopes and the histogram's first bar take the gap from the span (`grid_gap`), not from points 0 and 1.
 
-## Icon rarity backgrounds
+## Other pieces
 
-Every material and chest icon sits on its game rarity background (`public/Icons/Backgrounds/*.webp`, copied from `scanner_setup/templates/Backgrounds`): `rarity_bg(rarity)` in `Helpers.ts` returns the style, and the `<img>` takes the `piece-icon` class (centred, cover); the art is transparent, so the background shows through. Materials: `get_icon_bg(label)`, the rarity from the scanner's `items.json` by label, plus the Enhanced 19-20 books (relic); Gold, Silver and Shards have none. Gear: `get_piece_bg`. Chests: a stack's `icons` entries are `icon@rarity` (set in `Manifest.ts`'s `content_of`, since one icon and title can have several rarities); `ChestIcon` splits them, and older saved entries without `@` show no background. A new material icon `<img>` needs `:style="get_icon_bg(label)"` and `piece-icon`.
+- `Banner.vue`: every banner is in `TopBanners.vue`, rendered by `Sidebar.vue` in `.main-stage`. Keep them there: a banner's reactive source read in `Sidebar`'s own render re-renders the whole page. Centre with `mx-auto`, never `m-auto` (flex column).
+- `Collapsible.vue`: ▸/▾ text toggle. In a `w-fit` card give it `w-0 min-w-full`.
+- `IconButton.vue` / `.icon-button`: the one small square icon button. `icon_mask(path)` styles any icon drawn in the text colour. `CloseButton.vue` is the dismiss ✕. `download_json` (`Helpers.ts`) for downloads.
+- `scroll-x` (`index.css`): scroll sideways, clip vertically. `shared.css` is not processed by Tailwind, so it writes such rules out.
+- **Icon rarity backgrounds**: every material and chest icon sits on its game rarity art (`public/Icons/Backgrounds/`). A new material icon `<img>` needs `:style="get_icon_bg(label)"` and class `piece-icon`. Chest stack icons are `icon@rarity`.
 
-## Banners
+## Header, sidebar and names
 
-`Banner.vue` is the one strip across the top of a page's main area: `tone` `warning` (default, red text, `role="alert"`) or `info` (`role="status"`), text in the default slot, buttons in `#actions`. Every use is in `TopBanners.vue` (domain move, unreadable save, other tab open), which `Sidebar.vue` renders first in `.main-stage`; keep them there, since a banner's reactive source read in `Sidebar`'s own render re-renders the whole page (BroadcastChannel updates did, and in Vitest that surfaced as `process is not defined` from RouterLinks after teardown). `download_json` (`Utils/Helpers.ts`) saves their downloads and the backup. Center it with `mx-auto`, not `m-auto`: `.main-stage` is a flex column, so vertical auto margins eat the free space and push short pages (roster) to the bottom.
+- **Names are at most 16 characters and capitalised**, so check new name displays with "Wwwwwwwwwwwwwwww".
+- The header (`App.vue`) is sticky; its height is the CSS variable `--top-row-h`. While narrow, each sidebar's burger is teleported into `#header-burger` (tests mounting `Sidebar` alone stub `teleport`).
+- The sidebar header is exactly `2.75rem`, matching the Characters tab row (`min-h-11`), so the borders line up: change both together. A long name ends in an ellipsis.
+- Sidebar indents, from its left edge: header text and section titles 6 px, section rows 10 px further, tabs shaded from the edge with content at 10 px. Indent per component, not in `.control-panel-checkbox-row` (the calc page's character card uses it too).
+- Tabs are 40 px. A tab icon, if added: `<img class="side-bar-icon">`, 38x38 so the 2 px selected border stays uncovered.
+- Roster tabs and Characters tabs reorder by drag (`TAB_DRAG`, `Constants.ts`; 300 ms press on touch). The header cancels every other `dragstart`.
 
-## Collapsible
+## Roster setup
 
-`Collapsible.vue` is the ▸/▾ text button that shows its slot while open (Screen Capture's "Troubleshooting" and "Known Limitations", the bonus chests' "How is this calculated?"). `v-model:open` is optional; `disabled` and `tip` are for a toggle pinned open. In a `w-fit` card, give it `w-0 min-w-full` so its text wraps to the card's width instead of setting it.
+`RosterView.vue`: roster cards holding a grid of character cards of one width.
 
-## Calculator layout
+- `COL_W` (362) = 200 left column + 8 gap + 140 (four icon buttons) + 14 padding and border. Change it together with the `@min-[348px]` breakpoint.
+- The name input grows with its text past its column, above the faded class emblem; `min-w-full!` beats `.generic-input`'s unlayered `min-width: 0`.
+- Synced and unsynced cards keep the same height (`min-h-17`).
+- An unknown class is a button opening a picker; any fetch or sync overwrites the pick.
+- Delete asks only when the character has edited materials or chests (`has_edited_mats`).
+- Cards drag by their handle only (`vue-draggable-plus`, `reorder_roster`).
 
-- The chest card and the optimizer panel share a row in `Calc.vue` while the chest card is thin; once it is wide (editing, or "Show all chests", 1032px) the optimizer goes under it. The optimizer panel is a fixed 665px, just enough for the simple strategy grid (662px at max-content); widen it if those columns grow.
+## Calculator
 
-## Roster setup layout
+- The chest card and optimizer panel share a row while the chest card is thin. The optimizer panel is a fixed 665 px, just enough for the simple strategy grid.
+- The instruction cards are 1032 px like the material dist card. Instruction rows are a `TransitionGroup` of subgrid boxes, so they slide when reordered.
+- Juice and book columns have hover cards; `juice_info` maps arrive from Rust as `Map`. The upgrade name opens `UpgradeTip.vue` (chances, costs, events; the payload forces `express_event` off).
+- Free-tap rows show the juice instructions behind a ">>>>>" block; "OK" hides it for good (`hide_free_tap_hint`).
+- `PriceTip.vue` (question mark on the gold row) lists the prices used.
 
-`RosterView.vue`: rosters are stacked cards; each card's characters sit in `.char-grid`, a CSS grid of `COL_W` (362px) columns (`repeat(auto-fill, min(var(--col-w), 100%))`, centred, so one column shrinks on a phone), at most 3 and fewer as the card narrows. `--col-w` and `--gap` are bound from `COL_W`/`GAP` in the script, the one source. The last cell is a dashed box with "Fetch other characters in the roster", "Add new character" and the sign-in hint, where the next character would go. The card's width is `min(100%, card_width(n))`, counting that cell, so a roster with one character is two columns wide; the +24 in `card_width` is the card padding plus a few px, since auto-fill needs the full 3 columns + gaps to fit.
+## Info and Market pages
 
-- Header: the roster name (`NameInput` with `.roster-name`: underline only, like the artisan input, `text-xl`) with up/down move buttons beside it (disabled at the ends, shown with more than one roster), then the linked note and the region.
-- Each character is a bordered `--bg-main` box (`.char-row`, an `@container`, `scroll-x`). The box itself is not clickable; its link button opens the character page. Inside, a 2-column grid: a 200px left column (name area on top, ilevels below) and an `auto` right column (class emblem above the buttons). `COL_W` = 200 + 8 gap + 140 (4 icon buttons) + 14 padding and border; if those change, change `COL_W` and the `@min-[348px]` breakpoint together. A named card's input grows with its text (`field-sizing-content`, Baseline since Firefox 152) from the 200px column up to the card's width (`max-w-[calc(100cqw-4px)]`, the `.char-row` container), above the 30%-opacity emblem (`relative z-10`); `min-w-full!` because `.generic-input`'s unlayered `min-width: 0` beats Tailwind. Names are capitalised when saved, so the widest real name ("Wwwwwwwwwwwwwwww") is ~271px at `text-xl` and never scrolls; a longer draft scrolls past the cap.
-- Name area: `Uwuowo` with `card` set. The "Char name:" label shows only while the box is empty (its live `draft`, so it goes as soon as anything is typed); then the name is `text-xl`, the same as a linked (locked) one. Its placeholder is the default label, as everywhere; an unnamed character's fetch button says "Enter a name to fetch", and "Fetch other characters in the roster" with no names "Name a character to fetch the roster". The second row (fetch button, or FetchCharButton's small "Last fetched" line and its refresh button when linked) has `pl-1`, so it lines up with the name and the ilevels. `min-h-17` keeps synced and unsynced cards the same height. Without `card` (the calc page's character card) the name row is `w-full` and the box `flex-1`, so it fills to the card's edge without widening the card (380px; a 16-character name fits).
-- Right column: the class emblem (`ClassIcon` with `large`: the parent sizes it, `aspect-square h-full max-h-22`, 30% opacity) fills what the buttons leave, so it is 88px over one row of buttons and shrinks above the 2x2 grid. An unknown class is a button around it that opens a class picker popup (`CLASS_KEYS` capitalised, the lostark.bible names; a focused "Search:" box filters them by substring, Enter picks the first match); the pick is written to `class_name`, which any fetch or sync overwrites.
-- Buttons: a `RouterLink` styled `.icon-button` to the character page (`arrow-up-right-from-square-solid-full.svg`, its viewBox cropped to the glyph), then `IconButton`s: drag handle, duplicate (a `HoverTip` with class `flex` saying "Duplicate this character", then "<label> has been made" until the tip closes, via `HoverTip`'s `closed` event) and delete (only with more than one character in total). One row from 348px of card content width, else a `w-fit` 2x2 grid of `auto` columns centred under the emblem (`grid-cols-2` is `minmax(0, 1fr)`, so the column collapsed and the buttons overlapped). Under 276px the card scrolls sideways rather than overlapping anything. Delete asks in a `Popup` only when `has_edited_mats` (`RosterConfig.ts`): bound/special budgets, chests or forbidden chests differ from a new profile, or, for a roster's last character, the roster's mats or chests are not empty. Grid, tier, name and class (what a fetch sets) are ignored.
-- Characters reorder by drag and drop within their roster, from the handle only: `vue-draggable-plus` (`VueDraggable`, SortableJS, `handle=".drag-handle"`, `draggable=".char-row"` so the add cell stays put) around the grid, `:model-value` the roster's list and `update:model-value` calling the store's `reorder_roster(roster_id, ids)`, which puts the roster's profiles in that order in the slots they already take. The placeholder is the faded `.drag-ghost` (`shared.css`). Playwright's mouse drags work in Chromium (native HTML5 drag), but not through an open popup overlay.
+- Guide images come from `pnpm guide-shots` (`Browser harness/Overview.md`). Prose styles: `frontend/info.css`, scoped under `.info-html`.
+- The Overview page has two demos. `Info/Demo/OptimizerDemo.vue` runs the real wasm on a made-up profile, with its own prices (`demo.ts`) and worker bundles; its `max_taps` is a copy of Rust's `probability_distribution` integers, keep them in step. `chartjs-chart-matrix` reverses the y axis by default. `LeftoverDemo.vue` is purely illustrative (no data, no wasm).
+- `/market-mats` has `materials` and `gems` (dev only) child routes. Gems shows each level's price also as gold per Lv. N, since three fuse into the next.
 
-## Draggable tabs
+## Don't try
 
-The header's roster tabs (`App.vue`) and the `Characters` tabs (`CharView.vue`) reorder by dragging the whole tab: a `VueDraggable` flex wrapper (`.tab-drag`) around just those links, with the options in `TAB_DRAG` (`Constants.ts`) and the same `.drag-ghost` placeholder as the roster cards. Rosters use `@update`'s indices with `move_roster`, characters `reorder_roster`. Touch drags start after a 300ms press, so swiping still scrolls the row. The header cancels every other `dragstart` (`block_drag`).
-
-## Long character names
-
-Names are at most 16 characters and capitalised when saved, so "Wwwwwwwwwwwwwwww" is the widest; check new name displays against it.
-
-- `Sidebar.vue`: the sidebar is 200px plus `EXTRA` (20px, also `--extra` in its CSS). Its first row is the header (page title, or the character's name), in normal flow, full width, and exactly `2.75rem` with its bottom border, the height of the Characters tab row (`min-h-11`), so the two borders line up; change them together. A name too long for it ends in an ellipsis with its full text in `title`. Below it, `.side-bar-body` (2px padding) holds the links, controls and footer; each sets its own indent (see "Sidebar contents"). (The header used to be absolute with negative margins, which made it 1.4px too tall and 7px short of the right border.) (Widening by 58px so the widest name fit at 1.1rem was tried and looked wrong.) Each page's `width` (the burger-menu breakpoint) gets `EXTRA` added inside `Sidebar`, so pages pass the content width as before.
-- "This you?" popup (`ConfirmPanel.vue`, a fixed `w-60`): the name link is `text-xl` and `break-all`, so a long name wraps to a second line.
-- Roster and calc cards: see "Roster setup layout" above.
-
-## Sidebar contents
-
-Indents are measured from the sidebar's left edge; the header text is at 6px.
-
-- Tabs (`.side-bar-link` in `sidebar.css`, every page including Market): 40px tall, shading and gold bottom border from the sidebar's left edge (`margin-left: -2px` cancels `.side-bar-body`'s padding), content 10px from the edge (`padding-left`). No tab has an icon yet. To add one, put `<img class="side-bar-icon" src="...">` before the label: 38x38, flush with the tab's top so the 2px selected border stays uncovered (40x40 covered it), 8px gap to the label. Without one, the label starts at 10px. Tabs are 40px either way.
-- Sections (Controls in `ControlPanel`, Scanner in `ScannerControlPanel`, Backup in `BackupButtons`): the `.control-panel-title` is at 6px (`pl-1!`), and its rows are 10px further in (the content wrapper's `pl-1.5` plus the rows' own 8px; Backup's buttons `pl-3.5`). Indent per component, not in `.control-panel-checkbox-row`, which the calc page's character card also uses.
-- Info's "Docs" and "Change logs" headers are at 6px (`px-1`); their links are ordinary tabs.
-- No indent: the footer, the Market page's region, fetch button and overwrite toggle, and the Roster setup page's Add and Sync buttons (centred).
-
-## Icons and scrolling
-
-- `.icon-button` (`shared.css`) is the one small square icon button style (2rem, 4px padding). `IconButton.vue` renders it with `icon` (a file under `public/Icons/`) drawn in the text colour, or its slot instead (RefreshButton's spinner, the chest panel's ✓): the chest panel's buttons (a `w-8` spacer stands in for a missing one), the roster card's (its link is a `RouterLink` with the same class and mask), and `RefreshButton` everywhere it shows. The roster header's arrow buttons are plain `.icon-button`s drawn by CSS.
-- `icon_mask(path)` (`Helpers.ts`) is the style for any icon drawn as a `bg-current` mask (`IconButton`, `ClassIcon`).
-- `ClassIcon`: `size-5` by default; `large` leaves the size to the parent and scales the unknown class's "?" with it (`@container-size`, `55cqh`) and drops its "Class not imported" tip.
-- The header (`App.vue`) cancels `dragstart` outside the roster tabs, so its other links and images can't be dragged (no link ghost or forbid cursor).
-- `scroll-x` (`@utility` in `index.css`) is "scroll sideways, clip vertically": the header tabs, the Characters tabs, the main stage, the instruction streaks and the roster card. `scrollbar-width: thin` is already on every element (`index.css` `*`). `.outer-grid` in `shared.css` writes the same rules itself, since `shared.css` is not processed by Tailwind.
-
-## Info pages
-
-Guide.vue is four steps (character, materials, instructions, progress); its images come from `pnpm guide-shots` (`Browser harness/Overview.md`). Guide.vue and Docs.vue share prose styles (heading/paragraph indent, list markers, plain `th`/`td` tables) from `frontend/info.css`, scoped under the `.info-html` class on each page root. The Discord/GitHub contact line is `ContactFooter.vue`, rendered by `InfoView.vue` under every Info page.
-
-The Overview page (`Docs.vue`) holds `Info/Demo/OptimizerDemo.vue`: two fixed Serca vambrace normal honing upgrades (+11 and +10, text only), a juice & book strategy radio (Optimal / Optimal x10 / No juice / Full juice, one choice for both upgrades, the calc page's `NormalOverride`s; Optimal x10 is the Optimizer override on a copy of the profile at streak length 10, and switching to or from it reruns the optimizer; plus Custom: a panel above the sliders of small juice icon toggle buttons (ticked / crossed out with the instructions' `can-disable-icon-wrapper`), one row per upgrade and juice id, one box per tap before the custom plan's current pity, so rows shrink as early taps are juiced; selecting it copies the shown strategy's juiced taps before its pity, and it is sent as the plan's `state` with the Optimizer override), and owned bound sliders for fusion and each juice the two take (Glacier's and Lava's Breath; a juice's max is every tap but the pity of both upgrades juiced, at full-juice pity, `demo_juices`). The plan is the real wasm's: `demo.ts` builds a fresh tier 1 profile at streak length 1 and a `payload_for` with nothing owned but the fusion and juice (bound), fusion and the juices at the demo's own `PRICES` (an NA snapshot, fusion inflated to 800 so the optimizer juices some taps with nothing owned; T4 Fusion gets the same price, or converting would undercut it), and every other material disabled (endless and free). The demo has its own two worker bundles: any slider reruns the optimizer, and each of its results (and a strategy change) reruns the histogram on `states_payload` with the strategy as the override and `dist_plan` 0. Each upgrade shows its plan with `ActualInstructions.vue`, which takes optional `juice_info`, `tier` and `working` props in place of the calculator's stores. The heatmaps read the histogram's `normal_dist`: joint tap probability (log colour from the least to the most likely cell) and the fusion each outcome has to buy (linear, white at 0 to orange at both-pity with nothing owned). The axes, the orange scale and the slider stay at the no-juice pity (`max_taps`, a copy of Rust's `probability_distribution` integers; keep it in step), so juice only empties the cells past the new pity. Below, the histogram's `gold_dist` goes through `MaterialGraph`, always non-cumulative, with the average `-metric_per_plan[0]`. `Heatmap.vue` wraps `chartjs-chart-matrix`, whose y axis is reversed by default (set `reverse: false`). Its `square` plugin sets the box height after each layout so the plot area is nx:ny and every cell is square.
-
-The Overview's leftover-value section holds `Info/Demo/LeftoverDemo.vue`, purely illustrative (no data, no wasm): three band dropdowns stacked below the chart, in the right half of a two-column row whose left half is the default slot (Docs passes a line of text) (the `LeftoverBands` select grid on a local `BandPlan`, default `MAIN_BANDS`, not the store), a noUiSlider with 3 handles splitting 0–100 into bound / roster / tradable owned / bought (segments coloured `--bound`, `--roster`, `--tradable`, `--gold`), and a Chart.js line of net cost against material used on fixed axes (x 0–100, y −8–100 so flat segments clear the bottom edge): each band's slope is its value (nothing 0, taxed sell 0.95, market 1), buying is 1, and the curve starts at (0, 0), so net cost 0 is a dotted "Actually spending gold" line at the owned bands' total value (the curve always meets it where buying starts). Its `backdrop` plugin paints the plot white and draws that line.
-
-## Market page
-
-`/market-mats` has child routes like the character page: `materials` (`BudgetGrid.vue`, the default) and `gems` (`GemsView.vue`), picked by side-bar links; the region selector is shared; the material fetch controls and the roster selector show on Materials only (Gems uses the region of the roster last picked there). Gems: lowest buy-now per kind (Doomfire, Blazing) and level (10 to 5) from the latest pass, each also as gold per Lv. N (a Lv. M gem is 3^(N-M) of a Lv. N, since three fuse into the next; N picked 1 to 10, not saved), and a "Highest value" card with the cheapest per Lv. N of each kind.
+- Don't go back to PrimeVue's `v-tooltip` (the package is gone): it cannot hold components or click handlers.
+- Chart.js `stepped: "before"` puts a value over [x, next x]: the free-tap histogram came out one bar to the right. Use `"after"`.
+- Don't drive the histogram hover through a hidden dataset of bar centres: `nearest` mode searches every dataset, so the line's points compete.
+- Don't move `MaterialGraph`'s width read from `onMounted` into the `ResizeObserver` to avoid a forced layout: it adds a second render and native time rises.
