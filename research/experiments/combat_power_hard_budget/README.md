@@ -1,5 +1,7 @@
 # Combat power within a hard gold budget
 
+**Part 1, set aside** (user, 2026-12-23): the target comes first, `../../combat-power-gate/README.md`; the budget again after it, `../../combat-power-main/README.md`.
+
 The same question turned round, the least gold for a CP target, is in `../combat_power_target/README.md` (2026-12-22). The two stand side by side: neither replaces the other (user).
 
 Revisits the budget question of `../combat power/README.md`: the policy that maximises mean combat power (CP) gain while never spending more than a gold budget, counting bound materials and bound gold. Honing, gems and purchases run in one framework, in any order (Steps). The focus is data and shortcuts for a later policy, likely a neural network with exact branch exploration (user, 2026-12-14), not the strongest policy now.

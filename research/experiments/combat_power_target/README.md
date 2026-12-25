@@ -1,5 +1,7 @@
 # Combat power target at the least gold
 
+**Part 1, no longer worked on:** the same question under Part 2 is in `../../combat-power-gate/README.md`.
+
 The question (user, 2026-12-22): how to reach a combat power (CP) of X for the least gold on average. It turns round the budget question of `../combat_power_hard_budget/README.md`. It is the first of the three problems of `../combat power/README.md` (The problems the site will solve). Stated and proved in `../../theory/` (`problem.tex` section 6; `Target.lean`, `Stages.lean`, `UnsureFirst.lean`).
 
 ## Decisions (user, 2026-12-22)

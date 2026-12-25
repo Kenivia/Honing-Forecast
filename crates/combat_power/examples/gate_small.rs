@@ -356,7 +356,7 @@ fn main() {
             g => infused(account, &market, g, &mut StdRng::seed_from_u64(a as u64)),
         };
         let sure = Sure::new(&c, &market, &Stock::default(), 0);
-        let less = |n: &Need| Need(n.0.iter().map(|x| x / step as f64).collect());
+        let less = |n: &Need| Need(n.0.iter().map(|x| x / step as f64).collect(), vec![]);
         let (after, under) = (less(&sure.need), less(&sure.bound));
         let names = match treasure {
             true => &SLOTS[..2],

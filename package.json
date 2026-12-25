@@ -38,6 +38,7 @@
     "relay-deploy": "wrangler deploy --config cloudflare/relay/wrangler.toml",
     "relay-lock": "node cloudflare/relay/lock.mjs",
     "relay-publish": "node crates/market/publish.mjs",
+    "traffic-recorder": "pwsh -NoProfile -File crates/market/recorder/start.ps1",
     "remove-tmp": "node -e \"require('fs').rmSync('.tmp', { recursive: true, force: true })\""
   },
   "dependencies": {

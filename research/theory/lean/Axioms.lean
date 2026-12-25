@@ -52,3 +52,7 @@ open CPTheory
 #print axioms Setup.cheapest_set
 #print axioms Examples.Gear.target_four
 #print axioms unsure_first
+#print axioms Strategy.mean_score
+#print axioms Strategy.mean_score_of_fair
+#print axioms Strategy.score_of_knows
+#print axioms Strategy.noise_eq

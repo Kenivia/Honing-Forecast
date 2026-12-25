@@ -1,6 +1,7 @@
 import CPTheory.Chance
 import CPTheory.Line
 import CPTheory.Process
+import CPTheory.Measuring
 import CPTheory.Problems
 import CPTheory.Luck
 import CPTheory.Shortcuts

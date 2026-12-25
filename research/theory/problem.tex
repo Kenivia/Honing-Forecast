@@ -24,7 +24,7 @@
 
 \title{Spending gold on combat power:\\ statement of the problem}
 \author{}
-\date{22 December 2026}
+\date{25 December 2026}
 
 \begin{document}
 \maketitle
@@ -588,6 +588,36 @@ At the end of a run that reaches $\tau$, $m$ is at most the $D(q)$ already paid.
 In words, what happens on a stage is only ever gold, so there is nothing to learn from it that is worth waiting for. What happens on the other projects decides which stages are needed, so it is worth knowing first.
 This settles the order, and leaves a problem about the other projects alone, in which falling short has a known price: what the cheapest set for the missing gain costs.
 That price goes up in steps, so no single $G$ describes it.
+
+\section{Judging a policy by plays}\label{sec:plays}
+
+A policy too large to work out is judged by playing it many times. A play's result $w(s_T)$, such as the gold paid, is mostly luck, so many plays are needed. Most of that luck can be taken off without changing the mean.
+
+Let $\pi$ be any policy, taking steps $t = 1, 2, \dots$ until it stops. Before each step it is known what may come of it: results $o$ with chances $p_t(o)$. Let $g_t(o)$ be any \emph{guess} of what the play is worth after each result. Policy and guess may both use everything seen so far, but not luck to come. The \emph{score} of a play in which the results $o_1, \dots, o_T$ came is
+\[
+  Z \;=\; w(s_T) \;-\; \sum_{t=1}^{T} \bigl( g_t(o_t) - m_t \bigr) ,
+  \qquad m_t = \sum_o p_t(o)\, g_t(o) .
+\]
+Write $v_t(o)$ for the true mean of $w(s_T)$ after result $o$, and $d_t = g_t - v_t$ for the error of the guess.
+
+\begin{proposition}\label{prop:plays}
+\begin{enumerate}
+  \item $\E Z = \E\, w(s_T)$, for any policy and any guesses.
+  \item If other numbers $m_t$ are used, the mean of $Z$ is off by exactly $\E \sum_t \bigl( m_t - \sum_o p_t(o) g_t(o) \bigr)$.
+  \item If every guess is right up to a constant of its step, every play scores exactly $\E\, w(s_T)$.
+  \item $\operatorname{Var} Z = \E \sum_t \operatorname{Var}_{p_t}(d_t)$: only the errors of the guesses are left.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Given what is known before step $t$, the mean of $g_t(o_t)$ is $\sum_o p_t(o) g_t(o)$. So each term taken off has mean $0$, or what is claimed in 2, whatever was decided on the way.
+For 4, $w(s_T) - \E\, w(s_T)$ is the sum over steps of $v_t(o_t)$ less its mean, so $Z$ less its mean is minus the sum of $d_t(o_t)$ less its mean. Each term has mean $0$ given everything before it, so the terms are uncorrelated and their variances add up. With $d_t$ constant all are $0$, which is 3.
+\end{proof}
+
+So a bad guess costs plays, never correctness. What must be right is the chances: the means have to be over the very chances the results are drawn by, which is why the code does both in one place.
+For two policies on the same luck, the difference of the scores is right on average too, since means add up however the plays depend on each other.
+
+\textbf{What it does not cover.} The score is right about the model that is played: wrong odds or prices stay wrong. Errors are only independent if the plays are, so no two cases may share their luck. The number of plays has to be chosen beforehand, not by the results. And the best of many policies by score looks better than it is, until it is played again on other luck.
 
 \section{Adding a system}
 

@@ -10,6 +10,7 @@ pub mod cp;
 pub mod gate;
 pub mod honing;
 pub mod infusion;
+pub mod luck;
 pub mod parts;
 pub mod polishing;
 pub mod purchases;

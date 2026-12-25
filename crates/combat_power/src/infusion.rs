@@ -604,28 +604,37 @@ impl Owned {
         self.each * (self.values.len() - 1)
     }
 
-    /// The value of infusing once more with cores left for `left`, 1 to `covers`, between steps on lines; and that
-    /// of the best scroll, and which it is.
-    pub fn on(&self, chain: &Chain, left: usize, at: (usize, usize, usize)) -> (f64, (f64, usize)) {
-        let k = (left - 1) as f64 / self.each as f64;
+    /// The value of a state (phase from 0, infusions since it rose, position in the phase's order) with cores left
+    /// for so many infusions, between steps on lines.
+    fn state(&self, chain: &Chain, left: usize, (p, count, i): (usize, usize, usize)) -> f64 {
+        let k = left as f64 / self.each as f64;
         let (low, part) = (k as usize, k.fract());
-        // after so many infusions in a phase, by position
-        let value = |p: usize, count: usize, i: usize| {
-            let most = chain.rise.get(p).map_or(1, |r| r.0);
-            let x = count as f64 / most as f64 * self.counts[p] as f64;
-            let at = |k: usize, x: usize| {
-                let row = self.first[p] * self.sets + i * self.counts[p];
-                self.values[k][row + x.min(self.counts[p] - 1)] as f64
-            };
-            let line = |k: usize| {
-                let y = x.fract();
-                at(k, x as usize) * (1.0 - y) + at(k, x as usize + 1) * y
-            };
-            match part {
-                0.0 => line(low),
-                _ => line(low) * (1.0 - part) + line(low + 1) * part,
-            }
+        let most = chain.rise.get(p).map_or(1, |r| r.0);
+        let x = count as f64 / most as f64 * self.counts[p] as f64;
+        let at = |k: usize, x: usize| {
+            let row = self.first[p] * self.sets + i * self.counts[p];
+            self.values[k][row + x.min(self.counts[p] - 1)] as f64
         };
+        let line = |k: usize| {
+            let y = x.fract();
+            at(k, x as usize) * (1.0 - y) + at(k, x as usize + 1) * y
+        };
+        match part {
+            0.0 => line(low),
+            _ => line(low) * (1.0 - part) + line(low + 1) * part,
+        }
+    }
+
+    /// The same by phase from 1 and set.
+    pub fn value(&self, chain: &Chain, left: usize, at: (usize, usize, usize)) -> f64 {
+        let (phase, count, set) = at;
+        self.state(chain, left, (phase - 1, count, self.at[phase - 1][set]))
+    }
+
+    /// The value of infusing once more with cores left for `left`, 1 to `covers`; and that of the best scroll, and
+    /// which it is.
+    pub fn on(&self, chain: &Chain, left: usize, at: (usize, usize, usize)) -> (f64, (f64, usize)) {
+        let value = |p: usize, count: usize, i: usize| self.state(chain, left - 1, (p, count, i));
         let scroll =
             self.scroll[((left + self.each / 2) / self.each).clamp(1, self.scroll.len()) - 1];
         (expect(chain, &self.at, at, value) - self.cost, scroll)

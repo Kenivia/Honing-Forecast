@@ -34,6 +34,7 @@ In `lean/`. Needs [elan](https://github.com/leanprover/elan), which fetches the 
 | `Process.lean` | 2.3 | Any decision process that ends: the recursion `V`, policies (`Strategy`), `V` is the optimum |
 | `Line.lean` | 3 | The geometry behind Proposition 1: one line over finitely many points |
 | `Problems.lean` | 2, 3 | `priced`, `budget`, `family`, the average budget; Proposition 1; what following a price loses |
+| `Measuring.lean` | 7 | Plays with their luck taken off: right for any policy and any guess (Proposition 7), and the noise that is left |
 | `Luck.lean` | 3.2 | Following a price until the gold runs out; what that loses |
 | `Independent.lean` | 4 | Two processes side by side; Proposition 2 for them |
 | `Materials.lean` | 1.3 | The cost of what was used: increasing, convex |
@@ -73,6 +74,12 @@ Everything in `Axioms.lean` is proved; there is no `sorry`.
 - **Not covered: owned stock,** which makes prices change with use. Measured to matter little in most cases (`../experiments/combat_power_target/README.md`); no bound yet.
 
 The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint and so no need for general linear programming duality. If more constraints ever need it: Mathlib had only Farkas' lemma for closed cones over `ℝ` when checked (2026-12-21), and [madvorak/duality](https://github.com/madvorak/duality) (Apache 2.0) proves it over any ordered field, but for Lean 4.18, so parts would have to be ported.
+
+**What is proved about judging a policy by plays** (`Measuring.lean`; used by `Luck::pick` in `crates/combat_power/src/luck.rs`): take off, at every step, how much better a guess says the result is than the average result.
+
+- **Right on average for any policy and any guess** (`mean_score_of_fair`), if the average is over the chances the result is drawn by. Policy and guess may use all that was seen before; the types leave no way to use luck to come.
+- **Wrong averages show in full** (`mean_score`): the mean is off by the sum of their errors.
+- **A right guess leaves no luck** (`score_of_knows`); otherwise the variance is that of the guesses' errors, step by step (`noise_eq`).
 
 ## Judging a shortcut
 

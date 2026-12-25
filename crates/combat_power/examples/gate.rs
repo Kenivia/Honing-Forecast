@@ -3,7 +3,6 @@
 //! `gate owned <plays>`: piles of 60 and 12 owned uncut gems cut at several prices of CP: json lines.
 //! `gate after <plays> <most>`: what buying costs after a pile. `gate piles <runs file> <plays>`, with `OWNED=<file of
 //! owned>`: owned gems in the whole plan, cut by the rule and against the real cost of what is left.
-//! `gate swaps <rounds>`: whether the sets of honing are the best with owned stock.
 //! `gate coins <runs file> <parts> <plays>`: growth coins split by the rule and in every way of so many parts.
 //! `gate stocks <runs file> <rounds> <plays>`: over a wide range of owned stock, what is really paid with it counted
 //! and with it ignored, and a bound under both. `EVERY=20` takes every 20th case,
@@ -13,6 +12,7 @@ use hf_cp::accounts::Account;
 use hf_cp::astrogems::buy::{self, Grid, Kind, Place, Stretch, worn};
 use hf_cp::astrogems::{Core, Gem, Wearer};
 use hf_cp::gate::*;
+use hf_cp::luck::Luck;
 use hf_cp::system::{ACCESSORY_CORE, Amounts, HONED, Market, Stock};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -254,13 +254,22 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
         };
         let mut paid = vec![];
         for need in [1.0, 4.0, 8.0] {
-            let mut go = |p: &Planned, again: (usize, Within)| -> Vec<(f64, f64)> {
+            // policies share their luck, cases don't
+            let case = (i as u64) << 8 | need as u64;
+            let mut go = |p: &Planned, again: (usize, Within)| -> Vec<Paid> {
                 (0..plays)
                     .map(|k| {
-                        let mut rng = StdRng::seed_from_u64(7000 + k as u64);
                         play(
-                            &c, &market, &stock, &p.stages, &p.sure, &mut slots, &runs, need,
-                            again, k, &mut rng,
+                            &c,
+                            &market,
+                            &stock,
+                            &p.stages,
+                            &p.sure,
+                            &mut slots,
+                            &runs,
+                            need,
+                            again,
+                            &mut Luck::new(case, k as u64),
                         )
                     })
                     .collect()
@@ -269,8 +278,8 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
             let [counted, upgrades, taps] =
                 [Within::Streak, Within::Never, Within::Tap].map(|w| go(&with, (6, w)));
             let ignored = go(without, (0, Within::Never));
-            let first = |v: &[(f64, f64)]| v.iter().map(|x| x.0).collect::<Vec<f64>>();
-            let saved = |v: &[(f64, f64)]| mean(&v.iter().map(|x| x.1).collect::<Vec<f64>>());
+            let first = |v: &[Paid]| v.iter().map(|x| x.score).collect::<Vec<f64>>();
+            let saved = |v: &[Paid]| mean(&v.iter().map(|x| x.saved).collect::<Vec<f64>>());
             paid.push(json!({"need": need, "bound": least.at(need), "planned": with.now.at(need),
                 "paid": mean(&first(&counted)), "by upgrades": mean(&first(&upgrades)), "by taps": mean(&first(&taps)),
                 "saved": saved(&counted), "saved by upgrades": saved(&upgrades), "saved by taps": saved(&taps),
@@ -426,7 +435,6 @@ fn coins(file: &str, parts: usize, plays: usize) {
                     let stages = plan(&order, &sure.need, &mut slots, &runs, &market, &stock).1;
                     let gold: Vec<f64> = (0..plays)
                         .map(|k| {
-                            let mut rng = StdRng::seed_from_u64(7000 + k as u64);
                             play(
                                 &c,
                                 &market,
@@ -437,10 +445,9 @@ fn coins(file: &str, parts: usize, plays: usize) {
                                 &runs,
                                 needs[n],
                                 (6, Within::Streak),
-                                k,
-                                &mut rng,
+                                &mut Luck::new((i as u64) << 8 | needs[n] as u64, k as u64),
                             )
-                            .0
+                            .score
                         })
                         .collect();
                     let mean = gold.iter().sum::<f64>() / plays as f64;
@@ -698,39 +705,12 @@ fn piles(file: &str, plays: usize) {
     });
 }
 
-/// How much cheaper honing and purchases get if the plan's levels are swapped about: whether its sets are the best.
-fn swaps(rounds: usize) {
-    let accounts = accounts();
-    let market = Market::korea();
-    let count = sweep(&accounts[0], 0).len();
-    let out = Mutex::new(());
-    work(accounts.len() * count, |i| {
-        let (a, s) = (i / count, i % count);
-        let c = &accounts[a].character;
-        let (shape, size, stock) = sweep(&accounts[a], 100 + a as u64).swap_remove(s);
-        if shape == "cores only" {
-            return;
-        }
-        let sure = Sure::new(c, &market, &stock, rounds);
-        for need in [0.5, 1.0, 2.0, 4.0, 8.0] {
-            let (plan, swapped) = sure.swapped(c, &market, &stock, need);
-            let _lock = out.lock().unwrap();
-            println!(
-                "{}",
-                json!({"cp": c.cp, "shape": shape, "size": size, "need": need, "plan": plan,
-                "swapped": swapped, "bound": sure.bound.at(need)})
-            );
-        }
-    });
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let t = Instant::now();
     let number = |i: usize| args[i].parse::<f64>().unwrap();
     match &*args[0] {
         "runs" => runs(number(1) as usize, number(2)),
-        "swaps" => swaps(number(1) as usize),
         "owned" => owned(number(1) as usize),
         "coins" => coins(&args[1], number(2) as usize, number(3) as usize),
         "after" => after(number(1) as usize, number(2)),
