@@ -619,6 +619,71 @@ For two policies on the same luck, the difference of the scores is right on aver
 
 \textbf{What it does not cover.} The score is right about the model that is played: wrong odds or prices stay wrong. Errors are only independent if the plays are, so no two cases may share their luck. The number of plays has to be chosen beforehand, not by the results. And the best of many policies by score looks better than it is, until it is played again on other luck.
 
+\section{Things found by luck that compete for places}\label{sec:places}
+
+Gems differ from the other projects in three ways. What one is worth depends on the others, since they compete for a limited number of places. New ones can be bought without limit. And a gem that is no use leaves everything as it was, so no number of steps is enough. The state, all gems owned, is far too large for a table.
+
+\subsection{Prices bound what they are worth}
+
+Let $s$ be the things owned, each at some stage $x$ of being worked on, and $F(s)$ what they give when the best of them are put in their places. An action works on one thing, which costs $c(x,a)$ and moves it to a random stage $x'$, or buys a new one of kind $k$ at $p_k$, which starts at a random stage. Any thing may be worked on at any time. Let gold count $\lambda = 1/G$.
+
+Call prices $\varphi(x) \ge 0$ for things at every stage \emph{fair} if nothing is worth doing at them:
+\[
+  \E\,\varphi(x') \le \varphi(x) + \lambda\, c(x,a) \ \text{ for all work,}
+  \qquad
+  \E\,\varphi(x_{\text{start}}) \le \lambda\, p_k \ \text{ for all kinds.}
+\]
+In words: worked on in the best way, no thing for sale is worth more than it costs.
+
+\begin{proposition}\label{prop:prices}
+Let $\varphi$ be fair and $F(s) \le \kappa + \sum_{x \in s} \varphi(x)$ for every $s$. Then no policy, of any length and in any order, is worth more than
+\[
+  \kappa + \sum_{x \in s} \varphi(x)
+\]
+from $s$. So surely reaching a gain of $\tau$ costs at least $G\,\bigl(\tau - \kappa - \sum_{x \in s} \varphi(x)\bigr)$ on average.
+\end{proposition}
+
+\begin{proof}
+The number $\kappa + \sum_{x \in s} \varphi(x)$ less $\lambda$ times the gold paid never rises on average, by either condition, and is at least the final worth wherever the play stops. The second part is Proposition~\ref{prop:target}.
+\end{proof}
+
+\textbf{Finding $\kappa$.} Let $f_c(T)$ be what place $c$ gives with the things $T$ in it. If $f_c(T) \le z_c + \sum_{x \in T} \varphi(x)$ for all $T$ that fit, then $\kappa = \sum_c z_c$ will do, since no thing is in two places. For a grid $c$ is a core. The part of $F$ that is not a sum over cores, the logarithm of the whole, is concave and so lies under its tangent plane, which is such a sum.
+
+\textbf{The best prices.} The bound is convex in $(\varphi, z)$ and so are the conditions, so the least bound can be computed. Things already owned enter it, unfinished ones too.
+
+\textbf{What the bound leaves out.} It lets places be filled by fractions of things, on average. The true worth can be lower by what does not add up evenly.
+
+\subsection{When it is exact}
+
+\begin{proposition}\label{prop:alike}
+Let there be $m$ places, each thing in a place giving $v(x)$, whichever place it is. Let $r \ge 0$ be such that the prices $\varphi(x) = \max(v(x) - r, 0)$ are fair and some kind for sale is worth just what it costs, being useful ($v > r$) with a chance above $0$. If no more than $m$ of the things owned have $v(x) > r$, then buying without end is worth exactly
+\[
+  m r + \sum_{x \in s} \max(v(x) - r, 0) .
+\]
+It is reached by buying that kind until $m$ things have $v(x) > r$.
+\end{proposition}
+
+\begin{proof}
+It is a bound by Proposition~\ref{prop:prices}. Buying that kind keeps it constant on average while a place is missing a thing with $v > r$, and it equals the final worth once none is. Within $n$ purchases that happens with a chance that goes to $1$ geometrically.
+\end{proof}
+
+So with places alike:
+\begin{itemize}
+  \item \textbf{Cut for the places as they will be, not as they are.} What a thing must beat is $r$, the same throughout. A thing that only improves on what is there now, but not on $r$, is worth nothing: it will be replaced.
+  \item \textbf{Places don't interact.} Each one brings up its own shortfall, as if it were alone.
+\end{itemize}
+Real places are not alike, as things have several properties with limits on their sums. How much that costs has to be measured.
+
+\subsection{Projects without an end}
+
+An action that leaves all as it was with chance $1 - q$, at a cost of $c$ a try, betters a value $v$ just if doing it until something comes of it does, at a cost of $c / q$. So a search counts as one step, and what is left are steps that each improve something.
+
+\begin{proposition}\label{prop:endless}
+In Proposition~\ref{prop:first} let the other projects be of a kind that never has to end, and let $m^*$ be the infimum of its right-hand side over policies of any length. Then no policy of any length costs less than $m^*$, and finishing with the other projects first comes as near to it as wanted.
+\end{proposition}
+
+So buying gems and infusing go first too.
+
 \section{Adding a system}
 
 A new game system enters the statement by naming its projects and giving five things for each. Nothing else changes.

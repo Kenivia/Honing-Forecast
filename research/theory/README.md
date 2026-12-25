@@ -47,6 +47,8 @@ In `lean/`. Needs [elan](https://github.com/leanprover/elan), which fetches the 
 | `Target.lean` | 6.1 | The least mean cost of surely reaching a gain; Proposition 4; missing it at a price, which is an ordinary value |
 | `Stages.lean` | 6.2 | `Stages`: projects where luck only changes the cost; Proposition 5 |
 | `UnsureFirst.lean` | 6.3 | Those next to projects of any other kind; Proposition 6 |
+| `Places.lean` | 8.1 | Things found by luck (gems) that compete for places: `Finds`, and prices that bound what they are worth (Proposition 8) |
+| `Retries.lean` | 8.2, 8.3 | Actions tried again without end: exact when places are alike (Proposition 9), Proposition 6 for such projects (Proposition 10) |
 | `TwoParts.lean` | 5 | A support's CP: the exact gain, and what adding systems up gets wrong |
 | `Examples/Attempts.lean` | first example in 3 | The worked example computed exactly; the template for a game system |
 | `Examples/Lumps.lean` | second example in 3 | Three big purchases: the best is picked by no price (`never_picked`); what each target costs |
@@ -84,6 +86,13 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 - **Right on average for any policy and any guess** (`mean_score_of_fair`), if the average is over the chances the result is drawn by. Policy and guess may use all that was seen before; the types leave no way to use luck to come.
 - **Wrong averages show in full** (`mean_score`): the mean is off by the sum of their errors.
 - **A right guess leaves no luck** (`score_of_knows`); otherwise the variance is that of the guesses' errors, step by step (`noise_eq`).
+
+**What is proved about gems** (`Places.lean`, `Retries.lean`; used by `Cap` in `crates/combat_power/src/astrogems/cap.rs`). Gems are bought without limit, worked on in any order, several at a time, and compete for places; the state has no bound.
+
+- **Fair prices bound everything** (`Finds.priced_le`): give every gem, at every stage of cutting, a price such that no work and nothing for sale is worth more than it costs. If the grid is worth at most `κ` plus the prices of the gems in it, then no policy is worth more than `κ` plus the prices of what is owned. Uncut owned gems are counted by the same prices. `places_le` gives `κ` core by core; `target_ge_prices` turns it into gold for a target.
+- **Exact when places are alike** (`alike_places`): then the right way is to cut for the grid as it will be in the end, not as it is: a gem that beats what is there now but not the price of a place is worth nothing, as it will be replaced. Real cores are not alike (willpower, steps in points), so there the bound is a ceiling and not a value: cutting by it alone lost gold in plays (`../combat-power-gate/README.md`).
+- **Gems and infusion go first too** (`unsure_first_limit`): Proposition 6 for projects that never have to end. No policy of any length does better, and gems first comes as near as wanted.
+- **A search is one step** (`retry_iff`): trying until something comes of it, at the cost of a try over the chance, is judged the same as one try. So code may treat "buy until one helps" as a single action.
 
 ## Judging a shortcut
 

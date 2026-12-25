@@ -385,6 +385,44 @@ fn expect(sb: &Sub, kv: &[(f64, f64)], c: f64, g: f64, k: (f64, f64)) -> (f64, f
     }
 }
 
+// The chance of a draw whose values add up to more than `least`, and of each op to be what comes of such a draw
+fn processed(sb: &Sub, kv: &[f64], least: f64) -> (f64, [f64; 24]) {
+    let n = kv.len();
+    let mut o: Vec<usize> = (0..n).collect();
+    o.sort_unstable_by(|&a, &b| kv[b].total_cmp(&kv[a]));
+    let v: Vec<f64> = o.iter().map(|&j| kv[j]).collect();
+    let c: Vec<usize> = o.iter().map(|&j| sb.cls[j]).collect();
+    let (mut on, mut share) = (0.0, [0.0; 24]);
+    for i in 0..n - 3 {
+        if v[i] + v[i + 1] + v[i + 2] + v[i + 3] <= least {
+            break;
+        }
+        for j in i + 1..n - 2 {
+            if v[i] + v[j] + v[j + 1] + v[j + 2] <= least {
+                break;
+            }
+            for k in j + 1..n - 1 {
+                if v[i] + v[j] + v[k] + v[k + 1] <= least {
+                    break;
+                }
+                let row = &sb.tab.p4[((c[i] * 8 + c[j]) * 8 + c[k]) * 8..][..8];
+                let mut sum = 0.0;
+                for l in k + 1..n {
+                    if v[i] + v[j] + v[k] + v[l] <= least {
+                        break;
+                    }
+                    let p = row[c[l]];
+                    sum += p;
+                    share[o[l]] += p / 4.0;
+                }
+                on += sum;
+                [i, j, k].iter().for_each(|&x| share[o[x]] += sum / 4.0);
+            }
+        }
+    }
+    (on, share)
+}
+
 // even samples of the draws, each draw standing for an equal share of the chance
 fn some(sb: &Sub) -> &[[[u8; 4]; SOME]] {
     sb.some.get_or_init(|| {
@@ -603,6 +641,71 @@ impl Exact<'_> {
         [process, reroll, stop]
     }
 
+    /// What the policy found really does with all draws, not a sample: chance of each finished gem and the mean gold.
+    fn law(&mut self, sl: [usize; 2], r0: usize) -> (Vec<f64>, f64) {
+        let (graph, turns) = (self.graph, self.turns);
+        let (mut fin, mut paid) = (vec![0.0; 10000], 0.0);
+        // chance to be at each class and cost stack, by processes left and rerolls held
+        let mut at = vec![vec![0.0; graph.len() * NN]; (turns + 1) * RC];
+        at[turns * RC + r0][self.cls[ti([1; 4], sl)] as usize * NN + 1] = 1.0;
+        for t in (0..=turns).rev() {
+            for r in (0..RC).rev() {
+                let here = std::mem::take(&mut at[t * RC + r]);
+                for (i, &chance) in here.iter().enumerate().filter(|x| *x.1 > 0.0) {
+                    let (c, n, first) = (i / NN, i % NN, t == turns);
+                    let class = &graph[c];
+                    let stop = if first { 0.0 } else { self.term[class.ti] };
+                    let mut end = |p: f64| {
+                        if !first {
+                            fin[class.ti] += p;
+                        }
+                    };
+                    if t == 0 || self.ub[t][c] - gold(n) * self.price <= stop {
+                        end(chance);
+                        continue;
+                    }
+                    let sb = sub(class.lv, n > 0, t == 1);
+                    // by op, in the order of `build_sub`: where it leads, evenly
+                    let mut kids: Vec<Vec<(usize, usize, usize)>> = vec![];
+                    kids.extend(class.stat.iter().map(|&k| vec![(k as usize, n, r)]));
+                    kids.extend((class.eff).map(|e| e.map(|k| (k as usize, n, r)).to_vec()));
+                    kids.push(vec![(c, n, r)]);
+                    if t > 1 {
+                        kids.push(vec![(c, (n + 1).min(NN - 1), r)]);
+                        if n > 0 {
+                            kids.push(vec![(c, n - 1, r)]);
+                        }
+                        kids.extend([1, 2].map(|k| vec![(c, n, more(r, k))]));
+                    }
+                    let worth = |e: &mut Self, k: &Vec<(usize, usize, usize)>| {
+                        let all = k.iter().map(|&(c, n, r)| e.v(c, n, r, t - 1, false).0);
+                        all.sum::<f64>() / k.len() as f64
+                    };
+                    let kv: Vec<f64> = kids.iter().map(|k| worth(self, k)).collect();
+                    let again = match r > 0 && !first {
+                        true => self.v(c, n, r - 1, t, false).0,
+                        false => f64::NEG_INFINITY,
+                    };
+                    let least = 4.0 * (stop.max(again) + gold(n) * self.price + TIE);
+                    let (on, share) = processed(sb, &kv, least);
+                    paid += chance * on * gold(n);
+                    for (kids, share) in kids.iter().zip(share) {
+                        for &(c, n, r) in kids {
+                            let to = &mut at[(t - 1) * RC + r][c * NN + n];
+                            *to += chance * share / kids.len() as f64;
+                        }
+                    }
+                    if again > stop {
+                        at[t * RC + r - 1][i] += chance * (1.0 - on);
+                    } else {
+                        end(chance * (1.0 - on));
+                    }
+                }
+            }
+        }
+        (fin, paid)
+    }
+
     fn root(&mut self, sl: [usize; 2], r0: usize) -> (f64, f64) {
         let size = self.graph.len() * (self.turns + 1) * 2 * RC * NN;
         if self.memo.v.len() < size {
@@ -806,6 +909,12 @@ impl Cutter {
             graph: graph(),
         };
         f(&mut e, self.sl, self.r0)
+    }
+
+    /// Chance of each finished gem by index (what is missing to 1 is left raw) and the mean gold, really: worked out
+    /// over all draws for `near` too.
+    pub fn law(&mut self) -> (Vec<f64>, f64) {
+        self.with(|e, sl, r0| e.law(sl, r0))
     }
 
     /// One cut played with the advice, each draw keyed by (seed, turn, draw at that turn), so the
@@ -1013,6 +1122,36 @@ mod tests {
                 "{first}: {mean} {} {off}",
                 c.opening(first)
             );
+        }
+    }
+
+    /// the chances add up to the value and gold of the solver, and fit gems really cut
+    #[test]
+    fn law_is_what_is_played() {
+        let term = term();
+        for (rarity, g) in [(2, 4e5), (1, 4e6), (0, 1e6)] {
+            let mut c = Cutter::new(term.clone(), 1, rarity, [0, 2], 1.0 / g, None);
+            let (law, gold) = c.law();
+            let mean = |l: &[f64]| l.iter().zip(&term).map(|(p, x)| p * x).sum::<f64>();
+            assert!((gold - c.gold).abs() < 1e-6 * gold, "{gold} {}", c.gold);
+            assert!((mean(&law) - gold / g - c.value).abs() < 1e-9);
+            // the sampled one: its own policy, a little worse than it thinks
+            let mut near = Cutter::near(term.clone(), 1, rarity, [0, 2], 1.0 / g, None);
+            let (law, gold) = near.law();
+            let real = mean(&law) - gold / g;
+            assert!(
+                real <= c.value + 1e-9 && real > 0.99 * c.value,
+                "{real} {}",
+                c.value
+            );
+            let n = 20000;
+            let used = (0..n).filter(|&i| near.play(i).worth > 0.0).count() as f64;
+            let p: f64 = (law.iter().zip(&term))
+                .filter(|x| *x.1 > 0.0)
+                .map(|x| x.0)
+                .sum();
+            let off = (used - n as f64 * p) / (n as f64 * p * (1.0 - p)).sqrt();
+            assert!(off.abs() < 4.0, "{off}");
         }
     }
 

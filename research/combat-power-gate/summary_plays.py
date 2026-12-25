@@ -1,5 +1,5 @@
 """python summary_plays.py every|noise|saved <file>: what `play_check` wrote: the exact walks; noise of a play with luck and without;
-what planning again saves"""
+what planning again saves. against <file> <other>: how much dearer the other file's plays are, case by case"""
 import sys
 mode = sys.argv.pop(1)
 def every():
@@ -19,6 +19,7 @@ def noise():
     for need in (1,4,8):
       for w in W:
         rs=[(r,x) for r in R for x in r["rows"] if x["need"]==need and x["way"]==w]
+        if not rs: continue
         ratio=[];srel=[];z=[];sec=[];n=[];raw=[];pp=[];tot=[0,0,0]
         for r,x in rs:
             a=np.array(x["plays"]);g,s=a[:,0],a[:,1]
@@ -38,11 +39,13 @@ def noise():
         A=[];B=[];C=[]
         for r in R:
             x={y["way"]:np.array(y["plays"]) for y in r["rows"] if y["need"]==need}
+            if w not in x: continue
             m=min(len(x["kept"]),len(x[w])); 
             if m<8 or not np.isfinite(x["kept"]).all() or x["kept"][:m,0].std()==0: continue
             k,v=x["kept"][:m],x[w][:m]; sd=k[:,0].std()
             A.append((k[:,0]-v[:,0]).std()/sd);B.append((k[:,1]-v[:,1]).std()/sd); 
             if v[:,0].std()>0:C.append(np.corrcoef(k[:,0],v[:,0])[0,1])
+        if not A: continue
         print(need,w,"raw %.2f score %.3f corr raw %.2f"%(np.median(A),np.median(B),np.median(C)))
 def saved():
     import json,sys,numpy as np
@@ -66,4 +69,18 @@ def saved():
             a=[(r["rows"][i]["planned"],np.array(r["rows"][i]["plays"])[:,1]) for r in R if r["owned"]==part]
             s=sum(x.mean() for _,x in a); print("owned",part,"+%d plan over kept policy's cost %+.2f%% ±%.2f"%(need,100*(sum(p for p,_ in a)/s-1),100*sum(x.var(ddof=1)/len(x) for _,x in a)**.5/s),end="; ")
         print()
-{"every": every, "noise": noise, "saved": saved}[mode]()
+def against():
+    import json,numpy as np
+    A,B=[{(r["cp"],r["owned"],x["need"]):np.array(x["plays"])[:,1] for l in open(f) for r in [json.loads(l)] for x in r["rows"] if x["way"]=="kept"} for f in sys.argv[1:3]]
+    for part in (None,0,.3,1,3):
+      for need in (1,4,8):
+        by={}; low=0; one=[]
+        for k in A.keys()&B.keys():
+            if k[2]!=need or part not in (None,k[1]): continue
+            a,b=A[k],B[k]; m=min(len(a),len(b)); d=b[:m]-a[:m]
+            # an account's cases may share gem runs: their errors add up as if they all did
+            x=by.setdefault(k[0],[0,0]); x[0]+=d.mean(); x[1]+=d.std(ddof=1)/m**.5
+            low+=a.mean(); one.append((100*d.mean()/max(1,a.mean()),k))
+        one.sort(); v=[x[0] for x in one]
+        print("owned",part,"+%d"%need,"n",len(one),"dearer by %+.2f%% ±%.2f"%(100*sum(x[0] for x in by.values())/low,100*sum(x[1]**2 for x in by.values())**.5/low),"| cases: median %+.2f, tenths %+.1f to %+.1f, worst"%(np.median(v),np.quantile(v,.1),np.quantile(v,.9)),["%+.0f%% %d"%(x[0],x[1][0]) for x in one[-3:]])
+{"every": every, "noise": noise, "saved": saved, "against": against}[mode]()

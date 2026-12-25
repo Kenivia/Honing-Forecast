@@ -6,12 +6,11 @@ What there is, how good it is and every gap by number: `README.md`, "State and g
 
 The user decides what to run and when; nothing starts, Avon least of all, without their go. Report after each round. Long runs: one job a thread, longest first, after a smoke test on the user's PC.
 
-1. **Astrogems again** (user, 2026-12-25: to be revisited). First, runs of buying for planning and others for playing (gap 1), enough of them that their own luck shows. Then what they are worth, with the scorer.
-2. **The sweeps again** with the present planner and right errors (gap 2): owned stock, middling stocks, coins. `gate stocks` and `gate coins` already use the score and give every case its own luck; far fewer plays do than before.
-3. **Experiments:** fresh prices first (`data/prices.py`), prices shuffled by 1/4 to 4, what each simplification costs with the two roles apart and worst cases first, the held-out accounts once at the very end (gap 4).
-4. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
+1. **The sweeps again** with the present planner, gem runs and right errors (gap 2): "Everything together" (its mode is gone) and coins. Owned stock is done. `gate coins` uses the score and gives every case its own luck, but numbers cases after picking some: see `stocks` before splitting it over jobs.
+2. **Experiments:** fresh prices first (`data/prices.py`, then `gate runs` and `gate caps` again, about 2.5 hours on 16 threads), prices shuffled by 1/4 to 4, what each simplification costs with the two roles apart and worst cases first, the held-out accounts once at the very end (gap 4).
+3. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
 
-Smaller, if they turn out to matter: groups split at big steps (gap 6), planning after every tap (gap 7), a tighter bound (gap 5).
+Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), targets over 8% (gap 8b, needed for raid gates), finer steps for many owned cores (gap 5b, planning 5 times as long), groups split at big steps (gap 6), planning after every tap (gap 7), a tighter bound (gap 5): for bought gems it is a proved cap now, for the owned pile and the points that count in steps it could be tighter.
 
 ## How the systems fit together
 
@@ -20,9 +19,10 @@ Smaller, if they turn out to matter: groups split at big steps (gap 6), planning
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **Owned stock** is used first and worth nothing left over.
+- **Gems are bought by one of two rules,** picked per target ("Buying astrogems"). Cleverer ones gained nothing overall; test a rule at small targets and on weak grids too, where the better one is another.
 - **Before optimizing another system,** look in the patch notes and the client's texts for a button like consecutive honing: a strategy that needs a decision the game does not offer in one press will not be followed.
 
-The proof that gems go first (`../theory/`, Proposition 6) covers neither infusion nor bought astrogems, as both are retries without end.
+Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10); which of the two first is not.
 
 ## Decided (user)
 

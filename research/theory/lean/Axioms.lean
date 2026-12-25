@@ -56,3 +56,10 @@ open CPTheory
 #print axioms Strategy.mean_score_of_fair
 #print axioms Strategy.score_of_knows
 #print axioms Strategy.noise_eq
+#print axioms Finds.priced_le
+#print axioms Finds.target_ge_prices
+#print axioms places_le
+#print axioms Process.V_ge_of_kept
+#print axioms retry_iff
+#print axioms alike_places
+#print axioms unsure_first_limit

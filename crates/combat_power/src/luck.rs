@@ -14,7 +14,8 @@ pub enum Spoil {
 }
 
 enum Source {
-    Seed(u64),
+    /// of the play, of the case, and which play it is
+    Seed(u64, u64, u64),
     /// the results to take, then the first of each: `every` walks through all
     Path(Vec<usize>),
 }
@@ -59,17 +60,28 @@ impl Luck {
     }
 
     pub fn spoiled(case: u64, play: u64, spoil: Spoil) -> Luck {
-        Luck::from(Source::Seed(mix(mix(case) ^ play)), spoil, usize::MAX)
+        let source = Source::Seed(mix(mix(case) ^ play), mix(case), play);
+        Luck::from(source, spoil, usize::MAX)
     }
 
     /// Even over 0 to 1 by what the luck is of, not by when it is asked for, so that policies which do things in
     /// another order meet the same. Each may be used for one step only.
     pub fn of(&self, what: u64, nth: u64) -> f64 {
         match self.source {
-            Source::Seed(seed) => {
+            Source::Seed(seed, ..) => {
                 (mix(mix(mix(seed) ^ what) ^ nth) >> 11) as f64 / (1u64 << 53) as f64
             }
             Source::Path(_) => 0.0,
+        }
+    }
+
+    /// Which of `n` things played beforehand this play takes: none twice within a case. None where every way is walked.
+    pub fn nth(&self, n: usize) -> Option<usize> {
+        match self.source {
+            Source::Seed(_, case, play) if n > 0 => {
+                Some((case.wrapping_add(play) % n as u64) as usize)
+            }
+            _ => None,
         }
     }
 
@@ -82,7 +94,7 @@ impl Luck {
     pub fn pick(&mut self, x: f64, p: &[f64], guess: &[f64]) -> usize {
         let can = |i: &usize| p[*i] > 0.0;
         let i = match &self.source {
-            Source::Seed(_) => {
+            Source::Seed(..) => {
                 let mut sum = 0.0;
                 (0..p.len())
                     .filter(can)

@@ -12,6 +12,8 @@ import CPTheory.Projects
 import CPTheory.Target
 import CPTheory.Stages
 import CPTheory.UnsureFirst
+import CPTheory.Places
+import CPTheory.Retries
 import CPTheory.Examples.Attempts
 import CPTheory.Examples.Lumps
 import CPTheory.Examples.Target

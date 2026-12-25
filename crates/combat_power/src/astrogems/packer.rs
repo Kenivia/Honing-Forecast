@@ -106,6 +106,32 @@ fn dot(a: &Stats, b: &Stats) -> f64 {
     (0..6).map(|i| a[i] * b[i]).sum()
 }
 
+/// What bounds ln CP (orb left out) from above: a constant, an amount for every effect level, and what each core gives
+/// by its points. Touches it at some levels and cores.
+#[derive(Clone)]
+pub struct Plane {
+    pub k: f64,
+    pub w: [f64; 3],
+    pub cv: [[f64; 21]; 6],
+}
+
+impl Plane {
+    /// touching at these levels and what the cores give together
+    pub fn new(wearer: &Wearer, cores: &[Core; 6], l0: [u32; 3], core: Stats) -> Plane {
+        let x = wearer.total(core, l0);
+        let grad = wearer.gradient(x);
+        let (mut k, mut w) = (wearer.score(x) - dot(&grad, &x), [0.0; 3]);
+        for s in 0..3 {
+            let h = hull(wearer.nodes[s].iter().map(|n| dot(&grad, n)));
+            let (at, slope) = tangent(&h, l0[s]);
+            w[s] = slope;
+            k += at - slope * l0[s] as f64;
+        }
+        let cv = cores.map(|c| c.stats.map(|x| dot(&grad, &x)));
+        Plane { k, w, cv }
+    }
+}
+
 fn enum_sets(cap: u32, gems: &[Gem]) -> Vec<Set> {
     fn rec(gems: &[Gem], start: usize, s: Set, cap: u32, out: &mut Vec<Set>) {
         out.push(s);
@@ -315,18 +341,10 @@ impl<'a> Pack<'a> {
     }
 
     fn revalue(&mut self, l0: [u32; 3], core: Stats) {
-        let wearer = self.wearer;
-        let x = wearer.total(core, l0);
-        let grad = wearer.gradient(x);
-        self.k = wearer.score(x) - dot(&grad, &x);
-        for s in 0..3 {
-            let h = hull(wearer.nodes[s].iter().map(|n| dot(&grad, n)));
-            let (at, slope) = tangent(&h, l0[s]);
-            self.w[s] = slope;
-            self.k += at - slope * l0[s] as f64;
-        }
+        let plane = Plane::new(self.wearer, &self.cores, l0, core);
+        (self.k, self.w) = (plane.k, plane.w);
         for c in 0..6 {
-            self.cv[c] = self.cores[c].stats.map(|x| dot(&grad, &x));
+            self.cv[c] = plane.cv[c];
             let (cv, w) = (self.cv[c], self.w);
             let mut sets = std::mem::take(&mut self.cl[c].sets);
             for s in sets.iter_mut() {
@@ -603,6 +621,35 @@ impl<'a> Pack<'a> {
         out
     }
 
+    /// `gains` a hundred times faster and never too high: under the tangent plane a gem's effects add the same wherever
+    /// it goes, so its best place depends on its willpower and points only. That place is scored exactly.
+    pub fn quick_gains(&self, keys: &[Gem], side: usize) -> Vec<f64> {
+        assert!(self.gems[side].len() < 128, "too many gems");
+        let o = 1 - side;
+        let most = |f: fn(&Gem) -> u32| keys.iter().map(f).max().unwrap_or(0) as usize;
+        let (reqs, pts) = (most(|g| g.req), most(|g| g.pt));
+        let mut at: Vec<Option<Option<Lay>>> = vec![None; (reqs + 1) * (pts + 1)];
+        // the two best effects of level 5
+        let mut w = self.w;
+        w.sort_by(f64::total_cmp);
+        let thr = self.log - self.k - self.u[o] - 5.0 * (w[1] + w[2]);
+        let now = self.ln_cp();
+        let gain = |g: &Gem| {
+            let bare = Gem { st: [0; 3], ..*g };
+            let lay = at[g.req as usize * (pts + 1) + g.pt as usize]
+                .get_or_insert_with(|| self.holding(&bare, side, thr, true).pop());
+            let Some(lay) = lay else { return 0.0 };
+            let own = Side {
+                st: [0, 1, 2].map(|k| lay.side.st[k] + g.st[k]),
+                ..lay.side
+            };
+            let with = |q: &Lay| self.grid(&own, &q.side);
+            let log = with(&self.best[o]).max(with(&self.ub[o]));
+            (100.0 * (self.wearer.with_orb(log) - now)).max(0.0)
+        };
+        keys.iter().map(gain).collect()
+    }
+
     // best exact pair of side layouts, each list by value
     fn cross(&self, a: &[Lay], b: &[Lay], mut log: f64, mut best: [Lay; 2]) -> (f64, [Lay; 2]) {
         if a.is_empty() || b.is_empty() {
@@ -691,6 +738,25 @@ mod tests {
             }
         }
         best.ln()
+    }
+
+    /// never too high, and hardly too low
+    #[test]
+    fn quick_gains_are_gains() {
+        for role in [Role::Dps, Role::Support] {
+            let w = wearer(role);
+            for (seed, grade) in [(0, 0), (1, 2), (2, 3)] {
+                let cores = crate::astrogems::tests::cores(&w, grade);
+                let p = Pack::new(&w, &cores, &account(&w, &cores, 20 + 20 * grade, seed));
+                for (side, base) in [(0, 0), (1, 1)] {
+                    let gems = &crate::astrogems::ways::types(base).gems;
+                    let (a, b) = (p.gains(gems, side), p.quick_gains(gems, side));
+                    assert!(a.iter().zip(&b).all(|(a, b)| *b < a + 1e-9));
+                    let (a, b): (f64, f64) = (a.iter().sum(), b.iter().sum());
+                    assert!(b > 0.99 * a, "{role:?} {seed} {side}: {b} of {a}");
+                }
+            }
+        }
     }
 
     // cut gems are mostly weak: these fill the cores and nodes further

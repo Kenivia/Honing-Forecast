@@ -1,9 +1,13 @@
 //! Astrogems on the ark grid: gems, cores and their wearer, the exact packer (packer.rs), the one-gem cutting DP
-//! (cut.rs) and buying uncut ones without end (buy.rs). Effect levels are of the three effects the wearer's CP
-//! counts: attack, additional damage and boss damage for a DPS; ally damage, brand and ally attack for a support.
+//! (cut.rs), a book of ways to cut (ways.rs), the most that gems can save (cap.rs) and buying uncut ones without end
+//! (run.rs, with buy.rs). Effect levels are of the three effects the wearer's CP counts: attack, additional damage and boss damage
+//! for a DPS; ally damage, brand and ally attack for a support.
 pub mod buy;
+pub mod cap;
 pub mod cut;
 pub mod packer;
+pub mod run;
+pub mod ways;
 
 use crate::cp::Part;
 use crate::parts;

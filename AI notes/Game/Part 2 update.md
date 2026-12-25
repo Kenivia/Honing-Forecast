@@ -88,7 +88,7 @@ Decided by the user: honing only, all regions at once, released together with cl
 
 Left open on purpose (user): don't chase them unasked. Before researching any gap again, look for new pages on SekwahAR's site (Sources).
 
-1. **Esther weapons:** what they add to CP. Their stats and polishing are known.
+1. **Esther weapons:** nothing left. They multiply CP by 1.04 / 1.06 / 1.08 for Neo / Giga / Tera (`research/combat-power-gate/README.md`, "How good it is").
 2. **Consecration:** everything; not released yet.
 3. **Coins from quality and karma.** What coins buy and how to spend them is covered (`research/combat-power-gate/README.md`, "Growth coins and selection chests"); what a character starts with is not: how many Growth Coin II the quality of worn gear and karma levels give (not in the client). Seen in streamers' mail on 2026-12-23: karma 27 / 29 / 28 (levels read on 12-18) gave 48,000, unknown levels gave 122,800, a low-level character got none. Quality gave 183 to 7,500 per armour piece and 2,093 or 22,500 per weapon; the same amounts recur across characters, so it looks like a table by quality, with weapons at 3x armour, but which quality gives which amount is unknown. Karma could follow the level or a hidden count of Destiny Stones used (48,000 is 480 at 100 each); one known character cannot tell them apart. Leftover materials arrive in separate mail lines, so they do not blur these.
 

@@ -4,14 +4,14 @@
 //! with senseless guesses, and must not be with slightly wrong chances.
 //! `noise <runs file> <plays>`: whole plays on the test accounts; `NEED=4`, `WAY=streaks` for one target and one way of
 //! planning again. The plays are set beforehand: stopping by time favours cases of short plays, so of cheap ones.
+//! `error <runs file>`: how much the luck of the gem runs leaves in a plan: the same accounts planned by either half of them.
 use hf_cp::accounts::Account;
-use hf_cp::astrogems::buy::{Kind, Stretch};
 use hf_cp::gate::*;
 use hf_cp::luck::{Luck, Spoil, every};
 use hf_cp::system::{Market, Stock};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -37,31 +37,6 @@ fn work(count: usize, job: impl Fn(usize) + Sync) {
     });
 }
 
-fn read(file: &str) -> Vec<(f64, Vec<Stretch>)> {
-    let kind = Kind {
-        side: 0,
-        base: 0,
-        rarity: 0,
-    };
-    (std::fs::read_to_string(file).unwrap().lines())
-        .map(|l| {
-            let v: Value = serde_json::from_str(l).unwrap();
-            let run = v["run"].as_array().unwrap().iter().map(|s| {
-                let x = |i: usize| s[i].as_f64().unwrap();
-                Stretch {
-                    kind,
-                    price: x(0),
-                    from: x(1),
-                    gain: x(2),
-                    gems: x(3) as usize,
-                    gold: x(4),
-                }
-            });
-            (v["cp"].as_f64().unwrap(), run.collect())
-        })
-        .collect()
-}
-
 const WAYS: [(&str, (usize, Within)); 4] = [
     ("kept", (0, Within::Never)),
     ("upgrades", (6, Within::Never)),
@@ -83,7 +58,7 @@ fn owned(a: &Account, part: f64) -> Stock {
 fn small(file: &str) {
     let most: f64 = std::env::var("MOST").map_or(12.0, |x| x.parse().unwrap());
     let accounts: Vec<Account> = Account::read().into_iter().filter(|a| !a.held).collect();
-    let (market, gems) = (Market::korea(), read(file));
+    let (market, gems) = (Market::korea(), Runs::read(file));
     // what is played, % CP, part of "enough" owned
     let turns: [(&str, &[Turn]); 4] = [
         ("honing", &[]),
@@ -116,10 +91,12 @@ fn small(file: &str) {
         let stock = owned(&accounts[a], part);
         let sure = Sure::new(&c, &market, &stock, 2);
         let mut slots = slots(&c, &market, true);
-        let mine = (gems.iter()).filter(|g| (g.0 - accounts[a].character.cp).abs() < 1e-6);
         let runs = match t {
-            3 => Runs(mine.map(|g| g.1.clone()).collect(), vec![]),
-            _ => Runs(vec![], vec![]),
+            3 => gems
+                .get(&(accounts[a].character.cp.round() as i64))
+                .cloned()
+                .unwrap_or_default(),
+            _ => Runs::default(),
         };
         let stages = plan(turns[t].1, &sure.need, &mut slots, &runs, &market, &stock).1;
         for need in [0.3, 1.0] {
@@ -174,7 +151,7 @@ fn small(file: &str) {
 fn noise(file: &str, count: u64) {
     let only = |k: &str, v: &str| std::env::var(k).map_or(true, |x| x == v);
     let accounts: Vec<Account> = Account::read().into_iter().filter(|a| !a.held).collect();
-    let (market, gems) = (Market::korea(), read(file));
+    let (market, gems) = (Market::korea(), Runs::read(file));
     let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
     let every: usize = std::env::var("EVERY").map_or(1, |x| x.parse().unwrap());
     let mut jobs = vec![];
@@ -201,8 +178,10 @@ fn noise(file: &str, count: u64) {
         let mut rng = StdRng::seed_from_u64(a as u64);
         let c = infused(&accounts[a].character, &market, 1e6, &mut rng);
         let stock = owned(&accounts[a], part);
-        let mine = (gems.iter()).filter(|g| (g.0 - accounts[a].character.cp).abs() < 1e-6);
-        let runs = Runs(mine.map(|g| g.1.clone()).collect(), vec![]);
+        let runs = gems
+            .get(&(accounts[a].character.cp.round() as i64))
+            .cloned()
+            .unwrap_or_default();
         let mut slots = slots(&c, &market, true);
         let sure = Sure::new(&c, &market, &stock, 6);
         let (now, stages) = plan(&order, &sure.need, &mut slots, &runs, &market, &stock);
@@ -245,10 +224,60 @@ fn noise(file: &str, count: u64) {
     });
 }
 
+fn error(file: &str) {
+    let accounts: Vec<Account> = Account::read().into_iter().filter(|a| !a.held).collect();
+    let (market, gems) = (Market::korea(), Runs::read(file));
+    let jobs: Vec<(usize, f64)> = (0..accounts.len())
+        .filter(|a| gems.contains_key(&(accounts[*a].character.cp.round() as i64)))
+        .flat_map(|a| [0.0, 1.0].map(|part| (a, part)))
+        .collect();
+    let out = Mutex::new(vec![]);
+    work(jobs.len(), |i| {
+        let (a, part) = jobs[i];
+        let c = infused(
+            &accounts[a].character,
+            &market,
+            1e6,
+            &mut StdRng::seed_from_u64(a as u64),
+        );
+        let stock = owned(&accounts[a], part);
+        let one = &gems[&(accounts[a].character.cp.round() as i64)];
+        let halves = |r: &Played| Played::new(r.play.clone(), r.plan.clone());
+        let other = Runs {
+            by: one.by.iter().map(halves).collect(),
+            ..Default::default()
+        };
+        let sure = Sure::new(&c, &market, &stock, 6);
+        let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
+        let mut slots = slots(&c, &market, true);
+        let [x, y] =
+            [one, &other].map(|r| plan(&order, &sure.need, &mut slots, r, &market, &stock).0);
+        let of = |need: f64| 100.0 * (x.at(need) / y.at(need) - 1.0) / 2f64.sqrt();
+        out.lock().unwrap().push([1.0, 4.0, 8.0].map(of));
+    });
+    let all = out.into_inner().unwrap();
+    if std::env::var("LIST").is_ok() {
+        println!("{all:.2?}");
+    }
+    for (k, need) in [1, 4, 8].into_iter().enumerate() {
+        let mut v: Vec<f64> = all.iter().map(|x| x[k].abs()).collect();
+        v.sort_by(f64::total_cmp);
+        let rms = (v.iter().map(|x| x * x).sum::<f64>() / v.len() as f64).sqrt();
+        println!(
+            "+{need}%: error of a plan {rms:.2}% (mean square), off by {:.2}% at the median, {:.2}% at nine in ten, {:.2}% at most; {} plans",
+            v[v.len() / 2],
+            v[v.len() * 9 / 10],
+            v[v.len() - 1],
+            v.len()
+        );
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match &*args[0] {
         "every" => small(&args[1]),
+        "error" => error(&args[1]),
         _ => noise(&args[1], args[2].parse().unwrap()),
     }
 }
