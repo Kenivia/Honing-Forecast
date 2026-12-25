@@ -1,8 +1,9 @@
 import { unflatten } from "devalue";
 import { kr, krCharacter, krRoster } from "./kr.js";
+import { ruCharacter, ruPage, ruRoster } from "./ru.js";
 import { allow, CACHE_S, reply, UWUOWO_HEADERS } from "./http.js";
 
-// Characters: the site's import (lostark.bible pages proxied, KR through the official API) and, for analytics, each
+// Characters: the site's import (lostark.bible pages proxied, KR through the official API, RU from the official armory) and, for analytics, each
 // character's recent raids and gear from lostark.bible.
 
 const BIBLE_URL = "https://lostark.bible";
@@ -36,6 +37,14 @@ export async function handleKrCharacter(name, suffix, env) {
     ? krRoster(await kr(env, `/characters/${encodeURIComponent(name)}/siblings`), name)
     : krCharacter(await kr(env, `/armories/characters/${encodeURIComponent(name)}?filters=profiles+equipment`));
   return reply(JSON.stringify(found), 200, "application/json");
+}
+
+// The same for RU, from the official armory's page
+export async function handleRuCharacter(name, suffix, env) {
+  if (!["", "roster"].includes(suffix)) return reply("Not Found", 404);
+  if (!(await allow(env, "ru"))) return reply("Rate limited", 429);
+  const page = await ruPage(name);
+  return reply(JSON.stringify(suffix ? ruRoster(page) : ruCharacter(page)), 200, "application/json");
 }
 
 // A character's raids and gear, for uploads through the cache. Passing failures are not cached.

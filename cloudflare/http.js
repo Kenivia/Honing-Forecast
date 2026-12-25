@@ -3,7 +3,7 @@
 // seconds Workers Cache keeps a 200 unless the route says otherwise; a hit never runs the Worker
 export const CACHE_S = 60;
 // upstream fetches per minute, across all of Cloudflare; the Korean API allows 100, the collector takes up to 40 a run
-const LIMITS = { market: 10, bible: 200, kr: 40 };
+const LIMITS = { market: 10, bible: 200, kr: 40, ru: 60 };
 
 export const UWUOWO_HEADERS = {
   "User-Agent":

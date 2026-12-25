@@ -136,11 +136,7 @@ async function bible_get(
 export const norm_name = (name: string) => transliterate(name).toLowerCase();
 
 // exact name first: a roster may hold both an accented name and its plain form
-export function match_name<T>(
-  items: T[],
-  name: string,
-  key: (x: T) => string,
-) {
+export function match_name<T>(items: T[], name: string, key: (x: T) => string) {
   return (
     items.find((x) => key(x) === name) ??
     items.find((x) => norm_name(key(x)) === norm_name(name))
@@ -169,10 +165,12 @@ export function linked_rosters(reload = false): Promise<BibleRoster[]> {
   return rosters_promise;
 }
 
+// lostark.bible has no KR or RU rosters
+const on_bible = (region: string) => region !== "KR" && region !== "RU";
+
 // reactive lookup in the loaded list (starts the load; null until it lands)
 export function linked_now(region: string, char_name: string) {
-  // lostark.bible has no KR rosters
-  if (!signed_in.value || region === "KR") return null;
+  if (!signed_in.value || !on_bible(region)) return null;
   if (bible_rosters.value === null) {
     linked_rosters().catch(() => {});
     return null;
@@ -187,7 +185,7 @@ export function linked_now(region: string, char_name: string) {
 
 // the signed-in user's roster holding this character, or null (signed out, not linked, or an error)
 export async function find_linked(region: string, char_name: string) {
-  if (!signed_in.value || region === "KR") return null;
+  if (!signed_in.value || !on_bible(region)) return null;
   try {
     await linked_rosters();
   } catch {

@@ -374,6 +374,14 @@ test("deleting the character you were viewing lands on a valid one", async ({
   await expect(page).not.toHaveURL(/\/chars\/NA\/B\//);
 });
 
+test("a lone character's roster has a region selector", async ({ page }) => {
+  await hf.open(page, "/roster-setup");
+  await roster(page, 1)
+    .getByRole("combobox", { name: "Region" })
+    .selectOption("ru");
+  expect(await bh.roster_regions(page)).toEqual(["ru"]);
+});
+
 test("each roster card has its own region", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => {

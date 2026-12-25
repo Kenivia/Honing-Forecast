@@ -14,24 +14,32 @@ import {
   linked_rosters,
 } from "@/Utils/BibleAuth";
 
-// KR characters come from the Korean official API through the Worker, the others from lostark.bible
-export type UwuowoRegions = "NA" | "CE" | "KR" | null;
+// KR characters come from the Korean official API and RU from the official armory, both through the Worker; the others from
+// lostark.bible
+export type UwuowoRegions = "NA" | "CE" | "KR" | "RU" | null;
 export const FETCH_MSG = "Fetching...";
 
 const UWUOWO_REGIONS: Partial<Record<MarketRegions, UwuowoRegions>> = {
   nae: "NA",
   euc: "CE",
   kr: "KR",
+  ru: "RU",
 };
 export function market_to_uwuowo_region(inp: MarketRegions): UwuowoRegions {
   return UWUOWO_REGIONS[inp] ?? null;
 }
 export const source_name = (region: UwuowoRegions) =>
-  region === "KR" ? "the KR API" : "lostark.bible";
+  region === "KR"
+    ? "the KR API"
+    : region === "RU"
+      ? "the RU armory"
+      : "lostark.bible";
 export const profile_link = (region: UwuowoRegions, char_name: string) =>
   region === "KR"
     ? `https://lostark.game.onstove.com/Profile/Character/${encodeURIComponent(char_name)}`
-    : `https://lostark.bible/character/${region}/${char_name}`;
+    : region === "RU"
+      ? `https://xn--80aubmleh.xn--p1ai/${encodeURIComponent("Оружейная")}/${encodeURIComponent(char_name)}`
+      : `https://lostark.bible/character/${region}/${char_name}`;
 export interface UwuowoResultBundle {
   result: any;
   status: string;
@@ -220,26 +228,29 @@ export async function fetch_and_parse(
   return parsing_func(fetch_request, allDivs, html);
 }
 
-// the Worker's JSON for KR (krCharacter / krRoster in cloudflare/kr.js); null is not found
-async function fetch_kr(char_name: string, suffix: string): Promise<any> {
+// the Worker's JSON for KR and RU (cloudflare/kr.js, ru.js); null is not found
+async function fetch_official(
+  region: "KR" | "RU",
+  char_name: string,
+  suffix: string,
+): Promise<any> {
   try {
-    const found = JSON.parse(
-      await fetch_uwuowo({ region: "KR", char_name, suffix }),
-    );
-    return found ?? `Character: ${char_name} not found (region: KR)`;
+    const found = JSON.parse(await fetch_uwuowo({ region, char_name, suffix }));
+    return found ?? `Character: ${char_name} not found (region: ${region})`;
   } catch (e) {
     return `Fetching failed with message ${e}`;
   }
 }
 
-// KR: the Korean API. Signed in and the character is in the user's linked rosters: OAuth API, otherwise public scraping.
+// KR and RU: the official source. Signed in and the character is in the user's linked rosters: OAuth API, otherwise public scraping.
 export async function fetch_char(
   region: UwuowoRegions,
   char_name: string,
 ): Promise<string | UwuowoCharResult> {
-  if (region === "KR") {
-    const found = await fetch_kr(char_name, "");
-    return typeof found === "string" ? found : kr_to_result(found);
+  if (region === "KR" || region === "RU") {
+    const found = await fetch_official(region, char_name, "");
+    if (typeof found === "string") return found;
+    return region === "KR" ? kr_to_result(found) : ru_to_result(found);
   }
   const linked = await find_linked(region, char_name);
   if (linked) {
@@ -261,7 +272,8 @@ export async function fetch_roster(
   region: UwuowoRegions,
   any_char_name: string,
 ): Promise<string | string[]> {
-  if (region === "KR") return fetch_kr(any_char_name, "roster");
+  if (region === "KR" || region === "RU")
+    return fetch_official(region, any_char_name, "roster");
   const linked = await find_linked(region, any_char_name);
   if (linked) return linked.roster.characters.map((c) => c.name);
   return fetch_and_parse(
@@ -327,18 +339,28 @@ export function loadouts_to_result(
   };
 }
 
-// a KR character as the Worker cut it down; the vambrace is +0 when missing
-export function kr_to_result(found: any): UwuowoCharResult {
+export const kr_to_result = (found: any) =>
+  official_to_result(found, KR_CLASSES, true);
+// RU is not on Part 2 yet
+export const ru_to_result = (found: any) =>
+  official_to_result(found, BIBLE_CLASSES, false);
+
+// a KR or RU character as the Worker cut it down; the vambrace is +0 when missing
+function official_to_result(
+  found: any,
+  classes: Record<string, string>,
+  part2: boolean,
+): UwuowoCharResult {
   const pieces: UwuowoPiece[] = API_SLOTS.map((slot) => {
     const item = found.items[slot];
-    if (item?.kind === "esther") return sidereal_piece(item.honing);
+    if (item?.kind === "esther") return sidereal_piece(item.honing, item.ilvl);
     const tier = item?.kind === "serca" ? 1 : 0;
     return {
       plus_n: item?.honing ?? 0,
       ilevel: item?.ilvl ?? NaN,
       tier,
       adv: tier === 0 ? (item?.adv ?? 0) : NaN,
-      part2: true,
+      ...(part2 && { part2 }),
     };
   });
   pieces.push({
@@ -349,7 +371,7 @@ export function kr_to_result(found: any): UwuowoCharResult {
   });
   return {
     pieces,
-    class_name: KR_CLASSES[found.class] ?? found.class,
+    class_name: classes[found.class] ?? found.class,
     achieved_ilevel: found.ilvl.toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,

@@ -77,7 +77,7 @@ export function clean_char_name(raw: string): string {
   return kept.charAt(0).toUpperCase() + kept.slice(1);
 }
 
-// what Lost Ark allows: 2 to 16 latin letters, accented or not; KR (rules unknown) only needs a name
+// what Lost Ark allows: 2 to 16 latin letters, accented or not; RU cyrillic too; KR (rules unknown) only needs a name
 export const char_name_valid = (name: string, region?: string | null) =>
   name_problem(name, region) === null;
 // what uploads carry: "" (the Worker's "no name") unless lostark.bible could find it
@@ -95,7 +95,10 @@ export const name_problem = (
   if (/\s/u.test(n)) return "Cannot contain space";
   const symbol = n.match(/[^\p{L}\p{M}]/u)?.[0];
   if (symbol !== undefined) return `Cannot contain "${symbol}"`;
-  if (/[^\p{Script=Latin}\p{M}]/u.test(n)) return "Latin letters only";
+  if (region === "RU") {
+    if (/[^\p{Script=Latin}\p{Script=Cyrillic}\p{M}]/u.test(n))
+      return "Latin or cyrillic letters only";
+  } else if (/[^\p{Script=Latin}\p{M}]/u.test(n)) return "Latin letters only";
   if ([...n].length < 2) return "Too short (min 2)";
   if ([...n].length > 16) return "Too long (max 16)";
   return null;

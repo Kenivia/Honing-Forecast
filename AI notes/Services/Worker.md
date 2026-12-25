@@ -2,7 +2,7 @@
 
 The site is static; everything external goes through one Cloudflare Worker at `https://api.honing-forecast.com` (`VITE_WORKER_URL`). Custom domain only (`workers_dev = false`: workers.dev bypassed the zone's WAF). The user deploys it.
 
-`cloudflare/`: `worker.js` (routes, per-IP limits, cron), `character.js` (lostark.bible and KR lookups), `market.js` (`Market data.md`, `Market prices.md`), `analytics.js` (`Analytics.md`; `POST /moves` is `Frontend/Domain move.md`, "Monitoring"), `users.js` (`Cloud saves.md`), `http.js` (`reply`, CORS, `allow`), `collect.js` (cron collector), `series.js`, `kr.js`.
+`cloudflare/`: `worker.js` (routes, per-IP limits, cron), `character.js` (lostark.bible, KR and RU lookups), `market.js` (`Market data.md`, `Market prices.md`), `analytics.js` (`Analytics.md`; `POST /moves` is `Frontend/Domain move.md`, "Monitoring"), `users.js` (`Cloud saves.md`), `http.js` (`reply`, CORS, `allow`), `collect.js` (cron collector), `series.js`, `kr.js`, `ru.js` (RU armory).
 
 Proxies hold no parsing logic: the frontend parses what comes back. Upstream requests to lostark.bible carry `Referer: https://honing-forecast.com/` (`UWUOWO_HEADERS`); lostark.bible confirmed it is covered, and it blocks Workers it has not allowed (ours is allowed, a local `wrangler dev` gets 403).
 

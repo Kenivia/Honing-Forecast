@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { alert, collect } from "./collect.js";
 import { followUp, handleMove, handleSnapshots } from "./analytics.js";
-import { handleBible, handleCharacterProxy, handleKrCharacter } from "./character.js";
+import { handleBible, handleCharacterProxy, handleKrCharacter, handleRuCharacter } from "./character.js";
 import { corsResponse, reply } from "./http.js";
 import { handleGems, handleMari, handlePrices, handleScan, handleSeries, handleSeriesIndex, handleShop } from "./market.js";
 import { handleUser } from "./users.js";
@@ -58,6 +58,9 @@ export default {
           const [, region, char_name, suffix = ""] = character;
           if (region === "KR") {
             return await handleKrCharacter(decodeURIComponent(char_name), suffix, env);
+          }
+          if (region === "RU") {
+            return await handleRuCharacter(decodeURIComponent(char_name), suffix, env);
           }
           return await handleCharacterProxy(region, char_name, suffix, env);
         }

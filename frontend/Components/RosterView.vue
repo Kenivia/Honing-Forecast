@@ -174,13 +174,7 @@ function pick_class(name: string) {
           :aria-label="roster_store.roster_label(roster_id)"
           :key="roster_id"
         >
-          <div
-            v-if="
-              roster_config.profiles.length > 1 ||
-              roster_store.roster_linked(roster_id)
-            "
-            class="card-header flex-wrap gap-2"
-          >
+          <div class="card-header flex-wrap gap-2">
             <div class="flex flex-row items-center gap-2">
               <NameInput
                 :name="roster_config.roster_names[roster_id] ?? ''"

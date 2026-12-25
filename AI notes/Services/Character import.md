@@ -1,14 +1,15 @@
 # Character import
 
-Code: `frontend/Components/Common/Uwuowo/` (the name is historical: the source is lostark.bible), `Utils/BibleSync.ts`, `Utils/BibleAuth.ts`. The API: `Services/lostark.bible OAuth API.md`.
+Code: `frontend/Components/Common/Uwuowo/` (the name is historical: the main source is lostark.bible), `Utils/BibleSync.ts`, `Utils/BibleAuth.ts`. The API: `Services/lostark.bible OAuth API.md`.
 
-## Three sources (`fetch_char` / `fetch_roster`, `UwuowoUtils.ts`)
+## Four sources (`fetch_char` / `fetch_roster`, `UwuowoUtils.ts`)
 
 - **OAuth API**: signed in and the character is in one of the user's linked rosters (same region, `norm_name`: transliterated, lower case; an exact name wins first). A character is its newest loadout (`loadouts_to_result`); tier from the item id (Serca `13462xxxx`). No per-piece item level.
 - **Scrape**: everyone else, and any API error. The Worker returns lostark.bible's HTML and the frontend reads it **by DOM position** (the first 12 equipment cells; the vambrace is found by its label). Assume it breaks when their markup changes.
 - **KR** (`cloudflare/kr.js`): the Korean official API, never lostark.bible or OAuth. `honing` is the slot's `EnhanceLevel`, `kind` always `serca`. The roster is the named character's server only. KR's name rules are unknown, so the API decides. Esther weapons are untested since Part 2. Fixtures `tests/unit/market-import/fixtures/kr_*.json`.
+- **RU** (`cloudflare/ru.js`): the official armory's public page (лостарк.рф/Оружейная/name, any case), read by the Worker since it sends no CORS header. Gear is the page's `$.Profile` JSON: honing from the title (`Ур. 14: ...`), advanced honing from `[Высшая закалка] Ур. N`, sidereal by grade 7, Serca when `ilvl - 5 × honing >= 1675`; honing of gear before T4 counts as none. The class is the emblem's file name, lostark.bible's ids. The roster is the named character's server only. It breaks if the page changes, and **must be redone when RU gets Part 2** (`ru_to_result` marks its gear as from before it). mokitoki.ru/ratings/characters lists high characters to test with (1805: sidereal). Only +10 sidereal weapons were seen. Fixtures `ru_*.html`: real pages cut down, names made up.
 
-RU and Custom regions have no import. Only names Lost Ark allows are looked up (`name_problem`, `Helpers.ts`).
+The Custom region has no import. Only names Lost Ark allows are looked up (`name_problem`, `Helpers.ts`).
 
 ## Rules for what an import sets
 
