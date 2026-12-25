@@ -27,6 +27,7 @@
     "no-check-deploy": "git push origin main:Production --force-with-lease",
     "deploy": "pwsh -File ./scripts/pre_deploy_check.ps1 && pnpm run no-check-deploy",
     "cloudflare-deploy": "wrangler deploy --config cloudflare/wrangler.toml",
+    "cloudflare-deploy-test": "wrangler deploy --env test --config cloudflare/wrangler.toml",
     "cloudflare-dev": "wrangler dev --remote --config cloudflare/wrangler.toml",
     "pull-analytics": "node scripts/pull-analytics.mjs",
     "pull-market": "node scripts/pull-market.mjs",
