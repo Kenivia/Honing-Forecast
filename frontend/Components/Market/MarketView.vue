@@ -102,11 +102,6 @@ const selected_region = computed(
               <span>Overwrite manual prices when fetched data is newer</span>
             </label>
             <span class="text-xs text-(--text-muted)">
-              {{
-                roster_config.overwrite_manual_prices
-                  ? "Prices you type are kept until the market reports a newer one."
-                  : "Prices you type are kept until you clear them."
-              }}
               Clear a box to go back to the market price.
             </span>
           </template>

@@ -30,9 +30,13 @@ test.beforeAll(async ({ request, browserName }) => {
   const up = await request.get(`${LIVE}/user/saves`).catch(() => null);
   test.skip(!up, "needs the remote dev Worker: pnpm cloudflare-dev");
 });
-// every test starts and ends with no saves
-const clear = (request: APIRequestContext) =>
-  request.delete(`${LIVE}/user/saves`, { headers: AUTH });
+const set_account = (request: APIRequestContext, data: "on" | "off") =>
+  request.put(`${LIVE}/user/account`, { headers: AUTH, data });
+// every test starts and ends with no saves, and syncing on (deleting turns it off)
+const clear = async (request: APIRequestContext) => {
+  await request.delete(`${LIVE}/user/saves`, { headers: AUTH });
+  await set_account(request, "on");
+};
 test.beforeEach(({ request }) => clear(request));
 test.afterEach(({ request }) => clear(request));
 
@@ -59,8 +63,10 @@ const read = async (request: APIRequestContext, path: string) => {
   expect(r.status()).toBe(200);
   return JSON.parse(zlib.gunzipSync(await r.body()).toString());
 };
-const list = async (request: APIRequestContext, what = "saves") =>
-  (await request.get(`${LIVE}/user/${what}`, { headers: AUTH })).json();
+const list = async (request: APIRequestContext, what = "saves") => {
+  const r = await request.get(`${LIVE}/user/${what}`, { headers: AUTH });
+  return what === "saves" ? (await r.json()).saves : r.json();
+};
 // a save overwritten by conflict: the body sent, or with copy `from`'s cloud save
 const keep = (
   request: APIRequestContext,
@@ -136,10 +142,13 @@ test("the Worker numbers devices and keeps overwritten saves", async ({
   });
   expect(await list(request, "overwritten")).toHaveLength(5);
 
-  // deleting everything clears both, and numbering starts again
+  // deleting everything clears both and turns the account off, and numbering starts again
   await request.delete(`${LIVE}/user/saves`, { headers: AUTH });
   expect(await list(request)).toEqual([]);
   expect(await list(request, "overwritten")).toEqual([]);
+  const refused = await put(request, D2, { b: 2 }, { counters: { y: 2 } });
+  expect(refused.status()).toBe(409);
+  await set_account(request, "on");
   expect(await n(put(request, D2, { b: 2 }, { counters: { y: 2 } }))).toBe(1);
 });
 
@@ -192,6 +201,10 @@ test("two devices sync through the remote Worker", async ({ browser }) => {
   const popup = phone.page.getByRole("dialog", { name: "Choose a save" });
   await popup.getByRole("button", { name: "Load this device's save" }).click();
   await expect(popup).toBeHidden();
+  // the popup closes before the phone's save is up
+  await expect
+    .poll(() => ch.with_cloud(phone.page, (m) => m.cloud.busy))
+    .toBe(false);
   await ch.sync(pc.page);
   await expect(pc.page.getByText("Loaded Device 2's save")).toBeVisible();
   expect(await ch.roster_labels(pc.page)).toEqual([

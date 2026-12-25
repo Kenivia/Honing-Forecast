@@ -17,8 +17,9 @@ import {
   delete_all,
   delete_overwritten,
   download_overwritten,
-  list_overwritten,
+  open_tab,
   restore,
+  set_account,
   set_enabled,
 } from "@/Utils/CloudSync";
 
@@ -28,10 +29,10 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const device = (id: string, n: number | null) =>
   `Device ${n ?? "?"}${id === cloud_state.device ? " (this device)" : ""}`;
 const LOAD_TIP =
-  "Load this save in place of this device's. This device's current save is added to this list, so it can be loaded back.";
+  "Replaces this device's save, which will be kept in this list.";
 
 onMounted(() => {
-  if (cloud_allowed && signed_in.value) list_overwritten();
+  if (cloud_allowed && signed_in.value) open_tab();
 });
 
 async function download(o: Overwritten) {
@@ -44,7 +45,7 @@ async function download(o: Overwritten) {
 
 const to_load = ref<Overwritten | null>(null);
 const to_delete = ref<Overwritten | "all" | null>(null);
-// shown until sync is turned back on
+// shown until syncing is turned back on
 const deleted_all = ref(false);
 async function confirm_delete() {
   const target = to_delete.value;
@@ -52,6 +53,13 @@ async function confirm_delete() {
   if (target !== "all") return delete_overwritten(target);
   await delete_all();
   deleted_all.value = !cloud.error;
+}
+async function change_account(event: Event) {
+  const box = event.target as HTMLInputElement;
+  deleted_all.value = false;
+  await set_account(box.checked);
+  // unchanged when it failed
+  box.checked = cloud.on;
 }
 function confirm_load() {
   const target = to_load.value;
@@ -70,27 +78,43 @@ function confirm_load() {
     >
     <span v-else-if="!signed_in">
       <button class="cursor-pointer text-(--uwuowo) underline" @click="sign_in">
-        Sign in with lostark.bible</button
-      >, and your save is kept in the cloud and loaded on your other devices.
+        Sign in with lostark.bible
+      </button>
+      to sync your save across devices.
     </span>
     <template v-else>
       <div class="flex flex-row flex-wrap items-center gap-4">
-        <label class="flex items-center gap-1">
-          <input
-            type="checkbox"
-            :checked="cloud_state.enabled"
-            @change="
-              deleted_all = false;
-              set_enabled(($event.target as HTMLInputElement).checked);
-            "
-          />
-          Sync this device
-        </label>
+        <div class="flex flex-col">
+          <label
+            class="flex items-center gap-1"
+            v-tip="'Turns syncing on or off for all your devices'"
+          >
+            <input
+              type="checkbox"
+              :checked="cloud.on"
+              :disabled="cloud.saves === null"
+              @change="change_account"
+            />
+            Sync this account
+          </label>
+          <label
+            class="flex items-center gap-1"
+            :class="{ 'opacity-50': !cloud.on }"
+          >
+            <input
+              type="checkbox"
+              :checked="cloud_state.enabled"
+              :disabled="!cloud.on"
+              @change="set_enabled(($event.target as HTMLInputElement).checked)"
+            />
+            Sync this device
+          </label>
+        </div>
         <IconButton
           icon="rotate-right-solid-full.svg"
           aria-label="Sync now"
           v-tip="'Sync now'"
-          :disabled="cloud.busy || !cloud_state.enabled"
+          :disabled="cloud.busy || !cloud_state.enabled || !cloud.on"
           @click="cloud_sync()"
         >
           <Spinner v-if="cloud.busy" class="m-px h-full w-full" />
@@ -98,11 +122,10 @@ function confirm_load() {
         <span v-if="cloud.error" class="text-sm text-(--warning)">{{
           cloud.error
         }}</span>
-        <span v-else-if="deleted_all && !cloud_state.enabled" class="annotation"
-          >All cloud saves deleted, and this device stopped syncing. Tick Sync
-          this device to upload its save again.</span
+        <span v-else-if="deleted_all" class="annotation"
+          >All cloud saves deleted. Tick Sync this account to start again.</span
         >
-        <span v-else-if="cloud.synced_at" class="annotation"
+        <span v-else-if="cloud.on && cloud.synced_at" class="annotation"
           >Last synced {{ ago(cloud.synced_at) }}</span
         >
       </div>
@@ -198,8 +221,8 @@ function confirm_load() {
     >
       <span class="pb-4">
         <template v-if="to_delete === 'all'"
-          >Delete all cloud saves and stop syncing this device?<br />Local saves
-          will stay.</template
+          >Delete all cloud saves and stop syncing this account?<br />Local
+          saves will stay.</template
         >
         <template v-else-if="to_delete"
           >Delete the overwritten save from

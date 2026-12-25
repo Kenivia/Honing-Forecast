@@ -52,7 +52,7 @@ async function userOf(request, env) {
 
 // /user/... routes; null when none matches
 export async function handleUser(request, env, path) {
-  const route = path.match(/^\/user\/(saves|session|overwritten)(?:\/([^/]+))?$/);
+  const route = path.match(/^\/user\/(saves|session|overwritten|account)(?:\/([^/]+))?$/);
   if (!route) return null;
   const [, kind, key] = route;
   const method = request.method;
@@ -70,13 +70,20 @@ export async function handleUser(request, env, path) {
   if (user instanceof Response) return user;
   const db = env.USERS;
   if (kind === "overwritten") return await overwritten(request, db, user, key);
+  if (kind === "account") {
+    // PUT "on" or "off": syncing for every device of the user
+    if (method !== "PUT" || key) return null;
+    await ((await request.text()) === "on" ? db.prepare(`DELETE FROM accounts_off WHERE user_id = ?`) : turnOff(db)).bind(user).run();
+    return done();
+  }
 
   if (method === "GET" && !key) {
     const { results } = await db
       .prepare(`SELECT device, n, version, counters, summary, saved_at FROM saves WHERE user_id = ? ORDER BY n`)
       .bind(user)
       .all();
-    return json(results.map((r) => ({ ...r, counters: JSON.parse(r.counters), summary: JSON.parse(r.summary) })));
+    const saves = results.map((r) => ({ ...r, counters: JSON.parse(r.counters), summary: JSON.parse(r.summary) }));
+    return json({ on: !(await isOff(db, user)), saves });
   }
   if (method === "GET") {
     const row = await db.prepare(`SELECT hex(body) AS h FROM saves WHERE user_id = ? AND device = ?`).bind(user, key).first();
@@ -85,7 +92,9 @@ export async function handleUser(request, env, path) {
   }
   if (method === "PUT" && key) return await putSave(request, db, user, key);
   if (method === "DELETE" && !key) {
+    // and off for the account, or another device would upload its save again
     await db.batch([
+      turnOff(db).bind(user),
       db.prepare(`DELETE FROM saves WHERE user_id = ?`).bind(user),
       db.prepare(`DELETE FROM users WHERE user_id = ?`).bind(user),
       db.prepare(`DELETE FROM overwritten WHERE user_id = ?`).bind(user),
@@ -95,6 +104,9 @@ export async function handleUser(request, env, path) {
   return null;
 }
 
+const turnOff = (db) => db.prepare(`INSERT OR IGNORE INTO accounts_off (user_id) VALUES (?)`);
+const isOff = (db, user) => db.prepare(`SELECT 1 FROM accounts_off WHERE user_id = ?`).bind(user).first();
+
 const summaryOf = (meta) => {
   const summary = JSON.stringify(meta?.summary);
   return Number.isInteger(meta?.version) && typeof meta.summary === "object" && summary.length < 1000 ? summary : null;
@@ -102,6 +114,7 @@ const summaryOf = (meta) => {
 
 // body: the gzipped save; X-Save-Meta: {version, counters, summary}
 async function putSave(request, db, user, device) {
+  if (await isOff(db, user)) return reply("Syncing is off for this account", 409);
   const body = new Uint8Array(await request.arrayBuffer());
   if (body.byteLength > MAX_SAVE) return reply("Save too large", 413);
   const meta = JSON.parse(request.headers.get("X-Save-Meta") ?? "null");

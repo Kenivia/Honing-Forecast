@@ -82,6 +82,8 @@ const save_state = () =>
 save_state();
 
 export const cloud = reactive({
+  // the account's switch, kept by the Worker: off stops every device
+  on: true,
   saves: null as CloudSave[] | null,
   overwritten: null as Overwritten[] | null,
   busy: false,
@@ -239,10 +241,11 @@ async function load(
   cloud_state.counters = merged(cloud_state.counters, counters);
   save_state();
   write_state(store.$state);
-  if (publish && syncing_on.value)
+  if (publish && syncing_on.value && cloud.on)
     await upload(fingerprint(store.roster_config));
   else {
-    cloud_state.synced = fingerprint(store.roster_config);
+    // one to publish counts as an edit until syncing is back on
+    cloud_state.synced = publish ? "" : fingerprint(store.roster_config);
     save_state();
   }
   reload_with_notice(notice);
@@ -285,7 +288,10 @@ async function guarded(work: () => Promise<void>) {
 }
 
 async function refresh_list() {
-  cloud.saves = await (await api("/saves")).json();
+  const { on, saves } = await (await api("/saves")).json();
+  cloud.on = on;
+  cloud.saves = saves;
+  if (!on) cloud_conflict.value = null;
 }
 async function refresh_overwritten() {
   cloud.overwritten = await (await api("/overwritten")).json();
@@ -293,6 +299,7 @@ async function refresh_overwritten() {
 
 async function run() {
   await refresh_list();
+  if (!cloud.on) return;
   const store = useRosterStore();
   const config = store.roster_config;
   const fp = fingerprint(config);
@@ -343,7 +350,7 @@ export function cloud_sync(): Promise<void> {
 let timer: ReturnType<typeof setTimeout> | undefined;
 let first_edit = 0;
 export function cloud_edited() {
-  if (!syncing_on.value) return;
+  if (!syncing_on.value || !cloud.on) return;
   const now = Date.now();
   if (timer === undefined) first_edit = now;
   clearTimeout(timer);
@@ -388,8 +395,21 @@ export function set_enabled(on: boolean) {
   if (on) cloud_sync();
 }
 
-// the Cloud saves tab
-export const list_overwritten = () => guarded(refresh_overwritten);
+// for every device; the others see it on their next sync
+export async function set_account(on: boolean) {
+  await guarded(async () => {
+    await api("/account", { method: "PUT", body: on ? "on" : "off" });
+    await refresh_list();
+  });
+  if (on && !cloud.error) cloud_sync();
+}
+
+// the Cloud Sync tab; the saves for the account's switch, which a device that does not sync has not read
+export const open_tab = () =>
+  guarded(async () => {
+    await refresh_list();
+    await refresh_overwritten();
+  });
 
 export const download_overwritten = (o: Overwritten) =>
   unzipped(`/overwritten/${o.id}`);
@@ -400,13 +420,12 @@ export const delete_overwritten = (o: Overwritten) =>
     await refresh_overwritten();
   });
 
-// also stops this device syncing; turning it back on uploads at once
+// the Worker also turns the account off; turning it back on uploads this device's save at once
 export const delete_all = () =>
   guarded(async () => {
-    cloud_state.enabled = false;
+    await api("/saves", { method: "DELETE" });
     cloud_state.synced = "";
     save_state();
-    await api("/saves", { method: "DELETE" });
     await refresh_list();
     await refresh_overwritten();
   });

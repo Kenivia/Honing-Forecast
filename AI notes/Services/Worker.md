@@ -9,7 +9,7 @@ Proxies hold no parsing logic: the frontend parses what comes back. Upstream req
 ## Caching and limits
 
 - **Workers Cache** (`[cache] enabled`), not KV: GET responses by path and query, for their `Cache-Control`. `reply(body, status, type, cache)`: 200s default to 60 s, everything else `no-store`; pass 0 for writes and passing failures. A hit never runs the Worker but still counts toward the free plan's 100k requests a day. A deploy empties it. `wrangler dev` does not emulate it.
-- **Upstream limits**, per source per minute, global (`LIMITS` in `http.js`: `market`, `bible`, `kr`): `allow()` is one upsert on D1 `hf-analytics` `limits`. Only cache misses reach it. An allowed fetch costs a D1 row write, so a source held at its cap all day would pass the free daily write limit: accepted, it fails closed.
+- **Upstream limits**, per source per minute, global (`LIMITS` in `http.js`: `market`, `bible`, `kr`, `ru`): `allow()` is one upsert on D1 `hf-analytics` `limits`. Only cache misses reach it. An allowed fetch costs a D1 row write, so a source held at its cap all day would pass the free daily write limit: accepted, it fails closed.
 - **Per-IP limits**: `ROUTE_LIMITS` in `worker.js` maps routes to the `[[ratelimits]]` bindings of `wrangler.toml`. A new route needs a row there. Loopback calls carry no IP and are not limited. **Deployed, these bindings do not reliably refuse anything** (see Don't try). Only the zone's WAF rule (the user's, dashboard; free plan: one rule, so it covers the Pages site too) blocks before the Worker.
 
 ## Deploying and testing

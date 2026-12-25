@@ -154,8 +154,7 @@ function scroll_to_bands() {
             {{ ilevel(active_profile, "achieved") }}</span
           >
           <QuestionMark>
-            The average of your 16 slots, each with the gear yours turns into.
-            Honing no longer raises it.
+            The average of your 16 slots after conversion.
           </QuestionMark>
         </div>
         <label
