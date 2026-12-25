@@ -37,7 +37,7 @@ const col_indices = computed(() =>
   Array.from({ length: COLS - offset.value }, (_, k) => k + 1 + offset.value),
 );
 
-// the rows under the line, left out of the column toggles: the vambrace, and the belt in Part 2
+// the rows under the line: the vambrace, and the belt in Part 2
 const extra_rows = computed(() =>
   is_normal
     ? PIECE_NAMES.map((_, row) => row).slice(
@@ -47,11 +47,21 @@ const extra_rows = computed(() =>
     : [],
 );
 
+// the column toggles cover every row in Part 2, and leave the vambrace out before it
+const toggled_rows = computed(() =>
+  is_normal && active_profile.value.tier === PART2
+    ? PIECES_IN_TIER[PART2]
+    : NUM_ADV_PIECES,
+);
+const col_status = (col: number) =>
+  column_status(relevant_grid.value, col, toggled_rows.value);
+
 function change_col_and_update_keyed(col: number) {
   click_column(
     relevant_grid.value,
     col,
     active_profile.value.lock_fetched_done,
+    toggled_rows.value,
   );
   grid_change_callback();
 }
@@ -162,9 +172,9 @@ function cell_cursor(status: UpgradeStatus): string {
           v-for="col in col_indices"
           :key="`${grid_type}-header-${col}`"
           class="cell"
-          :class="cell_class(column_status(relevant_grid, col - 1))"
+          :class="cell_class(col_status(col - 1))"
           :style="{
-            cursor: cell_cursor(column_status(relevant_grid, col - 1)),
+            cursor: cell_cursor(col_status(col - 1)),
           }"
           @click="change_col_and_update_keyed(col - 1)"
         >

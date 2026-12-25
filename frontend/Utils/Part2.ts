@@ -96,9 +96,8 @@ export function piece_grade(profile: CharProfile, piece: number): Grade | null {
   };
 }
 
-// advanced honing levels of a piece, a started step's included
-function adv_level(old: Part1, piece: number, want: boolean): number {
-  const steps = row_level(old.adv_grid[piece], want);
+// advanced honing levels of a piece after so many steps, a started next step's included
+function adv_level(old: Part1, piece: number, steps: number): number {
   const started =
     old.keyed_upgrades[to_upgrade_key(piece, steps, false, old.tier)];
   return steps * 10 + Math.floor((started?.adv_progress?.[0] ?? 0) / 10);
@@ -129,8 +128,11 @@ function fetched_slot(
 
 // Turns the gear into slot levels in place: what was done (fetched levels stay fetched) and wanted,
 // the artisan of the upgrade in progress and the item levels of the new gear. `wants` replaces the
-// wanted levels.
-export function to_slots(profile: Transferred, wants?: number[] | null) {
+// wanted levels, null where they stay the gear's.
+export function to_slots(
+  profile: Transferred,
+  wants?: (number | null)[] | null,
+) {
   const old: Part1 = {
     tier: profile.tier,
     normal_grid: profile.normal_grid,
@@ -146,7 +148,9 @@ export function to_slots(profile: Transferred, wants?: number[] | null) {
       transfer_piece(
         old.tier,
         row_level(row, want),
-        old.tier === 0 ? adv_level(old, piece, want) : 0,
+        old.tier === 0
+          ? adv_level(old, piece, row_level(old.adv_grid[piece], want))
+          : 0,
         piece === WEAPON_ROW && profile.sidereal_level != null
           ? { level: profile.sidereal_level, ilevel: profile.sidereal_ilevel }
           : null,
@@ -190,20 +194,94 @@ export function to_slots(profile: Transferred, wants?: number[] | null) {
   }
 }
 
-export function enter_preview(profile: CharProfile) {
-  const { tier, normal_grid, adv_grid, keyed_upgrades } = profile;
-  profile.part1 = { tier, normal_grid, adv_grid, keyed_upgrades };
-  to_slots(profile, profile.part2_wants);
+// The [+n, advanced steps] to want on a piece for its slot to reach a level, null when no honing of the old gear
+// does (belt, T4 vambrace, sidereal weapon). Wants that already give the level stay; on T4 the +n moves first.
+function gear_wants(
+  gear: Transferred,
+  piece: number,
+  slot: number,
+): [number, number] | null {
+  if (
+    piece > NUM_ADV_PIECES ||
+    (piece === NUM_ADV_PIECES && gear.tier === 0) ||
+    (piece === WEAPON_ROW && gear.sidereal_level != null)
+  )
+    return null;
+  const row = gear.normal_grid[piece];
+  const [done, want] = [row_level(row, false), row_level(row, true)];
+  if (gear.tier === 1) return [Math.max(slot, done), ADV_COLS];
+
+  const adv = gear.adv_grid[piece];
+  const [adv_done, adv_want] = [row_level(adv, false), row_level(adv, true)];
+  const slot_of = (n: number, steps: number) =>
+    transfer_piece(0, n, adv_level(gear, piece, steps)).slot;
+  const reached = slot_of(done, adv_done);
+  if (slot_of(want, adv_want) === Math.max(slot, reached))
+    return [want, adv_want];
+  // a started step stays wanted: its progress is kept with the want
+  const started = adv_level(gear, piece, adv_done) > adv_done * 10;
+  const least = adv_done + (started ? 1 : 0);
+  if (slot <= reached) return [done, least];
+  let best: [number, number] = [done, least];
+  let best_cost = Infinity;
+  for (let steps = least; steps <= ADV_COLS; steps++)
+    for (let n = done; n <= NORMAL_COLS; n++) {
+      const cost =
+        Math.abs(slot_of(n, steps) - slot) * 1000 +
+        Math.abs(steps - adv_want) * 100 +
+        n;
+      if (cost < best_cost) [best, best_cost] = [[n, steps], cost];
+    }
+  return best;
 }
 
-// back to the gear as it was; the levels wanted in Part 2 are kept for the next time
+function set_wants(row: UpgradeStatus[], want: number) {
+  for (let col = row_level(row, false); col < row.length; col++)
+    row[col] = col < want ? UpgradeStatus.Want : UpgradeStatus.NotYet;
+}
+
+// The slot levels to want: those of the last preview where the gear's wants still are what it left (it may have
+// wanted more than the old gear can reach), null, the gear's own, where they were changed since.
+function slot_wants(gear: Transferred, last?: number[] | null) {
+  return last?.map((slot, piece) => {
+    const wants = gear_wants(gear, piece, slot);
+    if (!wants) return slot;
+    const same =
+      wants[0] === row_level(gear.normal_grid[piece], true) &&
+      (gear.tier === 1 || wants[1] === row_level(gear.adv_grid[piece], true));
+    return same ? slot : null;
+  });
+}
+
+export function enter_preview(
+  profile: CharProfile,
+  wants: (number | null)[] | null = slot_wants(profile, profile.part2_wants),
+) {
+  const { tier, normal_grid, adv_grid, keyed_upgrades } = profile;
+  profile.part1 = { tier, normal_grid, adv_grid, keyed_upgrades };
+  to_slots(profile, wants);
+}
+
+// Back to the gear as it was, wanting what the preview did (levels only marked done in it included, as they are not
+// done yet).
 export function leave_preview(profile: CharProfile) {
-  profile.part2_wants = profile.normal_grid.map((row) =>
-    row.includes(UpgradeStatus.Want) ? row_level(row, true) : 0,
-  );
+  profile.part2_wants = profile.normal_grid.map((row) => row_level(row, true));
   Object.assign(profile, profile.part1);
   profile.part1 = null;
   profile.part2_ilevels = null;
+  profile.part2_wants.forEach((slot, piece) => {
+    const wants = gear_wants(profile, piece, slot);
+    if (!wants) return;
+    set_wants(profile.normal_grid[piece], wants[0]);
+    if (profile.tier === 0 && piece < NUM_ADV_PIECES)
+      set_wants(profile.adv_grid[piece], wants[1]);
+  });
+  profile.keyed_upgrades = grids_to_keyed(
+    profile.normal_grid,
+    profile.adv_grid,
+    profile.keyed_upgrades,
+    profile.tier,
+  );
 }
 
 // ============================================================================
@@ -226,13 +304,13 @@ function convert_stock(column: SavedColumn | undefined) {
 // Every character's slots and every material converted, as the update does.
 export function transfer_save(data: Partial<SavedConfig>) {
   for (const profile of data.profiles ?? []) {
+    const gear = profile as unknown as Transferred;
+    let wants: (number | null)[] | null;
     if (profile.part1) {
-      profile.part2_wants = profile.normal_grid.map((row) =>
-        row_level(row, true),
-      );
+      wants = profile.normal_grid.map((row) => row_level(row, true));
       Object.assign(profile, profile.part1);
-    }
-    to_slots(profile as unknown as Transferred, profile.part2_wants);
+    } else wants = slot_wants(gear, profile.part2_wants);
+    to_slots(gear, wants);
     profile.part1 = null;
     profile.part2_wants = null;
     convert_stock(profile.bound_budgets);
