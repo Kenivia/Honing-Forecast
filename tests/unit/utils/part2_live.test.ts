@@ -123,6 +123,23 @@ describe("the transfer", () => {
     expect(config.mats_prices.Custom.values["Life Red x1"]).toBe("40");
   });
 
+  it("adds to the new stock typed where Part 2 was already out", () => {
+    const save = v15();
+    save.all_regions.r = "kr";
+    save.roster_mats_owned.r.values["Lumenter Fusion"] = 100;
+    const config = storage.import_config(JSON.stringify(save));
+    expect(config.profiles[0].bound_budgets.values["Life Red"]).toBe("781");
+    const owned = config.roster_mats_owned["r"].values;
+    expect(owned["Lumenter Fusion"]).toBe("102");
+    expect(owned["Fusion"]).toBe("0");
+    // the slots typed or fetched there are the real ones
+    const [main, alt] = config.profiles;
+    expect(levels(main)).toEqual([15, 15, 15, 15, 15, 20, 12, 0]);
+    expect(levels(alt)).toEqual([3, 0, 0, 0, 0, 0, 0, 0]);
+    expect(levels(alt, true)).toEqual([9, 4, 4, 4, 4, 4, 4, 4]);
+    expect(alt.part1).toBe(null);
+  });
+
   it("happens once on load and keeps the save from before", () => {
     const old = v15();
     localStorage.setItem(

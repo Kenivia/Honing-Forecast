@@ -6,7 +6,7 @@ import {
   effective_unit_prices,
   Material,
   PART2,
-  PART2_LIVE,
+  sells_part2,
   TIER_MATERIALS,
   unit_prices,
 } from "@/Utils/Constants";
@@ -50,6 +50,8 @@ const selected_unit_prices = computed(() =>
   unit_prices(
     input_column_to_num(selected_mats_prices.value),
     selected_bundles.value,
+    undefined,
+    sells_part2(selected_region.value),
   ),
 );
 const effective_prices = computed(() =>
@@ -156,7 +158,7 @@ function price_suffix(mat: Material): string {
 const NARROW = "250px 100px 150px"; // market price a bit bigger to fit the x1mil silver suffix
 const GRID_NAMES = ["T4 materials", "Serca materials", "Materials"];
 const grids = computed((): GridConfig[] =>
-  PART2_LIVE
+  sells_part2(selected_region.value)
     ? [
         {
           tier: PART2,

@@ -89,7 +89,7 @@ describe("fetch_market_data", () => {
     expect(url.pathname.endsWith("/prices/nae")).toBe(true);
     const items = url.searchParams.get("items")!.split(",");
     expect(items).toContain("destiny-shard-pouch-l");
-    expect(items).toHaveLength(33);
+    expect(items).toHaveLength(38);
   });
 });
 

@@ -50,6 +50,7 @@ const {
   roster_config,
   active_roster_mats_owned,
   active_tradable_mats_owned,
+  in_preview,
   processed_chests,
   // active_mats_prices, // Est. gold value column
 } = storeToRefs(useRosterStore());
@@ -148,6 +149,12 @@ const histogram_chances = computed(() => {
   );
 });
 
+// nobody has old materials left once Part 2 is out
+const show_sources = computed(
+  () =>
+    roster_config.value.show_all_rows &&
+    (tier.value !== PART2 || in_preview.value),
+);
 const visibleRows = computed(() =>
   ALL_LABELS[tier.value]
     .map((label) => ({
@@ -171,9 +178,7 @@ const visibleRows = computed(() =>
     })
     // show all also lists what converts into a row, input only, above it
     .flatMap((r) => {
-      const sources = roster_config.value.show_all_rows
-        ? sources_of(r.label)
-        : [];
+      const sources = show_sources.value ? sources_of(r.label) : [];
       return [
         ...sources.map(({ label }) => ({ ...r, label, source: true })),
         { ...r, source: false },

@@ -6,7 +6,8 @@
 
 - `GET /prices/<region>?items=<slugs>` returns per item the newer of loa-buddy (live upstream) and `latest` `prices` in hf-market (`source` `"hf"`: our own passes, `AI notes/ignored/`). Either failing leaves the other; both failing is a 502.
 - NAE and EUC use live loa-buddy, not the collector's hourly copy (that is for analysis).
-- KR: only the collector's hourly lowest listings (`KR_SLUGS`, `cloudflare/kr.js`; bundles as in the west). None of those items is on the KR market since Part 2, so they are frozen at 2026-12-22; the new materials are only in the series as `material/kr-<id>`.
+- KR: only the collector's hourly lowest listings (`KR_SLUGS`, `cloudflare/kr.js`; bundles as in the west). None of those items is on the KR market since Part 2, so they are frozen at 2026-12-22. The five new materials (`KR_PART2`) are asked for as `kr-<id>`, the name their series have: a new slug would split the series.
+- **Part 2 materials** have their own price only where they are sold (`sells_part2`: the regions in `PART2_REGIONS`, now KR, and every region once `PART2_LIVE`). Elsewhere `unit_prices` takes the cheapest old material that turns into each. Where they are sold, the market page lists only the new materials.
 - RU: lostark.pro's hand-entered table, seeded once (`Market data.md`, "RU seed"). No gems or shop for RU.
 
 ## Rules

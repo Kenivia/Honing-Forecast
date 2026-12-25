@@ -12,9 +12,9 @@ import {
 import { get_icon_bg, get_icon_path } from "@/Utils/Helpers";
 
 // The price of one of each material the upgrades use (all
-// of them in Part 2, which has few). In the
-// Part 2 preview also the Serca materials each is made from.
-const { active_profile, active_effective_prices } =
+// of them in Part 2, which has few). In the Part 2 preview also the Serca materials each is made
+// from, unless the region's market already sells the new ones.
+const { active_profile, active_effective_prices, in_preview } =
   storeToRefs(useRosterStore());
 
 const runtime = useRuntimeStore();
@@ -34,7 +34,7 @@ const rows = computed(() =>
     )
     .map((label) => ({
       label,
-      from: active_profile.value.part1
+      from: in_preview.value
         ? (PART2_SOURCES[label] ?? [])
             .filter(([source]) => MATERIALS[source].tiers.includes(1))
             .map(([source, ratio]) => `${ratio} ${source}`)
@@ -49,23 +49,20 @@ const rows = computed(() =>
 
 <template>
   <div class="flex flex-col gap-1">
-    <span v-if="active_profile.part1">
+    <span v-if="active_profile.part1 && !in_preview">
+      New materials are at their actual KR market prices
+    </span>
+    <span v-if="in_preview">
       Prices of new materials are based on the prices of equivalent existing
       materials
     </span>
     <div
       v-if="rows.length"
       class="grid min-w-full items-center gap-x-4 gap-y-1 whitespace-nowrap"
-      :class="
-        active_profile.part1
-          ? 'grid-cols-[auto_auto_1fr]'
-          : 'grid-cols-[auto_1fr]'
-      "
+      :class="in_preview ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'"
     >
       <span class="text-(--text-muted)">Material</span>
-      <span v-if="active_profile.part1" class="text-(--text-muted)">
-        Made from
-      </span>
+      <span v-if="in_preview" class="text-(--text-muted)"> Made from </span>
       <span class="text-right text-(--text-muted)">Gold each</span>
       <template v-for="row in rows" :key="row.label">
         <span class="flex items-center gap-1.5">
@@ -77,11 +74,11 @@ const rows = computed(() =>
           />
           {{ row.label }}
         </span>
-        <span v-if="active_profile.part1">{{ row.from }}</span>
+        <span v-if="in_preview">{{ row.from }}</span>
         <span class="text-right text-(--gold)">{{ row.price }}</span>
       </template>
     </div>
-    <span v-if="active_profile.part1">
+    <span v-if="in_preview">
       Leaps, shards, books and special leaps become coins, which are not
       counted, so real costs should be lower
     </span>

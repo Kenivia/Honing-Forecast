@@ -102,6 +102,12 @@ const ITEM_SLUG_TO_LABEL: Record<string, string | [string, number]> = {
   "tailoring-tremor-12-15": "12-15 Armor",
   "metallurgy-tremor-16-19": "16-19 Weapon",
   "tailoring-tremor-16-19": "16-19 Armor",
+  // Part 2, by KR market id (cloudflare/kr.js)
+  "kr-66420011": "Life Red",
+  "kr-66420012": "Life Blue",
+  "kr-66420013": "Great Ember",
+  "kr-66420014": "Great Needle",
+  "kr-66420015": "Lumenter Fusion",
 };
 
 // Fetches one region, or reuses its saved response within the cooldown. On failure the

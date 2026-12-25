@@ -1,5 +1,6 @@
 import type { CharProfile } from "@/Stores/CharacterProfile";
-import type { SavedColumn, SavedConfig } from "@/Stores/SavedConfig";
+import type { RosterConfig } from "@/Stores/RosterConfig";
+import type { SavedConfig } from "@/Stores/SavedConfig";
 import {
   ADV_COLS,
   bundle_key,
@@ -9,11 +10,13 @@ import {
   NUM_ADV_PIECES,
   NUM_PIECES,
   PART2,
+  PART2_REGIONS,
   PART2_SOURCES,
   sidereal_stage,
   WEAPON_ROW,
 } from "./Constants";
 import { clamp } from "./Helpers";
+import { type InputColumn, input_column_to_num } from "./InputColumn";
 import { grids_to_keyed, to_upgrade_key, UpgradeStatus } from "./KeyedUpgrades";
 import { apply_done_want, create_status_grid, row_level } from "./StatusGrid";
 
@@ -262,6 +265,18 @@ export function enter_preview(
   to_slots(profile, wants);
 }
 
+// Characters where Part 2 is already out are always in it.
+export function enter_where_out(
+  profiles: CharProfile[],
+  regions: Record<string, string>,
+): CharProfile[] {
+  const entering = profiles.filter(
+    (p) => p.tier !== PART2 && PART2_REGIONS.includes(regions[p.roster_id]),
+  );
+  for (const profile of entering) enter_preview(profile);
+  return entering;
+}
+
 // Back to the gear as it was, wanting what the preview did (levels only marked done in it included, as they are not
 // done yet).
 export function leave_preview(profile: CharProfile) {
@@ -288,36 +303,72 @@ export function leave_preview(profile: CharProfile) {
 // The transfer of a save
 // ============================================================================
 
-function convert_stock(column: SavedColumn | undefined) {
-  if (!column?.values) return;
-  const values = column.values;
-  // typed in the preview, so not real
+// Old materials become new ones in place. New ones already there stay if they are real, which those typed in a
+// preview aren't.
+function convert_stock(
+  values: Record<string, number> | undefined,
+  real: boolean,
+) {
+  if (!values) return;
   for (const [label, sources] of Object.entries(PART2_SOURCES))
     values[label] = sources.reduce(
       (sum, [source, ratio]) => sum + Math.floor((values[source] ?? 0) / ratio),
-      0,
+      real ? (values[label] ?? 0) : 0,
     );
   for (const label of Object.keys(values))
     if (!MATERIALS[label]?.tiers.includes(PART2)) values[label] = 0;
 }
 
+// The old stock of a roster where Part 2 is out, which the game has converted already. Returns the
+// changed columns with their values from before.
+export function convert_where_out(
+  config: RosterConfig,
+  roster_id: string,
+): [InputColumn, InputColumn["values"]][] {
+  if (!PART2_REGIONS.includes(config.all_regions[roster_id])) return [];
+  const columns = [
+    config.roster_mats_owned[roster_id],
+    config.tradable_mats_owned[roster_id],
+    ...config.profiles
+      .filter((p) => p.roster_id === roster_id)
+      .flatMap((p) => [p.bound_budgets, p.special_budget]),
+  ];
+  return columns.flatMap((column) => {
+    const old = input_column_to_num(column, true);
+    const values = { ...old };
+    convert_stock(values, true);
+    const changed = Object.keys(old).filter((x) => values[x] !== old[x]);
+    if (!changed.length) return [];
+    const before = { ...column.values };
+    for (const label of changed)
+      column.values[label] = values[label].toLocaleString();
+    return [[column, before]];
+  });
+}
+
 // Every character's slots and every material converted, as the update does.
 export function transfer_save(data: Partial<SavedConfig>) {
+  const is_out = (roster_id: string) =>
+    PART2_REGIONS.includes(data.all_regions?.[roster_id] ?? "");
   for (const profile of data.profiles ?? []) {
     const gear = profile as unknown as Transferred;
-    let wants: (number | null)[] | null;
-    if (profile.part1) {
-      wants = profile.normal_grid.map((row) => row_level(row, true));
-      Object.assign(profile, profile.part1);
-    } else wants = slot_wants(gear, profile.part2_wants);
-    to_slots(gear, wants);
+    const out = is_out(profile.roster_id);
+    if (!out || !profile.part1) {
+      let wants: (number | null)[] | null;
+      if (profile.part1) {
+        wants = profile.normal_grid.map((row) => row_level(row, true));
+        Object.assign(profile, profile.part1);
+      } else wants = slot_wants(gear, profile.part2_wants);
+      to_slots(gear, wants);
+    }
     profile.part1 = null;
     profile.part2_wants = null;
-    convert_stock(profile.bound_budgets);
+    convert_stock(profile.bound_budgets?.values, out);
     profile.special_budget = { values: {} };
   }
   for (const columns of [data.roster_mats_owned, data.tradable_mats_owned])
-    Object.values(columns ?? {}).forEach(convert_stock);
+    for (const [roster_id, column] of Object.entries(columns ?? {}))
+      convert_stock(column?.values, is_out(roster_id));
   // the user's own prices have no market to come from
   const custom = data.mats_prices?.Custom?.values;
   if (custom)

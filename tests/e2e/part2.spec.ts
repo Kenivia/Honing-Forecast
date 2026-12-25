@@ -23,6 +23,10 @@ test("previewing Part 2 costs and going back changes nothing", async ({
   await hf.wait_for_optimizer(page);
   expect(await hf.read_gold(page)).toBeGreaterThan(weapon);
   await expect(page.getByRole("group", { name: "Life Red" })).toBeVisible();
+  const disabled = page.getByText("Progress update disabled for part 2");
+  await expect(disabled.first()).toBeVisible();
+  const rows = page.locator(".instruction-row");
+  await expect(rows.getByRole("slider")).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Scanner", exact: true }),
   ).toHaveCount(0);
@@ -103,4 +107,46 @@ test("column buttons take the vambrace and belt in the preview only, and wants a
   await page.getByRole("button", { name: "Preview Part 2" }).click();
   expect(await hf.cell_status(page, "normal", "Helmet", 17)).toBe("Want");
   expect(await hf.cell_status(page, "normal", "Belt", 15)).toBe("Want");
+});
+
+test("KR is always in Part 2, with only the new materials at their prices", async ({
+  page,
+}) => {
+  await page.route(hf.worker_route("/prices/"), (route) =>
+    route.fulfill({
+      json: route.request().url().includes("/prices/kr")
+        ? [
+            {
+              item_slug: "kr-66420013",
+              price: 618,
+              timestamp: Date.now() / 1000,
+              source: "kr",
+            },
+          ]
+        : [],
+    }),
+  );
+  await hf.open(page, "/market-mats/materials");
+  await page.locator("select.selector").first().selectOption("kr");
+  const ember = page.getByRole("group", { name: "Great Ember" });
+  await expect(ember.getByLabel("Market price")).toHaveValue("618");
+  await expect(
+    page.getByRole("group", { name: "Red", exact: true }),
+  ).toHaveCount(0);
+
+  // always in Part 2 there
+  await page.getByRole("link", { name: "Characters", exact: true }).click();
+  await expect(page.getByText("Normal Honing", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Preview Part 2|^Back to/ }),
+  ).toHaveCount(0);
+  await hf.cell(page, "normal", "Weapon", 3).click();
+  await expect(
+    page.locator(".instruction-row").getByRole("slider").first(),
+  ).toBeVisible();
+  await expect(page.getByText("Progress update disabled")).toHaveCount(0);
+  await page.getByLabel("Material prices").hover();
+  await expect(page.getByText("actual KR market prices")).toBeVisible();
+  await expect(page.getByText("618", { exact: true })).toBeVisible();
+  await expect(page.getByText("Made from")).toHaveCount(0);
 });

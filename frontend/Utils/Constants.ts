@@ -7,6 +7,10 @@ export const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 // Off: Part 2 honing is a preview per character. On (the deploy of the West's update): saves are
 // transferred for good and only Part 2 is left.
 export const PART2_LIVE = import.meta.env.VITE_PART2_LIVE === "true";
+// Regions already in Part 2, whose market sells its materials and no longer the old ones.
+export const PART2_REGIONS = ["kr"];
+export const sells_part2 = (region: string) =>
+  PART2_LIVE || PART2_REGIONS.includes(region);
 
 // export const BUCKET_COUNT = 50 // number of x values to evaluate when drawing the graphs
 export const ANNOTATION_COLORS = [
@@ -403,11 +407,13 @@ export const default_selected_bundles = (): Record<string, number> =>
 export const sell_tax = (price: number) =>
   Math.max(Math.min(1, price), Math.floor(price * 0.95));
 
-// Price of one unit of each material, from its selected bundle's price (taxed by `of`).
+// Price of one unit of each material, from its selected bundle's price (taxed by `of`). `part2_sold`:
+// the region's market sells the Part 2 materials (sells_part2).
 export function unit_prices(
   bundle_prices: Record<string, number>,
   selected: Record<string, number>,
   of = (price: number) => price,
+  part2_sold = PART2_LIVE,
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const label of ALL_MATERIAL_LABELS) {
@@ -417,8 +423,8 @@ export function unit_prices(
       : default_bundle(label);
     out[label] = of(bundle_prices[bundle_key(label, size)]) / size;
   }
-  // nobody sells the Part 2 materials yet: each is worth the cheapest that turns into it
-  if (!PART2_LIVE)
+  // where nobody sells the Part 2 materials yet, each is worth the cheapest that turns into it
+  if (!part2_sold)
     for (const [label, sources] of Object.entries(PART2_SOURCES))
       out[label] = Math.min(
         ...sources.map(([source, ratio]) => out[source] * ratio),

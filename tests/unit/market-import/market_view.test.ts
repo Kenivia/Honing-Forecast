@@ -138,6 +138,21 @@ describe("market sidebar", () => {
 });
 
 describe("budget grid", () => {
+  it("lists only the new materials on KR, with editable prices", async () => {
+    const w = await mount_view();
+    expect(w.find('[aria-label="Materials"]').exists()).toBe(false);
+    const store = useRosterStore();
+    store.roster_config.all_regions[store.roster_ids[0]] = "kr";
+    await flushPromises();
+    for (const old of ["T4 materials", "Serca materials"])
+      expect(w.find(`[aria-label="${old}"]`).exists()).toBe(false);
+    expect(row(w, "Materials", "Red").exists()).toBe(false);
+    await row(w, "Materials", "Life Red")
+      .find('input[aria-label="Market price"]')
+      .setValue("61");
+    expect(store.active_effective_prices["Life Red"]).toBe(61);
+  });
+
   it("edits the store through the roster cell", async () => {
     const w = await mount_view();
     const input = row(w, "T4 materials", "Red").find(

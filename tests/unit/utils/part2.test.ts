@@ -1,5 +1,6 @@
 // Part 2 as a preview (VITE_PART2_LIVE off, the default).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 
 vi.mock("@/../crates/wasm/pkg/hf_wasm.js", () => ({ default: vi.fn() }));
@@ -7,13 +8,14 @@ vi.mock("@/Components/Character/CharWorkerUtils", () => ({
   grid_change_callback: vi.fn(),
 }));
 
-import { useRosterStore } from "@/Stores/RosterConfig";
+import { fresh_profile_id, useRosterStore } from "@/Stores/RosterConfig";
 import type { CharProfile } from "@/Stores/CharacterProfile";
 import { from_saved, to_saved } from "@/Stores/SavedConfig";
 import {
   apply_remaining_mats,
   deduct,
 } from "@/Components/Character/Instructions/Details/NormalDetails/SuccessUtils";
+import PriceTip from "@/Components/Character/MaterialDist/PriceTip.vue";
 import { toggle_preview } from "@/Components/Character/StatusInput/StatusInputUtil";
 import { apply_results } from "@/Components/Common/Uwuowo/ApplyResults";
 import { process_chests } from "@/Utils/Chest";
@@ -314,7 +316,132 @@ describe("the preview", () => {
   });
 });
 
+describe("KR, where Part 2 is out", () => {
+  const row = (piece: number) => profile.normal_grid[piece];
+  beforeEach(() => {
+    serca();
+    store.set_region(profile.roster_id, "kr");
+  });
+
+  it("is always in Part 2: by region, on load, added and reset", () => {
+    expect(profile.tier).toBe(2);
+    expect(levels(true)).toEqual([17, 17, 17, 17, 17, 20, 14, 0]);
+    expect(store.add_char(profile.roster_id).tier).toBe(2);
+    store.reset_active_profile();
+    expect(store.active_profile.tier).toBe(2);
+    const saved: any = JSON.parse(
+      JSON.stringify(to_saved(store.roster_config)),
+    );
+    Object.assign(saved.profiles[0], saved.profiles[0].part1, { part1: null });
+    expect(saved.profiles[0].tier).toBe(0);
+    expect(from_saved(saved).profiles.map((p) => p.tier)).toEqual([2, 2]);
+    store.add_roster("nae");
+    expect(store.roster_config.profiles.map((p) => p.tier)).toEqual([2, 2, 0]);
+  });
+
+  it("an untouched character still counts as fresh", () => {
+    expect(fresh_profile_id(store.roster_config)).toBe(null);
+    store.reset_active_profile();
+    const fresh = store.active_profile;
+    expect(fresh_profile_id(store.roster_config)).toBe(fresh.id);
+    apply_done_want(0, 3, fresh.normal_grid[0]);
+    expect(fresh_profile_id(store.roster_config)).toBe(null);
+  });
+
+  it("takes a fetch as it is, low levels and the belt too", () => {
+    const levels_now = [3, 11, 12, 13, 14, 15, 9, 4];
+    const pieces: any[] = levels_now.map((plus_n, i) => ({
+      plus_n,
+      ilevel: i < 6 ? 1700 + 5 * i : NaN,
+      tier: 1,
+      adv: NaN,
+      part2: true,
+    }));
+    apply_done_want(20, 22, row(0));
+    apply_results(profile, pieces, true);
+    expect(levels(false)).toEqual(levels_now);
+    expect(row(0).slice(0, 3)).toEqual(
+      Array(3).fill(UpgradeStatus.FetchedDone),
+    );
+    // what was wanted still is
+    expect(levels(true)[0]).toBe(22);
+    expect(profile.part2_ilevels).toEqual([
+      1700, 1705, 1710, 1715, 1720, 1725, 1725,
+    ]);
+  });
+
+  it("converts the old stock, on a change of region and on load", () => {
+    const id = profile.roster_id;
+    const bound = profile.bound_budgets.values;
+    const roster = store.active_roster_mats_owned.values;
+    store.set_region(id, "nae");
+    bound["Red"] = (1049).toLocaleString();
+    bound["Serca Red"] = "14";
+    bound["Life Red"] = "5";
+    bound["Leaps"] = "7";
+    bound["Gold"] = "9";
+    profile.special_budget.values["Special Leap"] = "3";
+    roster["Lava's Breath"] = "6";
+    const typed = JSON.stringify(to_saved(store.roster_config));
+    store.set_region(id, "kr");
+    const now = () => profile.bound_budgets.values;
+    expect([now()["Red"], now()["Serca Red"], now()["Leaps"]]).toEqual([
+      "0",
+      "0",
+      "0",
+    ]);
+    expect([now()["Life Red"], now()["Gold"]]).toEqual(["48", "9"]); // 41 + 2 + 5
+    expect(profile.special_budget.values["Special Leap"]).toBe("0");
+    expect(store.active_roster_mats_owned.values["Great Ember"]).toBe("6");
+    expect(store_payload().materials["Life Red"].bound).toBe(48);
+
+    // the same from a save, once
+    const saved = JSON.parse(typed);
+    saved.all_regions[id] = "kr";
+    const once = to_saved(from_saved(saved));
+    expect(once.profiles[0].bound_budgets.values["Life Red"]).toBe(48);
+    expect(once.profiles[0].bound_budgets.values["Red"]).toBe(0);
+    expect(to_saved(from_saved(JSON.parse(JSON.stringify(once))))).toEqual(
+      once,
+    );
+
+    // a region picked by mistake gives the stock back, others leave it alone
+    store.set_region(id, "nae");
+    expect(now()["Red"]).toBe((1049).toLocaleString());
+    expect(now()["Life Red"]).toBe("5");
+    now()["Red"] = "1";
+    store.set_region(id, "euc");
+    expect(now()["Red"]).toBe("1");
+  });
+
+  it("deducts from the character's materials", () => {
+    profile.bound_budgets.values["Life Blue"] = "500";
+    deduct(Object.values(profile.keyed_upgrades)[0], { "Life Blue": 100 });
+    expect(profile.bound_budgets.values["Life Blue"]).toBe("400");
+  });
+});
+
 describe("the preview's payload", () => {
+  it("uses the new materials' own prices where they are sold", () => {
+    serca();
+    toggle_preview(profile);
+    for (const region of ["nae", "kr"] as const) {
+      const prices = store.roster_config.mats_prices[region].values;
+      prices["Red x100"] = "200";
+      prices["Serca Red x100"] = "1,000";
+      prices["Life Red x1"] = "100";
+    }
+    const life_red = () => store_payload().materials["Life Red"];
+    const tip = () => mount(PriceTip).text();
+    expect(life_red().market_price).toBe(50);
+    expect(tip()).toContain("5 Serca Red");
+    store.roster_config.all_regions[profile.roster_id] = "kr";
+    expect(life_red()).toMatchObject({ market_price: 100, taxed_price: 95 });
+    expect(tip()).toContain("actual KR market prices");
+    expect(tip()).not.toContain("Serca Red");
+    expect(tip()).not.toContain("equivalent existing");
+  });
+
   it("converts stock per source and keeps the band", () => {
     serca();
     toggle_preview(profile);

@@ -51,7 +51,10 @@ const link = computed(() => profile_link(props.region, props.char_name));
       >
       <div class="-ml-3 grid grid-cols-[max-content_1fr_1fr_1fr]">
         <div
-          v-for="(piece, index) in PIECE_NAMES.slice(0, PIECES_IN_TIER[1])"
+          v-for="(piece, index) in PIECE_NAMES.slice(
+            0,
+            Math.max(char_parsed.result.pieces.length, PIECES_IN_TIER[1]),
+          )"
           :key="piece"
           class="contents"
         >
@@ -67,9 +70,11 @@ const link = computed(() => profile_link(props.region, props.char_name));
               {{
                 char_parsed.result.pieces[index].sidereal_level !== undefined
                   ? "Sidereal"
-                  : char_parsed.result.pieces[index].tier === 0
-                    ? "T4"
-                    : "Serca"
+                  : char_parsed.result.pieces[index].part2
+                    ? ""
+                    : char_parsed.result.pieces[index].tier === 0
+                      ? "T4"
+                      : "Serca"
               }}</span
             >
             <span class="px-1">

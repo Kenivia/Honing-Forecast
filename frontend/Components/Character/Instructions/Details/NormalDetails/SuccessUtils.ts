@@ -211,11 +211,12 @@ export function apply_remaining_mats() {
     roster_config,
     active_roster_mats_owned,
     active_tradable_mats_owned,
+    in_preview,
   } = storeToRefs(useRosterStore());
 
   const tier = active_profile.value.tier;
   // a preview spends nothing the character has
-  if (!roster_config.value.auto_deduct_costs || active_profile.value.part1) {
+  if (!roster_config.value.auto_deduct_costs || in_preview.value) {
     return;
   }
   const id = active_profile.value.id;

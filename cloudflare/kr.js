@@ -52,7 +52,11 @@ export const KR_SLUGS = {
   66130143: "destiny-shard-pouch-l",
 };
 
-const SLOTS = { 투구: "head", 견갑: "shoulder", 상의: "upper_body", 하의: "lower_body", 장갑: "hand", 무기: "weapon", 완갑: "bracer" };
+// the Part 2 materials' KR market ids, asked for as kr-<id>, the name their series have
+export const KR_PART2 = [66420011, 66420012, 66420013, 66420014, 66420015];
+export const krPriceSlug = (id) => KR_SLUGS[id] ?? (KR_PART2.includes(id) ? `kr-${id}` : undefined);
+
+const SLOTS = { 투구: "head", 견갑: "shoulder", 상의: "upper_body", 하의: "lower_body", 장갑: "hand", 무기: "weapon", 완갑: "bracer", 허리띠: "belt" };
 
 // A character sheet (filters profiles+equipment) cut down to what an import needs, null when there is no such character:
 // {name, class, ilvl, items: {slot: {honing, kind, ilvl}}}. Since Part 2 honing belongs to the slot and there is no

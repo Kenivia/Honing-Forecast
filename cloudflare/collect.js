@@ -1,7 +1,7 @@
 // Market data on the 5-minute cron, into D1 hf-market (binding MARKET): loa-buddy (NAE, EUC), the Korean
 // official API and lostark.bible's population stats, as series records (series.js) appended to today rows; the rollup
 // job moves finished days into series, the close job packs finished months. Jobs resume across runs; failures go to Discord.
-import { kr, KR_SLUGS } from "./kr.js";
+import { kr, KR_SLUGS, krPriceSlug } from "./kr.js";
 import {
   appendSeries,
   DAY,
@@ -122,7 +122,8 @@ async function krMarket(env, unit, slot, now) {
   const catalog = {};
   for (const it of res.Items) {
     records.push(record(krKey(it.Id, it.TradeRemainCount), now / 1000, KR, { [MATERIAL.depth]: num(it.CurrentMinPrice), [MATERIAL.recent]: num(it.RecentPrice) }));
-    if (KR_SLUGS[it.Id] && num(it.CurrentMinPrice) !== null) prices[KR_SLUGS[it.Id]] = [it.CurrentMinPrice, iso(now)];
+    const slug = krPriceSlug(it.Id);
+    if (slug && it.CurrentMinPrice > 0) prices[slug] = [it.CurrentMinPrice, iso(now)];
     // gems for /latest/gems/kr (null drops one no longer listed)
     const gem = it.Name.match(/^(\d+)레벨 광휘의 보석$/);
     if (gem) prices[`gem/lv-${gem[1]}-brilliant`] = it.CurrentMinPrice > 0 ? [it.CurrentMinPrice, iso(now)] : null;

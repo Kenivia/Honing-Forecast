@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { kr, KR_SLUGS, krCharacter, krRoster } from "../../../cloudflare/kr.js";
+import {
+  kr,
+  KR_PART2,
+  KR_SLUGS,
+  krCharacter,
+  krPriceSlug,
+  krRoster,
+} from "../../../cloudflare/kr.js";
 import {
   fetch_char,
   fetch_roster,
@@ -35,7 +42,7 @@ describe("Worker: kr", () => {
 });
 
 describe("Worker: krCharacter", () => {
-  it("the slots' honing, without the belt and accessories", () => {
+  it("the slots' honing, without the accessories", () => {
     const armour = { honing: 22, kind: "serca", ilvl: 1795 };
     const ancient = { honing: 25, kind: "serca", ilvl: 1815 };
     expect(worker(armory.ancient)).toEqual({
@@ -50,6 +57,7 @@ describe("Worker: krCharacter", () => {
         lower_body: armour,
         hand: armour,
         bracer: ancient,
+        belt: { ...ancient, honing: 0 },
       },
     });
   });
@@ -69,7 +77,10 @@ describe("Worker: krRoster", () => {
 
 describe("Worker: KR_SLUGS", () => {
   it("every KR slug is one the site maps to a bundle, and every item the site asks for has one", async () => {
-    const listed = Object.values(KR_SLUGS).map((item_slug) => ({
+    const slugs = [...Object.keys(KR_SLUGS).map(Number), ...KR_PART2].map(
+      krPriceSlug,
+    );
+    const listed = slugs.map((item_slug) => ({
       item_slug,
       price: 1,
     }));
@@ -82,7 +93,9 @@ describe("Worker: KR_SLUGS", () => {
     const asked = new URL(fn.mock.calls[0][0], "http://worker").searchParams
       .get("items")!
       .split(",");
-    expect(new Set(Object.values(KR_SLUGS))).toEqual(new Set(asked));
+    expect(new Set(slugs)).toEqual(new Set(asked));
+    expect(krPriceSlug(66420011)).toBe("kr-66420011");
+    expect(krPriceSlug(66420003)).toBeUndefined();
   });
 });
 
@@ -102,9 +115,9 @@ describe("KR import on the site", () => {
     const result = kr_to_result(worker(armory.relic));
     expect(result.class_name).toBe("Guardianknight");
     expect(result.achieved_ilevel).toBe("1,786.87");
-    // head, shoulder, chest, pants, gloves, weapon, vambrace
+    // head, shoulder, chest, pants, gloves, weapon, vambrace, belt
     expect(result.pieces.map((p) => p.plus_n)).toEqual([
-      20, 20, 20, 20, 20, 21, 21,
+      20, 20, 20, 20, 20, 21, 21, 0,
     ]);
     expect(result.pieces.every((p) => p.tier === 1 && isNaN(p.adv))).toBe(true);
   });

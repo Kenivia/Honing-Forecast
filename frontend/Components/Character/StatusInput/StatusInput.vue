@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import TickboxGrid from "./TickboxGrid.vue";
+import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { check_revert_ilevel_ok } from "@/Utils/Helpers";
 import TierConvertButton from "@/Components/Common/TierConvertButton.vue";
@@ -11,7 +12,7 @@ import HoverTip from "@/Components/Common/HoverTip.vue";
 import RoleToggle from "@/Components/Character/RoleToggle.vue";
 import { bands_editing } from "@/Components/Character/MaterialDist/LeftoverBands.vue";
 import { ilevel } from "@/Utils/HoningUtil.js";
-import { PART2, PART2_LIVE } from "@/Utils/Constants";
+import { PART2, sells_part2 } from "@/Utils/Constants";
 import { apply_results } from "@/Components/Common/Uwuowo/ApplyResults.js";
 import {
   change_tier,
@@ -22,7 +23,10 @@ import {
 } from "./StatusInputUtil.js";
 
 const roster_store = useRosterStore();
-const { active_profile, active_region } = storeToRefs(roster_store);
+const { active_profile, active_region, in_preview } = storeToRefs(roster_store);
+
+// Part 2 is what this region plays, not a preview
+const part2_out = computed(() => sells_part2(active_region.value));
 
 const TITLES = ["T4", "Serca", "Part 2 preview"];
 // the slots with no old piece of their own, and the one their new gear comes from
@@ -62,11 +66,11 @@ function scroll_to_bands() {
       <div class="card-header gap-2">
         <span class="card-title"
           >Normal Honing{{
-            PART2_LIVE ? "" : ` (${TITLES[active_profile.tier]})`
+            part2_out ? "" : ` (${TITLES[active_profile.tier]})`
           }}</span
         >
         <button
-          v-if="!PART2_LIVE"
+          v-if="!part2_out"
           class="generic-button py-0 text-sm"
           :class="
             !active_profile.part1 &&
@@ -96,7 +100,7 @@ function scroll_to_bands() {
 
       <TickboxGrid grid_type="normal" />
       <div
-        v-if="active_profile.part1"
+        v-if="in_preview"
         class="flex items-center justify-between px-4 pb-2 text-sm text-(--text-muted)"
       >
         <!-- as wide as the grid's names and icons, the mark centred under the icons -->
@@ -150,7 +154,7 @@ function scroll_to_bands() {
           class="flex items-center gap-1 text-(--achieved)"
         >
           <span
-            >{{ PART2_LIVE ? "Ilevel" : "Ilevel after the transfer" }}:
+            >{{ part2_out ? "Ilevel" : "Ilevel after the transfer" }}:
             {{ ilevel(active_profile, "achieved") }}</span
           >
           <QuestionMark>

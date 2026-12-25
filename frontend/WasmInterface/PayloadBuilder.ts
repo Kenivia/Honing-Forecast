@@ -8,6 +8,8 @@ import {
   JOINED_ADV_JUICE,
   PIECES_IN_TIER,
   PART2,
+  PART2_LIVE,
+  sells_part2,
   sources_of,
   SPECIAL_LEAP_LABELS,
   ADV_ALWAYS_DOUBLE_BALLS,
@@ -304,6 +306,7 @@ export function payload_for(
   chests: Chest[],
   prices: Record<string, number>,
   bundles: Record<string, number>,
+  part2_sold = PART2_LIVE,
 ): Payload {
   const tier = profile.tier;
   const bundle_prices = {
@@ -319,9 +322,9 @@ export function payload_for(
         roster,
         tradable,
         profile.bound_budgets.enabled,
-        unit_prices(bundle_prices, bundles ?? {}),
+        unit_prices(bundle_prices, bundles ?? {}, undefined, part2_sold),
         // the fee is taken per bundle sold
-        unit_prices(bundle_prices, bundles ?? {}, sell_tax),
+        unit_prices(bundle_prices, bundles ?? {}, sell_tax, part2_sold),
       ),
       // Rust asserts the plan does not decrease, and the dropdowns only disable the values
       // that would break that rather than preventing them.
@@ -477,6 +480,7 @@ export function store_payload(extra: ManifestChest[] = []): Payload {
       : store.processed_chests,
     input_column_to_num(store.active_mats_prices),
     store.active_selected_bundles,
+    sells_part2(store.active_region),
   );
 }
 
