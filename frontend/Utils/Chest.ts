@@ -1,4 +1,4 @@
-import { CONVERTIBLE_MATERIALS, MATERIALS } from "./Constants";
+import { CONVERTIBLE_MATERIALS, MATERIALS, PART2_SOURCES } from "./Constants";
 
 export type Bag = Record<string, number>; // label -> amount
 
@@ -32,20 +32,31 @@ export function merge(bags: Bag[]): Bag {
 export const amount_text = (amount: number) =>
   amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
-const SERCA_OF = Object.fromEntries(
-  CONVERTIBLE_MATERIALS.map((mat) => [mat.from.label, mat]),
-);
+// by tier: what a lower tier's material becomes, and how many of it make one
+const INTO: Record<string, [string, number]>[] = [
+  {},
+  Object.fromEntries(
+    CONVERTIBLE_MATERIALS.map((mat) => [
+      mat.from.label,
+      [mat.label, mat.from.ratio],
+    ]),
+  ),
+  Object.fromEntries(
+    Object.entries(PART2_SOURCES).flatMap(([label, sources]) =>
+      sources.map(([source, ratio]) => [source, [label, ratio]]),
+    ),
+  ),
+];
 
-// T4 materials as the Serca ones they convert to. Not rounded: a count multiplies it later.
-export const to_serca = (option: Bag): Bag =>
+// Lower tiers' materials as the tier's they convert to. Not rounded: a count multiplies it later.
+const to_tier = (option: Bag, tier: number): Bag =>
   merge(
     Object.entries(option).map(([label, amount]) => {
-      const mat = SERCA_OF[label];
-      return mat
-        ? { [mat.label]: amount / mat.from.ratio }
-        : { [label]: amount };
+      const [into, ratio] = INTO[tier][label] ?? [label, 1];
+      return { [into]: amount / ratio };
     }),
   );
+export const to_serca = (option: Bag): Bag => to_tier(option, 1);
 
 // the same options whatever order they, or the things in them, were listed in
 const sorted = (options: Bag[]): Bag[] =>
@@ -81,7 +92,7 @@ const covers = (a: Bag, b: Bag) =>
   );
 
 // The stacks as a character of this tier takes them: T4 materials as Serca ones for a Serca
-// character, nothing of the other tier, and no option that another is at least as good as.
+// character, both as Part 2 ones in Part 2, nothing of the other tier, and no option that another is at least as good as.
 // Stacks that come out alike are one, keyed by what they give.
 export function process_chests(chests: ManifestChest[], tier: number): Chest[] {
   const out = new Map<string, Chest>();
@@ -89,15 +100,15 @@ export function process_chests(chests: ManifestChest[], tier: number): Chest[] {
     const converted =
       tier === 1 &&
       chest.options.some((option) =>
-        Object.keys(option).some((label) => SERCA_OF[label]),
+        Object.keys(option).some((label) => INTO[1][label]),
       );
-    // a converted material is roster bound at best, and a stack has one band
+    // a material converted to Serca is roster bound at best, and a stack has one band
     const band = converted ? Math.min(chest.band, 1) : chest.band;
     const bags = chest.options
       .map((option) =>
         Object.fromEntries(
-          Object.entries(tier === 1 ? to_serca(option) : option).filter(
-            ([label]) => MATERIALS[label]?.tiers.includes(tier),
+          Object.entries(to_tier(option, tier)).filter(([label]) =>
+            MATERIALS[label]?.tiers.includes(tier),
           ),
         ),
       )

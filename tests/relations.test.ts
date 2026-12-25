@@ -12,6 +12,7 @@ import { column_from_saved } from "@/Stores/SavedConfig";
 import {
   ALL_LABELS,
   ALL_MATERIAL_LABELS,
+  PART2_SOURCES,
   bundle_key,
   cheapest_bundles,
   linked_labels,
@@ -68,7 +69,7 @@ const selected = cheapest_bundles(prices);
 const units = unit_prices(prices, selected);
 check(
   "a flat per-unit price gives the same unit price for every bundle",
-  ALL_MATERIAL_LABELS.every((l) => units[l] === 2),
+  ALL_MATERIAL_LABELS.every((l) => l in PART2_SOURCES || units[l] === 2),
 );
 // make the big shard bag the bargain
 prices[bundle_key("Shards", 3000)] = 3000;
@@ -219,7 +220,11 @@ set_special_remaining(0);
 equal("all failed", special_total(), 0);
 
 // a material and its other tier share the tick, saved or not
-equal("linked labels", linked_labels("Fusion"), ["Fusion", "Serca Fusion"]);
+equal("linked labels", linked_labels("Fusion"), [
+  "Fusion",
+  "Serca Fusion",
+  "Lumenter Fusion",
+]);
 const saved_column = column_from_saved(
   { values: {}, disabled: ["Serca Red"] },
   p.bound_budgets,

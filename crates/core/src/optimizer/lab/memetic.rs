@@ -6,6 +6,7 @@
 
 use super::check;
 use crate::advanced_honing::utils::MAX_ADV_STATE;
+use crate::constants::NUM_PIECES;
 use crate::honing_utils::chest::ChestStates;
 use crate::honing_utils::state_bundle::StateBundle;
 use crate::optimizer::response::Response;
@@ -762,7 +763,7 @@ fn group(bundle: &StateBundle, index: usize, grain: usize) -> usize {
 
 /// each upgrade's place in an order as a share of the free tapped run, past 2 where free taps stop
 fn places(bundle: &StateBundle, order: &[usize]) -> Vec<f64> {
-    let mut highest = [-1i64; 7];
+    let mut highest = [-1i64; NUM_PIECES];
     let mut valid = Vec::new();
     let mut out = vec![0.0; order.len()];
     for (at, &index) in order.iter().enumerate() {

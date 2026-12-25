@@ -2,13 +2,13 @@
 import { useRosterStore } from "@/Stores/RosterConfig";
 import {
   get_piece_name,
-  get_icon_bg,
-  get_icon_path,
   get_piece_icon,
   get_piece_bg,
+  rarity_bg,
   toOrdinal,
 } from "@/Utils/Helpers";
-import { SPECIAL_LEAP_LABELS } from "@/Utils/Constants";
+import { PART2 } from "@/Utils/Constants";
+import { piece_grade } from "@/Utils/Part2";
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { to_upgrade_key, Upgrade } from "@/Utils/KeyedUpgrades";
@@ -31,6 +31,9 @@ const props = defineProps<{
   special_invalid_index: number;
 }>();
 
+const grade = computed(() =>
+  piece_grade(active_profile.value, props.upgrade.piece_index),
+);
 const any_overwritten = computed(get_any_overwritten);
 
 const free_tap_this_upgrade = computed(() => {
@@ -70,49 +73,24 @@ const optimizer_working = computed(get_optimizer_working);
         )
       "
       :alt="get_piece_name(upgrade)"
-      :style="get_piece_bg(get_piece_name(upgrade), upgrade.upgrade_index + 1)"
+      :style="
+        grade
+          ? rarity_bg(grade.rarity)
+          : get_piece_bg(get_piece_name(upgrade), upgrade.upgrade_index + 1)
+      "
       class="generic-icon piece-icon h-8 w-8"
     />
     <template #tip><UpgradeTip :upgrade="upgrade" /></template>
   </HoverTip>
 
+  <!-- no free taps in Part 2, so no order either -->
   <div
-    v-if="upgrade.is_normal_honing"
+    v-if="upgrade.is_normal_honing && active_profile.tier !== PART2"
     :style="{ opacity: !optimizer_working ? 1 : 0.5 }"
   >
     <div class="text-4xl">
       {{ toOrdinal(props.perform_order + 1) }}
     </div>
-  </div>
-
-  <div
-    v-if="upgrade.is_normal_honing"
-    class="flex flex-col items-center"
-    :style="{ opacity: !optimizer_working ? 1 : 0.5 }"
-  >
-    <div
-      class="can-disable-icon-wrapper"
-      :class="{
-        disabled: !free_tap_this_upgrade,
-        ticked: free_tap_this_upgrade,
-      }"
-    >
-      <img
-        :src="get_icon_path(SPECIAL_LEAP_LABELS[active_profile.tier])"
-        :style="get_icon_bg(SPECIAL_LEAP_LABELS[active_profile.tier])"
-        :alt="get_piece_name(upgrade)"
-        class="piece-icon generic-icon h-12 w-12"
-        :class="{ disabled: !free_tap_this_upgrade }"
-      />
-    </div>
-
-    <span class="annotation">
-      {{
-        free_tap_this_upgrade
-          ? "Free tap this until you run out or succeed"
-          : "Do not use special leaps on this upgrade"
-      }}
-    </span>
   </div>
 
   <!-- on a free-tap row the juice instructions only apply once the free taps fail -->

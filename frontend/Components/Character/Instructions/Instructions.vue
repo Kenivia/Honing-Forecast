@@ -10,6 +10,7 @@ import {
   get_zero_gold_warning,
   get_relevant_result,
   instruction_rows,
+  type InstructionRow as InstructionRowData,
 } from "./InstructionUtils";
 import InstructionRow from "./InstructionRow.vue";
 import QuestionMark from "@/Components/Common/QuestionMark.vue";
@@ -17,6 +18,7 @@ import { RouterLink } from "vue-router";
 import { get_piece_name, locale_to_fixed } from "@/Utils/Helpers";
 import type { Upgrade } from "@/Utils/KeyedUpgrades";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
+import { PART2 } from "@/Utils/Constants";
 const runtime = useRuntimeStore();
 
 const props = defineProps<{
@@ -26,9 +28,26 @@ const props = defineProps<{
 const { active_profile } = storeToRefs(useRosterStore());
 const any_overwritten = computed(get_any_overwritten);
 const zero_gold_warning = computed(get_zero_gold_warning);
-const relevant_upgrade_arr = computed(() =>
-  instruction_rows(get_relevant_result(any_overwritten.value), props.is_normal),
-);
+// Part 2: no free taps, so the only order is that of each slot's levels
+const part2 = computed(() => active_profile.value.tier === PART2);
+const relevant_upgrade_arr = computed(() => {
+  const rows = instruction_rows(
+    get_relevant_result(any_overwritten.value),
+    props.is_normal,
+  );
+  if (!part2.value) return rows;
+  rows.sort(
+    ([a], [b]) =>
+      a.piece_index - b.piece_index || a.upgrade_index - b.upgrade_index,
+  );
+  const first = (piece: number) =>
+    rows.findIndex(([u]) => u.piece_index === piece);
+  return rows.map(([u, special], i): InstructionRowData => [
+    u,
+    special,
+    i - first(u.piece_index),
+  ]);
+});
 
 const COLLAPSED_COUNT = 10;
 const expanded = ref(false);
@@ -38,16 +57,18 @@ const shown_upgrade_arr = computed(() =>
     : relevant_upgrade_arr.value.slice(0, COLLAPSED_COUNT),
 );
 
-const grid: GridConfig = props.is_normal
-  ? {
-      grid_template_columns:
-        //  66 px fits Weapon, Shoulder still doesn't fit but whatever
-        "minmax(66px, 70px) minmax(70px,100px) minmax(80px,100px) minmax(256px, 1fr) max-content",
-    }
-  : {
-      grid_template_columns:
-        "minmax(75px, 85px) minmax(256px, 1fr)  max-content",
-    };
+const grid = computed((): GridConfig =>
+  props.is_normal && !part2.value
+    ? {
+        grid_template_columns:
+          //  66 px fits Weapon, Shoulder still doesn't fit but whatever
+          "minmax(66px, 70px) minmax(70px,100px) minmax(256px, 1fr) max-content",
+      }
+    : {
+        grid_template_columns:
+          "minmax(75px, 85px) minmax(256px, 1fr)  max-content",
+      },
+);
 
 const optimizer_working = computed(get_optimizer_working);
 // accessible name of a row, e.g. "Helmet +16" or "Helmet Advanced +0 - 10"
@@ -88,16 +109,22 @@ const row_name = (u: Upgrade) =>
     >
       <div class="mats-row">
         <span>Upgrade</span>
-        <div v-if="is_normal" class="flex w-full flex-row justify-center">
+        <div
+          v-if="is_normal && !part2"
+          class="flex w-full flex-row justify-center"
+        >
           <div class="ml-3 w-min text-wrap">Upgrade order</div>
           <QuestionMark
             position="right"
             text="The purpose of this is to do the Free Taps in the specified order. There are many other equivalent orderings."
           />
         </div>
-        <span v-if="is_normal">Special usage</span>
         <div class="title-nowrap">
-          <span> Juice & {{ is_normal ? "book" : "scroll" }} Instructions</span>
+          <span>
+            Juice
+            {{ part2 ? "" : is_normal ? "& book" : "& scroll" }}
+            Instructions</span
+          >
         </div>
         <div class="title-nowrap">
           <span>

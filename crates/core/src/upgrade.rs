@@ -77,7 +77,7 @@ pub fn piece_type_to_prefix(piece_type: PieceType) -> String {
 }
 pub fn piece_index_to_type(piece_index: usize) -> PieceType {
     return match piece_index {
-        0..=4 => Armor,
+        0..=4 | 7 => Armor,
         5 => Weapon,
         6 => Vambrace,
         _ => panic!("invalid piece type"),

@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+import * as hf from "./helpers";
+
+test("previewing Part 2 costs and going back changes nothing", async ({
+  page,
+}) => {
+  const errors = hf.watch_errors(page);
+  await hf.stub_market(page);
+  await hf.open(page);
+  await page.getByRole("button", { name: "Convert to T4.5 Serca" }).click();
+  await hf.cell(page, "normal", "Weapon", 13).click();
+  await hf.wait_for_optimizer(page);
+  const before = await hf.read_gold(page);
+
+  await page.getByRole("button", { name: "Preview Part 2" }).click();
+  await expect(page.getByText("Normal Honing (Part 2 preview)")).toBeVisible();
+  // Serca +11 is slot level 11, and what was wanted still is
+  expect(await hf.cell_status(page, "normal", "Weapon", 11)).toBe("Done");
+  expect(await hf.cell_status(page, "normal", "Weapon", 13)).toBe("Want");
+  await hf.wait_for_optimizer(page);
+  const weapon = await hf.read_gold(page);
+  await hf.cell(page, "normal", "Belt", 10).click();
+  await hf.wait_for_optimizer(page);
+  expect(await hf.read_gold(page)).toBeGreaterThan(weapon);
+  await expect(page.getByRole("group", { name: "Life Red" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Scanner", exact: true }),
+  ).toHaveCount(0);
+
+  // six Serca +11 pieces give epic gear of 1730 everywhere
+  const ilevel = page.getByText("Ilevel after the transfer: 1730.00");
+  await expect(ilevel).toBeVisible();
+  const icon = page.getByRole("img", { name: "Belt" }).first();
+  await expect(icon).toHaveAttribute("style", /epic/);
+  await icon.hover();
+  await expect(
+    page.getByText("Epic gear, Refine Lv. 1, item level 1730"),
+  ).toBeVisible();
+  const chests = page.locator(".card-shell", {
+    hasText: "Chest opening advice",
+  });
+  await chests.locator(".question-mark").hover();
+  await expect(page.getByText("as if they're opened")).toBeVisible();
+  const honing = page.locator(".card-shell", {
+    hasText: "honing level will no longer contribute item level.",
+  });
+  await honing.locator(".question-mark").hover();
+  await expect(page.getByText("Rarity and polish level")).toBeVisible();
+  await expect(page.getByText("starts at +0")).toBeVisible();
+  await page.getByLabel("Material prices").hover();
+  await expect(page.getByText("5 Serca Red", { exact: true })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(1000); // the debounced save
+  await page.reload();
+  await expect(hf.cell(page, "normal", "Belt", 10)).toHaveText("+10");
+  expect(await hf.cell_status(page, "normal", "Belt", 10)).toBe("Want");
+  await expect(ilevel).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to Serca" }).click();
+  // polled: the preview's gold stays up until the new result is in
+  await expect
+    .poll(
+      async () => Math.abs((await hf.read_gold(page)) / before - 1) < 0.01,
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await expect(
+    page.getByRole("link", { name: "Scanner", exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});

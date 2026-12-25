@@ -3,7 +3,7 @@ import { merge_lower_tier } from "@/WasmInterface/PayloadBuilder";
 
 type ByLabel = Record<string, number>;
 
-// Per label and band, what a Serca character's T4 adds, as Rust counts it (merge_lower_tier).
+// Per label and band, what a lower tier's stock adds, as Rust counts it (merge_lower_tier).
 // The special leap has one band, from the free-tap budget.
 export function t4_gains(
   tier: number,
@@ -19,9 +19,10 @@ export function t4_gains(
     );
   }
   const leap = SPECIAL_LEAP_LABELS[tier];
-  out[leap] = [
-    merge_lower_tier(tier, special, {}, {}).bound[leap] - special[leap],
-  ];
+  if (leap)
+    out[leap] = [
+      merge_lower_tier(tier, special, {}, {}).bound[leap] - special[leap],
+    ];
   return out;
 }
 

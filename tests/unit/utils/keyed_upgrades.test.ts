@@ -26,16 +26,22 @@ const grids = (tier = 0) => ({
 });
 
 describe("create_status_grid", () => {
-  it("each tier's floor is fetched done, the vambrace row never", () => {
+  it("each tier's floor is fetched done, the vambrace and belt rows never", () => {
     const t4 = grids(0);
     const serca = grids(1);
     expect(t4.normal[0].indexOf(NotYet)).toBe(10);
     expect(serca.normal[5].indexOf(NotYet)).toBe(11);
     expect(t4.normal[6].every((x) => x === NotYet)).toBe(true);
     expect(serca.normal[6].every((x) => x === NotYet)).toBe(true);
+    expect(serca.normal[7].every((x) => x === NotYet)).toBe(true);
+    expect(
+      grids(2)
+        .normal.flat()
+        .every((x) => x === NotYet),
+    ).toBe(true);
     expect(t4.adv.flat().every((x) => x === NotYet)).toBe(true);
     expect(serca.adv.flat().every((x) => x === FetchedDone)).toBe(true);
-    expect([t4.normal.length, t4.normal[0].length]).toEqual([7, 25]);
+    expect([t4.normal.length, t4.normal[0].length]).toEqual([8, 25]);
     expect([t4.adv.length, t4.adv[0].length]).toEqual([6, 4]);
   });
 

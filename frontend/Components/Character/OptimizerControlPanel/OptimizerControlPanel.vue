@@ -9,6 +9,7 @@ import { get_optimizer_working } from "../Instructions/InstructionUtils";
 import OptimizerRadioButton from "./OptimizerRadioButton.vue";
 import { locale_to_fixed } from "@/Utils/Helpers";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
+import { PART2 } from "@/Utils/Constants";
 import { DEFAULT_CHAR_PROFILE } from "@/Stores/CharacterProfile";
 const runtime = useRuntimeStore();
 
@@ -32,7 +33,7 @@ type Group = "normal" | "special" | "advanced";
 const option = <T,>(value: T, label: string) => ({ value, label });
 
 // one radio column per override; the special one sits between book and adv juice
-const COLUMNS = [
+const ALL_COLUMNS = [
   {
     title: "Juice Usage",
     group: "normal",
@@ -77,6 +78,10 @@ const COLUMNS = [
     ],
   },
 ] as { title: string; group: Group; key?: string; options?: any[] }[];
+// Part 2 has the juice alone
+const COLUMNS = computed(() =>
+  active_profile.value.tier === PART2 ? ALL_COLUMNS.slice(0, 1) : ALL_COLUMNS,
+);
 
 // the special order, shown once "Original" is unticked
 const SPECIAL = [

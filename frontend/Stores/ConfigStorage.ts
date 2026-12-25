@@ -8,6 +8,7 @@ import {
   MAIN_BANDS,
   MATERIALS,
   NUM_BANDS,
+  PART2_LIVE,
   SPECIAL_LEAP_LABELS,
 } from "@/Utils/Constants";
 import { parse_locale_int } from "@/Utils/InputColumn";
@@ -17,14 +18,17 @@ import { fill_default_names, RosterConfig } from "./RosterConfig";
 import { from_saved, SavedColumn, SavedConfig, to_saved } from "./SavedConfig";
 import { default_shop_settings } from "@/Utils/ShopSettings";
 import { default_equivalents } from "@/Utils/EquivalentSettings";
+import { transfer_save } from "@/Utils/Part2";
 
-export const STORAGE_VERSION = 15;
-export const STORAGE_KEY = "HF_CONFIG_V15_COMPRESSED";
+// the Part 2 transfer is the step from 15 to 16, taken by the deploy that turns it on
+export const STORAGE_VERSION = PART2_LIVE ? 16 : 15;
+export const STORAGE_KEY = `HF_CONFIG_V${STORAGE_VERSION}_COMPRESSED`;
 
 // Older keys, newest first. On a version bump, move the current key to the top of
 // this list. `version` is only a fallback for pre-V8 saves, which carry no version
 // inside the payload.
 const LEGACY_KEYS: { key: string; version: number }[] = [
+  ...(PART2_LIVE ? [{ key: "HF_CONFIG_V15_COMPRESSED", version: 15 }] : []),
   { key: "HF_CONFIG_V14_COMPRESSED", version: 14 },
   { key: "HF_CONFIG_V13_COMPRESSED", version: 13 },
   { key: "HF_CONFIG_V12_COMPRESSED", version: 12 },
@@ -55,6 +59,7 @@ const MIGRATIONS: Record<number, (data: any) => any> = {
   12: migrate_12_to_13,
   13: migrate_13_to_14,
   14: migrate_14_to_15,
+  15: migrate_15_to_16,
 };
 
 // ============================================================================
@@ -149,6 +154,28 @@ export function moved_backup(save: Record<string, string>): string {
   return broken_backup({ key, version, raw: save[key], kept: true });
 }
 
+// The save as it was before the Part 2 transfer, until the user dismisses it; only for this visit
+// when it does not fit.
+const BEFORE_PART2_KEY = "hf_before_part2";
+type OldSave = { key: string; version: number; raw: string };
+export const before_part2 = shallowRef<OldSave | null>(
+  JSON.parse(localStorage.getItem(BEFORE_PART2_KEY) ?? "null"),
+);
+function keep_before_part2({ key, version, raw }: OldSave) {
+  before_part2.value = { key, version, raw };
+  try {
+    localStorage.setItem(BEFORE_PART2_KEY, JSON.stringify(before_part2.value));
+  } catch (e) {
+    console.error("no room to keep the save from before Part 2", e);
+  }
+}
+export const before_part2_backup = () =>
+  broken_backup({ ...before_part2.value, kept: true });
+export function dismiss_before_part2() {
+  localStorage.removeItem(BEFORE_PART2_KEY);
+  before_part2.value = null;
+}
+
 function load_compressed(key: string): any {
   const compressed = localStorage.getItem(key);
   if (compressed === null) {
@@ -202,7 +229,9 @@ export function load_roster_config(): RosterConfig {
     return from_saved({});
   }
   try {
-    return from_saved(migrate_to_current(found.data, found.version));
+    const config = from_saved(migrate_to_current(found.data, found.version));
+    if (PART2_LIVE && found.version < STORAGE_VERSION) keep_before_part2(found);
+    return config;
   } catch (e) {
     console.error("could not load saved config, starting fresh", e);
     keep_broken(found.key, found.raw);
@@ -636,5 +665,12 @@ function migrate_14_to_15(data: any): any {
   data.shop_settings ??= default_shop_settings();
   data.equivalents ??= default_equivalents();
   data.version = 15;
+  return data;
+}
+
+// The Part 2 update: gear becomes slot levels and the materials are converted.
+function migrate_15_to_16(data: any): any {
+  transfer_save(data);
+  data.version = 16;
   return data;
 }

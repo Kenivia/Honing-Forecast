@@ -7,7 +7,7 @@
 //!
 //! Admittedly dynamic programming is one of these things that I never really understood so this is algorithm is vibe coded
 //! but this matches experimental result so at least it's working
-use crate::constants::{IGNORE_PROB_TOL, SPECIAL_FLOOR};
+use crate::constants::{IGNORE_PROB_TOL, NUM_PIECES, SPECIAL_FLOOR};
 use crate::honing_utils::state_bundle::StateBundle;
 use num::Integer;
 use std::f64;
@@ -53,7 +53,7 @@ impl StateBundle {
     }
 
     pub fn clean_special_state(&mut self) {
-        let mut highest_upgrade_index_seen: Vec<i64> = vec![-1; 7];
+        let mut highest_upgrade_index_seen: Vec<i64> = vec![-1; NUM_PIECES];
         let mut valid_uindex: Vec<usize> = Vec::with_capacity(self.upgrade_arr.len());
         let mut invalid_uindex: Vec<usize> = Vec::with_capacity(self.upgrade_arr.len());
         for u_index in self.special_state.iter() {
@@ -136,7 +136,7 @@ impl StateBundle {
         // Cache for powers of (1-p). Size is budget + 1 to cover max possible attempts.
         let mut fail_probs = vec![0.0; budget + 1];
 
-        let mut highest_upgrade_index_seen: Vec<i64> = vec![-1; 7];
+        let mut highest_upgrade_index_seen: Vec<i64> = vec![-1; NUM_PIECES];
         let mut invalid_index: usize = m + 1;
         // nothing is left above this much budget, and it only goes down
         let mut top: usize = budget;

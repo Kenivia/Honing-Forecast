@@ -221,19 +221,21 @@ export const icon_mask = (path: string) => ({
 export function class_key(class_name: string) {
   return (class_name ?? "").toLowerCase().replace(/[^a-z]/g, "");
 }
-// The class's honed gear (scripts/game_files/equipment_icons.py), Berserker's for an unknown class; vambraces are Serca only.
+// The class's honed gear (scripts/game_files/equipment_icons.py), Berserker's for an unknown class; vambraces are
+// Serca only, the belt is one for all.
 export function get_piece_icon(
   piece: string,
   class_name: string,
   tier: number,
   sidereal_level: number | null = null,
 ) {
+  if (piece === "Belt") return "/Icons/Equipments/Belt.webp";
   const key = CLASS_KEYS.has(class_key(class_name))
     ? class_key(class_name)
     : "berserker";
   if (piece === "Weapon" && sidereal_level !== null)
     return `/Icons/Equipments/Sidereal/${key}/${sidereal_level}.webp`;
-  const set = tier === 1 || piece === "Vambrace" ? "Serca" : "T4";
+  const set = tier >= 1 || piece === "Vambrace" ? "Serca" : "T4";
   return `/Icons/Equipments/${set}/${key}/${piece}.webp`;
 }
 // Rarity background: honed gear is ancient, the vambrace goes by its level, a sidereal weapon is sidereal.
@@ -258,6 +260,11 @@ export function rarity_bg(rarity: string | null | undefined) {
 const MATERIAL_RARITY: Record<string, string> = {
   "Enhanced 19-20 Armor": "relic",
   "Enhanced 19-20 Weapon": "relic",
+  "Life Red": "common",
+  "Life Blue": "common",
+  "Lumenter Fusion": "epic",
+  "Great Needle": "epic",
+  "Great Ember": "epic",
 };
 for (const item of ITEMS as any[])
   if (item.label && item.rarity) MATERIAL_RARITY[item.label] ??= item.rarity;

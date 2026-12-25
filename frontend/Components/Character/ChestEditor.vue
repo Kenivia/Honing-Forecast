@@ -59,7 +59,10 @@ function remove(key: string) {
 
 const labels = computed(() => [
   ...TIER_MATERIALS[active_profile.value.tier].map((mat) => mat.label),
-  SPECIAL_LEAP_LABELS[active_profile.value.tier],
+  ...SPECIAL_LEAP_LABELS.slice(
+    active_profile.value.tier,
+    active_profile.value.tier + 1,
+  ),
 ]);
 
 // a chest typed in by hand; an option is one material

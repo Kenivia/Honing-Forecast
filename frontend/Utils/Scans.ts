@@ -237,14 +237,16 @@ export function snapshot_of(
     const disabled = Object.keys(profile.bound_budgets.enabled).filter(
       (label) => profile.bound_budgets.enabled[label] === false,
     );
+    // a preview is not what the character has
+    const gear = profile.part1 ?? profile;
     chars[profile.id] = {
       name: upload_name(profile.char_name),
       bound: nonzero(profile.bound_budgets),
       special: nonzero(profile.special_budget),
       chests: copy(profile.chests),
-      tier: profile.tier,
-      normal_grid: copy(profile.normal_grid),
-      adv_grid: copy(profile.adv_grid),
+      tier: gear.tier,
+      normal_grid: copy(gear.normal_grid),
+      adv_grid: copy(gear.adv_grid),
       ...(disabled.length > 0 && { disabled }),
     };
   }

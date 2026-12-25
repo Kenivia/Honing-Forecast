@@ -6,8 +6,8 @@ vi.mock("@/Components/Character/CharWorkerUtils", () => ({
 }));
 
 import { grid_change_callback } from "@/Components/Character/CharWorkerUtils";
+import { apply_done_want } from "@/Utils/StatusGrid";
 import {
-  apply_done_want,
   change_tier,
   convert_apply_done_want,
 } from "@/Components/Character/StatusInput/StatusInputUtil";

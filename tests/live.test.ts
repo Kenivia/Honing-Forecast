@@ -265,7 +265,7 @@ loaded.profiles.forEach((p, i) => {
     grid_ok = false;
   const floor = p.tier === 0 ? 10 : 11;
   p.normal_grid.forEach((row, piece) => {
-    if (piece === 6) return;
+    if (piece >= 6) return;
     row.forEach((cell, col) => {
       if (col >= floor && cell !== o.normal_grid[piece][col]) grid_ok = false;
     });
