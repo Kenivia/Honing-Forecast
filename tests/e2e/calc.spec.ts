@@ -388,9 +388,7 @@ test("free taps: special leaps make a free-tap row, Succeed and failing spend th
       .locator(".instruction-row")
       .filter({ has: page.getByLabel("Special leaps remaining") })
       .first();
-  await expect(
-    page.getByText("Free tap this until you run out or succeed").first(),
-  ).toBeVisible();
+  await expect(free()).toBeVisible();
   const row = free();
   const name = await row_name(row);
   const leaps = page.getByRole("textbox", { name: "Special leaps owned" });
@@ -406,9 +404,7 @@ test("free taps: special leaps make a free-tap row, Succeed and failing spend th
   await free().getByRole("button", { name: "All free taps failed" }).click();
   await expect(leaps).toHaveValue("0");
   await hf.wait_for_optimizer(page);
-  await expect(
-    page.getByText("Free tap this until you run out or succeed"),
-  ).toHaveCount(0);
+  await expect(free()).toHaveCount(0);
 });
 
 test("advanced honing details persist and Succeed marks the matching cell", async ({
@@ -736,7 +732,7 @@ test("free-tap hint can be dismissed for good, long lists expand", async ({
   await hf.reload(page);
   await hf.wait_for_optimizer(page);
   await expect(
-    page.getByText("Free tap this until you run out or succeed").first(),
+    page.getByLabel("Special leaps remaining").first(),
   ).toBeVisible();
   await expect(page.getByText("Only if all")).toHaveCount(0);
 

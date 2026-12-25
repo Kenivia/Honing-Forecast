@@ -1,6 +1,6 @@
 # Part 2 (2부) update
 
-The Korean live game since 2026-12-23. The site still models Part 1, which is what the West plays until its transition.
+The Korean live game since 2026-12-23. The site models Part 1, which is what the West plays until its transition, and previews Part 2 honing ("The site" below).
 
 **Numbers are in `research/combat-power-gate/data/tables.json`** (honing, polishing, infusion, gems, CP weights, conversions, item ids, raid gold), each part marked client, official, datamined, derived or community. Most are read from the Korean client itself. How CP is counted: `research/combat-power-gate/README.md`; prices: `prices.json` beside the tables.
 
@@ -12,7 +12,7 @@ The Korean live game since 2026-12-23. The site still models Part 1, which is wh
 ## Gear and growth
 
 - **16 slots, no quality, nothing tradable.** Weapon power: weapon, vambrace, relic (성물), seal (인장). Main stat: helmet, pauldrons, chest, pants, gloves, belt (new), necklace, 2 earrings, 2 rings, bracelet.
-- **Item level comes from grade and polishing (연마) only.** 25 a grade (uncommon 1675 to ancient 1800), 5 a polish, 5 polishes, always succeeds, costs an unpolished copy and gold (silver for uncommon and rare). Ancient gear opens a random line per polish, rerolled for a tuning stone and gold; 5% of rolls are a flash, the best value, kept for good.
+- **Item level comes from grade and polishing (연마, "Refine" in the West) only.** 25 a grade (uncommon 1675 to ancient 1800), 5 a polish, 5 polishes, always succeeds, costs an unpolished copy and gold (silver for uncommon and rare). Ancient gear opens a random line per polish, rerolled for a tuning stone and gold; 5% of rolls are a flash, the best value, kept for good.
 - **Honing (재련) is per slot:** weapon, vambrace and the 6 armour slots, 0-25. It gives attack amplification, no item level, and stays when gear is swapped.
   - The rate is fixed: no bonus after a failure. Artisan's rises by rate / 2.15 (as before) and the tap after it fills succeeds.
   - All the juice doubles the rate (an amount that differs by level; each unit adds its share).
@@ -48,14 +48,17 @@ Amounts: `research/combat-power-gate/data/sources.json` (from the client; lists 
 
 ## What transfers
 
-- **Gear** by item level, never lower: up to 1675 to uncommon 1675, then in steps to legendary 1770 at 1765-1770, 1770-1775 to relic 1785, 1785-1790 to ancient 1800, 1795-1800 to ancient 1815. The weapon also gives vambrace, belt, relic, seal and bracelet; helmet the necklace; pauldrons and chest the earrings; pants and gloves the rings.
+- **Gear** by the old piece's item level, never lower, rounded up to the next 5. Up to 1675 becomes uncommon 1675; to 1770 the item level stays (25 a grade, 5 a polish: legendary, polish 4 at 1770); then 1775 / 1780 / 1785 become relic polish 2 / 3 / 4 (1785 / 1790 / 1795), 1790 ancient 0 (1800), 1795 / 1800 ancient 2 / 3 (1810 / 1815). The weapon also gives vambrace, belt, relic, seal and bracelet; helmet the necklace; pauldrons and chest an earring each; pants and gloves a ring each (the honing grid's question mark lists these). Tables: Korea's https://cdn-lostark.game.onstove.com/uploadfiles/95efeae3f1f548ef938e7238176d1afa.html , the same in the West's growth systems article (Sources).
+- **Character item level** is the average of the 16 slots (exact on all 381 Korean characters).
 - **Honing level and Artisan's** stay with the slot. The vambrace keeps its own, the belt starts at 0.
+  - **Level of a slot** = (item level of the old piece - 1675) / 5, rounded down, 0 to 25. So Serca +n becomes n, and T4 (1590 + 5 a level + advanced) starts counting at 1675. No table for normal gear was published. On 2,286 Korean pieces, 82% have exactly the item level their slot's level gives; the rest look honed, polished or replaced since, or are older gear.
+- **Sidereal weapons** go by evolution and Ella, in the tables above; each pair has its own old item level. The most common one, evolution 7 with Ella 2, becomes 1735 and honing 12. The slots copying it had 1735 too on 12 of 13 characters; from an old 1800 up they are those of a +25 weapon (1815). For the pairs in between, that they copy its new item level is assumed.
 - **Accessories:** ancient, quality 67 or more, with valid lines become infusion scrolls of grade 1 (high/high/high) to 6, trades left kept. The best bracelet becomes a seal scroll of grade 1-21. The rest becomes silver.
 - **Ability stone** (best one only, total of its two engravings): 5 to 2 slots at level 7, 6 to 3 (4 + 2) or 4 (3 + 3), 7 to all 5, 8 to all 5 and an item; 4 or less to one slot at level 3-5.
 - **Gems:** tier 4 the same level, tier 3 two lower, binding kept.
-- **Stones, fusion and breaths** become the new materials with their binding. **Leapstones, shard pouches and books** become Growth Coin I, tradable ones for twice what bound ones give, so opening tradable pouches early loses value. **Quality and bracelet materials** become Growth Coin II. Loose Destiny Shards become coins too, at a rate no source gives (character-bound pouches give 3 per 1,000); only Honor Shards become silver.
-- **Karma** materials become Growth Coin I, and each karma at level 22 or more gives something for its level (it arrives as Growth Coin II by mail; amounts under Gaps).
-- **Where it arrives:** the universal storage (통합 보관함, the old window with a new look, also a button by the minimap), no expiry (무기한). One list holds the roster's shared entries and the logged-in character's own (karma and quality coins, its scrolls, bound gems, its own materials). Once claimed, materials go to the material storage tab of the inventory. Most roster-bound material chests turn into character-bound materials (`items.txt`), but unclaimed they stay in the shared part and any character can take them, even one made after the patch: Benji's new Tracer was offered 11,775 destruction and 4,500 guardian stones marked as stored per character (보관 단위: 캐릭터), stream of 2026-12-23 at 3:51. Which old items those came from was not shown.
+- **Stones, fusion and breaths** become the new materials with their binding: 25 T4 or 5 Serca stones to 1, 5 T4 or 1 Serca fusion to 1, breaths 1 to 1 (lava to Great Ember, glacier to Great Needle). **Leapstones, shard pouches and books** become Growth Coin I, tradable ones for twice what bound ones give, so opening tradable pouches early loses value. **Quality and bracelet materials** become Growth Coin II. Honor shards become silver.
+- **Chests:** Korea's official list of replaced items (`ignored/part2_kr/txt/items.txt`, a datamine in English in `datamine/conv.txt`) gives many chests one fixed result by name. Chests it does not list have their contents converted by the rules above, and options with nothing left are dropped. The site converts every chest's contents: of the 47 chests in our table that the notice turns into honing materials, 41 come out the same once options worse than another are dropped; the others (Knight and Minister's fusion, small Destiny stone pouches) are off by a few materials or are another version under the same title.
+- **Karma** materials become Growth Coin I, and each karma at level 22 or more gives something for its level (one notice says coins, another accessory growth items; amounts not found).
 - Auction listings are cancelled and mailed back at the West transition.
 
 ## Effect on the calculator
@@ -65,6 +68,19 @@ Amounts: `research/combat-power-gate/data/sources.json` (from the client; lists 
 - **Gems:** shared by the roster, so characters no longer buy a set each.
 - **Market:** new item ids. Auction and accessory collection has nothing to read.
 - **Income:** new raid gold and reward CP tiers.
+
+## The site
+
+Honing only, the same problem as before (no combat power). How it works: `Frontend/State and persistence.md`, "Part 2". All regions behave the same, KR included.
+
+**On the day of the West's update** (the transfer is a deploy, not a date):
+
+1. Compare the West's rates, costs and conversions with Korea's; the generated tables are Korean.
+2. Add the West's market ids of the five new materials to `ITEM_SLUG_TO_LABEL` (`MarketDataFetcher.ts`) and to the market scanner. Until then the prices are the fallbacks, from Korea's first day.
+3. Check that a lostark.bible import still gives gear in a form `ApplyResults.ts` reads.
+4. Set `VITE_PART2_LIVE=true` in `.env.production` and deploy. It can't be undone: a V16 save isn't read by an older build.
+
+Not made for Part 2 yet: the inventory scanner, Income and Choices (hidden).
 
 ## Gaps
 

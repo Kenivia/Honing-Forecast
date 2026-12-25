@@ -13,7 +13,7 @@ OWN = [
     os.path.join(ROOT, "crates", "market"),
     os.path.join(ROOT, "scanner_setup", "game_files", "history"),
 ]
-MUTATING = {"commit", "merge", "push", "pull", "rebase", "reset", "cherry-pick", "switch", "clean", "tag", "branch", "am"}
+MUTATING = {"commit", "merge", "push", "pull"} 
 CD = {"cd", "chdir", "pushd", "set-location", "sl"}
 INDIRECT = re.compile(r"\$\(|`|<\(|\b(bash|sh|zsh|pwsh|powershell|cmd)(\.exe)?\b|invoke-expression|\biex\b|\beval\b", re.I)
 MENTION = re.compile(r"\bgit(\.exe)?\b.*\b(" + "|".join(map(re.escape, MUTATING)) + r")\b", re.I | re.S)

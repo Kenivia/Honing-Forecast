@@ -7,12 +7,15 @@ import { useRosterStore } from "@/Stores/RosterConfig";
 import Uwuowo from "@/Components/Common/Uwuowo/Uwuowo.vue";
 import SignInHint from "@/Components/Common/Uwuowo/SignInHint.vue";
 import QuestionMark from "@/Components/Common/QuestionMark.vue";
+import HoverTip from "@/Components/Common/HoverTip.vue";
 import RoleToggle from "@/Components/Character/RoleToggle.vue";
 import { bands_editing } from "@/Components/Character/MaterialDist/LeftoverBands.vue";
 import { ilevel } from "@/Utils/HoningUtil.js";
+import { PART2, PART2_LIVE } from "@/Utils/Constants";
 import { apply_results } from "@/Components/Common/Uwuowo/ApplyResults.js";
 import {
   change_tier,
+  toggle_preview,
   tier_label,
   tier_tooltip,
   tier_warning,
@@ -20,6 +23,20 @@ import {
 
 const roster_store = useRosterStore();
 const { active_profile, active_region } = storeToRefs(roster_store);
+
+const TITLES = ["T4", "Serca", "Part 2 preview"];
+// the slots with no old piece of their own, and the one their new gear comes from
+const INHERITS = [
+  ["Necklace", "Helmet"],
+  ["Earring 1", "Shoulder"],
+  ["Earring 2", "Chest"],
+  ["Ring 1", "Pants"],
+  ["Ring 2", "Gloves"],
+  ["Bracelet", "Weapon"],
+  ["Relic", "Weapon"],
+  ["Seal", "Weapon"],
+  ["Belt", "Weapon (honing starts at +0)"],
+];
 
 function scroll_to_bands() {
   bands_editing.value = true;
@@ -44,11 +61,23 @@ function scroll_to_bands() {
     <div class="card-shell">
       <div class="card-header gap-2">
         <span class="card-title"
-          >Normal Honing ({{
-            active_profile.tier === 1 ? "Serca" : "T4"
-          }})</span
+          >Normal Honing{{
+            PART2_LIVE ? "" : ` (${TITLES[active_profile.tier]})`
+          }}</span
         >
+        <button
+          v-if="!PART2_LIVE"
+          class="generic-button py-0 text-sm"
+          @click="toggle_preview(active_profile)"
+        >
+          {{
+            active_profile.part1
+              ? `Back to ${TITLES[active_profile.part1.tier]}`
+              : "Preview Part 2"
+          }}
+        </button>
         <TierConvertButton
+          v-if="active_profile.tier !== PART2"
           compact
           :labelText="tier_label(active_profile)"
           :tooltipText="tier_tooltip(active_profile)"
@@ -62,6 +91,34 @@ function scroll_to_bands() {
       </div>
 
       <TickboxGrid grid_type="normal" />
+      <div
+        v-if="active_profile.part1"
+        class="flex items-center justify-between px-4 pb-2 text-sm text-(--text-muted)"
+      >
+        <!-- as wide as the grid's names and icons, the mark centred under the icons -->
+        <div class="flex w-27.5 justify-end pr-1.5">
+          <HoverTip class="question-mark" placement="right" :max-width="420">
+            <template #tip>
+              Rarity and polish level of the converted piece is shown on the
+              icon
+              <div
+                class="mt-1 grid w-max grid-cols-[auto_auto] gap-x-6 whitespace-nowrap"
+              >
+                <span class="text-(--text-muted)">Slot</span>
+                <span class="text-(--text-muted)">Inherits from</span>
+                <template v-for="[slot, piece] in INHERITS" :key="slot">
+                  <span>{{ slot }}</span>
+                  <span>{{ piece }}</span>
+                </template>
+              </div>
+            </template>
+          </HoverTip>
+        </div>
+        <span
+          >Note that after the update, honing level will no longer contribute
+          item level.</span
+        >
+      </div>
     </div>
 
     <div v-if="active_profile.tier == 0" class="card-shell w-fit max-w-full">
@@ -84,13 +141,33 @@ function scroll_to_bands() {
       <SignInHint v-if="!['kr', 'ru'].includes(active_region)" />
 
       <div class="flex flex-col">
-        <label class="text-no-wrap text-(--achieved)"
+        <div
+          v-if="active_profile.tier === PART2"
+          class="flex items-center gap-1 text-(--achieved)"
+        >
+          <span
+            >{{ PART2_LIVE ? "Ilevel" : "Ilevel after the transfer" }}:
+            {{ ilevel(active_profile, "achieved") }}</span
+          >
+          <QuestionMark>
+            The average of your 16 slots, each with the gear yours turns into.
+            Honing no longer raises it.
+          </QuestionMark>
+        </div>
+        <label
+          v-if="active_profile.tier !== PART2"
+          class="text-no-wrap text-(--achieved)"
           >Achieved ilevel: {{ ilevel(active_profile, "achieved") }}</label
         >
-        <label class="text-no-wrap text-(--pending)"
+        <label
+          v-if="active_profile.tier !== PART2"
+          class="text-no-wrap text-(--pending)"
           >Pending ilevel: {{ ilevel(active_profile, "pending") }}</label
         >
-        <label class="control-panel-checkbox-row border-0!">
+        <label
+          v-if="active_profile.tier !== PART2"
+          class="control-panel-checkbox-row border-0!"
+        >
           <input disabled type="checkbox" class="cursor-not-allowed" />
           <span class="text-(--text-muted)"
             >September expresses have no honing discount</span

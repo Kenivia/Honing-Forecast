@@ -4,6 +4,10 @@ export const FLOAT_TOL = 1e-9;
 
 export const WORKER_URL = import.meta.env.VITE_WORKER_URL;
 
+// Off: Part 2 honing is a preview per character. On (the deploy of the West's update): saves are
+// transferred for good and only Part 2 is left.
+export const PART2_LIVE = import.meta.env.VITE_PART2_LIVE === "true";
+
 // export const BUCKET_COUNT = 50 // number of x values to evaluate when drawing the graphs
 export const ANNOTATION_COLORS = [
   "--average",
@@ -112,8 +116,10 @@ export const PLUS_TIER_CONVERSION: Record<string, number>[] = [
   ),
 ];
 // normal honing levels below this +n are always done
-export const NORMAL_FLOOR = [10, 11];
-export const TIER_LABELS = ["Tier 4", "T4.5 Serca"];
+export const NORMAL_FLOOR = [10, 11, 0];
+export const TIER_LABELS = ["Tier 4", "T4.5 Serca", "Part 2"];
+// Part 2 hones equipment slots; Rust's tier 2
+export const PART2 = 2;
 
 // ============================================================================
 // Materials
@@ -149,8 +155,14 @@ const MATERIAL_TABLE: Record<
   Shards: [[0, 1], "shards", [1000, 2000, 3000], [0, 0, 0], "Shard.webp"],
   Fusion: [[0], "fusion", [1], [180], "Fusion.webp"],
   "Serca Fusion": [[1], "fusion", [1], [226], "Serca unique/Serca Fusion.png"],
-  Gold: [[0, 1], "gold", [1], [1], "Gold.webp"],
-  Silver: [[0, 1], "silver", [1000000], [0], "Silver.webp"],
+  // Part 2: the first Korean prices
+  "Life Red": [[2], "red", [1], [72], "Part 2/Life Destruction Stone.webp"],
+  "Life Blue": [[2], "blue", [1], [11], "Part 2/Life Guardian Stone.webp"],
+  "Lumenter Fusion": [[2], "fusion", [1], [220], "Part 2/Lumenter Fusion.webp"],
+  Gold: [[0, 1, 2], "gold", [1], [1], "Gold.webp"],
+  Silver: [[0, 1, 2], "silver", [1000000], [0], "Silver.webp"],
+  "Great Needle": [[2], "blue", [1], [600], "Part 2/Great Needle.webp"],
+  "Great Ember": [[2], "red", [1], [398], "Part 2/Great Ember.webp"],
   "Glacier's Breath": [[0, 1], "blue", [1], [260], "Glacier's Breath.webp"],
   "Lava's Breath": [[0, 1], "red", [1], [430], "Lava's Breath.webp"],
   "11-14 Armor": [[0], "books", [1], [298], "Armor Book.webp"],
@@ -213,7 +225,7 @@ const MATERIAL_TABLE: Record<
 };
 
 // Special leaps are budgeted through their own input rather than as a row in the cost
-// array, so they are kept out of MATERIAL_TABLE. Indexed by tier.
+// array, so they are kept out of MATERIAL_TABLE. Indexed by tier; Part 2 has none.
 export const SPECIAL_LEAP_LABELS = ["Special Leap", "Serca Special Leap"];
 
 // [source label, source units per unit of this].
@@ -223,6 +235,25 @@ const CONVERTS_FROM: Record<string, [string, number]> = {
   "Serca Leaps": ["Leaps", 5],
   "Serca Fusion": ["Fusion", 5],
   "Serca Special Leap": ["Special Leap", 5],
+};
+
+// What the Part 2 update turns into each of its materials, [source label, units per unit of this].
+// Unlike a Serca conversion it keeps the binding. Leapstones, shards and books are not turned into any.
+export const PART2_SOURCES: Record<string, [string, number][]> = {
+  "Life Red": [
+    ["Red", 25],
+    ["Serca Red", 5],
+  ],
+  "Life Blue": [
+    ["Blue", 25],
+    ["Serca Blue", 5],
+  ],
+  "Lumenter Fusion": [
+    ["Fusion", 5],
+    ["Serca Fusion", 1],
+  ],
+  "Great Needle": [["Glacier's Breath", 1]],
+  "Great Ember": [["Lava's Breath", 1]],
 };
 
 export interface Material {
@@ -285,9 +316,8 @@ function build_materials(): Record<string, Material> {
 
 export const MATERIALS: Record<string, Material> = build_materials();
 
-// Row order per tier, sent to Rust as `material_labels`. Rust addresses materials by
-// label and only derives a row from this list, so it is the single declaration of the
-// order its cost tables assume. Special leaps are excluded on purpose.
+// Each tier's materials in the row order of Rust's cost tables (RUST_LABELS). Special leaps are
+// excluded on purpose.
 export const ALL_LABELS: string[][] = Array.from(
   { length: NUM_TIERS },
   (_, tier) =>
@@ -295,6 +325,14 @@ export const ALL_LABELS: string[][] = Array.from(
       MATERIALS[label].tiers.includes(tier),
     ),
 );
+
+// The rows Rust's cost tables have, sent as `material_labels`: Part 2 keeps the two base rows it
+// does not use, under names no material has.
+export const RUST_LABELS: string[][] = [
+  ALL_LABELS[0],
+  ALL_LABELS[1],
+  ALL_LABELS[2].toSpliced(2, 0, "No leaps", "No shards"),
+];
 
 export const TIER_MATERIALS: Material[][] = ALL_LABELS.map((labels) =>
   labels.map((label) => MATERIALS[label]),
@@ -314,16 +352,29 @@ export const CONVERTIBLE_MATERIALS: Material[] = ALL_MATERIAL_LABELS.map(
   (label) => MATERIALS[label],
 ).filter((mat) => mat.from !== undefined);
 
-// a material and those it converts to or from share whether they are traded
-export function linked_labels(label: string): string[] {
-  const from = MATERIALS[label]?.from?.label;
-  return [
+// What a material of the tier can still be made from; the Part 2 update converts everything itself.
+export function sources_of(label: string): { label: string; ratio: number }[] {
+  const from = MATERIALS[label]?.from;
+  if (from) return [from];
+  if (PART2_LIVE) return [];
+  return (PART2_SOURCES[label] ?? []).map(([label, ratio]) => ({
     label,
-    ...(from ? [from] : []),
-    ...CONVERTIBLE_MATERIALS.filter((mat) => mat.from.label === label).map(
-      (mat) => mat.label,
-    ),
-  ];
+    ratio,
+  }));
+}
+
+// a material and those it converts to or from, of every tier
+const LINKED: string[][] = [
+  ...Object.entries(PART2_SOURCES).map(([label, sources]) => [
+    ...sources.map(([source]) => source),
+    label,
+  ]),
+  ...CONVERTIBLE_MATERIALS.map((mat) => [mat.from.label, mat.label]),
+];
+// they share whether they are traded
+export function linked_labels(label: string): string[] {
+  const group = LINKED.find((labels) => labels.includes(label)) ?? [];
+  return [label, ...group.filter((other) => other !== label)];
 }
 
 // Every (material, bundle size) pair a market price is stored against.
@@ -366,6 +417,12 @@ export function unit_prices(
       : default_bundle(label);
     out[label] = of(bundle_prices[bundle_key(label, size)]) / size;
   }
+  // nobody sells the Part 2 materials yet: each is worth the cheapest that turns into it
+  if (!PART2_LIVE)
+    for (const [label, sources] of Object.entries(PART2_SOURCES))
+      out[label] = Math.min(
+        ...sources.map(([source, ratio]) => out[source] * ratio),
+      );
   return out;
 }
 
@@ -440,8 +497,10 @@ export const JUICE_RANGES: Record<string, [number, number, boolean, boolean]> =
 export const GRAPH_FONT_SIZE = 10;
 export const GRAPH_HEIGHT = 40;
 
-export const NUM_PIECES = 7;
+export const NUM_PIECES = 8;
 export const NUM_ADV_PIECES = 6;
+// the pieces honed in each tier: the vambrace from Serca on, the belt in Part 2
+export const PIECES_IN_TIER = [6, 7, 8];
 // The game gives every advanced honing double balls now. False brings back the rule of
 // before: only with the express event, or pretended for +30 and +40.
 export const ADV_ALWAYS_DOUBLE_BALLS = true;
@@ -456,12 +515,46 @@ export const PIECE_NAMES = [
   "Glove",
   "Weapon",
   "Vambrace",
+  "Belt",
 ];
 export const WEAPON_ROW = 5;
-// sidereal weapon item level by level (0 unused)
-export const SIDEREAL_ILEVELS = [
-  1100, 1200, 1300, 1400, 1500, 1600, 1625, 1635, 1645, 1745, 1830,
+// Sidereal weapon by level (0 unused), one entry per Ella: its item level, and in Part 2 its slot's
+// level and its item level. The first is taken when Ella is not known.
+const SIDEREAL_STAGES: [number, number, number][][] = [
+  [[1100, 0, 1100]],
+  [[1200, 0, 1100]],
+  [[1300, 0, 1100]],
+  [[1400, 0, 1100]],
+  [[1500, 0, 1100]],
+  [[1600, 0, 1100]],
+  [
+    [1675, 9, 1625],
+    [1625, 0, 1625],
+    [1650, 9, 1625],
+  ],
+  [
+    [1695, 12, 1735],
+    [1635, 0, 1625],
+    [1665, 9, 1625],
+    [1785, 14, 1735],
+  ],
+  [
+    [1715, 18, 1735],
+    [1645, 11, 1625],
+    [1680, 14, 1735],
+    [1775, 20, 1735],
+  ],
+  [
+    [1745, 22, 1735],
+    [1800, 25, 1840],
+  ],
+  [[1830, 25, 1865]],
 ];
+// The stage of a level nearest an item level, which may be off by rounding.
+export function sidereal_stage(level: number, ilevel?: number | null) {
+  const stages = SIDEREAL_STAGES[Math.min(level, 10)];
+  return stages.find(([old]) => Math.abs(old - ilevel!) < 2) ?? stages[0];
+}
 
 // Classes with an emblem and gear icons, by display name lower case, letters only.
 export const CLASS_KEYS = new Set([

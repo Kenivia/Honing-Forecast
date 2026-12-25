@@ -20,11 +20,11 @@ How `crates/core` represents the problem. Layout of `crates/core/src`: `payload.
 
 These orderings are shared with the frontend and with the constants JSON. Nothing enforces them at compile time.
 
-- **Pieces**: indices 0 to 4 are armour pieces, 5 is the weapon, 6 is the vambrace. Both tiers have it: the T4 JSON is "Vambrace padded", with vambrace costs but a free-tap cost of 9999999. Piece *type* is a separate three-value index: armour, weapon, vambrace.
+- **Pieces**: indices 0 to 4 are armour pieces, 5 is the weapon, 6 is the vambrace, 7 the belt (Part 2 only; costs as armour). T4 and Serca both have the vambrace: the T4 JSON is "Vambrace padded", with vambrace costs but a free-tap cost of 9999999. Piece *type* is a separate three-value index: armour, weapon, vambrace.
 - **Upgrade index**: the target level minus one for normal honing; the block number for advanced honing.
 - **Materials** (`support_index`): `NUM_BASE_MATS` base materials in a fixed order (Red, Blue, Leapstones, Shards, Fusion, Gold, Silver), then one row per juice id, so juice id `k` lives at `table.juice_row(k)`. The order comes from the payload's `material_labels` and the base prefix must match the cost tables, which carry no labels. Ask `MaterialTable` rather than comparing an index against a literal.
 - **Juice ids**: defined by the order of rows in the tier's constants JSON. The first two ids are the juices; higher ids are books and scrolls. Several places rely on that split.
-- **Tier**: index into the embedded data tables. 0 is T4, 1 is Serca.
+- **Tier**: index into the embedded data tables. 0 is T4, 1 is Serca, 2 is Part 2 (slot honing, `Part 2 update.md`): normal honing only, no failure bonus, books, leapstones, shards or free taps (their rows are kept, all 0, so the row layout is the same).
 
 ## Materials and prices
 
@@ -64,7 +64,7 @@ A `Chest` is a count, the band it is owned in and its options, each a `label -> 
 
 ## Game data
 
-Costs and chances come from JSON embedded in the binary, in `crates/core/src/constants/` (`constants.rs` picks the file per tier). Only two of the JSON files in that folder are wired in, one per tier: `T4 Nov 2026.json` (rates from the game, the rest from a Google Sheet, `T4 July 2026 (Vambrace padded).json`; T4 has no vambrace, so its rows are padding) and `Serca Oct 2026.json`, whose normal honing is the game's (below) and the rest the sheet's. Vambrace support is partial: it exists for normal honing and is absent from the advanced tables. Serca's juice ids are Glacier's 0, Lava's 1, then the Tremor books 2 to 5 (12-15 armour, 12-15 weapon, 16-19 armour, 16-19 weapon), the order of their labels in the frontend's `MATERIAL_TABLE` (`Utils/Constants.ts`).
+Costs and chances come from JSON embedded in the binary, in `crates/core/src/constants/` (`constants.rs` picks the file per tier). Three of the JSON files in that folder are wired in, one per tier: `Part 2 Dec 2026.json` (written by `python scripts/game_files/honing_part2.py` from the Korean client), `T4 Nov 2026.json` (rates from the game, the rest from a Google Sheet, `T4 July 2026 (Vambrace padded).json`; T4 has no vambrace, so its rows are padding) and `Serca Oct 2026.json`, whose normal honing is the game's (below) and the rest the sheet's. Vambrace support is partial: it exists for normal honing and is absent from the advanced tables. Serca's juice ids are Glacier's 0, Lava's 1, then the Tremor books 2 to 5 (12-15 armour, 12-15 weapon, 16-19 armour, 16-19 weapon), the order of their labels in the frontend's `MATERIAL_TABLE` (`Utils/Constants.ts`).
 
 ### Normal taps are the game's integers
 

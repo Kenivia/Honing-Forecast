@@ -7,6 +7,8 @@ import { useRosterStore } from "@/Stores/RosterConfig";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 import { chance_text, metric_to_text } from "@/Utils/Helpers";
 import type { GoldDist } from "@/WasmInterface/WasmTypes";
+import HoverTip from "@/Components/Common/HoverTip.vue";
+import PriceTip from "./PriceTip.vue";
 
 // The total gold row of MaterialDist's grid: label, then the average under the gold column,
 // then the distribution under the material graphs.
@@ -114,10 +116,15 @@ function hover_annotation(x, _y, cy, _material, color, is_last): string {
 <template>
   <div class="mats-row h-auto! min-h-10.5 border-b-0!">
     <!-- col-span-4 with the Est. gold value column -->
-    <div class="col-span-3 flex items-baseline justify-end gap-2 pr-2">
-      <span class="annotation text-(--text-very-muted)">
-        (raw + buying needed mats & juice)
-      </span>
+    <div class="col-span-3 flex items-center justify-end gap-2 pr-2">
+      <HoverTip
+        class="question-mark"
+        placement="top"
+        :max-width="440"
+        aria-label="Material prices"
+      >
+        <template #tip><PriceTip /></template>
+      </HoverTip>
       <span class="text-lg text-nowrap text-(--gold)">
         Average tradable gold spent:
       </span>

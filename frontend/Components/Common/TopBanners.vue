@@ -4,10 +4,13 @@
 import Banner from "./Banner.vue";
 import { useRosterStore } from "@/Stores/RosterConfig";
 import {
+  before_part2,
+  before_part2_backup,
   broken_backup,
   broken_save,
   discard_broken,
   discard_moved_save,
+  dismiss_before_part2,
   dismiss_moved_notice,
   moved_backup,
   moved_notice,
@@ -99,6 +102,26 @@ function discard_old_save() {
       </button>
       <button class="generic-button" @click="discard_broken(store)">
         Discard
+      </button>
+    </template>
+  </Banner>
+  <Banner v-if="before_part2" tone="info">
+    Your levels and materials were converted to Part 2. Download the save from
+    before it if you want to keep a copy.
+    <template #actions>
+      <button
+        class="generic-button"
+        @click="
+          download_json(
+            'honing-forecast-before-part-2.json',
+            before_part2_backup(),
+          )
+        "
+      >
+        Download
+      </button>
+      <button class="generic-button" @click="dismiss_before_part2">
+        Dismiss
       </button>
     </template>
   </Banner>

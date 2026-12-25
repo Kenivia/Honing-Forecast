@@ -5,6 +5,7 @@
 //! distribution, not the distribution itself.
 
 use hf_core::advanced_honing::sim::one_sim;
+use hf_core::constants::NUM_PIECES;
 use hf_core::honing_utils::materials::{NUM_BASE_MATS, gold};
 use hf_core::honing_utils::state_bundle::StateBundle;
 use hf_core::probe::Probe;
@@ -72,7 +73,7 @@ fn simulate<R: Rng>(data_size: usize, state_bundle: &StateBundle, rng: &mut R) -
     let juice_info = &prep.juice_info;
     let mut cost_data: Vec<Vec<f64>> = vec![vec![0.0; prep.table.len()]; data_size];
     let mut special_left: Vec<i64> = vec![prep.special_budget; data_size];
-    let mut highest_upgrade_index_seen: Vec<i64> = vec![-1; 7];
+    let mut highest_upgrade_index_seen: Vec<i64> = vec![-1; NUM_PIECES];
 
     for u_index in state_bundle.special_state.iter() {
         let upgrade = &state_bundle.upgrade_arr[*u_index];

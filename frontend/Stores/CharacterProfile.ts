@@ -7,6 +7,8 @@ import {
   NORMAL_COLS,
   NUM_ADV_PIECES,
   NUM_PIECES,
+  PART2,
+  PART2_LIVE,
   SPECIAL_LEAP_LABELS,
 } from "@/Utils/Constants";
 import {
@@ -17,6 +19,7 @@ import {
 import { create_status_grid } from "@/Utils/StatusGrid";
 import { KeyedUpgrades, StatusGrid } from "@/Utils/KeyedUpgrades";
 import type { ManifestChest } from "@/Utils/Chest";
+import type { Part1 } from "@/Utils/Part2";
 import type { SourcesConfig } from "@/Utils/IncomeSources";
 import type { CachedState } from "@/WasmInterface/PayloadBuilder";
 import {
@@ -44,6 +47,10 @@ export interface CharProfile {
   adv_grid: StatusGrid;
 
   keyed_upgrades: KeyedUpgrades; // see Interface for the definition of these
+  // the gear as it is while Part 2 is previewed, null while it is not
+  part1: Part1 | null;
+  // the +n wanted per slot when the preview was last left
+  part2_wants: number[] | null;
 
   // One column each, keyed by material label and covering every tier. A material shared
   // between tiers therefore has one value, not one per tier.
@@ -59,6 +66,11 @@ export interface CharProfile {
   fetched_at: number;
   // the last import's sidereal weapon level, null without one (counted as +25)
   sidereal_level: number | null;
+  // its item level, which tells its Ella
+  sidereal_ilevel: number | null;
+  // Part 2: item levels of the new gear in the armour slots, the weapon's and those that copy it,
+  // as the transfer or an import had them
+  part2_ilevels: number[] | null;
   // income per week typed by hand, char bound and free taps (under the special leap label)
   income_manual: boolean;
   // income per week from the sources configured on the Income page, when not typed by hand
@@ -86,6 +98,7 @@ export interface CharProfile {
   pretend_30_40_x2_grace: boolean;
 }
 
+const DEFAULT_TIER = PART2_LIVE ? PART2 : 0;
 export const DEFAULT_CHAR_PROFILE: CharProfile = {
   id: "",
   band_values: [...MAIN_BANDS],
@@ -97,10 +110,12 @@ export const DEFAULT_CHAR_PROFILE: CharProfile = {
 
   auto_start_optimizer: true,
 
-  normal_grid: create_status_grid(NUM_PIECES, NORMAL_COLS, 0, false),
-  adv_grid: create_status_grid(NUM_ADV_PIECES, ADV_COLS, 0, true),
+  normal_grid: create_status_grid(NUM_PIECES, NORMAL_COLS, DEFAULT_TIER, false),
+  adv_grid: create_status_grid(NUM_ADV_PIECES, ADV_COLS, DEFAULT_TIER, true),
 
   keyed_upgrades: {},
+  part1: null,
+  part2_wants: null,
   special_budget: create_input_column(InputType.Int, SPECIAL_LEAP_LABELS, {
     upper_bound: () => 33333,
   }),
@@ -113,6 +128,8 @@ export const DEFAULT_CHAR_PROFILE: CharProfile = {
   class_name: "",
   fetched_at: 0,
   sidereal_level: null,
+  sidereal_ilevel: null,
+  part2_ilevels: null,
   income_manual: false,
   income_auto: false,
   income_sources: {},
@@ -122,7 +139,7 @@ export const DEFAULT_CHAR_PROFILE: CharProfile = {
   choice_levels: {},
   optimizer_cache: null,
   choice_results: {},
-  tier: 0,
+  tier: DEFAULT_TIER,
   min_resolution: 10,
 
   roster_id: "",

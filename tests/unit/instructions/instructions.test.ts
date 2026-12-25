@@ -155,7 +155,7 @@ describe("Instructions", () => {
       "3rd",
     ]);
     // free taps where in the valid prefix with a chance, not below
-    expect(r.map((x) => x.text().includes("Free tap this"))).toEqual([
+    expect(r.map((x) => x.text().includes("Only if all"))).toEqual([
       true,
       false,
       true,

@@ -17,6 +17,8 @@ pub const ALLOWED_JUICE_POOLS: Lazy<Vec<Vec<Vec<usize>>>> = Lazy::new(|| {
     ]
 });
 
+/// armour, weapon, vambrace, belt (armour, Part 2 only)
+pub const NUM_PIECES: usize = 8;
 pub const NUM_PIECE_TYPES: usize = 3;
 
 pub const FLOAT_TOL: f64 = 1e-9; // -12 is known to cause problems with brute
@@ -38,6 +40,10 @@ pub const DATA: Lazy<Vec<Data>> = Lazy::new(|| {
 
     out.push(Data::from(
         serde_json::from_str::<RawData>(include_str!("./Serca Oct 2026.json")).unwrap(),
+    ));
+
+    out.push(Data::from(
+        serde_json::from_str::<RawData>(include_str!("./Part 2 Dec 2026.json")).unwrap(),
     ));
 
     out

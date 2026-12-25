@@ -127,6 +127,7 @@ describe("KR import on the site", () => {
       ilevel: 1785,
       tier: 1,
       adv: NaN,
+      part2: true,
     });
   });
 

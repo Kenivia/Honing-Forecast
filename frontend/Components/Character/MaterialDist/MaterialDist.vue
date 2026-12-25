@@ -4,6 +4,9 @@ import {
   JUICE_RANGES,
   MATERIALS,
   NUM_BASE_MATS,
+  PART2,
+  RUST_LABELS,
+  sources_of,
   ANNOTATION_COLORS,
   ANNOTATION_POSITIONS,
   ANNOTATION_LABELS,
@@ -97,7 +100,7 @@ const t4_gain = (label: string, band: number) =>
   t4_gains.value[label]?.[band] ?? 0;
 // shown only when there is any
 const t4_line = (amount: number) =>
-  amount > 0 ? [{ amount, text: "(T4)" }] : [];
+  amount > 0 ? [{ amount, text: tier.value === PART2 ? "(old)" : "(T4)" }] : [];
 
 // what each band under the shown one holds (stock, chests, T4), one line per band
 const LOWER_TAGS = [
@@ -142,10 +145,14 @@ const histogram_chances = computed(() => {
 });
 
 const visibleRows = computed(() =>
-  ALL_LABELS[active_profile.value.tier]
-    .map((label, row) => ({ label, row, color: MATERIALS[label].color }))
+  ALL_LABELS[tier.value]
+    .map((label) => ({
+      label,
+      row: RUST_LABELS[tier.value].indexOf(label),
+      color: MATERIALS[label].color,
+    }))
     .filter(({ label, row }) => {
-      if (row < NUM_BASE_MATS) return true;
+      if (row < NUM_BASE_MATS || tier.value === PART2) return true;
       if (label === "Lava's Breath" || label === "Glacier's Breath")
         return true;
       if (roster_config.value.show_all_rows) return true;
@@ -160,18 +167,18 @@ const visibleRows = computed(() =>
     })
     // show all also lists what converts into a row, input only, above it
     .flatMap((r) => {
-      const from = MATERIALS[r.label].from;
-      return roster_config.value.show_all_rows && from
-        ? [
-            { ...r, label: from.label, source: true },
-            { ...r, source: false },
-          ]
-        : [{ ...r, source: false }];
+      const sources = roster_config.value.show_all_rows
+        ? sources_of(r.label)
+        : [];
+      return [
+        ...sources.map(({ label }) => ({ ...r, label, source: true })),
+        { ...r, source: false },
+      ];
     }),
 );
 const special_source = computed(() =>
   roster_config.value.show_all_rows
-    ? MATERIALS[SPECIAL_LEAP_LABELS[active_profile.value.tier]].from?.label
+    ? MATERIALS[SPECIAL_LEAP_LABELS[tier.value]]?.from?.label
     : undefined,
 );
 
@@ -397,6 +404,7 @@ const is924Narrow = useMediaQuery("(max-width: 924px)"); // this turns out to be
 
         <span
           v-if="
+            tier !== PART2 &&
             roster_config.show_suggestions &&
             roster_config.snapshots.length === 0
           "
@@ -609,7 +617,7 @@ const is924Narrow = useMediaQuery("(max-width: 924px)"); // this turns out to be
           />
           <div class="col-span-4"></div>
         </div>
-        <div class="mats-row">
+        <div v-if="tier !== PART2" class="mats-row">
           <MaterialCell
             :input_column="active_profile.special_budget"
             :label="SPECIAL_LEAP_LABELS[active_profile.tier]"

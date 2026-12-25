@@ -1,14 +1,16 @@
 import {
   ALL_LABELS,
+  RUST_LABELS,
   ALL_WORTHLESS,
   BandPlan,
   clamp_band_plan,
   GRACE_FIRST_N,
   JOINED_ADV_JUICE,
-  NUM_ADV_PIECES,
+  PIECES_IN_TIER,
+  PART2,
+  sources_of,
   SPECIAL_LEAP_LABELS,
   ADV_ALWAYS_DOUBLE_BALLS,
-  CONVERTIBLE_MATERIALS,
   ALL_BUNDLE_KEYS,
   unit_prices,
   effective_unit_prices,
@@ -147,7 +149,7 @@ function upgrade_info(
     Object.entries(profile.keyed_upgrades)
       // shouldn't be necessary, but it went wrong once
       .filter(([, u]) => tier === 0 || u.is_normal_honing)
-      .filter(([, u]) => tier === 1 || u.piece_index < NUM_ADV_PIECES)
+      .filter(([, u]) => u.piece_index < PIECES_IN_TIER[tier])
       .map(([key, keyed]) => {
         const {
           expanded: _expanded,
@@ -226,8 +228,8 @@ export function special_sort_override(
 
 // A lower tier's stock counted as the tier's materials it converts to, which is how Rust sees a
 // Serca character's T4: bound into bound, roster-bound and tradable into roster-bound (converting
-// binds it). Floored per band, like the market page's convert button. A disabled material on
-// either side is left out.
+// binds it; the Part 2 update keeps the band). Floored per source and band, like the market page's
+// convert button. A disabled material on either side is left out.
 export function merge_lower_tier(
   tier: number,
   bound: Record<string, number>,
@@ -240,16 +242,17 @@ export function merge_lower_tier(
     roster: { ...roster },
     tradable: { ...tradable },
   };
-  for (const mat of CONVERTIBLE_MATERIALS) {
-    const { label, ratio } = mat.from;
-    if (!mat.tiers.includes(tier)) continue;
-    if (enabled[mat.label] === false || enabled[label] === false) continue;
-    const units = (amount: number) => Math.floor(amount / ratio);
-    out.bound[mat.label] = (bound[mat.label] ?? 0) + units(bound[label] ?? 0);
-    out.roster[mat.label] =
-      (roster[mat.label] ?? 0) +
-      units((roster[label] ?? 0) + (tradable[label] ?? 0));
-  }
+  const add = (band: Record<string, number>, label: string, units: number) =>
+    (band[label] = (band[label] ?? 0) + Math.floor(units));
+  const leap = SPECIAL_LEAP_LABELS[tier];
+  for (const into of [...ALL_LABELS[tier], ...(leap ? [leap] : [])])
+    for (const { label, ratio } of sources_of(into)) {
+      if (enabled[into] === false || enabled[label] === false) continue;
+      const [b, r, t] = [bound, roster, tradable].map((x) => x[label] ?? 0);
+      add(out.bound, into, b / ratio);
+      add(out.roster, into, (tier === PART2 ? r : r + t) / ratio);
+      if (tier === PART2) add(out.tradable, into, t / ratio);
+    }
   return out;
 }
 
@@ -271,7 +274,7 @@ function materials_of(
   );
   const effective = effective_unit_prices(listed);
   const out: Record<string, OneMaterial> = {};
-  for (const label of ALL_LABELS[tier]) {
+  for (const label of RUST_LABELS[tier]) {
     // A disabled material is one the user will not trade, which `bound` already models
     // as an effectively infinite stock. Zero prices keep it out of the gold entirely, so
     // what its leftovers are "worth" cannot depend on the plan.
@@ -309,7 +312,7 @@ export function payload_for(
   };
   return JSON.parse(
     JSON.stringify({
-      material_labels: ALL_LABELS[tier],
+      material_labels: RUST_LABELS[tier],
       materials: materials_of(
         tier,
         bound,
@@ -342,7 +345,7 @@ export function payload_for(
           { count: chest.count, band: chest.band, options: chest.options },
         ]),
       ),
-      special_label: SPECIAL_LEAP_LABELS[tier],
+      special_label: SPECIAL_LEAP_LABELS[tier] ?? "",
       adv_cache: null,
     }),
   );
