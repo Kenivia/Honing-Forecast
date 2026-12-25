@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRosterStore as useRosterStore } from "@/Stores/RosterConfig";
 import { storeToRefs } from "pinia";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import {
   custom_for_ru,
   MarketRegions,
@@ -19,7 +19,13 @@ const route = useRoute();
 const roster_store = useRosterStore();
 const { roster_config, roster_ids } = storeToRefs(roster_store);
 
-const selected_roster_id = ref(roster_ids.value[0]);
+// the roster last picked, while it exists
+const selected_roster_id = computed({
+  get: () =>
+    roster_ids.value.find((id) => id === roster_config.value.market_roster) ??
+    roster_ids.value[0],
+  set: (id) => (roster_config.value.market_roster = id),
+});
 
 const selected_region = computed(
   () => roster_config.value.all_regions[selected_roster_id.value],

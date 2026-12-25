@@ -17,6 +17,7 @@ Code: `Components/Character/Choices/` (`Choices.vue`, `Paradise.vue`, `Shop.vue`
 
 ## Page
 
+- The tab is saved per character (`choice_tab`): the page opens on the character's last one. Going to another character while on the page keeps the tab, which then is that character's last.
 - Three newest raids are shown and run; "Show one more raid" adds one. Raid order is by its highest difficulty's item level (release order).
 - Difficulty shown: the hand pick saved in `choice_levels`, else the highest the character reaches.
 - **Paradise**: the game offers three of a level's rewards, so the tab lists every reward, best first. In Destiny each option includes the additional rewards, or with Wealth (per reward) the Wealth ones; Netherworld has neither.

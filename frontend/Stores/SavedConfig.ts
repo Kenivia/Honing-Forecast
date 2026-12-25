@@ -107,6 +107,7 @@ export interface SavedProfile {
   bound_income: Record<string, number>;
   income_now: CharProfile["income_now"];
   income_results: CharProfile["income_results"];
+  choice_tab: string;
   choice_levels: Record<string, string>;
   optimizer_cache: CharProfile["optimizer_cache"];
   choice_results: CharProfile["choice_results"];
@@ -116,6 +117,7 @@ export interface SavedConfig {
   version: number;
   profiles: SavedProfile[];
   active_profile_index: number;
+  market_roster: string;
   last_seen_version: string;
   mats_prices: Partial<Record<MarketRegions, SavedColumn>>;
   roster_mats_owned: Record<string, SavedColumn>;
@@ -236,6 +238,7 @@ function profile_to_saved(profile: CharProfile): SavedProfile {
     bound_income: profile.bound_income,
     income_now: profile.income_now,
     income_results: profile.income_results,
+    choice_tab: profile.choice_tab,
     choice_levels: profile.choice_levels,
     optimizer_cache: profile.optimizer_cache,
     choice_results: profile.choice_results,
@@ -338,6 +341,7 @@ function profile_from_saved(
     bound_income: saved.bound_income ?? defaults.bound_income,
     income_now: saved.income_now ?? defaults.income_now,
     income_results: saved.income_results ?? defaults.income_results,
+    choice_tab: saved.choice_tab ?? defaults.choice_tab,
     choice_levels: saved.choice_levels ?? defaults.choice_levels,
     // raw, so the store's deep watch does not walk them
     optimizer_cache: saved.optimizer_cache
@@ -423,6 +427,7 @@ export function to_saved(config: RosterConfig): Omit<SavedConfig, "version"> {
   return {
     profiles: config.profiles.map(profile_to_saved),
     active_profile_index: config.active_profile_index,
+    market_roster: config.market_roster,
     last_seen_version: config.last_seen_version,
     mats_prices,
     roster_mats_owned,
@@ -519,6 +524,7 @@ export function from_saved(saved: Partial<SavedConfig>): RosterConfig {
   enter_where_out(out.profiles, out.all_regions);
   for (const id of Object.keys(out.all_regions)) convert_where_out(out, id);
   out.active_profile_index = out.profiles.indexOf(active);
+  out.market_roster = saved.market_roster ?? out.market_roster;
   out.last_seen_version = saved.last_seen_version ?? out.last_seen_version;
   out.latest_market_data = saved.latest_market_data ?? {};
   out.manual_prices = saved.manual_prices ?? {};

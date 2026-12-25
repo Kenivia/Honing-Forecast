@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
+import { from_saved, to_saved } from "@/Stores/SavedConfig";
 import { input_column_to_num, set_cell } from "@/Utils/InputColumn";
 import { PRESET_CHOICES, raids_of } from "@/Utils/Choices";
 import { UpgradeStatus } from "@/Utils/KeyedUpgrades";
@@ -168,6 +169,47 @@ describe("Choices page", () => {
     set_cell(store.active_tradable_mats_owned, "Gold", "1000000");
     open();
     expect(add_buttons()[0].attributes("disabled")).toBeUndefined();
+  });
+
+  it("opens on the character's last tab, and keeps the tab on another character", async () => {
+    const shown = () => wrapper.find('[aria-selected="true"]').text();
+    const pick = (name: string) =>
+      wrapper
+        .findAll('[role="tab"]')
+        .find((t) => t.text() === name)
+        .trigger("click");
+    const [first] = store.roster_config.profiles;
+    const second = store.add_char(first.roster_id);
+    const go = async (id: string) => {
+      store.switch_profile(
+        store.roster_config.profiles.findIndex((p) => p.id === id),
+      );
+      await flushPromises();
+    };
+    await go(first.id);
+    open();
+    expect(shown()).toBe("Bonus chests");
+    await pick("Custom");
+    wrapper.unmount();
+
+    // the other character has its own
+    await go(second.id);
+    open();
+    expect(shown()).toBe("Bonus chests");
+    await pick("Paradise");
+    // seen on the page, the tab stays and becomes the character's
+    await go(first.id);
+    expect(shown()).toBe("Paradise");
+    wrapper.unmount();
+    const saved = JSON.parse(JSON.stringify(to_saved(store.roster_config)));
+    expect(from_saved(saved).profiles.map((p) => p.choice_tab)).toEqual([
+      "Paradise",
+      "Paradise",
+    ]);
+
+    first.choice_tab = "a tab since removed";
+    open();
+    expect(shown()).toBe("Bonus chests");
   });
 
   it("stops the runs on leaving", () => {

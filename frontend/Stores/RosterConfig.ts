@@ -83,6 +83,8 @@ export interface RosterConfig {
 
   profiles: CharProfile[];
   active_profile_index: number;
+  // the roster last picked on the market page, "" until then
+  market_roster: string;
   last_seen_version: string;
 
   show_all_rows: boolean;
@@ -224,6 +226,7 @@ export function default_roster_config(): RosterConfig {
     overwrite_manual_prices: true,
     profiles: [{ ...new_char_profile(), roster_id }],
     active_profile_index: 0,
+    market_roster: "",
     last_seen_version: "v0.0.0",
     show_all_rows: false,
     auto_deduct_costs: true,

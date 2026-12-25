@@ -81,6 +81,8 @@ export interface CharProfile {
   // and the weeks ahead by payload hash
   income_now: { budgets: string; at: number } | null;
   income_results: Record<string, SnapshotResult>;
+  // the Choices page's tab last seen, "" until then
+  choice_tab: string;
   // the difficulty picked by hand per raid on the Choices page
   choice_levels: Record<string, string>;
   // the last finished optimizer run of the calculator's payload (the calculator's or the Choices
@@ -136,6 +138,7 @@ export const DEFAULT_CHAR_PROFILE: CharProfile = {
   bound_income: {},
   income_now: null,
   income_results: {},
+  choice_tab: "",
   choice_levels: {},
   optimizer_cache: null,
   choice_results: {},

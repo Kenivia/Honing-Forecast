@@ -22,7 +22,7 @@ Sync of the whole save for users signed in with lostark.bible. Client `frontend/
 - **Auth**: the lostark.bible bearer token. The Worker asks `/api/oauth/user` for the id and trusts the token's SHA-256 for a day, so a token revoked there still works here for up to a day. Sign-out calls `DELETE /user/session`.
 - **Rows**: one save per device (`saves`), plus the newest 6 per user that a conflict or restore discarded (`overwritten`). Limits at the top of `users.js` (body under D1's 2 MB row, 20 devices).
 - **Counters** (`{device: uploads}` on each save) decide: a save is loaded without asking when this device is fresh, or unedited and the other save includes all of its uploads; otherwise the conflict popup (`decide`). Loading "theirs" after a conflict uploads at once, so the other device sees it was taken.
-- **Edited** means `fingerprint(config)` changed: it must leave out everything a device changes by itself (fetched prices and bundles, active character, last seen change log, snapshots' `sent`), or two idle devices conflict.
+- **Edited** means `fingerprint(config)` changed: it must leave out everything a device changes by itself (fetched prices and bundles, active character, last Choices tab, market roster, last seen change log, snapshots' `sent`), or two idle devices conflict.
 - At launch the cloud sync runs before the roster sync and auto-refresh (`after_launch`), so they edit the save that is kept. A load reloads the page, never during an optimizer run or scan.
 - A save of a newer format reloads the page once a session, then errors.
 - `hf_cloud` (device id, enabled, counters, synced fingerprint) is in localStorage outside the save, so it is never exported or loaded.

@@ -9,6 +9,7 @@ import {
   create_default_owned_input_column,
   useRosterStore,
 } from "@/Stores/RosterConfig";
+import { from_saved, to_saved } from "@/Stores/SavedConfig";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 import { input_column_to_num } from "@/Utils/InputColumn";
 import { start_fetch } from "@/Utils/MarketDataFetcher";
@@ -134,6 +135,29 @@ describe("market sidebar", () => {
       'input[aria-label="Roster bound owned"]',
     );
     expect((input.element as HTMLInputElement).value).toBe("42");
+  });
+});
+
+describe("the roster last picked", () => {
+  it("is shown again, the first once it is gone", async () => {
+    const w = await mount_view(() => useRosterStore().add_roster("nae"));
+    const store = useRosterStore();
+    const [first, second] = store.roster_ids;
+    const shown = (view: typeof w) =>
+      (view.find('[aria-label="Active roster"]').element as HTMLSelectElement)
+        .value;
+    expect(shown(w)).toBe(first);
+    await w.find('[aria-label="Active roster"]').setValue(second);
+    const saved = JSON.parse(JSON.stringify(to_saved(store.roster_config)));
+    w.unmount();
+
+    const again = await mount_view(
+      () => (useRosterStore().roster_config = from_saved(saved)),
+    );
+    expect(shown(again)).toBe(second);
+    useRosterStore().roster_config.market_roster = "a deleted roster";
+    await flushPromises();
+    expect(shown(again)).toBe(first);
   });
 });
 

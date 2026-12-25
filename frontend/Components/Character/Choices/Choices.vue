@@ -95,7 +95,12 @@ const pick = (group: string, difficulty: string) =>
   (profile.value.choice_levels[group] = difficulty);
 
 const TABS = ["Bonus chests", "Paradise", "Shop", "Custom"];
-const tab = ref(TABS[0]);
+// opens on the character's last tab; going to another character keeps the tab, which then is its last
+const tab = ref(TABS.find((t) => t === profile.value.choice_tab) ?? TABS[0]);
+watch(
+  [tab, () => profile.value.id],
+  () => (profile.value.choice_tab = tab.value),
+);
 
 // the run without any choice first, then the options it seeds, top to bottom; the other tabs queue their own
 watch(

@@ -38,17 +38,18 @@ export function differences(got: any, want: any, path = ""): string[] {
   return [...keys].flatMap((k) => differences(got[k], want[k], `${path}.${k}`));
 }
 
-// What a load changes in an old save: what Part 2 added (its materials, the belt, the preview) comes from the
-// defaults; its choice_seed is dropped; KR's and RU's prices and bundles (2026-12) come from the defaults.
+// What a load changes in an old save: what Part 2 added (its materials, the belt, the preview) and the
+// Choices tab and market roster come from the defaults; its choice_seed is dropped; KR's and RU's prices and bundles (2026-12) come from the defaults.
 export const load_changes = (p: string) =>
   p.endsWith(".choice_seed") ||
-  /\.normal_grid\.7$|\.part1$|\.part2_ilevels$|\.sidereal_ilevel$|\.part2_wants$/.test(
+  /\.normal_grid\.7$|\.part1$|\.part2_ilevels$|\.sidereal_ilevel$|\.part2_wants$|\.choice_tab$/.test(
     p,
   ) ||
   /\.values\.(Life Red|Life Blue|Lumenter Fusion|Great Needle|Great Ember)( x1)?$/.test(
     p,
   ) ||
   // auto_fetch became overwrite_manual_prices, its off saves stamping their own prices
+  p === ".market_roster" ||
   p === ".auto_fetch" ||
   p === ".overwrite_manual_prices" ||
   p.startsWith(".manual_prices") ||

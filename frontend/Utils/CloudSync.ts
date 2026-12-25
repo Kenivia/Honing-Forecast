@@ -125,11 +125,12 @@ export function decide(
   return { kind: "conflict", save };
 }
 
-// What counts as a change: not the market data a fetch refreshes, the open character, the change log seen, or
-// whether snapshots were shared, which every device changes by itself.
+// What counts as a change: not the market data a fetch refreshes, the open character, Choices tabs and market
+// roster, the change log seen, or whether snapshots were shared, which every device changes by itself.
 export function fingerprint(config: RosterConfig): string {
   const {
     active_profile_index: _,
+    market_roster: ____,
     last_seen_version: __,
     latest_market_data: ___,
     mats_prices,
@@ -137,6 +138,7 @@ export function fingerprint(config: RosterConfig): string {
     snapshots,
     ...rest
   } = to_saved(toRaw(config));
+  rest.profiles = rest.profiles.map(({ choice_tab: _, ...p }: any) => p);
   const prices = { ...mats_prices };
   const bundles = { ...selected_bundles };
   // typed prices last, so they count (their stamps are in rest)
