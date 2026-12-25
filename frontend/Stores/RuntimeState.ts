@@ -6,6 +6,7 @@ import {
 } from "@/WasmInterface/WorkerBundle";
 import { create_frame_source } from "@/Components/Character/InventoryScanner/FramePassing";
 import { useRosterStore } from "./RosterConfig";
+import type { InputColumn } from "@/Utils/InputColumn";
 import type { MarketRegions } from "@/Utils/MarketDataFetcher";
 import type { BudgetSnapshot } from "@/Components/Character/Instructions/Details/NormalDetails/SuccessUtils";
 
@@ -37,6 +38,8 @@ export const useRuntimeStore = defineStore("runtime", {
 
     // the budgets before this run's deductions, by profile id
     budget_snapshots: {} as Record<string, BudgetSnapshot>,
+    // a roster's stock before its region converted it, for a region picked by mistake
+    stock_before: {} as Record<string, [InputColumn, InputColumn["values"]][]>,
     adv_cache: null as any,
 
     is_details_update: false,
@@ -64,6 +67,14 @@ export const useRuntimeStore = defineStore("runtime", {
   actions: {
     for_char(id: string): CharRuntime | undefined {
       return this.per_char[id];
+    },
+
+    // results are by the labels of their tier, so a character changing tier drops them
+    clear_results(id: string) {
+      const bundles = this.per_char[id];
+      bundles?.optimizer.cancel_and_clear_prev_result();
+      bundles?.histogram.cancel_and_clear_prev_result();
+      bundles?.marginal.cancel_and_clear_prev_result();
     },
 
     // Driven by a single watch in App.vue, so adds and deletes all land here.

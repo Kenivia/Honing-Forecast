@@ -1,3 +1,4 @@
+import { convert_where_out, enter_where_out } from "@/Utils/Part2";
 import {
   ALL_MATERIAL_LABELS,
   BAND_VALUES,
@@ -515,6 +516,8 @@ export function from_saved(saved: Partial<SavedConfig>): RosterConfig {
   out.profiles = [...new Set(profiles.map((p) => p.roster_id))].flatMap((id) =>
     profiles.filter((p) => p.roster_id === id),
   );
+  enter_where_out(out.profiles, out.all_regions);
+  for (const id of Object.keys(out.all_regions)) convert_where_out(out, id);
   out.active_profile_index = out.profiles.indexOf(active);
   out.last_seen_version = saved.last_seen_version ?? out.last_seen_version;
   out.latest_market_data = saved.latest_market_data ?? {};

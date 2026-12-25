@@ -46,17 +46,8 @@ export function tier_tooltip(profile: CharProfile) {
         " cannot be mapped directly to a T4 upgrade.";
 }
 
-// results are by the labels of their tier
-function clear_results(profile: CharProfile) {
-  // may be a non-active character during a roster import, hence the lookup by id
-  const runtime = useRuntimeStore().for_char(profile.id);
-  runtime?.optimizer.cancel_and_clear_prev_result();
-  runtime?.histogram.cancel_and_clear_prev_result();
-  runtime?.marginal.cancel_and_clear_prev_result();
-}
-
 export function toggle_preview(profile: CharProfile) {
-  clear_results(profile);
+  useRuntimeStore().clear_results(profile.id);
   settle_deductions(profile);
   if (profile.part1) leave_preview(profile);
   else enter_preview(profile);
@@ -75,7 +66,8 @@ export function change_tier(target_profile: CharProfile, fetched?: boolean) {
     !fetched
   )
     return;
-  clear_results(target_profile);
+  // may be a non-active character during a roster import
+  useRuntimeStore().clear_results(target_profile.id);
 
   // Budgets are left as they are: a Serca character's T4 stock is counted as Serca when the
   // payload is built (merge_lower_tier).

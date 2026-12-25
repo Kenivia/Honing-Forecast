@@ -58,7 +58,7 @@ The small distribution graphs (costs rows, free-tap, gold, Overview demo). All d
 - The instruction cards are 1032 px like the material dist card. Instruction rows are a `TransitionGroup` of subgrid boxes, so they slide when reordered.
 - Juice and book columns have hover cards; `juice_info` maps arrive from Rust as `Map`. The upgrade name opens `UpgradeTip.vue` (chances, costs, events; the payload forces `express_event` off).
 - Free-tap rows show the juice instructions behind a ">>>>>" block; "OK" hides it for good (`hide_free_tap_hint`).
-- `PriceTip.vue` (question mark on the gold row) lists the prices used.
+- `PriceTip.vue` (question mark on the gold row) lists the prices used; in the preview also what each is made from, or on KR that they are actual prices.
 
 ## Info and Market pages
 

@@ -17,7 +17,7 @@ Binding `MARKET`, schema `cloudflare/market_schema.sql`: price series from our o
 ## Writing
 
 - **Our own passes** reach `handleScan` only over a service binding (class `Scans` in `worker.js`): no public route takes them. One batch: noted in `passes` (once per region and start, 30 days, so a resend counts once), records into the `scan` today row, `latest` (`prices`, `gems`, `exchange`), `mari`, `shop` (a row only when the products change). Sent oldest first, so later prices win.
-- The collector appends to its own today rows; KR's lowest prices of the `KR_SLUGS` items and gems also go to `latest` `kr`.
+- The collector appends to its own today rows; KR's lowest prices of the `KR_SLUGS` and `KR_PART2` items (`krPriceSlug`) and gems also go to `latest` `kr`.
 - **D1 budget** (free plan: 50 queries an invocation, 100k row writes a day): `rollup` moves a finished day into series at most `ROLLUP_WRITES` appends a run, `close` packs two months a run. A few thousand row writes a day.
 
 ## Reading

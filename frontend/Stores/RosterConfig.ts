@@ -5,6 +5,7 @@ import {
   default_selected_bundles,
   effective_unit_prices,
   FALLBACK_PRICES,
+  sells_part2,
   unit_prices,
 } from "@/Utils/Constants";
 import {
@@ -17,6 +18,12 @@ import {
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
 import { CharProfile, new_char_profile } from "./CharacterProfile";
+import { useRuntimeStore } from "./RuntimeState";
+import {
+  convert_where_out,
+  enter_preview,
+  enter_where_out,
+} from "@/Utils/Part2";
 import { clean_char_name, first_free, route_labels } from "@/Utils/Helpers";
 
 import {
@@ -106,6 +113,7 @@ const equal = (a: unknown, b: unknown) =>
 export function fresh_profile_id(config: RosterConfig): string | null {
   const p = config.profiles[0];
   const base = new_char_profile();
+  if (p.part1) enter_preview(base);
   const empty = create_default_owned_input_column();
   const fresh =
     config.profiles.length === 1 &&
@@ -249,6 +257,11 @@ export const useRosterStore = defineStore("roster", {
     active_profile: (state): CharProfile =>
       state.roster_config.profiles[state.roster_config.active_profile_index],
 
+    // shown as after the Part 2 update, in a region where it isn't out
+    in_preview(): boolean {
+      return !!this.active_profile.part1 && !sells_part2(this.active_region);
+    },
+
     active_roster_mats_owned(state): InputColumn {
       return state.roster_config.roster_mats_owned[
         this.active_profile.roster_id
@@ -380,6 +393,8 @@ export const useRosterStore = defineStore("roster", {
       return unit_prices(
         input_column_to_num(this.active_mats_prices),
         this.active_selected_bundles,
+        undefined,
+        sells_part2(this.active_region),
       );
     },
     // cheapest way to obtain a unit: buy it, or make it from a lower tier
@@ -436,6 +451,7 @@ export const useRosterStore = defineStore("roster", {
     add_char(roster_id: string): CharProfile {
       const profiles = this.roster_config.profiles;
       const profile = { ...new_char_profile(), roster_id };
+      enter_where_out([profile], this.roster_config.all_regions);
       this.add_profile(profile);
       return profiles.find((p) => p.id === profile.id);
     },
@@ -553,6 +569,7 @@ export const useRosterStore = defineStore("roster", {
         default_name,
         roster_id,
       };
+      enter_where_out([this.active_profile], this.roster_config.all_regions);
     },
 
     // a moved default name already used in the new region is replaced
@@ -575,6 +592,17 @@ export const useRosterStore = defineStore("roster", {
         if (p.roster_id === roster_id && taken.has(p.default_name))
           p.default_name = "";
       fill_default_names(config);
+      const runtime = useRuntimeStore();
+      for (const [column, values] of runtime.stock_before[roster_id] ?? [])
+        column.values = values;
+      runtime.stock_before[roster_id] = convert_where_out(config, roster_id);
+      for (const p of enter_where_out(
+        config.profiles.filter((p) => p.roster_id === roster_id),
+        config.all_regions,
+      )) {
+        runtime.clear_results(p.id);
+        delete runtime.budget_snapshots[p.id];
+      }
     },
     active_region_change(event: Event) {
       const new_region = (event.target as HTMLSelectElement)

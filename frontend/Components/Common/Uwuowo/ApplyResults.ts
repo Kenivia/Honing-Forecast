@@ -31,23 +31,25 @@ const part2_piece = (piece: UwuowoPiece) =>
           : { level: piece.sidereal_level, ilevel: piece.ilevel },
       );
 
-// Once Part 2 is live: gear from before it as slot levels and new gear. Neither goes down, so a
-// character not fetched since the update keeps what was typed.
+// Once Part 2 is live: the new gear as it is. Gear from before as slot levels and new gear, neither
+// going down, so a character not fetched since the update keeps what was typed.
 function apply_slots(profile: CharProfile, results: UwuowoPiece[]) {
   const ilevels = results
     .slice(0, NUM_ADV_PIECES)
     .map((piece) => part2_piece(piece).ilevel);
   ilevels.push(copied_ilevel(ilevels[WEAPON_ROW]));
-  profile.part2_ilevels = ilevels.map((ilevel, i) =>
-    Math.max(ilevel, profile.part2_ilevels?.[i] ?? 0),
-  );
+  const is_new = results[0].part2;
+  profile.part2_ilevels = ilevels.map((ilevel, i) => {
+    const old = profile.part2_ilevels?.[i] ?? 0;
+    return is_new ? ilevel || old : Math.max(ilevel, old);
+  });
   results.forEach((piece, row) => {
     const cells = profile.normal_grid[row];
     const level =
-      row === NUM_ADV_PIECES ? piece.plus_n : part2_piece(piece).slot;
+      row >= NUM_ADV_PIECES ? piece.plus_n : part2_piece(piece).slot;
     apply_done_want(
-      Math.max(level, row_level(cells, false)),
-      row_level(cells, true),
+      is_new ? level : Math.max(level, row_level(cells, false)),
+      cells.lastIndexOf(UpgradeStatus.Want) + 1,
       cells,
       true,
     );
@@ -73,7 +75,7 @@ export function apply_results(
   target_profile.sidereal_level = weapon?.sidereal_level ?? null;
   target_profile.sidereal_ilevel =
     target_profile.sidereal_level === null ? null : weapon.ilevel;
-  if (target_profile.part1) {
+  if (target_profile.part1 && !results[0].part2) {
     // the gear of a preview is what was fetched, seen through it again with the same wants
     leave_preview(target_profile);
     apply_results(target_profile, results, true, class_name, keep_tier);

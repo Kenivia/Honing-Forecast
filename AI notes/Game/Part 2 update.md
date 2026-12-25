@@ -71,12 +71,12 @@ Amounts: `research/combat-power-gate/data/sources.json` (from the client; lists 
 
 ## The site
 
-Honing only, the same problem as before (no combat power). How it works: `Frontend/State and persistence.md`, "Part 2". All regions behave the same, KR included.
+Honing only, the same problem as before (no combat power). How it works: `Frontend/State and persistence.md`, "Part 2". KR, where Part 2 is out, is always in it, with its real prices; every other region has the preview.
 
 **On the day of the West's update** (the transfer is a deploy, not a date):
 
 1. Compare the West's rates, costs and conversions with Korea's; the generated tables are Korean.
-2. Add the West's market ids of the five new materials to `ITEM_SLUG_TO_LABEL` (`MarketDataFetcher.ts`) and to our own price collection. Until then the prices are the fallbacks, from Korea's first day.
+2. Add the West's market ids of the five new materials to `ITEM_SLUG_TO_LABEL` (`MarketDataFetcher.ts`) and to our own price collection. Until then the prices are the fallbacks, from Korea's first day (KR's are fetched already).
 3. Check that a lostark.bible import still gives gear in a form `ApplyResults.ts` reads.
 4. Set `VITE_PART2_LIVE=true` in `.env.production` and deploy. It can't be undone: a V16 save isn't read by an older build.
 

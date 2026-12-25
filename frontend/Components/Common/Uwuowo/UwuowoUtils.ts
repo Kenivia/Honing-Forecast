@@ -368,7 +368,17 @@ function official_to_result(
     ilevel: NaN,
     tier: 1,
     adv: NaN,
+    ...(part2 && { part2 }),
   });
+  const belt = found.items.belt;
+  if (belt)
+    pieces.push({
+      plus_n: belt.honing,
+      ilevel: NaN,
+      tier: 1,
+      adv: NaN,
+      part2,
+    });
   return {
     pieces,
     class_name: classes[found.class] ?? found.class,

@@ -13,6 +13,7 @@ import {
   write_state,
 } from "@/Stores/ConfigStorage";
 import { to_saved } from "@/Stores/SavedConfig";
+import { MATERIALS, PART2 } from "@/Utils/Constants";
 
 const V14_KEY = "HF_CONFIG_V14_COMPRESSED";
 const fixture = "tests/V14 config.json";
@@ -39,8 +40,45 @@ check(
 
 const { version: _v, ...expected } = migrated;
 const imported = to_saved(import_config(text));
-const import_fell_back = differences(imported, expected).filter(
-  (p) => !load_changes(p),
+// KR characters load into Part 2, with the gear of before in part1
+const before = structuredClone(imported);
+for (const p of before.profiles)
+  if (p.part1) Object.assign(p, p.part1, { part1: null, part2_ilevels: null });
+check(
+  "exactly the KR characters are in Part 2",
+  imported.profiles.every(
+    (p) => (p.tier === 2) === (imported.all_regions[p.roster_id] === "kr"),
+  ),
+);
+// and their old stock converted
+const kr = (roster_id: string) => imported.all_regions[roster_id] === "kr";
+const kr_stock = [
+  ...imported.profiles
+    .filter((p) => kr(p.roster_id))
+    .flatMap((p) => [p.bound_budgets, p.special_budget]),
+  ...[imported.roster_mats_owned, imported.tradable_mats_owned].flatMap((x) =>
+    Object.keys(x)
+      .filter(kr)
+      .map((id) => x[id]),
+  ),
+];
+check(
+  "no old materials on KR",
+  kr_stock.every((column) =>
+    Object.entries(column.values).every(
+      ([label, n]) => n === 0 || MATERIALS[label].tiers.includes(PART2),
+    ),
+  ),
+);
+const converted = (p: string) => {
+  const [, table, at, column] = p.split(".");
+  return table === "profiles"
+    ? kr(imported.profiles[+at].roster_id) &&
+        ["bound_budgets", "special_budget"].includes(column)
+    : /^(roster|tradable)_mats_owned$/.test(table) && kr(at);
+};
+const import_fell_back = differences(before, expected).filter(
+  (p) => !load_changes(p) && !converted(p),
 );
 check(
   "imports as migrated, nothing from a fallback",

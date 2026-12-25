@@ -22,7 +22,8 @@ import AdvancedDetails from "@/Components/Character/Instructions/Details/Advance
 import HoverTip from "@/Components/Common/HoverTip.vue";
 import UpgradeTip from "@/Components/Character/Instructions/UpgradeTip.vue";
 
-const { active_profile, roster_config } = storeToRefs(useRosterStore());
+const { active_profile, roster_config, in_preview } =
+  storeToRefs(useRosterStore());
 
 const props = defineProps<{
   upgrade: Upgrade;
@@ -113,7 +114,12 @@ const optimizer_working = computed(get_optimizer_working);
     <ActualInstructions class="min-w-0" :upgrade="props.upgrade" />
   </div>
 
-  <div class="contents" v-if="!any_overwritten">
+  <span
+    v-if="in_preview && !any_overwritten"
+    class="max-w-60 px-3 text-center text-(--text-muted)"
+    >Progress update disabled for part 2 preview</span
+  >
+  <div class="contents" v-else-if="!any_overwritten">
     <NormalDetailsWrapper
       v-if="upgrade.is_normal_honing"
       :upgrade="props.upgrade"

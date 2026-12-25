@@ -7,10 +7,11 @@ import { computed, ref } from "vue";
 import Popup from "../Common/Popup.vue";
 import { vTip } from "@/Utils/Tip";
 import { linked_now } from "@/Utils/BibleAuth";
+import { PART2 } from "@/Utils/Constants";
 import { market_to_uwuowo_region } from "../Common/Uwuowo/UwuowoUtils";
 
 const store = useRosterStore();
-const { active_profile, roster_config } = storeToRefs(store);
+const { active_profile, roster_config, in_preview } = storeToRefs(store);
 const confirming = ref(false);
 
 const lock_tip = computed(() => {
@@ -39,7 +40,10 @@ function resetActive() {
     <div class="control-panel-title pl-1!">Controls</div>
 
     <div class="py-1 pl-1.5 text-sm">
-      <label class="control-panel-checkbox-row">
+      <label
+        v-if="active_profile.tier !== PART2 || in_preview"
+        class="control-panel-checkbox-row"
+      >
         <input v-model="roster_config.show_all_rows" type="checkbox" />
         <span>Show all mats </span>
       </label>
