@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Roster setup's Save files tab: syncing, and the saves conflicts overwrote (Utils/CloudSync.ts).
+// Roster setup's Cloud Sync tab: syncing, and the saves conflicts overwrote (Utils/CloudSync.ts).
 import { onMounted, ref } from "vue";
 import { formatTimeAgo, useNow } from "@vueuse/core";
 import { vTip } from "@/Utils/Tip";
@@ -27,8 +27,6 @@ const ago = (t: number) => formatTimeAgo(new Date(t), {}, now.value);
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const device = (id: string, n: number | null) =>
   `Device ${n ?? "?"}${id === cloud_state.device ? " (this device)" : ""}`;
-const owner = (id: string, n: number | null) =>
-  id === cloud_state.device ? "this device" : `Device ${n ?? "?"}`;
 const LOAD_TIP =
   "Load this save in place of this device's. This device's current save is added to this list, so it can be loaded back.";
 
@@ -139,11 +137,6 @@ function confirm_load() {
                 · {{ ago(o.at) }}</span
               ></span
             >
-            <span class="text-sm"
-              ><span class="text-(--text-muted)">Overwritten by </span
-              >{{ o.restore ? "restoring " : ""
-              }}{{ owner(o.by_device, o.by_n) }}'s save</span
-            >
             <span class="text-sm text-(--text-muted)"
               >{{ count(o.summary.rosters, "roster") }},
               {{ count(o.summary.chars, "character") }}</span
@@ -187,8 +180,7 @@ function confirm_load() {
         >Load the overwritten save from
         <span class="font-bold">{{
           device(to_load.from_device, to_load.from_n)
-        }}</span>?<br />This device's current save is added to the overwritten
-        saves.</span
+        }}</span>?<br />This device's current save will be kept.</span
       >
       <div class="flex flex-row gap-2">
         <button class="generic-button flex-1" @click="confirm_load">

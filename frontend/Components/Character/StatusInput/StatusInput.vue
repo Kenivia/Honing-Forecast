@@ -68,6 +68,10 @@ function scroll_to_bands() {
         <button
           v-if="!PART2_LIVE"
           class="generic-button py-0 text-sm"
+          :class="
+            !active_profile.part1 &&
+            'border-(--text-void)! bg-(--tick-green)! font-bold text-(--text-bright)! [-webkit-text-stroke:3px_var(--text-void)] [paint-order:stroke_fill] hover:bg-(--achieved)!'
+          "
           @click="toggle_preview(active_profile)"
         >
           {{

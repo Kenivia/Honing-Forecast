@@ -35,7 +35,7 @@ import SaveFiles from "./SaveFiles.vue";
 
 const roster_store = useRosterStore();
 const { roster_config, roster_ids } = storeToRefs(roster_store);
-// the Save files tab shares the page and its sidebar
+// the Cloud Sync tab shares the page and its sidebar
 const route = useRoute();
 const on_saves = computed(() => route.name === "roster-saves");
 
@@ -133,7 +133,7 @@ function pick_class(name: string) {
           class="side-bar-link"
           @click="close"
         >
-          Save files
+          Cloud Sync
         </RouterLink>
       </div>
       <button

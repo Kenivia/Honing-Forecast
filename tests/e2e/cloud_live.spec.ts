@@ -190,7 +190,7 @@ test("two devices sync through the remote Worker", async ({ browser }) => {
   await ch.add_roster(phone.page, "Phone");
   await ch.sync(phone.page);
   const popup = phone.page.getByRole("dialog", { name: "Choose a save" });
-  await popup.getByRole("button", { name: "Keep this device's" }).click();
+  await popup.getByRole("button", { name: "Load this device's save" }).click();
   await expect(popup).toBeHidden();
   await ch.sync(pc.page);
   await expect(pc.page.getByText("Loaded Device 2's save")).toBeVisible();
@@ -201,10 +201,10 @@ test("two devices sync through the remote Worker", async ({ browser }) => {
   ]);
 
   // the pc's save the phone won over is kept
-  await phone.page.getByRole("link", { name: "Save files" }).click();
+  await phone.page.getByRole("link", { name: "Cloud Sync" }).click();
   await expect(
     phone.page.getByRole("group", { name: "Overwritten save from Device 1" }),
-  ).toContainText("Overwritten by this device's save");
+  ).toBeVisible();
   expect(pc.errors).toEqual([]);
   expect(phone.errors).toEqual([]);
   await pc.close();
