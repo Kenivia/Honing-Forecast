@@ -1,0 +1,2 @@
+# Mathlib, MDPLib and everything built: about 8 GB, remade by `lake exe cache get` and `lake build`
+.lake/

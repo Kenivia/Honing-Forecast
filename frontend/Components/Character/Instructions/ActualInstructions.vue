@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useRosterStore } from "@/Stores/RosterConfig";
 import { storeToRefs } from "pinia";
-import { ALL_LABELS, NUM_BASE_MATS } from "@/Utils/Constants";
+import { NUM_BASE_MATS, RUST_LABELS } from "@/Utils/Constants";
 import { get_icon_bg, get_icon_path } from "@/Utils/Helpers";
 import { Upgrade } from "@/Utils/KeyedUpgrades";
 import {
@@ -37,7 +37,7 @@ const relevant_ids = computed((): number[] => {
 });
 
 const label_of = (id: number) =>
-  ALL_LABELS[props.tier ?? active_profile.value.tier][id + NUM_BASE_MATS];
+  RUST_LABELS[props.tier ?? active_profile.value.tier][id + NUM_BASE_MATS];
 // how many of a juice or book one tap of this upgrade takes
 const per_tap = (id: number) => {
   const u = props.upgrade;
@@ -78,7 +78,7 @@ const tap_range = (first: number, count: number) =>
     ? `on tap ${first}`
     : `from tap ${first} to tap ${first + count - 1}`;
 const has_breath = (items: { label: string }[]) =>
-  items.some((item) => item.label.includes("Breath"));
+  items.some((item) => /Breath|Great/.test(item.label));
 // the streak's items with their amount per tap, times `taps`; read only when its card shows
 const amounts = (items: { id: number; label: string }[], taps: number) =>
   items.map((item) => ({ label: item.label, amount: per_tap(item.id) * taps }));

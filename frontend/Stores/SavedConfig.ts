@@ -8,6 +8,9 @@ import {
   MATERIALS,
   NUM_ADV_PIECES,
   NUM_BANDS,
+  NORMAL_FLOOR,
+  PART2,
+  PART2_LIVE,
 } from "@/Utils/Constants";
 import {
   column_labels,
@@ -64,6 +67,11 @@ export interface SavedColumn {
 // session-only.
 export type SavedUpgrade = Omit<OneUpgradeInput, "used_materials">;
 
+export type SavedPart1 = Pick<
+  SavedProfile,
+  "tier" | "normal_grid" | "adv_grid" | "keyed_upgrades"
+>;
+
 export interface SavedProfile {
   id: string;
   char_name: string;
@@ -81,6 +89,8 @@ export interface SavedProfile {
   normal_grid: StatusGrid;
   adv_grid: StatusGrid;
   keyed_upgrades: Record<string, SavedUpgrade>;
+  part1: SavedPart1 | null;
+  part2_wants: number[] | null;
   special_budget: SavedColumn;
   bound_budgets: SavedColumn;
   chests: ManifestChest[];
@@ -88,6 +98,8 @@ export interface SavedProfile {
   class_name: string;
   fetched_at: number;
   sidereal_level: number | null;
+  sidereal_ilevel: number | null;
+  part2_ilevels: number[] | null;
   income_manual: boolean;
   income_auto: boolean;
   income_sources: CharProfile["income_sources"];
@@ -176,13 +188,16 @@ export function column_from_saved(
 // Profiles
 // ============================================================================
 
-function profile_to_saved(profile: CharProfile): SavedProfile {
-  const keyed_upgrades: Record<string, SavedUpgrade> = {};
-  for (const [key, upgrade] of Object.entries(profile.keyed_upgrades)) {
-    const { used_materials: _drop, ...rest } = upgrade;
-    keyed_upgrades[key] = rest;
-  }
+function keyed_to_saved(keyed: KeyedUpgrades): Record<string, SavedUpgrade> {
+  return Object.fromEntries(
+    Object.entries(keyed).map(([key, { used_materials: _drop, ...rest }]) => [
+      key,
+      rest,
+    ]),
+  );
+}
 
+function profile_to_saved(profile: CharProfile): SavedProfile {
   return {
     id: profile.id,
     char_name: profile.char_name,
@@ -199,7 +214,12 @@ function profile_to_saved(profile: CharProfile): SavedProfile {
     chance_band: profile.chance_band,
     normal_grid: profile.normal_grid,
     adv_grid: profile.adv_grid,
-    keyed_upgrades,
+    keyed_upgrades: keyed_to_saved(profile.keyed_upgrades),
+    part1: profile.part1 && {
+      ...profile.part1,
+      keyed_upgrades: keyed_to_saved(profile.part1.keyed_upgrades),
+    },
+    part2_wants: profile.part2_wants,
     special_budget: column_to_saved(profile.special_budget),
     bound_budgets: column_to_saved(profile.bound_budgets),
     chests: profile.chests,
@@ -207,6 +227,8 @@ function profile_to_saved(profile: CharProfile): SavedProfile {
     class_name: profile.class_name,
     fetched_at: profile.fetched_at,
     sidereal_level: profile.sidereal_level,
+    sidereal_ilevel: profile.sidereal_ilevel,
+    part2_ilevels: profile.part2_ilevels,
     income_manual: profile.income_manual,
     income_auto: profile.income_auto,
     income_sources: profile.income_sources,
@@ -219,30 +241,22 @@ function profile_to_saved(profile: CharProfile): SavedProfile {
   };
 }
 
-function profile_from_saved(
-  saved: Partial<SavedProfile>,
-  earlier: CharProfile[],
-  roster_ids: string[],
-): CharProfile {
-  const defaults = structuredClone(DEFAULT_CHAR_PROFILE);
-  const tier =
-    saved.tier === 0 || saved.tier === 1 ? saved.tier : defaults.tier;
-
-  const roster_id = roster_ids.includes(saved.roster_id)
-    ? saved.roster_id
-    : roster_ids[0];
-
-  // Levels below the tier's floor are always already done, except on the vambrace.
-  const floor = tier === 0 ? 10 : 11;
-  const normal_grid = get_valid_status_grid(
-    saved.normal_grid,
-    defaults.normal_grid,
-  ).map((row, piece) =>
-    piece === NUM_ADV_PIECES
-      ? row
-      : row.map((cell, col) =>
-          col < floor ? UpgradeStatus.FetchedDone : cell,
-        ),
+// The grids and upgrades of a tier, repaired where a save has them wrong.
+function gear_from_saved(saved: Partial<SavedPart1>, tier: number) {
+  const defaults = DEFAULT_CHAR_PROFILE;
+  // Levels below the tier's floor are always already done, except on the vambrace and belt.
+  const floor = NORMAL_FLOOR[tier];
+  let rows = saved.normal_grid;
+  // from before the belt
+  if (rows?.length === defaults.normal_grid.length - 1)
+    rows = [...rows, structuredClone(defaults.normal_grid.at(-1))];
+  const normal_grid = get_valid_status_grid(rows, defaults.normal_grid).map(
+    (row, piece) =>
+      piece >= NUM_ADV_PIECES
+        ? row
+        : row.map((cell, col) =>
+            col < floor ? UpgradeStatus.FetchedDone : cell,
+          ),
   );
   const adv_grid = get_valid_status_grid(saved.adv_grid, defaults.adv_grid);
 
@@ -250,6 +264,31 @@ function profile_from_saved(
   for (const [key, upgrade] of Object.entries(saved.keyed_upgrades ?? {})) {
     keyed_upgrades[key] = { ...upgrade, used_materials: null };
   }
+  return {
+    tier,
+    normal_grid,
+    adv_grid,
+    // rebuilt from the grids so the two can never disagree
+    keyed_upgrades: grids_to_keyed(normal_grid, adv_grid, keyed_upgrades, tier),
+  };
+}
+
+function profile_from_saved(
+  saved: Partial<SavedProfile>,
+  earlier: CharProfile[],
+  roster_ids: string[],
+): CharProfile {
+  const defaults = structuredClone(DEFAULT_CHAR_PROFILE);
+  const part1 =
+    saved.tier === PART2 && saved.part1 && !PART2_LIVE
+      ? gear_from_saved(saved.part1, saved.part1.tier === 1 ? 1 : 0)
+      : null;
+  const tiers = PART2_LIVE || part1 ? [PART2] : [0, 1];
+  const tier = tiers.includes(saved.tier) ? saved.tier : defaults.tier;
+
+  const roster_id = roster_ids.includes(saved.roster_id)
+    ? saved.roster_id
+    : roster_ids[0];
 
   return {
     ...defaults,
@@ -261,7 +300,9 @@ function profile_from_saved(
     char_name: clean_char_name(saved.char_name ?? defaults.char_name),
     default_name: saved.default_name ?? defaults.default_name,
     roster_id,
-    tier,
+    ...gear_from_saved(saved, tier),
+    part1,
+    part2_wants: saved.part2_wants ?? null,
     express_event: saved.express_event ?? defaults.express_event,
     auto_start_optimizer:
       saved.auto_start_optimizer ?? defaults.auto_start_optimizer,
@@ -275,10 +316,6 @@ function profile_from_saved(
       Math.max(saved.chance_band ?? defaults.chance_band, 0),
       NUM_BANDS - 1,
     ),
-    normal_grid,
-    adv_grid,
-    // rebuilt from the grids so the two can never disagree
-    keyed_upgrades: grids_to_keyed(normal_grid, adv_grid, keyed_upgrades, tier),
     special_budget: column_from_saved(
       saved.special_budget,
       defaults.special_budget,
@@ -292,6 +329,8 @@ function profile_from_saved(
     class_name: saved.class_name ?? "",
     fetched_at: saved.fetched_at ?? 0,
     sidereal_level: saved.sidereal_level ?? defaults.sidereal_level,
+    sidereal_ilevel: saved.sidereal_ilevel ?? null,
+    part2_ilevels: saved.part2_ilevels ?? null,
     income_manual: saved.income_manual ?? defaults.income_manual,
     income_auto: saved.income_auto ?? defaults.income_auto,
     income_sources: saved.income_sources ?? defaults.income_sources,

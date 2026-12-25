@@ -4,7 +4,7 @@ the English title and art of the items the Lost Ark Shop's products hold, for th
 is not a material (mounts, potions, tickets, random chests...) and each offer's art. The market scanner reads the
 products and Mari's deals by packets, every entry with its id (currencies have Money ids, under 1000, and are left
 out). Ids are taken from what was seen: the live /shop of each region and /mari, the passes kept in
-ignored/market/scans and the market crate's decoded capture. Run after scanner_setup/game_files/extract.py, and again when the shop lists new things.
+ignored/market/passes, scans (passes before 2026-12-14) and the market crate's decoded capture. Run after scanner_setup/game_files/extract.py, and again when the shop lists new things.
 
     python scripts/game_files/shop_items.py
 """
@@ -33,11 +33,13 @@ def walk(nodes, out):
 
 def shop_ids():
     ids = set()
+    scans = [json.loads(p.read_text(encoding="utf-8")) for p in (ROOT / "ignored/market/passes").glob("*/*.json")]
     for path in (ROOT / "ignored/market/scans").glob("*.json"):
         for row in json.loads(path.read_text(encoding="utf-8")):
-            scan = json.loads(row["scan"]) if isinstance(row["scan"], str) else row["scan"]
-            for product in ((scan.get("sections") or {}).get("shop") or {}).get("products") or []:
-                walk(product["contents"], ids)
+            scans.append(json.loads(row["scan"]) if isinstance(row["scan"], str) else row["scan"])
+    for scan in scans:
+        for product in ((scan.get("sections") or {}).get("shop") or {}).get("products") or []:
+            walk(product["contents"], ids)
     get = lambda path: json.load(urllib.request.urlopen(urllib.request.Request(API + path, headers={"User-Agent": "shop-items"})))
     for region in REGIONS:
         for offer in get(f"/shop/{region}")["offers"]:

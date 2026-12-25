@@ -26,6 +26,7 @@ import {
   NUM_TIERS,
   PIECE_NAMES,
   PLUS_TIER_CONVERSION,
+  RUST_LABELS,
   SHARED_LABELS,
   SPECIAL_LEAP_LABELS,
   TIER_MATERIALS,
@@ -46,23 +47,37 @@ const wired = [
 ].map((m) => JSON.parse(core(`constants/${m[1]}`)));
 
 const BASE = [
-  ["Red", "Serca Red"],
-  ["Blue", "Serca Blue"],
-  ["Leaps", "Serca Leaps"],
-  ["Shards", "Shards"],
-  ["Fusion", "Serca Fusion"],
-  ["Gold", "Gold"],
-  ["Silver", "Silver"],
+  ["Red", "Serca Red", "Life Red"],
+  ["Blue", "Serca Blue", "Life Blue"],
+  ["Leaps", "Serca Leaps", "No leaps"],
+  ["Shards", "Shards", "No shards"],
+  ["Fusion", "Serca Fusion", "Lumenter Fusion"],
+  ["Gold", "Gold", "Gold"],
+  ["Silver", "Silver", "Silver"],
 ];
 
 describe("MATERIAL_TABLE projections", () => {
   it("each tier starts with the base materials in Rust's order", () => {
-    expect(NUM_TIERS).toBe(2);
+    expect(NUM_TIERS).toBe(3);
     for (let tier = 0; tier < NUM_TIERS; tier++) {
-      expect(ALL_LABELS[tier].slice(0, NUM_BASE_MATS)).toEqual(
+      expect(RUST_LABELS[tier].slice(0, NUM_BASE_MATS)).toEqual(
         BASE.map((pair) => pair[tier]),
       );
     }
+  });
+
+  it("Part 2 leaves the two rows it does not use to Rust", () => {
+    expect(ALL_LABELS[2]).toEqual(
+      RUST_LABELS[2].filter((label) => label in MATERIALS),
+    );
+    expect(RUST_LABELS[2].slice(NUM_BASE_MATS)).toEqual([
+      "Great Needle",
+      "Great Ember",
+    ]);
+    const { NORMAL_WEAPON_COST, NORMAL_ARMOR_COST } = wired[2];
+    for (const row of [2, 3])
+      for (const costs of [NORMAL_WEAPON_COST, NORMAL_ARMOR_COST])
+        expect(Math.max(...costs[row])).toBe(0);
   });
 
   it("pins the full row order of both tiers", () => {
@@ -119,7 +134,9 @@ describe("MATERIAL_TABLE projections", () => {
       "Lava's Breath",
     ]);
     expect(
-      SHARED_LABELS.every((l) => ALL_LABELS.every((t) => t.includes(l))),
+      SHARED_LABELS.every(
+        (l) => ALL_LABELS.filter((t) => t.includes(l)).length > 1,
+      ),
     ).toBe(true);
   });
 });
@@ -131,13 +148,13 @@ describe("alignment with the wired Rust constants", () => {
       expect(data.NORMAL_WEAPON_COST).toHaveLength(NUM_BASE_MATS);
       expect(data.NORMAL_ARMOR_COST).toHaveLength(NUM_BASE_MATS);
       const ids = new Set(data.JUICE_BOOKS_AVAIL.map((row) => row[0]));
-      expect(ids.size).toBe(ALL_LABELS[tier].length - NUM_BASE_MATS);
+      expect(ids.size).toBe(RUST_LABELS[tier].length - NUM_BASE_MATS);
     });
   });
 
   it("weapons cost the red row, armour the blue row", () => {
     wired.forEach((data, tier) => {
-      const row = (label: string) => ALL_LABELS[tier].indexOf(label);
+      const row = (label: string) => RUST_LABELS[tier].indexOf(label);
       const red = row(BASE[0][tier]);
       const blue = row(BASE[1][tier]);
       expect(Math.max(...data.NORMAL_WEAPON_COST[blue])).toBe(0);
@@ -167,11 +184,11 @@ describe("alignment with the wired Rust constants", () => {
     }
     // every book and scroll has a range; the two juices always show
     expect(Object.keys(JUICE_RANGES).sort()).toEqual(
-      ALL_LABELS.flatMap((labels) => labels.slice(NUM_BASE_MATS + 2)).sort(),
+      RUST_LABELS.flatMap((labels) => labels.slice(NUM_BASE_MATS + 2)).sort(),
     );
   });
 
-  it("juice id 0 is the armour juice and 1 the weapon juice, both tiers", () => {
+  it("juice id 0 is the armour juice and 1 the weapon juice, every tier", () => {
     wired.forEach((data) => {
       const types = (id: number) =>
         new Set(
@@ -218,9 +235,10 @@ describe("cross-tier relations", () => {
     }
   });
 
-  it("linked_labels pairs both directions and nothing else", () => {
-    expect(linked_labels("Red")).toEqual(["Red", "Serca Red"]);
-    expect(linked_labels("Serca Red")).toEqual(["Serca Red", "Red"]);
+  it("linked_labels groups every direction and nothing else", () => {
+    expect(linked_labels("Red")).toEqual(["Red", "Serca Red", "Life Red"]);
+    expect(linked_labels("Life Red")).toEqual(["Life Red", "Red", "Serca Red"]);
+    expect(linked_labels("Leaps")).toEqual(["Leaps", "Serca Leaps"]);
     expect(linked_labels("Special Leap")).toEqual([
       "Special Leap",
       "Serca Special Leap",

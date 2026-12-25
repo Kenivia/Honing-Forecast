@@ -1,4 +1,9 @@
-import { ADV_COLS, NORMAL_FLOOR, NUM_ADV_PIECES } from "./Constants";
+import {
+  ADV_COLS,
+  NORMAL_COLS,
+  NORMAL_FLOOR,
+  NUM_ADV_PIECES,
+} from "./Constants";
 import { StatusGrid, UpgradeStatus } from "./KeyedUpgrades";
 
 export function create_status_grid(
@@ -11,7 +16,7 @@ export function create_status_grid(
     Array(cols)
       .fill(UpgradeStatus.NotYet)
       .map((_, col) =>
-        row === NUM_ADV_PIECES
+        row >= NUM_ADV_PIECES
           ? UpgradeStatus.NotYet
           : col < (adv ? (tier === 0 ? 0 : ADV_COLS) : NORMAL_FLOOR[tier])
             ? UpgradeStatus.FetchedDone
@@ -75,10 +80,10 @@ export function click_cell(row: UpgradeStatus[], col: number, locked: boolean) {
   }
 }
 
-// The status a whole column shows: the least advanced of its rows, the vambrace row ignored.
+// The status a whole column shows: the least advanced of its rows, the vambrace and belt ignored.
 export function column_status(grid: StatusGrid, col: number): UpgradeStatus {
   const cells = grid
-    .filter((_, row) => row !== NUM_ADV_PIECES)
+    .filter((_, row) => row < NUM_ADV_PIECES)
     .map((row) => row[col]);
   if (cells.every((status) => status === FetchedDone)) return FetchedDone;
   return [NotYet, Want, Done].find((status) =>
@@ -90,7 +95,31 @@ export function column_status(grid: StatusGrid, col: number): UpgradeStatus {
 export function click_column(grid: StatusGrid, col: number, locked: boolean) {
   const status = column_status(grid, col);
   grid.forEach((row, index) => {
-    if (index !== NUM_ADV_PIECES && level(row[col]) === level(status))
+    if (index < NUM_ADV_PIECES && level(row[col]) === level(status))
       click_cell(row, col, locked);
   });
 }
+
+// Done below +done (fetched below +fetched_below, or all if fetched), then Want below +want.
+export function apply_done_want(
+  done_plus_n: number,
+  want_plus_n: number,
+  row: UpgradeStatus[],
+  fetched?: boolean,
+  fetched_below = 0,
+) {
+  for (let col = 0; col < NORMAL_COLS; col++) {
+    row[col] =
+      col < done_plus_n
+        ? fetched || col < fetched_below
+          ? UpgradeStatus.FetchedDone
+          : UpgradeStatus.Done
+        : col < want_plus_n
+          ? UpgradeStatus.Want
+          : UpgradeStatus.NotYet;
+  }
+}
+
+// the highest +n of a row that is done, or done or wanted
+export const row_level = (row: UpgradeStatus[], want: boolean) =>
+  row.findLastIndex((status) => level(status) >= (want ? 1 : 2)) + 1;

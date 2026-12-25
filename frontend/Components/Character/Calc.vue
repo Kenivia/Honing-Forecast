@@ -6,12 +6,14 @@ import OptimizerControlPanel from "./OptimizerControlPanel/OptimizerControlPanel
 import StatusInput from "./StatusInput/StatusInput.vue";
 import ChestPanels from "@/Components/Common/ChestPanels.vue";
 import ChestEditor from "./ChestEditor.vue";
+import QuestionMark from "@/Components/Common/QuestionMark.vue";
 import { storeToRefs } from "pinia";
 import { start_all_workers } from "./CharWorkerUtils.js";
 import { useRosterStore } from "@/Stores/RosterConfig.js";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 import { settle_deductions } from "./Instructions/Details/NormalDetails/SuccessUtils";
 import { process_chests } from "@/Utils/Chest";
+import { PART2 } from "@/Utils/Constants";
 const runtime = useRuntimeStore();
 const store = useRosterStore();
 const {
@@ -123,9 +125,15 @@ onUnmounted(() => {
           Edit chests
         </label>
       </template>
+      <template v-if="active_profile.tier === PART2" #default>
+        <QuestionMark
+          class="mx-auto"
+          text="We convert the content as if they're opened, the game might convert differently if you don't open"
+        />
+      </template>
     </ChestPanels>
     <OptimizerControlPanel class="self-center" />
   </div>
   <Instructions :is_normal="true" />
-  <Instructions :is_normal="false" />
+  <Instructions v-if="active_profile.tier !== PART2" :is_normal="false" />
 </template>

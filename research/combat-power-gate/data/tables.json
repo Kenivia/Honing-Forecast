@@ -1,0 +1,282 @@
+{
+  "_about": "Part 2 systems, Korean client of 2026-12-23. status: client = read from the game's own tables (snapshot kr-2026-12-23); official = notice, probability page or tooltip; datamined = community read of the client; derived = worked out from character pages; community = calculator sites. README.md explains.",
+  "honing": {
+    "status": "client (ItemEquipSlotEnhance and its Option)",
+    "note": "Index n is the tap from level n to n + 1. The rate is fixed; all the juice doubles it. Artisan's rises by rate / 2.15, and when full the next tap succeeds. amplification and vigor are the totals at level n + 1. armour is each of helmet, pauldrons, chest, pants, gloves, belt. The vambrace uses the weapon's materials.",
+    "materials": {
+      "weapon": ["Life Destruction Stone 66420011", "Lumenter Fusion 66420015", "Great Ember 66420013"],
+      "armour": ["Life Guardian Stone 66420012", "Lumenter Fusion 66420015", "Great Needle 66420014"]
+    },
+    "weapon": {
+      "rate_bp": [3000, 3000, 3000, 3000, 3000, 2000, 2000, 2000, 2000, 2000, 2000, 1000, 1000, 800, 800, 800, 600, 600, 600, 300, 300, 200, 200, 100, 100],
+      "stone": [273, 288, 304, 320, 337, 355, 374, 394, 415, 437, 461, 486, 542, 574, 626, 678, 710, 766, 816, 822, 874, 902, 958, 982, 1036],
+      "fusion": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 26, 27, 30, 32, 33, 37, 39, 40, 42, 44, 46, 48, 51],
+      "silver": [43717, 46018, 48441, 50991, 53675, 56500, 59474, 62605, 65900, 69369, 73020, 76864, 76864, 76864, 76864, 76864, 76864, 76864, 76864, 76864, 78102, 78102, 78102, 78102, 79005],
+      "gold": [2888, 3040, 3201, 3370, 3548, 3735, 3932, 4139, 4357, 4587, 4829, 5084, 5649, 6006, 6552, 7099, 7466, 8049, 8632, 8653, 9252, 9595, 10178, 10462, 11029],
+      "juice": [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 25, 25, 25, 25, 25, 25, 30, 30, 30, 30, 30, 40, 40, 50, 50],
+      "amplification": [70, 141, 214, 288, 364, 442, 521, 601, 683, 767, 852, 939, 1028, 1118, 1211, 1328, 1449, 1573, 1700, 1830, 1990, 2155, 2324, 2499, 2679]
+    },
+    "vambrace": {
+      "rate_bp": [3000, 3000, 3000, 3000, 3000, 2000, 2000, 2000, 2000, 2000, 1000, 1000, 1000, 1000, 1000, 600, 600, 600, 600, 600, 300, 300, 300, 300, 300],
+      "stone": [502, 516, 532, 546, 562, 528, 548, 566, 584, 614, 534, 552, 574, 596, 620, 580, 602, 624, 648, 672, 630, 652, 676, 700, 726],
+      "fusion": [33, 34, 36, 37, 38, 38, 39, 40, 40, 40, 40, 41, 42, 45, 46, 46, 48, 51, 53, 54, 54, 57, 60, 64, 67],
+      "silver": [318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 318224, 381575, 390994, 454345, 465447],
+      "gold": [7885, 8189, 8507, 8841, 8981, 8981, 9337, 9604, 9604, 9604, 9604, 9981, 10370, 10785, 10826, 10826, 11257, 11701, 12167, 12267, 12267, 12757, 13258, 13780, 14325],
+      "juice": [30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50],
+      "amplification": [70, 141, 214, 288, 364, 442, 521, 601, 683, 767, 852, 939, 1028, 1118, 1211, 1328, 1449, 1573, 1700, 1830, 1990, 2155, 2324, 2499, 2679]
+    },
+    "armour": {
+      "rate_bp": [3000, 3000, 3000, 3000, 3000, 2000, 2000, 2000, 2000, 2000, 2000, 1000, 1000, 800, 800, 800, 600, 600, 600, 300, 300, 200, 200, 100, 100],
+      "stone": [254, 268, 283, 298, 314, 331, 349, 368, 388, 409, 431, 454, 502, 520, 574, 616, 636, 684, 718, 746, 774, 794, 842, 854, 900],
+      "fusion": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 15, 18, 19, 19, 22, 23, 23, 25, 26, 27, 28, 30],
+      "silver": [26190, 27569, 29020, 30548, 32156, 33849, 35631, 37507, 39482, 41560, 43748, 46051, 46051, 46051, 46051, 46051, 46051, 46051, 46051, 46051, 46816, 46816, 46816, 46816, 47380],
+      "gold": [1747, 1839, 1936, 2038, 2146, 2259, 2378, 2504, 2636, 2775, 2922, 3076, 3389, 3579, 3943, 4247, 4433, 4783, 5170, 5170, 5551, 5778, 6096, 6287, 6597],
+      "juice": [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 25, 25, 25, 25, 25, 25, 30, 30, 30, 30, 30, 40, 40, 50, 50],
+      "amplification": [22, 45, 69, 94, 120, 146, 173, 200, 227, 255, 283, 312, 342, 373, 405, 443, 483, 524, 566, 609, 662, 717, 774, 832, 892],
+      "vigor": [16, 32, 49, 66, 83, 100, 117, 134, 151, 168, 186, 204, 222, 240, 258, 276, 294, 312, 331, 350, 369, 388, 407, 426, 445]
+    }
+  },
+  "base_stats": {
+    "status": "derived, exact on the pages read",
+    "rule": "stat = value at 1675 x 1.02834 ^ ((item level - 1675) / 5), whatever the grade",
+    "weapon_power_at_1680": {"weapon": 66729, "vambrace": 65433, "relic": 64137, "seal": 62842},
+    "main_stat_at_1675": {
+      "gloves": 108150,
+      "necklace": 102900,
+      "bracelet": 96600,
+      "pauldrons": 96600,
+      "helmet": 90300,
+      "earring": 89250,
+      "belt": 78750,
+      "pants": 78750,
+      "ring": 73500,
+      "chest": 72450
+    },
+    "esther": "weapon power 187707 at 1865, and a +10% that its tooltip does not show"
+  },
+  "polishing": {
+    "status": "client (ItemEnhanceSecond and its Option, EstherMaterial)",
+    "note": "0-5, always succeeds, +5 item level a step. Costs one unpolished copy and gold. From ancient on, each step opens a line; a reroll keeps the line's place. flash 5%: the best value, kept by the line for good; otherwise 6 even values from low to high.",
+    "grade_item_level": {"uncommon": 1675, "rare": 1700, "epic": 1725, "legendary": 1750, "relic": 1775, "ancient": 1800},
+    "weapon_types": ["weapon", "vambrace", "relic", "seal"],
+    "gold": {
+      "ancient": {"weapon_types": 15000, "other": 4500},
+      "relic": {"weapon_types": 5000, "other": 1500}, "legendary": {"weapon_types": 2500, "other": 750}, "epic": {"weapon_types": 2000, "other": 600},
+      "esther": {"gold": 10000, "esther_energy": 12, "romantic_kits": [3100, 3300, 3500, 3700, 3900]}
+    },
+    "silver": {"rare": {"weapon_types": 5000, "other": 1500}, "uncommon": {"weapon_types": 4000, "other": 1200}},
+    "reroll_note": "the stones are of four kinds: weapon (weapon, vambrace), armour, treasure (relic, seal), accessory; one kind can't stand in for another",
+    "reroll": {"tuning_stones": 1, "gold": {"weapon_types": 1000, "other": 300}},
+    "lines_1_2_4": {
+      "chance_pct": {"weapon_power_pct": 5, "flat_attack": 8, "main_stat": 12, "mana": 25, "hp": 25, "stagger": 25},
+      "weapon_types": {"weapon_power_pct": [0.3, 0.6, 0.9], "flat_attack": [600, 1200, 1800], "main_stat": [3900, 7800, 11700]},
+      "other": {"weapon_power_pct": [0.1, 0.2, 0.3], "flat_attack": [200, 400, 600], "main_stat": [1300, 2600, 3900]}
+    },
+    "lines_3_5": {
+      "chance_pct": {"special": 5, "weapon_power_pct": 8, "flat_attack": 12, "mana": 25, "hp": 25, "stagger": 25},
+      "special": "extreme (극대화) / blessing (가호) on weapon and armour, mastery (숙련도) / stigma (성흔) on relic, seal, accessories; the first of each pair counts for a DPS, the second for a support",
+      "weapon_types": {"special": [15, 30, 45], "weapon_power_pct": [0.4, 0.8, 1.2], "flat_attack": [600, 1200, 1800]},
+      "other": {"special": [5, 10, 15], "weapon_power_pct": [0.13, 0.26, 0.4], "flat_attack": [200, 400, 600]}
+    },
+    "values": "[low, high, flash]; the 6 even values are cut off to whole numbers, or 0.01 for percentages (official)",
+    "special_ancient_gear": "+3 / 7 / 10% of the piece's base effect, from nightmare extra chests at 2.4 / 0.5 / 0.1% and the golden compass"
+  },
+  "infusion": {
+    "status": "client (ItemEquipSlotEnchant and its Option, GradeGroup, OptionGroup)",
+    "slots": {"treasure": ["relic", "seal"], "accessory": ["necklace", "earring1", "earring2", "ring1", "ring2", "bracelet"]},
+    "cost": {
+      "treasure": {"cores": 10, "gold": 3000},
+      "accessory": {"cores": 10, "gold": 1000},
+      "alteration": "1 controller; kind or grade of one line; up to 3 before saving"
+    },
+    "controllers": {
+      "status": "official (notice 13625, 13623) and client; Korea, untradable, all limits per roster",
+      "crystals_each": {"accessory": 35, "treasure": 100, "limit": "3 of each a week"},
+      "snow_festival": {"accessory": 3, "treasure": 1, "until": "2027-03-17"},
+      "aldebaran_pass_free": {"accessory": 3, "treasure": 1, "until": "2027-03-17"},
+      "aldebaran_pass_paid": {"accessory": 9, "treasure": 3, "certificate_shop": "2 treasure for 19 and 1 accessory for 3, once each; or a gamble of 30: 7 treasure 10%, 15 accessory 25%"},
+      "cash_a_month": "accessory: 10 + 300 cores for 11,000 royal crystals; treasure: 10 + 300 cores for 33,000; 3 of each",
+      "mileage": "accessory 2,000 (3 a week, silver rank); treasure 5,500 (monthly, gold rank); 1 of each for 7,000 (10 a month, platinum rank)"
+    },
+    "lines": 3,
+    "rules": "official: an infusion rolls all 3 lines, each its kind and grade by itself, so kinds can repeat; saving puts all 3 in place of the saved 3; not saving loses them at the next infusion. xp left over is lost when the phase rises. At phase 11 infusing goes on without xp",
+    "kind_pct": {"skill_power": 4.5, "skill_damage": 7, "flat_attack": 10.5, "main_stat": 18, "mana": 20, "physical_defence": 20, "magic_defence": 20},
+    "grade_pct_low_to_high": [32, 28, 24, 10.5, 5.5],
+    "values_note": "at phase 1, low to high; x (1 + 0.15 x (phase - 1))",
+    "values": {
+      "treasure": {
+        "skill_power": [0.33, 0.45, 0.56, 1.11, 1.5],
+        "skill_damage": [0.24, 0.32, 0.4, 1.11, 1.5],
+        "flat_attack": [520, 690, 860, 1730, 3250],
+        "main_stat": [2550, 3400, 4250, 8500, 17000]
+      },
+      "accessory": {
+        "skill_power": [0.11, 0.15, 0.18, 0.37, 0.5],
+        "skill_damage": [0.08, 0.11, 0.14, 0.37, 0.5],
+        "flat_attack": [170, 230, 280, 570, 1080],
+        "main_stat": [850, 1130, 1410, 2830, 5670]
+      }
+    },
+    "support_values_note": "what a support's skill power and damage lines show instead; same CP",
+    "support_values": {
+      "treasure": {"skill_power": [0.11, 0.15, 0.18, 0.37, 0.5], "skill_damage": [0.08, 0.11, 0.14, 0.37, 0.5]},
+      "accessory": {"skill_power": [0.04, 0.05, 0.06, 0.12, 0.17], "skill_damage": [0.03, 0.04, 0.05, 0.12, 0.17]}
+    },
+    "phase": {
+      "max": 11,
+      "attack_pct": {
+        "treasure": [0, 0.23, 0.47, 0.7, 0.93, 1.16, 1.4, 1.63, 1.86, 2.09, 2.33],
+        "accessory": [0, 0.08, 0.16, 0.23, 0.31, 0.39, 0.47, 0.54, 0.62, 0.7, 0.78]
+      },
+      "mean_infusions_1_to_11": 516,
+      "most_infusions_1_to_11": 1121,
+      "xp_needed_from_phase_1": [10000, 11000, 12000, 13000, 14000, 15000, 16000, 17000, 18000, 19000],
+      "infusion_instant_pct": [2.7, 2.7, 2.7, 2.7, 1.8, 1.8, 1.8, 1.0, 1.0, 1.0],
+      "infusion_xp": [180, 180, 180, 180, 140, 140, 140, 100, 100, 100],
+      "alteration_instant_pct": [0.65, 0.65, 0.65, 0.65, 0.45, 0.45, 0.45, 0.25, 0.25, 0.25],
+      "alteration_xp": [45, 45, 45, 45, 35, 35, 35, 25, 25, 25]
+    }
+  },
+  "engraving_slots": {
+    "status": "client (EngraveSlotEnhance)",
+    "levels": 7,
+    "always_succeeds": true,
+    "cost_to_level_1_to_7": {"engraving_manual (각인 비법서, 65221001)": [100, 140, 180, 240, 300, 360, 450], "silver": [50000, 100000, 200000, 500000, 1000000, 2000000, 5000000]},
+    "unlock_item_level": [1, 500, 900, 1340, 1520]
+  },
+  "gems": {
+    "status": "official and datamined",
+    "damage_pct": [8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 50],
+    "cooldown_pct": [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 27],
+    "attack_pct": [0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1, 1.2, 1.4, 1.6],
+    "support_pct": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "fusion": {"up_to_10": 3, "11": "3 of level 10", "12": "2 of level 11"},
+    "slots": "11 for tradable gems shared by the roster; bound gems are per character and can't be fused"
+  },
+  "combat_power": {
+    "status": "client (BattlePoint) for the weights; the formula is exact on most characters",
+    "base_attack": "(sqrt(main stat x weapon power / 6) + flat) x (1 + amplification / 14000) x (1 + attack %); main stat = (gear + lines) x (1 + avatar %), weapon power = gear x (1 + %)",
+    "weights": "weights.json, which weights.py writes; the formula is in ../README.md"
+  },
+  "companions": {
+    "status": "client (CompanionPCEffect)",
+    "note": "base attack % each companion gives, by its group and at level 1, 50, 100, 150",
+    "attack_pct": {"1000": [0.04, 0.08, 0.12, 0.2], "2000": [0.05, 0.1, 0.15, 0.25], "3000": [0.06, 0.12, 0.18, 0.3], "4000": [0.08, 0.16, 0.24, 0.4], "5000": [0.1, 0.2, 0.3, 0.5]}
+  },
+  "scrolls": {
+    "status": "client (ItemEquipSlotEnchantScroll); every scroll of a grade holds the same",
+    "note": "Accessory scrolls are for necklace, earring, ring or bracelet, the same four times over; the market sells the first three. Using one sets the slot's phase and lines and clears its xp. lines: [kind, grade 0-4]; none is a defence line, without CP",
+    "accessory": [
+      {"grade": 1, "phase": 9, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 2, "phase": 8, "lines": [["skill_power", 4], ["skill_power", 4], ["none", 2]]},
+      {"grade": 3, "phase": 7, "lines": [["skill_power", 3], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 4, "phase": 5, "lines": [["skill_power", 4], ["skill_power", 1], ["skill_damage", 0]]},
+      {"grade": 5, "phase": 3, "lines": [["skill_power", 3], ["skill_power", 1], ["skill_damage", 0]]},
+      {"grade": 6, "phase": 1, "lines": [["skill_damage", 3], ["skill_damage", 2], ["skill_damage", 1]]}
+    ],
+    "seal": [
+      {"grade": 1, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_power", 4]]},
+      {"grade": 2, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_power", 3]]},
+      {"grade": 3, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_damage", 3]]},
+      {"grade": 4, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 3], ["skill_power", 3]]},
+      {"grade": 5, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 4], ["skill_power", 2]]},
+      {"grade": 6, "phase": 11, "lines": [["skill_power", 4], ["skill_power", 3], ["skill_damage", 3]]},
+      {"grade": 7, "phase": 11, "lines": [["skill_power", 3], ["skill_power", 3], ["skill_power", 3]]},
+      {"grade": 8, "phase": 11, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 9, "phase": 11, "lines": [["skill_power", 3], ["skill_power", 3], ["skill_damage", 3]]},
+      {"grade": 10, "phase": 10, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_power", 2]]},
+      {"grade": 11, "phase": 9, "lines": [["skill_power", 3], ["skill_damage", 3], ["skill_damage", 3]]},
+      {"grade": 12, "phase": 8, "lines": [["skill_power", 4], ["skill_damage", 3], ["skill_damage", 1]]},
+      {"grade": 13, "phase": 7, "lines": [["skill_power", 4], ["skill_power", 2], ["skill_power", 0]]},
+      {"grade": 14, "phase": 6, "lines": [["skill_power", 3], ["skill_damage", 3], ["skill_damage", 2]]},
+      {"grade": 15, "phase": 5, "lines": [["skill_power", 4], ["skill_damage", 2], ["skill_damage", 1]]},
+      {"grade": 16, "phase": 4, "lines": [["skill_damage", 3], ["skill_power", 2], ["skill_power", 1]]},
+      {"grade": 17, "phase": 3, "lines": [["skill_damage", 3], ["skill_power", 1], ["skill_damage", 2]]},
+      {"grade": 18, "phase": 2, "lines": [["skill_power", 2], ["skill_power", 2], ["skill_power", 0]]},
+      {"grade": 19, "phase": 2, "lines": [["skill_power", 2], ["skill_power", 1], ["skill_power", 0]]},
+      {"grade": 20, "phase": 1, "lines": [["skill_damage", 3], ["skill_power", 0], ["none", 2]]},
+      {"grade": 21, "phase": 1, "lines": [["skill_power", 1], ["skill_damage", 2], ["skill_damage", 0]]}
+    ]
+  },
+  "conversion": {
+    "status": "official",
+    "kept_binding": {
+      "Destiny Destruction Stone": [25, 1, "Life Destruction Stone"],
+      "Destiny Guardian Stone": [25, 1, "Life Guardian Stone"],
+      "Crystallized Destiny Destruction Stone": [5, 1, "Life Destruction Stone"],
+      "Crystallized Destiny Guardian Stone": [5, 1, "Life Guardian Stone"],
+      "Abidos Fusion": [5, 1, "Lumenter Fusion"],
+      "Superior Abidos Fusion": [1, 1, "Lumenter Fusion"],
+      "Lava's Breath": [1, 1, "Great Ember"],
+      "Glacier's Breath": [1, 1, "Great Needle"]
+    },
+    "growth_coin_1_note": "[tradable, bound] coins each, unless a count is in the name",
+    "growth_coin_1": {
+      "Destiny Leapstone x10": [4, 2],
+      "Great Destiny Leapstone": [2, 1],
+      "Shard pouch L": [18, 9],
+      "Shard pouch M": [12, 6],
+      "Shard pouch S": [6, 3],
+      "Metallurgy 11-14": [100, 50],
+      "Metallurgy 15-18": [4, 2],
+      "Metallurgy 19-20": [50, 25],
+      "Tailoring 15-18": [2, 1],
+      "Tailoring 19-20": [20, 10],
+      "Enhanced Metallurgy 19-20": [1000, 500],
+      "Enhanced Tailoring 19-20": [750, 375],
+      "Thrilling Metallurgy 12-15": [200, 100],
+      "Thrilling Metallurgy 16-19": [1000, 500],
+      "Thrilling Tailoring 12-15": [200, 100],
+      "Thrilling Tailoring 16-19": [500, 250],
+      "Advanced honing books": [2, 1]
+    },
+    "growth_coin_1_bound_only": {"Circulated Leapstone": 10, "Transferred Leapstone": 50, "Agony Thorn": 50, "Hellfire Keystone": 30, "Graced Shard": 50, "Shadow of Karma": 30},
+    "growth_coin_2": {"Destiny stone or chaos stone x10": 1, "Quality chaos stone, weapon": 5400, "Quality chaos stone, armour": 1800, "Bracelet rework ticket": 500},
+    "honor_shards": "silver", "destiny_shards_loose": "growth coin 1 (official, no rate given); 3 per 1,000 assumed, as every character bound pouch gives",
+    "coin_shop": {
+      "note": "growth coin 1; coin 2 buys cores at 50 and 150 (sources.json)",
+      "Life Destruction Stone x3": 10,
+      "Life Guardian Stone x30": 10,
+      "Lumenter Fusion": 20,
+      "Accessory core": 125,
+      "Treasure core": 375
+    }
+  },
+  "item_ids": {
+    "status": "official API",
+    "Life Destruction Stone": 66420011,
+    "Life Guardian Stone": 66420012,
+    "Lumenter Fusion": 66420015,
+    "Great Ember": 66420013,
+    "Great Needle": 66420014,
+    "Treasure core (보구 마력핵)": 66420003,
+    "Accessory core (장신구 마력핵)": 66420001,
+    "Life Crystal": 6899001,
+    "Esther energy": 66150010,
+    "gem level 7 to 12": [65043070, 65043080, 65043090, 65043100, 65043110, 65043120]
+  },
+  "raids": {
+    "status": "official",
+    "columns": ["raid", "mode", "difficulty", "item level", "combat power", "gold", "of it bound"],
+    "limits": "2 gold raids a week per character, on 6 characters",
+    "rows": [
+      ["Cathedral", "companion", "normal", 1700, 1000, 30000, 30000],
+      ["Cathedral", "any", "hard", 1715, 2350, 40000, 40000],
+      ["Cathedral", "any", "master", 1740, 3900, 50000, 50000],
+      ["Serca", "companion", "normal", 1700, 1250, 30000, 30000],
+      ["Serca", "companion", "hard", 1715, 2650, 42000, 42000],
+      ["Serca", "companion", "master", 1740, 4400, 50000, 50000],
+      ["Serca", "party", "hard", 1715, 2650, 42000, 31500],
+      ["Serca", "party", "master", 1740, 4400, 50000, 25000],
+      ["Serca", "party", "nightmare", 1765, 6900, 64000, 16000],
+      ["Belgardin", "companion", "normal", 1715, 2000, 40000, 40000],
+      ["Belgardin", "companion", "hard", 1740, 3400, 50000, 50000],
+      ["Belgardin", "companion", "master", 1765, 5700, 62000, 62000],
+      ["Belgardin", "party", "hard", 1740, 3400, 50000, 25000],
+      ["Belgardin", "party", "master", 1765, 5700, 62000, 15500],
+      ["Belgardin", "party", "nightmare", 1790, 8800, 75000, 0]
+    ],
+    "extra_chest": "32% of the gold"
+  },
+  "reward_combat_power_tiers": [0, 1100, 2200, 4750, 6100, 7500, 9600, 12700, 16100]
+}

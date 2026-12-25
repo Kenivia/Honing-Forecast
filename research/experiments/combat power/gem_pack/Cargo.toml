@@ -1,0 +1,15 @@
+[package]
+name = "gem-pack"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+# not a member of the repo's workspace
+[workspace]
+
+[dependencies]
+rand = "0.8"
+rayon = "1"
+
+[profile.release]
+debug = false

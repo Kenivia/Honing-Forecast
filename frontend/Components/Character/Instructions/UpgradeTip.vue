@@ -4,8 +4,9 @@ import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 import {
-  ALL_LABELS,
+  RUST_LABELS,
   NUM_BASE_MATS,
+  PART2,
   RATE_SCALE,
   SPECIAL_LEAP_LABELS,
 } from "@/Utils/Constants";
@@ -23,7 +24,7 @@ const percent = (x: number) =>
 const times = (x: number) =>
   `×${x.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
-const labels = computed(() => ALL_LABELS[active_profile.value.tier]);
+const labels = computed(() => RUST_LABELS[active_profile.value.tier]);
 const base = computed(() =>
   props.upgrade.costs
     .slice(0, NUM_BASE_MATS)
@@ -53,7 +54,9 @@ const optional = computed(() => {
     u.is_normal_honing ? info.normal_uindex_to_id : info.adv_uindex_to_id
   )[u.piece_type_usize][u.upgrade_index];
   const special =
-    u.is_normal_honing && u.special_cost > 0
+    u.is_normal_honing &&
+    u.special_cost > 0 &&
+    active_profile.value.tier !== PART2
       ? [
           {
             label: SPECIAL_LEAP_LABELS[active_profile.value.tier],
@@ -62,17 +65,19 @@ const optional = computed(() => {
           },
         ]
       : [];
-  return ids.map((id) => {
-    // Rust's HashMap arrives as a Map
-    const one = info.all_juices[id][u.piece_type_usize].get(u.upgrade_index);
-    return {
-      label: labels.value[id + NUM_BASE_MATS],
-      amount: u.is_normal_honing ? one.normal_amt_used : one.adv_amt_used,
-      effect: u.is_normal_honing
-        ? `+${percent(one.normal_rate / RATE_SCALE)} chance`
-        : `${percent(one.adv_chances[0])} / ${percent(one.adv_chances[1])}`,
-    };
-  }).concat(special);
+  return ids
+    .map((id) => {
+      // Rust's HashMap arrives as a Map
+      const one = info.all_juices[id][u.piece_type_usize].get(u.upgrade_index);
+      return {
+        label: labels.value[id + NUM_BASE_MATS],
+        amount: u.is_normal_honing ? one.normal_amt_used : one.adv_amt_used,
+        effect: u.is_normal_honing
+          ? `+${percent(one.normal_rate / RATE_SCALE)} chance`
+          : `${percent(one.adv_chances[0])} / ${percent(one.adv_chances[1])}`,
+      };
+    })
+    .concat(special);
 });
 </script>
 

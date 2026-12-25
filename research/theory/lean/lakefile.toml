@@ -1,0 +1,21 @@
+name = "CPTheory"
+version = "0.1.0"
+defaultTargets = ["CPTheory"]
+allowNonModules = true
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "CPTheory"
+
+# Both pinned: the Mathlib is the one this MDPLib was built with (its lake-manifest.json), as is lean-toolchain
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "9d0902af463b74b88d2b46f1d4efe3598f0dfd04"
+
+[[require]]
+name = "mdplib"
+git = "https://github.com/formalproofs/MDPLib"
+rev = "e4173f245e459707f0feaf092c5589c5a4334c72"

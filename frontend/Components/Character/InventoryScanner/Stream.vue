@@ -60,6 +60,9 @@ import { show_debug } from "./ScannerUIutils";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
 import Collapsible from "@/Components/Common/Collapsible.vue";
 import QuestionMark from "@/Components/Common/QuestionMark.vue";
+import FloatingWindow from "./FloatingWindow.vue";
+
+const DEV = import.meta.env.DEV;
 const runtime = useRuntimeStore();
 
 const props = defineProps<{
@@ -571,6 +574,12 @@ watch(scan_wipes, () => (source.stream || replay) && start_scanner());
         >
           Reset scan
         </button>
+        <!-- a proof of concept so far -->
+        <FloatingWindow
+          v-if="DEV"
+          :capturing="status === 'capturing'"
+          :fps="sent_fps"
+        />
         <span
           v-if="status === 'idle' && has_progress"
           class="self-center text-sm text-(--warning)"

@@ -1061,10 +1061,9 @@ fn shifted(
     amount: usize,
     give: bool,
 ) -> Option<Vec<OneState>> {
-    let pool = model
-        .strides
-        .iter()
-        .position(|&this| this == stride)
+    // an empty pool has the stride of the one after it
+    let pool = (0..model.pools.len())
+        .find(|&pool| model.strides[pool] == stride && !model.pools[pool].is_empty())
         .unwrap();
     let wide = model.pools[pool].len() + 1;
     let mut plan = model.canonical(&model.indices(payload));

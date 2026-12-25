@@ -1,5 +1,5 @@
 // Minimal assertion helper. A suite exits non-zero if anything failed.
-import { ALT_BANDS, MAIN_BANDS } from "@/Utils/Constants";
+import { ALT_BANDS, MAIN_BANDS, PART2_SOURCES } from "@/Utils/Constants";
 import { ilevel } from "@/Utils/HoningUtil";
 
 let failures = 0;
@@ -31,13 +31,23 @@ export function differences(got: any, want: any, path = ""): string[] {
   ) {
     return JSON.stringify(got) === JSON.stringify(want) ? [] : [path];
   }
+  // a Part 2 material is unticked with what turns into it
+  if (path.endsWith(".disabled") && Array.isArray(got))
+    got = got.filter((label) => !(label in PART2_SOURCES));
   const keys = new Set([...Object.keys(got), ...Object.keys(want)]);
   return [...keys].flatMap((k) => differences(got[k], want[k], `${path}.${k}`));
 }
 
-// What a load changes in an old save: its choice_seed is dropped; KR's and RU's prices and bundles (2026-12) come from the defaults.
+// What a load changes in an old save: what Part 2 added (its materials, the belt, the preview) comes from the
+// defaults; its choice_seed is dropped; KR's and RU's prices and bundles (2026-12) come from the defaults.
 export const load_changes = (p: string) =>
   p.endsWith(".choice_seed") ||
+  /\.normal_grid\.7$|\.part1$|\.part2_ilevels$|\.sidereal_ilevel$|\.part2_wants$/.test(
+    p,
+  ) ||
+  /\.values\.(Life Red|Life Blue|Lumenter Fusion|Great Needle|Great Ember)( x1)?$/.test(
+    p,
+  ) ||
   // auto_fetch became overwrite_manual_prices, its off saves stamping their own prices
   p === ".auto_fetch" ||
   p === ".overwrite_manual_prices" ||

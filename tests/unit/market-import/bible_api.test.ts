@@ -117,6 +117,27 @@ describe("sidereal weapon", () => {
     });
     expect(with_weapon(9)).toMatchObject({ plus_n: 25, tier: 0, adv: 40 });
   });
+  it("tells the Ella from the character's item level", () => {
+    const copy = structuredClone(serca);
+    const character = structuredClone(ROSTERS.rosters[0].characters[0]);
+    for (const { items } of copy.loadouts)
+      for (const item of items)
+        if (item.slot === "weapon")
+          Object.assign(item, { id: 113514230, data: { honing: 7 } });
+        else {
+          item.id = 134620000;
+          item.data.honing = 12;
+        }
+    for (const weapon of [1635, 1665, 1695, 1785]) {
+      character.ilvl = Math.round(((1735 * 5 + weapon) / 6) * 100) / 100;
+      const { pieces } = loadouts_to_result(copy.loadouts, character);
+      expect(pieces[5].ilevel).toBe(weapon);
+    }
+    character.ilvl = 1700;
+    expect(loadouts_to_result(copy.loadouts, character).pieces[5].ilevel).toBe(
+      1695,
+    );
+  });
 });
 
 describe("API or scraping", () => {

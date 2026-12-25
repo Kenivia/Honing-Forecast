@@ -1,4 +1,9 @@
-import { SIDEREAL_ILEVELS, WORKER_URL } from "@/Utils/Constants";
+import {
+  NUM_ADV_PIECES,
+  sidereal_stage,
+  WEAPON_ROW,
+  WORKER_URL,
+} from "@/Utils/Constants";
 import { parse_locale_int } from "@/Utils/InputColumn";
 import { MarketRegions } from "@/Utils/MarketDataFetcher";
 import { Ref } from "vue";
@@ -49,14 +54,15 @@ export interface UwuowoPiece {
   tier: number;
   adv: number;
   sidereal_level?: number;
+  part2?: boolean; // already the new gear
 }
 
 // sidereal weapon: +9 or below counts as +25 T4, +10 and up as +25 Serca
-function sidereal_piece(level: number): UwuowoPiece {
+function sidereal_piece(level: number, ilevel?: number): UwuowoPiece {
   const tier = level >= 10 ? 1 : 0;
   return {
     plus_n: 25,
-    ilevel: SIDEREAL_ILEVELS[level],
+    ilevel: sidereal_stage(level, ilevel)[0],
     tier,
     adv: tier === 0 ? 40 : NaN,
     sidereal_level: level,
@@ -283,10 +289,20 @@ export function loadouts_to_result(
   );
   const by_slot = (slot: string) =>
     newest.items.find((item: any) => item.slot === slot);
+  const is_sidereal = (item: any) => Math.floor(item.id / 10000) === 11351;
+  // the weapon's item level is what the armour leaves of the character's
+  const weapon = API_SLOTS.slice(0, WEAPON_ROW).reduce((left, slot) => {
+    const { id, data } = by_slot(slot);
+    const serca = Math.floor(id / 10000) === 13462;
+    return (
+      left -
+      (serca ? 1675 : 1590 + (data.advancedHoning ?? 0)) -
+      data.honing * 5
+    );
+  }, character.ilvl * NUM_ADV_PIECES);
   const pieces: UwuowoPiece[] = API_SLOTS.map((slot) => {
     const item = by_slot(slot);
-    if (Math.floor(item.id / 10000) === 11351)
-      return sidereal_piece(item.data.honing);
+    if (is_sidereal(item)) return sidereal_piece(item.data.honing, weapon);
     const tier = Math.floor(item.id / 10000) === 13462 ? 1 : 0;
     return {
       plus_n: item.data.honing,
@@ -322,6 +338,7 @@ export function kr_to_result(found: any): UwuowoCharResult {
       ilevel: item?.ilvl ?? NaN,
       tier,
       adv: tier === 0 ? (item?.adv ?? 0) : NaN,
+      part2: true,
     };
   });
   pieces.push({
@@ -393,7 +410,7 @@ export function parse_char(
         const ilevel = parse_locale_int(bottom_row.children[1].textContent);
         // sidereal weapon
         if (top_row.children[2].textContent === "T0")
-          return sidereal_piece(plus_n);
+          return sidereal_piece(plus_n, ilevel);
         let tier: number;
         let adv: number;
         // console.log(top_row.children);

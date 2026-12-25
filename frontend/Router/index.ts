@@ -10,6 +10,7 @@ import GemsView from "@/Components/Market/GemsView.vue";
 import RosterView from "@/Components/RosterView.vue";
 import { REGION_SLUGS, useRosterStore } from "@/Stores/RosterConfig";
 import type { CharProfile } from "@/Stores/CharacterProfile";
+import { PART2 } from "@/Utils/Constants";
 import { ALL_VERSIONS, LATEST_VERSION } from "@/Utils/Changelog";
 import InfoView from "@/Components/Info/InfoView.vue";
 import ChangeLog from "@/Components/Info/ChangeLog.vue";
@@ -166,7 +167,11 @@ router.beforeEach((to) => {
   const region = to.params.region as string | undefined;
   if (name === undefined || region === undefined) return;
   const store = useRosterStore();
-  if (store.profile_index_by_route(region, name) < 0) {
+  const at = store.profile_index_by_route(region, name);
+  // the other pages know the gear and materials of before Part 2
+  if (store.all_profiles[at]?.tier === PART2 && to.name !== "calc")
+    return { name: "calc", params: to.params };
+  if (at < 0) {
     const found = store.profile_index_by_name(name);
     return {
       name: to.name,

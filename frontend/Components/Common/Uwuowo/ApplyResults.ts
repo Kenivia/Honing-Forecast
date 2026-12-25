@@ -1,17 +1,64 @@
 import { CharProfile } from "@/Stores/CharacterProfile";
 import { UwuowoPiece } from "./UwuowoUtils";
 import {
-  apply_done_want,
   change_tier,
   convert_apply_done_want,
 } from "@/Components/Character/StatusInput/StatusInputUtil";
-import { ADV_COLS, NUM_ADV_PIECES, WEAPON_ROW } from "@/Utils/Constants";
+import { ADV_COLS, NUM_ADV_PIECES, PART2, WEAPON_ROW } from "@/Utils/Constants";
+import {
+  copied_ilevel,
+  enter_preview,
+  leave_preview,
+  transfer_piece,
+} from "@/Utils/Part2";
+import { apply_done_want, row_level } from "@/Utils/StatusGrid";
 import {
   grids_to_keyed,
   to_upgrade_key,
   UpgradeStatus,
 } from "@/Utils/KeyedUpgrades";
 import { grid_change_callback } from "@/Components/Character/CharWorkerUtils";
+
+const part2_piece = (piece: UwuowoPiece) =>
+  piece.part2
+    ? { slot: piece.plus_n, ilevel: piece.ilevel || 0 }
+    : transfer_piece(
+        piece.tier,
+        piece.plus_n,
+        piece.adv,
+        piece.sidereal_level === undefined
+          ? null
+          : { level: piece.sidereal_level, ilevel: piece.ilevel },
+      );
+
+// Once Part 2 is live: gear from before it as slot levels and new gear. Neither goes down, so a
+// character not fetched since the update keeps what was typed.
+function apply_slots(profile: CharProfile, results: UwuowoPiece[]) {
+  const ilevels = results
+    .slice(0, NUM_ADV_PIECES)
+    .map((piece) => part2_piece(piece).ilevel);
+  ilevels.push(copied_ilevel(ilevels[WEAPON_ROW]));
+  profile.part2_ilevels = ilevels.map((ilevel, i) =>
+    Math.max(ilevel, profile.part2_ilevels?.[i] ?? 0),
+  );
+  results.forEach((piece, row) => {
+    const cells = profile.normal_grid[row];
+    const level =
+      row === NUM_ADV_PIECES ? piece.plus_n : part2_piece(piece).slot;
+    apply_done_want(
+      Math.max(level, row_level(cells, false)),
+      row_level(cells, true),
+      cells,
+      true,
+    );
+  });
+  profile.keyed_upgrades = grids_to_keyed(
+    profile.normal_grid,
+    profile.adv_grid,
+    profile.keyed_upgrades,
+    PART2,
+  );
+}
 
 export function apply_results(
   target_profile: CharProfile,
@@ -22,7 +69,21 @@ export function apply_results(
 ) {
   if (class_name) target_profile.class_name = class_name;
   target_profile.fetched_at = Date.now();
-  target_profile.sidereal_level = results[WEAPON_ROW]?.sidereal_level ?? null;
+  const weapon = results[WEAPON_ROW];
+  target_profile.sidereal_level = weapon?.sidereal_level ?? null;
+  target_profile.sidereal_ilevel =
+    target_profile.sidereal_level === null ? null : weapon.ilevel;
+  if (target_profile.part1) {
+    // the gear of a preview is what was fetched, seen through it again
+    leave_preview(target_profile);
+    apply_results(target_profile, results, true, class_name, keep_tier);
+    enter_preview(target_profile);
+    return grid_change_callback(dont_run);
+  }
+  if (target_profile.tier === PART2) {
+    apply_slots(target_profile, results);
+    return grid_change_callback(dont_run);
+  }
   const old_tier: number = target_profile.tier;
   const main = results.slice(0, NUM_ADV_PIECES);
   // manual fetch: Serca once every piece is ready to transfer (+20 with adv +40, Serca or sidereal), else T4

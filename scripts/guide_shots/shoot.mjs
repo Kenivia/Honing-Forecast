@@ -138,7 +138,7 @@ const SHOTS = {
   async freetap(page) {
     await example_char(page);
     // the first free tap, so its order matches the instructions shot
-    const row = instruction_row(page, "Free tap this until");
+    const row = instruction_row(page, "free taps failed");
     await row.getByRole("button", { name: "Show input anyway" }).click();
     await fill(row.getByRole("spinbutton"), 120);
     await row.screenshot({ path: OUT + "freetap.png" });
@@ -146,7 +146,11 @@ const SHOTS = {
 
   async nonfreetap(page) {
     await example_char(page);
-    const row = instruction_row(page, "Do not use special");
+    // a row without the free-tap hint
+    const row = card(page, "Normal Honing Instructions")
+      .locator(".instruction-row")
+      .filter({ hasNotText: "free taps failed" })
+      .first();
     await row.getByRole("slider").fill("12");
     await row.screenshot({ path: OUT + "nonfreetap.png" });
   },

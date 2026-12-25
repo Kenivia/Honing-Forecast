@@ -11,6 +11,7 @@ These notes are high-level. They cover what is hard to work out from reading one
 | Path | What it is |
 | --- | --- |
 | `crates/core` (`hf-core`) | All honing maths: domain model, average-gold evaluation, optimizer. |
+| `crates/combat_power` (`hf-cp`) | Research: combat power under Part 2, DPS and supports, by the client's exact weights (`research/combat-power-gate/README.md`). Unused by the site. |
 | `crates/scanner` (`hf-scanner`) | Screen scanner image processing. In development. |
 | `crates/market` (`hf-market`) | Native market scanner: drives the game's Market and Auction House and reads prices, gems and accessories into SQLite. |
 | `crates/wasm` (`hf-wasm`) | Thin `wasm_bindgen` wrappers over core and scanner. The only crate the frontend loads. |
@@ -22,9 +23,9 @@ These notes are high-level. They cover what is hard to work out from reading one
 | `scanner_setup/` | Everything that builds, calibrates or tests the scanner: source icons (`templates/`), game-file extraction (`game_files/`), anchor setup, the tracked test stills (`test_stills/`), the suite and bench scripts (`scanner/`), the browser profiling scripts. |
 | `scripts/` | Changelog helper, the pre-deploy check, analytics pull and analysis (`analytics/`), the market parquet dataset and events list (`market/`, `pnpm market-dataset`, `Forecasting/Market.md`), the Income page's mock save (`mock income/`), the game-data generators (`game_files/`), the arena's scenario exports (`arena/`), the lab runner (`lab/`), perf and guide screenshots; everything scanner-specific lives in `scanner_setup/` instead. |
 | `tests/` | Playwright e2e tests (`tests/e2e/`), node-side frontend tests (migrations, the real-save fixture, cross-tier relations, `pnpm test:node`), Vitest unit and component tests (`unit/`, `pnpm test:unit`), and test fixtures (real saves `V7 config`, `v8 config`, `V10 config`, `V10 config 2`, `V11 config`, `v12 config.json`; `test-results/`). |
-| `research/` | Research code and data, by subject; heavy and raw data gitignored (root `.gitignore` by extension, folder `.gitignore`s for raw folders). `optimizer/`: arena scenarios, sets, results databases, report scripts, the lab (`lab/`), the overnight evaluator experiments (`core experiments/`). `income/`: analytics pulls (`scanner analytics/`), market dataset, patch notes, domain and income research, income noise. `forecasting/`: market price models (PyMC, Metropolis–Hastings, `pnpm forecast`, `Forecasting/Market model.md`) and their inputs and runs. `scanner/`: work in progress stills (`live/`). `combat power/`: client data for a combat power model and the proofs of concept for reaching a CP target (`README.md`). |
+| `research/` | Research code and data, by subject; heavy and raw data gitignored (root `.gitignore` by extension, folder `.gitignore`s for raw folders). `optimizer/`: arena scenarios, sets, results databases, report scripts, the lab (`lab/`), the overnight evaluator experiments (`core experiments/`). `income/`: analytics pulls (`scanner analytics/`), market dataset, patch notes, domain and income research, income noise. `forecasting/`: market price models (PyMC, Metropolis–Hastings, `pnpm forecast`, `Forecasting/Market model.md`) and their inputs and runs. `scanner/`: work in progress stills (`live/`). `combat-power-gate/`: reaching a target combat power for the least gold on average, under Part 2 (the focus: Part 2 data, CP model notes and the plan; code in `crates/combat_power`). `combat-power-main/`: the most combat power on average within a gold budget (to be revisited next). `experiments/`: all combat power research on Part 1, its crate `hf-combat-power` included (`README.md`). `theory/`: the combat power problem stated mathematically (`problem.tex`) and its proofs in Lean, for bounding what shortcuts cost (`README.md`). |
 
-Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-pack output), and `ignored/` (untracked: `junkyard/` (retired scripts and configs), `market/` (the market scanner's dev data folder), `scanner_tests/`, `perf/`, the old saddlepoint reference PDF). Game-file snapshots and the reader are in `scanner_setup/game_files/` (`snapshots/`, `reader/`, gitignored).
+Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-pack output), and `ignored/` (untracked: `junkyard/` (retired scripts and configs), `market/` (the market scanner's dev data folder), `scanner_tests/`, `perf/`, the old saddlepoint reference PDF). The game-file history (a local git repo) and the reader are in `scanner_setup/game_files/` (`history/`, `reader/`, gitignored).
 
 ## Build and run
 
@@ -38,7 +39,7 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/` (wasm-
 - Updating dependencies (`rustup update`, `cargo update`, `pnpm update`) stays within the declared semver ranges, never across a major version. Both sides have a release-age cooldown: Cargo `registry.global-min-publish-age = "10 days"` in `.cargo/config.toml` (needs Rust 1.100+; an older cargo warns and ignores it), pnpm `minimumReleaseAge: 6767` (minutes) in `pnpm-workspace.yaml`. `cargo upgrade` (cargo-edit) and `pnpm update --latest` cross majors and are deliberately left out.
 - `pnpm deploy` only checks (`scripts/pre_deploy_check.ps1`) you are on a clean `main`, then force-pushes (`--force-with-lease`) `main` to the `Production` branch (assumed to be what the hosted site builds from). It does not run tests.
 - `pnpm cloudflare-deploy` deploys the Worker separately; `pnpm cloudflare-dev` runs it remotely (lostark.bible answers only the remote one; cloud saves then use `hf-users-preview`).
-- `pnpm pull-analytics` downloads and deletes the analytics uploads, `pnpm pull-scans` the market scanner's passes, `pnpm analytics` pulls and then serves the plots (`Frontend/External services.md`).
+- `pnpm pull-analytics` downloads and deletes the analytics uploads, `pnpm pull-market` downloads the market agents' raw answers and passes (`crates/market/notes/Remote.md`, "What is uploaded"), `pnpm analytics` pulls and then serves the plots (`Frontend/External services.md`). `pnpm lobby-stats` pulls the same, merges the lobbies (`crates/market` `lobby_merge`) and serves `scripts/lobby_stats/app.py` (`crates/market/notes/Remote.md`, "Lobby monitor").
 - `pnpm relay-deploy` deploys the market relay, `pnpm relay-publish` publishes the market agent (`crates/market/notes/Remote.md`).
 - `pnpm market-dataset` rebuilds the forecasting dataset, `pnpm forecast` serves the forecasting GUI (`Forecasting/`).
 - `pnpm lab` runs the optimizer lab's batches (`Calculator core/Optimizer lab.md`).
@@ -82,14 +83,15 @@ Each note describes the code as it is now. Where something was tried and failed 
 - `Frontend/Wasm contract.md`: payload building, worker protocol, what must match Rust.
 - `Frontend/External services.md`: market prices, character import, analytics uploads, market scanner passes, changelogs.
 - `Frontend/UI components.md`: shared components; `HoverTip`, the site's hover tooltip.
-- `Part 2 update.md`: the upcoming Part 2 (2부) honing overhaul (slot honing, no advanced/special honing), what is disclosed and the gaps. Incomplete; lists the dates to update it.
+- `Part 2 update.md`: the Part 2 (2부) systems live in Korea since 2026-12-23 and due in the West on 2027-01-20: growth, transfers, effect on the calculator, gaps and sources.
 - `Lost Ark client.md`: driving the game (MCP servers, input, menus), how it draws what both scanners read, its life cycle (launch, maintenance, days), and what to redo when the game changes.
 - `Screen scanner/Pipeline.md`: capture to recognised slots, and what is still stubbed.
 - `Screen scanner/Developing and testing.md`: the test inputs, which check answers what (`scanner-check`, `scanner-suite`, e2e, profile), reproducing a case in the live game, debugging a misread, the benches.
 - `Screen scanner/Tooltips.md`: reading the hover tooltip, chests among it, and tying it to a slot.
 - `Screen scanner/Config and calibration.md`: the template config and brightness calibration.
 - `Screen scanner/Slot grid.md`: the scanner page's slot grid, slot statuses and manual edits.
-- `Screen scanner/Game files.md`: reading items, chests and icons out of the installed game, and what to re-run after a patch.
+- `Screen scanner/Floating window.md`: the always-on-top window over the game, what a browser can and cannot do there, and the plan for the combat power optimizer's UI.
+- `Screen scanner/Game files.md`: the game's own data (items, drops, skills, texts, icons) of the current and every older client: how any script reads it ("Reading the game files"), and what to re-run after a patch. Read it for anything that needs game data, not only for the scanner.
 - `Screen scanner/Currency.md`: silver, gold and shards off the inventory, the currency window, the bar at the top of the screen and gold's tooltip.
 - `Screen scanner/Manifest.md`: the scan as materials per band and chests, merged with saved pages and other characters, the export, and the budget snapshots.
 - `Screen scanner/Income.md`: the Income page: snapshots over time, their optimizer runs, the income estimate and manual income.

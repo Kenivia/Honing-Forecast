@@ -1178,6 +1178,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "hf-combat-power"
+version = "0.1.0"
+dependencies = [
+ "ahash",
+ "hf-core",
+ "rand 0.9.5",
+ "rayon",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "hf-core"
 version = "0.1.0"
 dependencies = [
@@ -1198,6 +1210,16 @@ dependencies = [
  "statrs",
  "web-sys",
  "web-time",
+]
+
+[[package]]
+name = "hf-cp"
+version = "0.1.0"
+dependencies = [
+ "rand 0.9.5",
+ "rayon",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1232,6 +1254,7 @@ dependencies = [
  "self-replace",
  "serde",
  "serde_json",
+ "sha1",
  "sha2",
  "strsim",
  "tokio",

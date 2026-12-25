@@ -121,7 +121,7 @@ def item_name(key):
     return "exchange" if kind == "exchange" else key
 
 
-SOURCES = {(0, False): "scanner pass", (0, True): "scanner daily", (1, False): "loa-buddy hourly", (1, True): "loa-buddy daily", (2, False): "kr market", (2, True): "kr daily", (3, False): "lostark.pro"}
+SOURCES = {(0, False): "scanner pass", (0, True): "scanner daily", (1, False): "loa-buddy hourly", (1, True): "loa-buddy daily", (2, False): "kr market", (2, True): "kr daily", (3, False): "lostark.pro", (4, True): "loachart daily"}
 
 
 def series_frame():
@@ -140,7 +140,7 @@ def series_frame():
         a = np.frombuffer(b"".join(bodies), dtype="<i4").reshape(-1, 2 + len(names))
         a = pd.DataFrame(a).drop_duplicates([0, 1], keep="last").to_numpy()
         src, day = a[:, 1] & 255, (a[:, 1] & 256) > 0
-        t = pd.to_datetime(a[:, 0] + np.where(day & (src == 2), 9 * 3600, 0), unit="s")
+        t = pd.to_datetime(a[:, 0] + np.where(day & np.isin(src, (2, 4)), 9 * 3600, 0), unit="s")
         t = t.where(~day, t.normalize())
         source = pd.Series([SOURCES[(s, d)] for s, d in zip(src, day)])
         for f, name in enumerate(names):

@@ -3,7 +3,9 @@
 use ahash::AHashMap;
 use hf_core::constants::BASE_JUICE_INFOS;
 use hf_core::honing_utils::chest::Chest;
-use hf_core::honing_utils::materials::{BandValue, NUM_BASE_MATS, OneMaterial, ValuationPlan};
+use hf_core::honing_utils::materials::{
+    BandValue, GOLD_LABEL, NUM_BASE_MATS, OneMaterial, ValuationPlan,
+};
 use hf_core::parser::OneUpgradeInput;
 use hf_core::payload::Payload;
 use serde::{Deserialize, Serialize};
@@ -224,4 +226,47 @@ pub fn dummy() -> Scenario {
         steps: vec![first, second, third],
         meta: Default::default(),
     }
+}
+
+/// Part 2 honing (tier 2) of the given (piece, upgrade index)s at `price` by row, nothing owned.
+#[cfg(test)]
+pub fn part2(upgrades: &[(usize, usize)], price: [f64; 9]) -> Payload {
+    let label = |row: usize| match row {
+        5 => GOLD_LABEL.to_string(),
+        _ => format!("m{row}"),
+    };
+    let mut payload = dummy().steps[0].clone();
+    payload.tier = 2;
+    payload.min_resolution = 1;
+    payload.material_labels = (0..price.len()).map(label).collect();
+    payload.materials = (price.iter().enumerate())
+        .map(|(row, &price)| {
+            let material = OneMaterial {
+                bound: 0.0,
+                roster: 0.0,
+                tradable: 0.0,
+                taxed_price: price,
+                market_price: price,
+            };
+            (label(row), material)
+        })
+        .collect();
+    payload.chests = Default::default();
+    payload.special_budget = 0;
+    payload.special_state = None;
+    payload.adv_cache = None;
+    payload.upgrade_info = (upgrades.iter())
+        .map(|&(piece_index, upgrade_index)| OneUpgradeInput {
+            piece_index,
+            upgrade_index,
+            is_normal_honing: true,
+            starting_artisan: Some(0.0),
+            starting_num_taps: Some(0),
+            state: None,
+            unlocked: false,
+            adv_progress: None,
+            double_balls: false,
+        })
+        .collect();
+    payload
 }

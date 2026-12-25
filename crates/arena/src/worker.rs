@@ -245,7 +245,7 @@ pub fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scenario::dummy;
+    use crate::scenario::{dummy, part2};
     use hf_core::optimizer::lab::{ALGOS, check};
 
     fn short_solve(seed: u64, algo: &str, step: usize) -> (f64, String) {
@@ -338,6 +338,55 @@ mod tests {
                 serde_json::to_string(&carried.to_essence()).unwrap(),
                 serde_json::to_string(&plan.to_essence()).unwrap()
             );
+        }
+    }
+
+    /// Part 2 upgrades alone against a DP over the artisan with all the juice or none, worked out apart (Python),
+    /// at the first Korean prices
+    #[test]
+    fn part2_costs_are_known() {
+        let price = [72.0, 11.0, 0.0, 0.0, 220.5, 1.0, 0.0, 600.5, 398.0];
+        for (piece, level, gold) in [
+            (5, 24, 5_188_349.2),
+            (6, 8, 184_593.5),
+            (6, 22, 1_421_650.5),
+            (0, 21, 900_324.2),
+            (7, 21, 900_324.2),
+            (7, 0, 15_936.5),
+        ] {
+            let state_bundle = StateBundle::from_payload(part2(&[(piece, level)], price));
+            let mut rng = StdRng::seed_from_u64(1);
+            let mut best = solve(&mut rng, state_bundle, None, &mut Probe::default()).best;
+            best.tuning = Tuning::reference();
+            let found = -best.evaluate(&mut Probe::default());
+            assert!(
+                (found / gold - 1.0).abs() < 1e-4,
+                "{piece} {level}: {found}"
+            );
+        }
+    }
+
+    /// a whole belt and vambrace from 0 with high levels of the rest, as a preview starts with
+    #[test]
+    #[ignore = "timing"]
+    fn part2_large_solve() {
+        let mut upgrades: Vec<(usize, usize)> = Vec::new();
+        for (piece, from, to) in [(7, 0, 25), (6, 0, 25), (5, 15, 25)] {
+            upgrades.extend((from..to).map(|level| (piece, level)));
+        }
+        upgrades.extend((0..5).flat_map(|piece| (15..23).map(move |level| (piece, level))));
+        let price = [72.0, 11.0, 0.0, 0.0, 220.5, 1.0, 0.0, 600.5, 398.0];
+        for count in [30, upgrades.len()] {
+            let mut payload = part2(&upgrades[..count], price);
+            payload.min_resolution = 10;
+            for material in payload.materials.values_mut() {
+                material.bound = 100_000.0;
+            }
+            let start = std::time::Instant::now();
+            let state_bundle = StateBundle::from_payload(payload);
+            let mut rng = StdRng::seed_from_u64(1);
+            let best = solve(&mut rng, state_bundle, None, &mut Probe::default()).best;
+            println!("{count} upgrades: {:?}, {}", start.elapsed(), -best.metric);
         }
     }
 

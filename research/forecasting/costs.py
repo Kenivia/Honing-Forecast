@@ -45,6 +45,11 @@ def prices(df, region):
     return w.ffill()
 
 
+def ensure_bin():
+    if not BIN.exists():
+        subprocess.run(["cargo", "build", "--release", "-p", "hf-arena", "--bin", "plan_costs"], cwd=ROOT, check=True)
+
+
 def run(tier, prices_row, upgrades, double_balls):
     body = {"tier": tier, "prices": {k: float(v) for k, v in prices_row.items() if np.isfinite(v)}, "double_balls": double_balls,
             "scrolls": True, "upgrades": [{"piece": p, "level": lv, "advanced": a} for p, lv, a in upgrades]}
@@ -54,8 +59,7 @@ def run(tier, prices_row, upgrades, double_balls):
 
 def upgrade_use(df, regions=("nae", "euc")):
     # expected use per single upgrade, week and region, with the date's rules applied (long table)
-    if not BIN.exists():
-        subprocess.run(["cargo", "build", "--release", "-p", "hf-arena", "--bin", "plan_costs"], cwd=ROOT, check=True)
+    ensure_bin()
     rows = []
     for region in regions:
         p = prices(df, region)
@@ -81,6 +85,27 @@ def step_costs(use):
             total = pd.concat([g.loc[(t, p, lv, a)].set_index("label")["use"] * n for t, p, lv, a, n in ups]).groupby(level=0).sum()
             rows += [(week, region, i, name, ilvl, label, x) for label, x in total.items()]
     return pd.DataFrame(rows, columns=["week", "region", "step", "name", "ilvl", "label", "use"])
+
+
+def level_costs(df, region="nae"):
+    # expected use and gold value of every single upgrade at the latest week's prices, for turning honing seen in the
+    # analytics and lobby data into materials: (tier, piece, level, advanced, label, use, gold); vambrace Serca only
+    ensure_bin()
+    p = prices(df, region)
+    week, row = p.index.max(), p.iloc[-1]
+    rows = []
+    for tier, pieces in ((0, ("armor", "weapon")), (1, ("armor", "weapon", "vambrace"))):
+        ups = [(p, lv, False) for p in pieces for lv in range(1, 26)]
+        ups += [(p, b, True) for p in ("armor", "weapon") for b in range(4)] if tier == 0 else []
+        labels, use = run(tier, row, ups, True)
+        for (piece, level, adv), amounts in zip(ups, use):
+            for label, x in zip(labels, amounts):
+                if x:
+                    x *= timeline.scale(week, tier, level, adv, label)
+                    rows.append((tier, piece, level, adv, label, x, x * row.get(label, 0)))
+    out = pd.DataFrame(rows, columns=["tier", "piece", "level", "advanced", "label", "use", "gold"])
+    out.to_csv(OUT / "level_costs.csv", index=False)
+    return out
 
 
 def build(df):

@@ -15,9 +15,9 @@ import argparse
 import numpy as np
 from PIL import Image, ImageDraw
 
-from game import HERE, ROOT, by_icon, icon_art, icon_info
+from game import FILES, ROOT, by_icon, icon_art, icon_info
 
-CACHE = HERE / "icons.npz"
+CACHE = FILES / "icons.npz"
 SHEET = ROOT / ".tmp" / "find_icon.png"
 SIZE = 64
 KEPT = 0.75  # share of an icon's opaque pixels scored: the rest absorbs the number and the cursor
@@ -40,7 +40,7 @@ def load_icons():
     icons = np.zeros((len(names), SIZE, SIZE, 4), np.uint8)
     for index, name in enumerate(names):
         icons[index] = np.asarray(icon_art(name).resize((SIZE, SIZE), Image.Resampling.LANCZOS))
-    np.savez_compressed(CACHE, names=np.array(names), icons=icons)
+    np.savez(CACHE, names=np.array(names), icons=icons)
     return names, icons
 
 

@@ -9,7 +9,7 @@ import { scanner_shown } from "@/Components/Character/InventoryScanner/ScannerUI
 import Sidebar from "@/Components/Common/Sidebar.vue";
 import ClassIcon from "@/Components/Common/ClassIcon.vue";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
-import { TAB_DRAG } from "@/Utils/Constants";
+import { PART2, TAB_DRAG } from "@/Utils/Constants";
 import { VueDraggable } from "vue-draggable-plus";
 const DEV = import.meta.env.DEV;
 const runtime = useRuntimeStore();
@@ -112,13 +112,29 @@ onUnmounted(() => {
         <RouterLink to="calc" class="side-bar-link" @click="close">
           Calc
         </RouterLink>
-        <RouterLink v-if="DEV" to="income" class="side-bar-link" @click="close">
+        <!-- these pages know the gear and materials of before Part 2 -->
+        <RouterLink
+          v-if="DEV && active_profile.tier !== PART2"
+          to="income"
+          class="side-bar-link"
+          @click="close"
+        >
           Income
         </RouterLink>
-        <RouterLink to="choices" class="side-bar-link" @click="close">
+        <RouterLink
+          v-if="active_profile.tier !== PART2"
+          to="choices"
+          class="side-bar-link"
+          @click="close"
+        >
           Choices
         </RouterLink>
-        <RouterLink to="scanner" class="side-bar-link" @click="close">
+        <RouterLink
+          v-if="active_profile.tier !== PART2"
+          to="scanner"
+          class="side-bar-link"
+          @click="close"
+        >
           Scanner
           <!-- span class="new-tag ml-2">beta</span> -->
         </RouterLink>

@@ -13,8 +13,10 @@ const NEW = process.env.HF_MOVE_NEW ?? "http://localhost:5173";
 const MODE = NEW.startsWith("https:") ? "staging" : "development";
 // the current key and version, so a version bump needs no change here
 const STORAGE = fs.readFileSync("frontend/Stores/ConfigStorage.ts", "utf8");
-const SAVE_KEY = STORAGE.match(/STORAGE_KEY = "(.+)"/)[1];
-const VERSION = Number(STORAGE.match(/STORAGE_VERSION = (\d+)/)[1]);
+const VERSION = Number(
+  STORAGE.match(/STORAGE_VERSION = PART2_LIVE \? \d+ : (\d+)/)[1],
+);
+const SAVE_KEY = `HF_CONFIG_V${VERSION}_COMPRESSED`;
 const BACKUP = fs.readFileSync(
   new URL("../honing-forecast-2026-10-17.json", import.meta.url),
   "utf8",

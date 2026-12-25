@@ -8,7 +8,7 @@ import {
 } from "./UwuowoUtils";
 
 import { computed } from "vue";
-import { PIECE_NAMES } from "@/Utils/Constants";
+import { PIECE_NAMES, PIECES_IN_TIER } from "@/Utils/Constants";
 import LabeledPieceIcon from "../LabeledPieceIcon.vue";
 
 const props = defineProps<{
@@ -51,7 +51,7 @@ const link = computed(() => profile_link(props.region, props.char_name));
       >
       <div class="-ml-3 grid grid-cols-[max-content_1fr_1fr_1fr]">
         <div
-          v-for="(piece, index) in PIECE_NAMES"
+          v-for="(piece, index) in PIECE_NAMES.slice(0, PIECES_IN_TIER[1])"
           :key="piece"
           class="contents"
         >

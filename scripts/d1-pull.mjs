@@ -41,11 +41,11 @@ function d1_once(command, db, target) {
   if (!command.file) return JSON.parse(out)[0].results;
 }
 
-// `parse` turns a row as stored into what is written; `spare` is an SQL condition on rows left in D1 after the pull
-export function pull({ db = "hf-analytics", table, dir, prefix, parse, spare }) {
+// `parse` turns a row as stored into what is written; `only`: an SQL condition on the rows pulled (and deleted); `spare` is an SQL condition on rows left in D1 after the pull
+export function pull({ db = "hf-analytics", table, dir, prefix, parse, only = "1", spare }) {
   const run = (command) => d1(command, db);
   // rows arriving during the pull are left for the next one
-  const cutoff = run(`SELECT MAX(id) AS max FROM ${table}`)[0].max;
+  const cutoff = run(`SELECT MAX(id) AS max FROM ${table} WHERE ${only}`)[0].max;
   if (cutoff === null) {
     console.log(`${table}: nothing to pull`);
     return;
@@ -53,7 +53,7 @@ export function pull({ db = "hf-analytics", table, dir, prefix, parse, spare }) 
   const rows = [];
   for (let last = 0; ;) {
     const page = run(
-      `SELECT * FROM ${table} WHERE id > ${last} AND id <= ${cutoff} ORDER BY id LIMIT ${PAGE}`,
+      `SELECT * FROM ${table} WHERE id > ${last} AND id <= ${cutoff} AND (${only}) ORDER BY id LIMIT ${PAGE}`,
     );
     if (page.length === 0) break;
     rows.push(...page.map(parse));
@@ -65,7 +65,7 @@ export function pull({ db = "hf-analytics", table, dir, prefix, parse, spare }) 
   fs.writeFileSync(file, JSON.stringify(rows));
   console.log(`written to ${file}`);
   if (!keep) {
-    run(`DELETE FROM ${table} WHERE id <= ${cutoff}${spare ? ` AND NOT (${spare})` : ""}`);
+    run(`DELETE FROM ${table} WHERE id <= ${cutoff} AND (${only})${spare ? ` AND NOT (${spare})` : ""}`);
     console.log(`${table}: deleted up to id ${cutoff}`);
   }
 }

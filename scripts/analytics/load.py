@@ -8,8 +8,6 @@ import pandas as pd
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 DATA = os.path.join(ROOT, "research", "income", "scanner analytics")
-FIGURES = os.path.join(DATA, "figures")
-BANDS = ["bound", "roster", "tradable"]
 
 
 def raw_uploads(include_dev=False):

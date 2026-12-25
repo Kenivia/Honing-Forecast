@@ -1,7 +1,5 @@
 import {
   ADV_COLS,
-  ALL_LABELS,
-  NORMAL_COLS,
   NORMAL_FLOOR,
   NUM_ADV_PIECES,
   PLUS_TIER_CONVERSION,
@@ -12,10 +10,13 @@ import {
   check_revert_ilevel_ok,
 } from "@/Utils/Helpers";
 import { UpgradeStatus } from "@/Utils/KeyedUpgrades";
+import { apply_done_want } from "@/Utils/StatusGrid";
 
 import { grid_change_callback } from "../CharWorkerUtils";
 import { CharProfile } from "@/Stores/CharacterProfile";
 import { useRuntimeStore } from "@/Stores/RuntimeState";
+import { enter_preview, leave_preview } from "@/Utils/Part2";
+import { settle_deductions } from "../Instructions/Details/NormalDetails/SuccessUtils";
 
 // what the tier button says, on it, on hover, and whether converting resets anything
 export const tier_label = (profile: CharProfile) =>
@@ -45,6 +46,23 @@ export function tier_tooltip(profile: CharProfile) {
         " cannot be mapped directly to a T4 upgrade.";
 }
 
+// results are by the labels of their tier
+function clear_results(profile: CharProfile) {
+  // may be a non-active character during a roster import, hence the lookup by id
+  const runtime = useRuntimeStore().for_char(profile.id);
+  runtime?.optimizer.cancel_and_clear_prev_result();
+  runtime?.histogram.cancel_and_clear_prev_result();
+  runtime?.marginal.cancel_and_clear_prev_result();
+}
+
+export function toggle_preview(profile: CharProfile) {
+  clear_results(profile);
+  settle_deductions(profile);
+  if (profile.part1) leave_preview(profile);
+  else enter_preview(profile);
+  grid_change_callback();
+}
+
 export function change_tier(target_profile: CharProfile, fetched?: boolean) {
   let old_tier = target_profile.tier;
   if (check_revert_ilevel_ok(target_profile) === true || fetched) {
@@ -57,18 +75,7 @@ export function change_tier(target_profile: CharProfile, fetched?: boolean) {
     !fetched
   )
     return;
-  if (ALL_LABELS.length != 2) {
-    // the upgrade-grid remap assumes two tiers
-    throw new Error(
-      "grid conversion between more than 2 tiers not implemented",
-    );
-  }
-
-  // may be a non-active character during a roster import, hence the lookup by id
-  const target_runtime = useRuntimeStore().for_char(target_profile.id);
-  target_runtime?.optimizer.cancel_and_clear_prev_result();
-  target_runtime?.histogram.cancel_and_clear_prev_result();
-  target_runtime?.marginal.cancel_and_clear_prev_result();
+  clear_results(target_profile);
 
   // Budgets are left as they are: a Serca character's T4 stock is counted as Serca when the
   // payload is built (merge_lower_tier).
@@ -135,26 +142,8 @@ export function convert_apply_done_want(
     row,
     fetched,
     // the always-done floor is stored as fetched; only fetches above it carry over
-    fetched_n > NORMAL_FLOOR[old_tier] ? to_new(fetched_n) : NORMAL_FLOOR[new_tier],
+    fetched_n > NORMAL_FLOOR[old_tier]
+      ? to_new(fetched_n)
+      : NORMAL_FLOOR[new_tier],
   );
-}
-
-// Done below +done (fetched below +fetched_below, or all if fetched), then Want below +want.
-export function apply_done_want(
-  done_plus_n: number,
-  want_plus_n: number,
-  row: UpgradeStatus[],
-  fetched?: boolean,
-  fetched_below = 0,
-) {
-  for (let col = 0; col < NORMAL_COLS; col++) {
-    row[col] =
-      col < done_plus_n
-        ? fetched || col < fetched_below
-          ? UpgradeStatus.FetchedDone
-          : UpgradeStatus.Done
-        : col < want_plus_n
-          ? UpgradeStatus.Want
-          : UpgradeStatus.NotYet;
-  }
 }

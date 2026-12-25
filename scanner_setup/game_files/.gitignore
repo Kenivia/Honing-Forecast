@@ -1,2 +1,7 @@
 reader/
 snapshots/
+check/
+checked.txt
+dump_all/bin/
+dump_all/obj/
+history/

@@ -28,9 +28,8 @@ from datetime import date
 
 from PIL import Image
 
-from game import ROOT, box, icon_art, icon_info, load_index, table, text
+from game import TEMPLATES, box, icon_art, icon_info, load_index, table, text
 
-TEMPLATES = ROOT / "scanner_setup/templates"
 ART = TEMPLATES / "ChestIcons"
 MONEY = {1: "Silver", 2: "Gold"}  # Item.GainMoneyType
 BOUND = {1: "CharBound", 2: "RosterBound"}  # Item.BindTarget, of an item whose BindType is not 0

@@ -5,6 +5,8 @@ import {
   convert_is_cheaper,
   effective_unit_prices,
   Material,
+  PART2,
+  PART2_LIVE,
   TIER_MATERIALS,
   unit_prices,
 } from "@/Utils/Constants";
@@ -151,18 +153,30 @@ function price_suffix(mat: Material): string {
     : "x" + size.toLocaleString("en-US");
 }
 
-const grids = computed((): GridConfig[] => [
-  {
-    tier: 0,
-    grid_template_columns: "250px 100px 150px", // market price a bit bigger to fit the x1mil silver suffix
-    materials: TIER_MATERIALS[0],
-  },
-  {
-    tier: 1,
-    grid_template_columns: "250px 100px 150px 138px",
-    materials: TIER_MATERIALS[1],
-  },
-]);
+const NARROW = "250px 100px 150px"; // market price a bit bigger to fit the x1mil silver suffix
+const GRID_NAMES = ["T4 materials", "Serca materials", "Materials"];
+const grids = computed((): GridConfig[] =>
+  PART2_LIVE
+    ? [
+        {
+          tier: PART2,
+          grid_template_columns: NARROW,
+          materials: TIER_MATERIALS[PART2],
+        },
+      ]
+    : [
+        {
+          tier: 0,
+          grid_template_columns: NARROW,
+          materials: TIER_MATERIALS[0],
+        },
+        {
+          tier: 1,
+          grid_template_columns: "250px 100px 150px 138px",
+          materials: TIER_MATERIALS[1],
+        },
+      ],
+);
 </script>
 
 <template>
@@ -172,7 +186,7 @@ const grids = computed((): GridConfig[] => [
       :key="grid.tier"
       class="card-shell outer-grid"
       role="group"
-      :aria-label="grid.tier == 0 ? 'T4 materials' : 'Serca materials'"
+      :aria-label="GRID_NAMES[grid.tier]"
       :style="{
         '--grid-cols': grid.grid_template_columns,
       }"

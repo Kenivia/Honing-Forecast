@@ -20,9 +20,8 @@ import numpy as np
 from PIL import Image
 
 from find_icon import load_icons
-from game import ROOT, load_index
+from game import TEMPLATES, load_index
 
-TEMPLATES = ROOT / "scanner_setup/templates"
 ART = TEMPLATES / "DecoyIcons"
 NEAR = 0.93  # the slot limit (SLOT_CONFIDENCE) is 0.935, and a slot scores up to 0.02 off what its template would
 SAME = 0.99
@@ -41,6 +40,11 @@ def render(art, back):
     full = (art[..., :3] * alpha + back * (1 - alpha)).round().astype(np.uint8)
     scale = lambda image: np.asarray(Image.fromarray(image).resize(SIZE, Image.Resampling.BILINEAR, box=(0, TOP, 64, 64)), dtype=np.float32)
     return np.stack([scale(x) for x in full])[:, 1:-1, 1:-1]
+
+
+# means of 9x11 blocks: how far these are apart is never more than how far the images are
+def blocks(images):
+    return images.reshape(len(images), 3, 9, 4, 11, 3).mean((2, 4)).reshape(len(images), -1)
 
 
 def main():
@@ -69,14 +73,20 @@ def main():
     pairs = sorted({(icon, rarity) for _, _, rarity, icon in index} - counted)
 
     out = []
+    own_blocks = blocks(own)
     for rarity in sorted({x[1] for x in pairs}):
         icons = [icon for icon, r in pairs if r == rarity]
         for start in range(0, len(icons), 500):
             chunk = icons[start : start + 500]
             images = render(arts[[at[x] for x in chunk]], backs[rarity])
-            alike = 1 - np.abs(images[:, None] - own[None]).mean((2, 3, 4)) / 255
             # under the hover highlight a chest's art on another rarity can pass as the template (Pipeline.md, "Slots")
             kin = np.array([icon in chest_art and (icon, rarity) not in tops for icon in chunk])
+            # only what can come within NEAR is scored; the rest stays 0
+            alike = np.zeros((len(chunk), len(own)), np.float32)
+            possible = 1 - np.abs(blocks(images)[:, None] - own_blocks[None]).mean(2) / 255 >= NEAR - 0.001
+            for i in np.flatnonzero(possible.any(1) | kin):
+                close = slice(None) if kin[i] else possible[i]
+                alike[i, close] = 1 - np.abs(images[i] - own[close]).mean((1, 2, 3)) / 255
             for found in np.flatnonzero(((alike.max(1) >= NEAR) | kin) & (alike.max(1) < SAME)):
                 out.append({"icon": chunk[found], "rarity": rarity, "like": names[int(alike[found].argmax())], "alike": round(float(alike[found].max()), 3)})
     out.sort(key=lambda row: (row["icon"], row["rarity"]))
