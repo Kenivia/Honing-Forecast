@@ -1,5 +1,5 @@
 // Cloud saves against the remote dev Worker (`pnpm cloudflare-dev`, localhost:8787) and the real lostark.bible, with
-// the author's token: BIBLE_TOKEN in .env.local (see bible_live.spec.ts). Remote dev binds USERS to hf-users-preview
+// the author's token: BIBLE_TOKEN in .env.local (see bible_live.spec.ts). Remote dev binds USERS to test-hf-users
 // (wrangler.toml), so this only ever empties and fills that database, never the real saves. lostark.bible answers only
 // Workers it lets through, which a plain local `wrangler dev` is not (403). One project: both would share the data.
 import { expect, test } from "@playwright/test";

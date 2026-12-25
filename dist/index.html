@@ -31,8 +31,8 @@
       // Domain move, old site's side: sends this browser's localStorage to migrate/index.html in hash chunks, then
       // redirects. Off unless VITE_MIGRATE_FROM is this origin; ?stay opts out. See AI notes "Frontend/Domain move".
       (async () => {
-        const FROM = "https://honing-forecast.pages.dev";
-        const TO = "https://honing-forecast.com";
+        const FROM = "";
+        const TO = "";
         if (!FROM || location.origin !== FROM) return;
         if (new URLSearchParams(location.search).has("stay")) return;
         window.hf_leaving = true; // main.ts skips mounting
@@ -108,8 +108,8 @@
         }
       })();
     </script>
-    <script type="module" crossorigin src="/assets/main-bOnLBhbG.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/main-BGaPMMp4.css">
+    <script type="module" crossorigin src="/assets/main-CiIBBrdT.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/main-D5oIwvyN.css">
   </head>
 
   <body>
