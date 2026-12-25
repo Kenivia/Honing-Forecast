@@ -215,7 +215,7 @@ Mean gold over the 200 cases of each, and how much dearer it gets when something
 - **The order hardly matters,** gems included. A fixed one will do: gems, relic and seal, then the accessories. Treasures before accessories is the only part worth keeping.
 - **Astrogems are worth 11-21%** once the cheap infusions are gone, and little before.
 - **Little is left to gain with nothing owned:** 3-7% over the bound at +4 and +8%.
-- **Gold really paid is as planned** without owned cores: between -0.9 and +1.5% (120 cases of 200 plays each).
+- **Gold really paid is as planned:** the plan is 2.1% over it at +1%, 1.2% over at +4% and 0.9% under at +8% with nothing owned (each ±1 to 2%).
 
 ### Owned materials
 
@@ -225,25 +225,25 @@ Mean gold over the 200 cases of each, and how much dearer it gets when something
 - **Owned infusion cores are part of the state** (`Chain::owned`): an infusion is cheap while cores last and dear after, so each slot is solved for every number of cores left, exactly. They are followed in at most 48 steps, wider ones only when that many don't cover what is used.
 - **Never count them at one price,** not even a tuned one that is set again as they run down: that is right with few or many cores and wrong between (below).
 
-**Test** (2026-12-24, 40 accounts, 40 plays each, 2,760 cases). 23 stocks, from nothing to 30 times a need of about 6 honing levels and 300 cores of each kind: honing materials only, cores only, both, lopsided, and the saved states of Western accounts. Accounts infused to 1M a % CP:
+**Test** (2026-12-24, 40 accounts, 32 plays each, 2,760 cases). 23 stocks, from nothing to 30 times a need of about 6 honing levels and 300 cores of each kind: honing materials only, cores only, both, lopsided, and the saved states of Western accounts. Accounts infused to 1M a % CP:
 
 | Owned | Gold paid, +4% CP | Dearer when the stock is ignored, +1 / 4 / 8% | Plan against paid, +4% |
 | --- | --- | --- | --- |
-| Nothing | 1.88M | | -1% |
-| Both, 0.3 times the need | 1.43M | +42 / 11 / 4% | +2% |
-| Both, 1 | 946k | +109 / 44 / 16% | +1% |
-| Both, 3 | 552k | +158 / 105 / 60% | 0% |
-| Both, 10 | 371k | +171 / 145 / 110% | +2% |
-| Both, 30 | 352k | +170 / 140 / 135% | +4% |
-| Honing materials only, 10 | 548k | +136 / 153 / 106% | +4% |
-| Cores only, 10 | 879k | +59 / 60 / 32% | +1% |
-| Western | 1.08M | +55 / 39 / 15% | +5% |
-| Western rich | 761k | +107 / 85 / 39% | +6% |
+| Nothing | 1.86M | | +1% |
+| Both, 0.3 times the need | 1.43M | +45 / 9 / 3% | +2% |
+| Both, 1 | 912k | +114 / 46 / 19% | +5% |
+| Both, 3 | 557k | +143 / 99 / 61% | 0% |
+| Both, 10 | 369k | +144 / 146 / 108% | +3% |
+| Both, 30 | 357k | +150 / 137 / 136% | +2% |
+| Honing materials only, 10 | 587k | +128 / 131 / 102% | -3% |
+| Cores only, 10 | 841k | +58 / 67 / 32% | +5% |
+| Western | 1.11M | +52 / 33 / 13% | +2% |
+| Western rich | 780k | +106 / 77 / 39% | +4% |
 
-- **The stock must be counted,** at every size: never clearly worse than ignoring it (2 of 8,280 are over 2 sigma, fewer than chance gives).
-- **Honing materials matter for everyone, cores only early on.** Infused to 3M, 30 times the cores saves 17% at +4%, 10 times the honing materials 63%.
-- **Planning honing again after each upgrade** saves 0-1.4%, most when the stock about covers the plan.
-- **The bound** is 4-9% under what is paid at +4% with nothing owned, 7-17% with honing materials, up to 27% with a middling number of cores. How much of that can be gained is not known.
+- **The stock must be counted,** at every size: next to never clearly worse than ignoring it (2 of 8,280 are over 2 sigma, fewer than chance gives).
+- **Honing materials matter for everyone, cores only early on.** Infused to 3M, 30 times the cores saves 17% at +4%, 10 times the honing materials 61%.
+- **Planning honing again saves little:** at +1 / 4 / 8%, 0.7 / 0.5 / 0.5% by streaks, 0.1 / 0.3 / 0.3% after each upgrade only, 0.3 / 0.3 / 0.4% after every tap. The most is 4.3%, at +1% with honing materials that about cover the need. Gold really paid is the same for all three within noise (±0.3 to 0.8%).
+- **The bound** is 5-7% under what is paid at +4% with nothing owned, 10-17% with honing materials (20-32% with 30 times the need), 6-16% with cores. How much of that can be gained is not known.
 
 ### Owned uncut astrogems
 
@@ -265,7 +265,7 @@ Gold saved by a pile (34 accounts with a core, infused to 1M, 12 piles each, 1 e
 
 **Known faults:**
 
-- **Just short of the target:** 24 of 1,440 middling cases still pay over 10% more than planned (at most 35%), likely by the sets still taken as one. Checking the real CP before stopping should end it.
+- **A few plans are too cheap:** 4 of 1,440 middling cases pay over 10% more than planned (and 3 sigma), 2 of 8,280 in the sweep. They are on three accounts, mostly at +1%, with cores owned. Not looked into.
 - **Slots are left for good** once the next is begun.
 - **Pooled means lean on the dearest accounts,** the few over 12,000 CP.
 - Prices not shuffled, held-out accounts not used.
@@ -275,9 +275,42 @@ Gold saved by a pile (34 accounts with a core, infused to 1M, 12 piles each, 1 e
 To redo, with `gate` = `cargo run --release -p hf-cp --example gate --`, times on 48 cores:
 
 - `gate runs 16 5e6 > results/runs.jsonl` (24 minutes), first
-- `gate stocks results/runs.jsonl 8 40 > results/stocks.jsonl` (32 minutes), `python summary_stocks.py results/stocks.jsonl`
+- `gate stocks results/runs.jsonl 8 32 > results/stocks.jsonl` (55 minutes; plays in multiples of 16, so that every gem run counts the same), `python summary_stocks.py results/stocks.jsonl`
 - `gate owned 30 > results/owned.jsonl` (32 minutes), then `OWNED=results/owned.jsonl gate piles results/runs.jsonl 12 > results/piles.jsonl` (35 minutes), `python summary_piles.py results/piles.jsonl`; `gate after 4 1.5e6` (9 minutes)
 - The first test's `orders.jsonl` was made by a mode that is gone; `summary_orders.py` still reads it.
+
+### Growth coins and selection chests
+
+`chests.rs`. A chest is owned stock that turns into one of its options, so it is split before anything is planned; when best to open one is not looked at. Coins are chests of fractions: 20 coins I give 6 destruction, 60 guardian, 1 fusion, 0.16 accessory or 0.053 treasure cores; 150 coins II give 3 accessory or 1 treasure core.
+
+**The rule** (`splits`): plan with a handful of splits, 17 on average, and keep the cheapest plan.
+
+- All for one option, each option once.
+- What honing would use if it brought 1/4, 1/2, 3/4 or all of the needed CP: shortages filled by gold worth, the rest to either core.
+- The same uses scaled up until the coins are spent. Without these the rule piles coins on cores where far more honing pays, up to 61% dearer.
+- Once more from the best plans found.
+
+**Test** (`gate coins`, 2026-12-24, 40 accounts infused to 1M, 6 stocks, 3,000 to 100,000 coins I and what the Western states' own materials give, 800 cases, 32 plays). Gold really paid saved by the coins, and how much dearer the plan is with every coin put into guardian stones (worth most on the market):
+
+| Owned | Coins I | Saved, +1 / 4 / 8% | All guardian, +1 / 4 / 8% |
+| --- | --- | --- | --- |
+| Nothing | 3,000 | 20 / 5 / 2% | +2 / 0 / 0% |
+| Nothing | 30,000 | 45 / 21 / 11% | +35 / 9 / 3% |
+| Western | their own | 12 / 6 / 3% | +10 / 5 / 2% |
+| Western rich | their own | 7 / 11 / 7% | +10 / 12 / 8% |
+| Western | 30,000 | 19 / 14 / 9% | +16 / 12 / 6% |
+| All cases | | 21 / 14 / 10% (±0.7 / 0.4 / 0.2) | +15 / 10 / 6% |
+
+- **Coins matter,** about 12,000 (the median of the Western states) save 3 to 12%.
+- **The rule is as good as the best of all 70 splits into quarters:** within 0.1% pooled. Over 5% dearer in 6 of 2,400 plans, the worst 16%, all on accounts under 2,700 CP. It takes about 33 s a case on one core.
+- **Guardian stones only while few coins and few stones are owned.** With more, most go to destruction and fusion, about a fifth to accessory cores, next to none to treasure cores.
+- **Coins II go to accessory cores:** all of them there is within 0.1% pooled of the best split (720 cases). At +4% on a Western stock 30,000 save 8%, 100,000 18%. Karma alone was seen to give 48,000 and 122,800 (`AI notes/Part 2 update.md`, Gaps); the test accounts own none.
+- **A coin saves far less than its market worth of 33 gold** once there are many: at +4% with nothing owned 25 gold at 3,000 coins, 14 at 30,000, 7 at 100,000.
+- **Assumed:** loose Destiny Shards give 3 coins per 1,000, as character-bound pouches do. The notices say they become coins, but no rate was found. Tradable coins, which sell at a fixed 10 gold, are treated as bound ones.
+
+`Sure` was sometimes dearer with more stock, which can't be right (23 of 1,200 cases by over 0.2%, worst 6%): its prices are tuned by a search. `Sure::more` also looks at the prices of the plans without the coins; the other modes still use `Sure::new`.
+
+To redo: `gate coins results/runs.jsonl 4 32 > results/coins.jsonl` (75 minutes on 40 cores), `COIN=2 gate coins results/runs.jsonl 10 32 > results/coins_two.jsonl` (27 minutes), `python summary_coins.py <file>`.
 
 ### Middling stocks
 
@@ -294,7 +327,7 @@ The hard case: enough owned to change the plan, not enough to finish it (user, 2
 | 1-1.5 | +2 / 7% | +0.2 / 1% | -3% | -11% |
 | Over 3 | +0.2 / 2% | +0.1 / 1% | 0% | -7% |
 
-On whole characters (`gate stocks`, 160 plays, the 4 middling stocks with cores: 480 cases), cores in the state against one price:
+On whole characters (`gate stocks`, 160 plays, the 4 middling stocks with cores: 480 cases), cores in the state against one price (both by an older `play`, which counted gems about 1% wrong; with the present one the plan is within 0.6% of what is paid at every target):
 
 | Target | Gold really paid | Plan against paid, before / now | By stock and how far infused |
 | --- | --- | --- | --- |
@@ -306,21 +339,36 @@ Clearly dearer (2 sigma) in 4 of 1,440, cheaper in 108.
 
 - **The price was the fault, not the order.** Going back to a slot or changing over at any time saves next to nothing.
 - **The bound is loose, most at the kink.** Don't read the gap to it as something to gain.
-- **Merging near sets of lines is fine to plan by, not to play by:** with sets within 0.1% CP taken as one, a slot can seem to reach the target and fall just short, and the next sure upgrade cost one account 1.4M more. Play with sets within 0.02% (`slots(.., fine)`); the site must check the real CP before it says stop.
+- **Merging near sets of lines is fine to plan by, not to play by:** with sets within 0.1% CP taken as one, a slot can seem to reach the target and fall just short, and the next sure upgrade cost one account 1.4M more. `play` sorts the sets anew at each slot's turn by what they are worth on the character as it is, never one that reaches the target with one that doesn't (`Slot::turn`), and decides every infusion on that. The site must check the real CP too before it says stop.
 - Two treasures at +1 and +4% are the worst: 5-7% lost by the old rule.
 
-**Honing** (`honing_small`: three real upgrades of 12% or more a tap and purchases, tap by tap, any order, juice or not, giving up at any time; 80 cases a cell). Gold over the best play, pooled:
+**Honing** (`honing_small`: three real upgrades of 12% or more a tap and purchases, any order, juice or not, giving up at any time; 80 cases a cell).
 
-| Materials owned, of the need | One upgrade's worth of CP: fixed plan / again after each upgrade / after each tap | Two or so |
+**A plan is played in streaks,** as the game's consecutive honing (`AI notes/Part 2 update.md`) lets a player: one piece, no juice or all of it, until it succeeds or something owned runs out. Only then is it planned again (`Within::Streak`).
+
+- **The button itself costs nothing.** A failed tap tells nothing new, Artisan's rises by a fixed amount, so streaks of chosen lengths can play any plan by taps. Only the number of choices matters.
+- **No juice or all of it is enough:** at most 0.3% dearer than the best mix of any level from +8 on at market prices, 1.9% with juice at a quarter to twice its price.
+
+Gold over the best play by taps, pooled:
+
+| Materials owned, of the need | Best, chosen again when a streak ends / only at a success | Planned again when a streak ends / after each tap / each upgrade |
 | --- | --- | --- |
-| None | 0 / 0 / 0% | 0 / 0 / 0% |
-| 0.25 | 4 / 4 / 2% | 2 / 2 / 0.2% |
-| 0.5 | 10 / 10 / 4% | 3 / 3 / 1% |
-| 1 | 12 / 12 / 3% | 2 / 2 / 1% |
-| 1.5 | 9 / 9 / 3% | 2 / 2 / 1% |
-| 3 | 0 / 0 / 0% | 0.6 / 0.5 / 0.1% |
+| **One upgrade's worth of CP:** none | 0.1 / 0.1% | 0.1 / 0 / 0% |
+| 0.25 | 0.2 / 2.6% | 1.8 / 1.7 / 2.4% |
+| 0.5 | 0.3 / 6.0% | 4.3 / 4.0 / 5.7% |
+| 1 | 0.7 / 5.1% | 1.9 / 1.3 / 4.2% |
+| 1.5 | 0.9 / 4.6% | 1.7 / 1.1 / 3.1% |
+| 3 | 0.1 / 0.1% | 0.1 / 0 / 0.1% |
+| **Two or so:** 0.25 | 0.1 / 2.4% | 0.2 / 0.2 / 2.0% |
+| 0.5 | 0.2 / 3.2% | 1.5 / 1.3 / 2.7% |
+| 1 | 0.5 / 2.8% | 0.8 / 0.6 / 1.7% |
+| 1.5 | 1.6 / 3.0% | 2.1 / 1.1 / 2.1% |
+| 3 | 0.2 / 0.8% | 0.7 / 0.1 / 0.5% |
+| **All three and more:** any | 0 / 0.3% | 0.1 / 0.1 / 0.3% |
 
-- **Plan again after every tap,** giving up included, not after every upgrade: it takes back half or more of the loss. The cases are small (20-70k gold), and with a larger target a fixed plan is within 0.3%.
+- **Stop when something owned runs out,** not only at a success: it takes a plan from 1.0-2.0 choices to 1.1-2.3 and most of the loss away.
+- The cases are small (11-200k gold for one or two upgrades).
+- **Giving a piece up** is only looked at after a tap on it. Allowed at once, two pieces can be given up for each other for ever.
 - **`Sure` finds nearly the best fixed plan at the kink too** (`gate swaps`): swapping its levels and juice about saves under 1% pooled in every stock, 22% in the worst of 3,600 cases, and that is 7k gold.
 
 To redo: `cargo run --release -p hf-cp --example gate_small -- 2` (and `3`), `EVERY=5` for every fifth case, then `python summary_small.py <files>`; `--example honing_small`, then `python summary_honing_small.py <file>`.
@@ -331,6 +379,7 @@ To redo: `cargo run --release -p hf-cp --example gate_small -- 2` (and `3`), `EV
 | --- | --- |
 | `tables.json` | Every number of the systems, each part marked client, official, datamined, derived or community |
 | `weights.json` | The CP weights, written by `weights.py [tag]` from a client in the game files' history (`AI notes/Screen scanner/Game files.md`). Run it again after a patch |
+| `sources.json` | What requests, compass, Paradise, Guardian Frontier, Ark Booster and the shops give, written by `sources.py [tag]` from a client. Run it again after a patch |
 | `prices.json` | Korean prices, written by `prices.py` from what the site's collector stored in D1 (read only; needs wrangler signed in). First-day prices: they still move a lot |
 | `characters.json` | 381 characters without names, with every infusion and polishing line by slot and every astrogem worn, written by `profiles.py` from `ignored/part2_kr/chars` |
 | `accounts.json` | The test accounts, written by `accounts.py`, read by `accounts.rs` (below) |
@@ -338,7 +387,7 @@ To redo: `cargo run --release -p hf-cp --example gate_small -- 2` (and `3`), `EV
 - **Infusion lines:** all lines and phases on the pages add up exactly with the table.
 - **Accessory scrolls** of grade 6 to 1 are phase 1, 3, 5, 7, 8, 9, with the same lines on every accessory. Seal scrolls have 21 grades, phase 1 to 11.
 - **A scroll sets the slot's phase and lines and clears its xp,** so it is a starting point: buy it before infusing.
-- **Gaps, left open (user, 2026-12-23):** Esther weapons, Consecration, and the coins.
+- **Gaps, left open (user, 2026-12-23):** Esther weapons, Consecration, and how many coins karma, quality and loose shards give.
 
 ### Test accounts
 

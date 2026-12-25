@@ -15,6 +15,8 @@ pub const MATERIALS: [&str; 7] = [
     "accessory core",
     "treasure core",
 ];
+/// those of honing come first
+pub const HONED: usize = 5;
 pub const WEAPON_STONE: usize = 0;
 pub const ARMOUR_STONE: usize = 1;
 pub const FUSION: usize = 2;

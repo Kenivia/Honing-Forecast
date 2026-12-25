@@ -25,6 +25,8 @@ pub struct Account {
 pub struct Owned {
     pub name: String,
     amounts: HashMap<String, f64>,
+    /// growth coins 1
+    pub coins: f64,
 }
 
 impl Owned {

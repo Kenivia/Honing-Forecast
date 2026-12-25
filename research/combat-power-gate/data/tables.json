@@ -89,6 +89,15 @@
       "accessory": {"cores": 10, "gold": 1000},
       "alteration": "1 controller; kind or grade of one line; up to 3 before saving"
     },
+    "controllers": {
+      "status": "official (notice 13625, 13623) and client; Korea, untradable, all limits per roster",
+      "crystals_each": {"accessory": 35, "treasure": 100, "limit": "3 of each a week"},
+      "snow_festival": {"accessory": 3, "treasure": 1, "until": "2027-03-17"},
+      "aldebaran_pass_free": {"accessory": 3, "treasure": 1, "until": "2027-03-17"},
+      "aldebaran_pass_paid": {"accessory": 9, "treasure": 3, "certificate_shop": "2 treasure for 19 and 1 accessory for 3, once each; or a gamble of 30: 7 treasure 10%, 15 accessory 25%"},
+      "cash_a_month": "accessory: 10 + 300 cores for 11,000 royal crystals; treasure: 10 + 300 cores for 33,000; 3 of each",
+      "mileage": "accessory 2,000 (3 a week, silver rank); treasure 5,500 (monthly, gold rank); 1 of each for 7,000 (10 a month, platinum rank)"
+    },
     "lines": 3,
     "rules": "official: an infusion rolls all 3 lines, each its kind and grade by itself, so kinds can repeat; saving puts all 3 in place of the saved 3; not saving loses them at the next infusion. xp left over is lost when the phase rises. At phase 11 infusing goes on without xp",
     "kind_pct": {"skill_power": 4.5, "skill_damage": 7, "flat_attack": 10.5, "main_stat": 18, "mana": 20, "physical_defence": 20, "magic_defence": 20},
@@ -223,9 +232,9 @@
     },
     "growth_coin_1_bound_only": {"Circulated Leapstone": 10, "Transferred Leapstone": 50, "Agony Thorn": 50, "Hellfire Keystone": 30, "Graced Shard": 50, "Shadow of Karma": 30},
     "growth_coin_2": {"Destiny stone or chaos stone x10": 1, "Quality chaos stone, weapon": 5400, "Quality chaos stone, armour": 1800, "Bracelet rework ticket": 500},
-    "honor_shards": "silver",
+    "honor_shards": "silver", "destiny_shards_loose": "growth coin 1 (official, no rate given); 3 per 1,000 assumed, as every character bound pouch gives",
     "coin_shop": {
-      "note": "which coin buys what is to be confirmed",
+      "note": "growth coin 1; coin 2 buys cores at 50 and 150 (sources.json)",
       "Life Destruction Stone x3": 10,
       "Life Guardian Stone x30": 10,
       "Lumenter Fusion": 20,

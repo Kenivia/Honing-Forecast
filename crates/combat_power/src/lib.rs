@@ -5,6 +5,7 @@
 pub mod accounts;
 pub mod astrogems;
 pub mod character;
+pub mod chests;
 pub mod cp;
 pub mod gate;
 pub mod honing;

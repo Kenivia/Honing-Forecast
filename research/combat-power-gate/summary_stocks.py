@@ -14,11 +14,12 @@ def row(rs, i):
     pct = lambda x: 100 * (x / paid - 1)
     worse = sum(x["paid"][0] > x["ignored"][0] + 2 * (x["paid"][1] ** 2 + x["ignored"][1] ** 2) ** 0.5 for x in p)
     return (f"{len(p):5} {paid / len(p) / 1e3:8.0f} {100 * se / paid:5.1f}% {pct(total(lambda x: x['planned'])):+7.1f}% "
-            f"{pct(total(lambda x: x['bound'])):+7.1f}% {pct(total(lambda x: x['ignored'][0])):+7.1f}% "
-            f"{100 * total(lambda x: x['again saves'][0]) / paid:6.2f}% {100 * total(lambda x: x['taps save'][0]) / paid:6.2f}% {worse:5}")
+            f"{pct(total(lambda x: x['bound'])):+7.1f}% {pct(total(lambda x: x['ignored'][0])):+7.1f}%"
+            + "".join(f"{100 * total(lambda x: x[k][0]) / paid:7.2f}%" for k in ("saved", "saved by upgrades", "saved by taps"))
+            + f" {worse:5}")
 
 
-HEAD = f"{'':34}cases  paid k  noise  planned    bound  ignored   again    taps worse"
+HEAD = f"{'':34}cases  paid k  noise  planned    bound  ignored  streak upgrade    taps worse"
 if __name__ == "__main__":
     for i, need in enumerate(p["need"] for p in R[0]["played"]):
         for g in sorted({r["grown"] for r in R}):

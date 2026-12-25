@@ -21,9 +21,12 @@ WANTED = (("support", 20), ("dps", 40))
 BANDS = 8
 # as system.rs MATERIALS
 MATERIALS = ["weapon stone", "armour stone", "fusion", "ember", "needle", "accessory core", "treasure core"]
-# a saved state's label -> its name in tables.json `conversion`; leaps, shards and books only give coins
+# a saved state's label -> its name in tables.json `conversion`
 WESTERN = {"Serca Red": "Crystallized Destiny Destruction Stone", "Serca Blue": "Crystallized Destiny Guardian Stone",
            "Serca Fusion": "Superior Abidos Fusion", "Lava's Breath": "Lava's Breath", "Glacier's Breath": "Glacier's Breath"}
+# those that give growth coins 1, beside the shards
+COINS = {"Serca Leaps": "Great Destiny Leapstone", "12-15 Weapon": "Thrilling Metallurgy 12-15", "16-19 Weapon": "Thrilling Metallurgy 16-19",
+         "12-15 Armor": "Thrilling Tailoring 12-15", "16-19 Armor": "Thrilling Tailoring 16-19"}
 NEW = {"Life Destruction Stone": "weapon stone", "Life Guardian Stone": "armour stone", "Lumenter Fusion": "fusion",
        "Great Ember": "ember", "Great Needle": "needle"}
 # cores "needed": 30 infusions' worth of each kind
@@ -89,6 +92,16 @@ def western(state):
     return out
 
 
+def coins(state):
+    """a saved state's growth coins 1; its shards are loose, character bound ones, at the rate of a bound pouch of 1,000"""
+    out = state[3]["Shards"]["bound"] / 1000 * tables["conversion"]["growth_coin_1"]["Shard pouch S"][1]
+    for label, name in COINS.items():
+        tradable, bound = tables["conversion"]["growth_coin_1"][name]
+        own = state[3][label]
+        out += tradable * own["tradable"] + bound * (own["bound"] + own["roster"])
+    return out
+
+
 def worth(own):
     return sum(own[m] * price[m] for m in MATERIALS)
 
@@ -112,7 +125,8 @@ def stocks(rng, row, need, saved, taken):
     made = {"half": times(lambda: 0.5), "enough": times(lambda: 1), "double": times(lambda: 2),
             "lopsided": times(lambda: 10 ** rng.uniform(-1, 1)), "nothing": times(lambda: 0)}
     all_ = {"western": own[some], "western rich": own[rich], **made}
-    return [{"name": k, "amounts": {m: round(v[m]) for m in MATERIALS}} for k, v in all_.items()], abs(near[some][0] - level), abs(near[rich][0] - level)
+    real = {"western": near[some], "western rich": near[rich]}
+    return [{"name": k, "amounts": {m: round(v[m]) for m in MATERIALS}, "coins": round(coins(real[k])) if k in real else 0} for k, v in all_.items()], abs(near[some][0] - level), abs(near[rich][0] - level)
 
 
 def extras(rng, row):

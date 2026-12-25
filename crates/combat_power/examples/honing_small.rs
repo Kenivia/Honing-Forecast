@@ -136,6 +136,10 @@ struct Case<'a> {
     need: f64,
 }
 
+/// a piece and its juice
+type Kept = Option<(usize, usize)>;
+type Seen = HashMap<([usize; 3], Kept), f64>;
+
 /// what is done of each: a done state or nothing
 type Done = [Option<usize>; 3];
 
@@ -179,6 +183,70 @@ impl Case<'_> {
             out = best;
         }
         out
+    }
+
+    /// Whether something owned no longer pays for a tap after this one: the game's streak of taps ends there.
+    fn out(&self, at: &[usize; 3], to: &[usize; 3], k: usize) -> bool {
+        (0..M).any(|m| {
+            let used = |s: &[usize; 3]| (0..3).map(|k| self.ups[k].used[s[k]][m]).sum::<f64>();
+            let tap = self.ups[k].used[to[k]][m] - self.ups[k].used[at[k]][m];
+            tap > 0.0 && used(to) <= self.own[m] && used(to) + tap > self.own[m]
+        })
+    }
+
+    /// The best play when a piece is tapped with one setting until it succeeds (`out`: or something owned runs
+    /// out), chosen anew only then. `free`: after any tap. Mean gold, and how often the setting is chosen.
+    fn streaks(&self, out: bool, free: bool) -> (f64, f64) {
+        let n = self.ups.each_ref().map(|u| u.states.len());
+        let index = |s: &[usize; 3]| (s[0] * n[1] + s[1]) * n[2] + s[2];
+        let size = n[0] * n[1] * n[2];
+        // by state: to choose now; and going on with each piece and juice
+        let mut v = vec![(0.0f64, 0.0f64, usize::MAX); size];
+        let mut on = vec![[(f64::INFINITY, 0.0f64); 6]; size];
+        for i in (0..size).rev() {
+            let at = [i / n[1] / n[2], i / n[2] % n[1], i % n[2]];
+            let stop = self.paid(&at) + self.rest(|k| self.ups[k].states[at[k]].2);
+            let mut best = (stop, 0.0, usize::MAX);
+            for k in 0..3 {
+                for (j, tap) in self.ups[k].taps[at[k]].iter().enumerate() {
+                    let Some((p, yes, no)) = tap else { continue };
+                    let way = 2 * k + j;
+                    let mut to = at;
+                    to[k] = *yes;
+                    let then = v[index(&to)];
+                    let mut go = (p * then.0, p * then.1);
+                    if *p < 1.0 {
+                        to[k] = *no;
+                        let anew = v[index(&to)];
+                        // full Artisan's takes no juice
+                        let keep = match on[index(&to)][way] {
+                            x if x.0 < f64::INFINITY => x,
+                            _ => on[index(&to)][2 * k],
+                        };
+                        let next = if free {
+                            (
+                                anew.0,
+                                anew.1
+                                    - (anew.2 == way
+                                        || anew.2 == 2 * k && keep == on[index(&to)][2 * k])
+                                        as u8 as f64,
+                            )
+                        } else if out && self.out(&at, &to, k) && anew.0 < keep.0 - 1e-6 {
+                            (anew.0, anew.1)
+                        } else {
+                            keep
+                        };
+                        go = (go.0 + (1.0 - p) * next.0, go.1 + (1.0 - p) * next.1);
+                    }
+                    on[i][way] = go;
+                    if go.0 < best.0 - 1e-6 {
+                        best = (go.0, go.1 + 1.0, way);
+                    }
+                }
+            }
+            v[i] = best;
+        }
+        (v[0].0, v[0].1)
     }
 
     /// the best fixed plan from here: mean gold in all, and each upgrade's way
@@ -240,8 +308,10 @@ impl Case<'_> {
     }
 
     /// The plan made again after every tap, giving up on an upgrade or changing over included.
-    fn tap(&self, at: [usize; 3], seen: &mut HashMap<[usize; 3], f64>) -> f64 {
-        if let Some(v) = seen.get(&at) {
+    /// `streaks`: only no juice or all of it to the end, made again only when the streak ends; `kept` is the one
+    /// going on.
+    fn tap(&self, at: [usize; 3], streaks: bool, kept: Kept, seen: &mut Seen) -> f64 {
+        if let Some(v) = seen.get(&(at, kept)) {
             return *v;
         }
         let ups = self.ups;
@@ -254,14 +324,31 @@ impl Case<'_> {
         };
         // giving up on all, to begin with
         let mut best = (self.paid(&at) + self.rest(|k| done[k]), None);
-        let count: [usize; 3] = std::array::from_fn(|k| ups[k].from[at[k]].len() + 1);
-        for i in 1..count.iter().product() {
+        let count: [usize; 3] = std::array::from_fn(|k| match ups[k].from[at[k]].len() {
+            0 => 1,
+            n if streaks => n.min(2) + 1,
+            n => n + 1,
+        });
+        let all_ways = if kept.is_some() {
+            1
+        } else {
+            count.iter().product()
+        };
+        for i in 1..all_ways {
             let way = [
                 i / count[1] / count[2],
                 i / count[2] % count[1],
                 i % count[2],
             ];
-            let way = way.map(|x: usize| x.checked_sub(1));
+            let mut way = way.map(|x: usize| x.checked_sub(1));
+            if streaks {
+                // all the juice is first, none last
+                (0..3)
+                    .filter(|k| way[*k] == Some(1))
+                    .collect::<Vec<_>>()
+                    .iter()
+                    .for_each(|&k| way[k] = Some(ups[k].from[at[k]].len() - 1));
+            }
             let one = |k: usize| vec![(1.0, at[k])];
             let all: [Way; 3] = std::array::from_fn(|k| {
                 way[k].map_or_else(|| one(k), |w| ups[k].from[at[k]][w].1.clone())
@@ -299,21 +386,22 @@ impl Case<'_> {
                 best = (gold, Some((k, ups[k].from[at[k]][way[k].unwrap()].0)));
             }
         }
-        let gold = match best.1 {
+        let gold = match kept.or(best.1) {
             None => best.0,
             Some((k, juice)) => {
-                let (p, yes, no) = ups[k].taps[at[k]][juice].unwrap();
+                let (p, yes, no) = ups[k].taps[at[k]][juice].or(ups[k].taps[at[k]][0]).unwrap();
                 let mut to = at;
                 to[k] = yes;
-                let mut gold = p * self.tap(to, seen);
+                let mut gold = p * self.tap(to, streaks, None, seen);
                 if p < 1.0 {
                     to[k] = no;
-                    gold += (1.0 - p) * self.tap(to, seen);
+                    let kept = (streaks && !self.out(&at, &to, k)).then_some((k, juice));
+                    gold += (1.0 - p) * self.tap(to, streaks, kept, seen);
                 }
                 gold
             }
         };
-        seen.insert(at, gold);
+        seen.insert((at, kept), gold);
         gold
     }
 
@@ -391,7 +479,14 @@ fn main() {
                 };
                 let (plan, _) = case.plan(&[None; 3]);
                 let (exact, again) = (case.exact(), case.again([None; 3]));
-                let tap = case.tap([0; 3], &mut HashMap::new());
+                let tap = case.tap([0; 3], false, None, &mut HashMap::new());
+                let streak = case.tap([0; 3], true, None, &mut HashMap::new());
+                let (free, out, success) = (
+                    case.streaks(true, true),
+                    case.streaks(true, false),
+                    case.streaks(false, false),
+                );
+                assert!(!exact.is_finite() || (free.0 - exact).abs() < 1e-3 * exact.max(1.0));
                 // planned at market prices, then paid with the stock
                 let own = case.own;
                 case.own = [0.0; M];
@@ -409,7 +504,8 @@ fn main() {
                 println!(
                     "{}",
                     json!({"cp": c.cp, "pieces": pieces, "need": need, "size": size, "exact": exact,
-                        "again": again, "tap": tap, "plan": plan, "ignored": fixed})
+                        "again": again, "tap": tap, "streak": streak,
+                        "best out": out.0, "best success": success.0, "presses": [free.1, out.1, success.1], "plan": plan, "ignored": fixed})
                 );
             }
         }

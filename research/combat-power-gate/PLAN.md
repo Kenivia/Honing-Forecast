@@ -65,12 +65,13 @@ README, "The systems so far" and "Test accounts".
 
 Done (README, "Everything together"): the sure sets with stock, all systems of luck through `Need`, orders compared, the bound, gold really paid. The order is settled: fixed.
 
-Owned materials are counted too, owned cores at a shared price, and tested from nothing to 30 times the need. Replanning is worth 0-1.4%.
+Owned materials are counted too, owned cores as part of the state, and tested from nothing to 30 times the need.
 
-Left:
+Honing is played in the game's streaks and planned again when one ends; the real CP is checked before a slot is left. Growth coins and selection chests are split by a simple rule before planning (README, "Growth coins and selection chests"); when to open one is not looked at. Next: section 8.
 
-1. **Planning honing again after every tap** in whole plans, giving up included (README, "Middling stocks"): `Sure::finish` only does so after every upgrade.
-2. **The real CP checked before a slot is left** (README, known faults).
+Left out of the stocks, known since 2026-12-24 (`data/sources.json`):
+
+- **Infusion controllers** can be bought: 3 of each kind a week per roster for 35 (accessory) or 100 (treasure) crystals. Still ignored (below).
 
 ### 8. Experiments
 

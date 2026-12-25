@@ -10,7 +10,7 @@ use crate::infusion::{Action, CORES, Chain, GOLD, Keep, Owned, SETS};
 use crate::parts::{self, Honed};
 use crate::purchases::{self, Plan};
 use crate::system::{
-    ACCESSORY_CORE, Amounts, FUSION, MATERIALS, Market, Rest, Step, Stock, TREASURE_CORE,
+    ACCESSORY_CORE, Amounts, FUSION, HONED, MATERIALS, Market, Rest, Stock, TREASURE_CORE,
 };
 use rand::Rng;
 use rand::rngs::StdRng;
@@ -19,8 +19,6 @@ use std::collections::HashMap;
 /// step of `Need` in % CP, and how far it goes
 pub const STEP: f64 = 0.02;
 pub const FAR: f64 = 9.0;
-/// honing materials come first in `MATERIALS`
-const HONED: usize = 5;
 /// points an owned material's use is followed on
 const GRID: usize = 64;
 
@@ -173,6 +171,23 @@ fn real(all: &[&Done], market: &Amounts, stock: &Stock) -> f64 {
     }
     gold
 }
+
+/// When an upgrade under way is planned again.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Within {
+    Never,
+    /// When the game's streak of taps ends: one setting, no juice or all of it, until it succeeds or something
+    /// owned runs out.
+    Streak,
+    Tap,
+}
+
+/// no tap
+const NOTHING: [crate::system::Outcome; 1] = [crate::system::Outcome {
+    p: 1.0,
+    gold: 0.0,
+    used: [0.0; MATERIALS.len()],
+}];
 
 /// What a set of honing will cost by the stock left when it is begun.
 struct Later {
@@ -332,6 +347,17 @@ impl Table {
 impl Sure {
     /// `rounds` of tuning for each of a few targets
     pub fn new(c: &Character, market: &Market, stock: &Stock, rounds: usize) -> Sure {
+        Sure::more(c, market, stock, rounds, &[])
+    }
+
+    /// The same, looking at these prices too: with those of the best plans for a smaller stock, more is never dearer.
+    pub fn more(
+        c: &Character,
+        market: &Market,
+        stock: &Stock,
+        rounds: usize,
+        also: &[Amounts],
+    ) -> Sure {
         let bench = Bench {
             total: c.total(),
             orb: c.orb(),
@@ -402,6 +428,9 @@ impl Sure {
                     used = look(price, &mut sure)[j];
                 }
             }
+        }
+        for price in also {
+            look(*price, &mut sure);
         }
         sure.need = join(&sure.honing);
         sure
@@ -483,8 +512,23 @@ impl Sure {
         }
     }
 
+    /// mean use of materials by the honing planned for this need, from these levels
+    pub fn uses(&self, start: Levels, need: f64) -> Amounts {
+        let mut used = Amounts::default();
+        if let Some((h, ..)) = self.plan(need) {
+            for i in 0..8 {
+                for l in start[i]..h.levels[i] {
+                    let price = &self.tried[h.at];
+                    let done = Done::new(kind(i), l as usize, price, &Stock::default());
+                    (0..HONED).for_each(|m| used[m] += done.mean[m]);
+                }
+            }
+        }
+        used
+    }
+
     /// Sets of prices to plan by again: those of the cheapest plans for this need.
-    fn prices(&self, need: f64, count: usize) -> Vec<Amounts> {
+    pub fn prices(&self, need: f64, count: usize) -> Vec<Amounts> {
         let mut by: HashMap<usize, f64> = HashMap::new();
         for h in &self.honing {
             let i = (self.purchases).partition_point(|p| 100.0 * p.gain < need - h.gain - 1e-9);
@@ -499,9 +543,9 @@ impl Sure {
     }
 
     /// Hones and buys what is needed from a state, for real. `again`: how many sets of prices the plan is made by
-    /// again after every upgrade, 0 to keep the first. `taps`: also after every tap, as long as anything the
-    /// upgrade uses is owned: its juice, and whether to give it up. Gold paid, and mean gold saved by the changes of
-    /// plan: that is what planning again saves, nearly free of luck.
+    /// again after every upgrade, 0 to keep the first; `within` one, its juice is chosen again too and whether to
+    /// give it up. Gold paid, and mean gold saved by the changes of plan: that is what planning again saves, nearly
+    /// free of luck.
     #[allow(clippy::too_many_arguments)]
     fn finish(
         &self,
@@ -511,7 +555,7 @@ impl Sure {
         need: f64,
         market: &Market,
         stock: &Stock,
-        (again, taps): (usize, bool),
+        (again, within): (usize, Within),
         rng: &mut StdRng,
     ) -> (f64, f64) {
         let reached = |part: Part| 100.0 * (part.cp(orb) / now.cp(orb)).ln();
@@ -537,6 +581,8 @@ impl Sure {
         let prices = self.prices(need, again);
         let (mut at, mut own) = (start, *stock);
         let (mut gold, mut saved) = (0.0, 0.0);
+        // Artisan's of each piece, kept when it is given up
+        let mut artisan = [0; 8];
         loop {
             let bench = Bench {
                 total: now + honed(&at),
@@ -548,117 +594,137 @@ impl Sure {
                 return (gold + bought(left(&at)), saved);
             }
             // the one whose cost varies most first: luck shows while there is something left to change
-            let spread = |u: &(Honed, usize)| {
-                let up = Upgrade::new(u.0, u.1);
+            let spread = |i: usize| {
+                let up = Upgrade::new(kind(i), at[i] as usize);
                 let best = up.best(&price);
-                let step = up.step(&up.plan(0, |a| best.juice(a)));
+                let plan = up.plan(artisan[i], |a| best.juice(a));
+                let step = up.step(&plan);
                 let cost = |o: &crate::system::Outcome| {
                     o.gold + (0..HONED).map(|m| price[m] * o.used[m]).sum::<f64>()
                 };
                 let mean: f64 = step.outcomes.iter().map(|o| o.p * cost(o)).sum();
                 let var = step.outcomes.iter().map(|o| o.p * (cost(o) - mean).powi(2));
-                (var.sum::<f64>(), step)
+                (var.sum::<f64>(), plan)
             };
             // a piece's next level only
             let next = (0..8).filter(|i| at[*i] < to[*i]);
-            let (i, (_, step)) = next
-                .map(|i| (i, spread(&(kind(i), at[i] as usize))))
+            let (i, (_, mut plan)) = next
+                .map(|i| (i, spread(i)))
                 .max_by(|a, b| a.1.0.total_cmp(&b.1.0))
                 .unwrap();
             let up = Upgrade::new(kind(i), at[i] as usize);
             let uses = [up.stone_material, FUSION, up.juice_material];
             let owns = |own: &Stock| uses.iter().any(|m| own.0[*m] > 0.0);
-            let (mut artisan, mut step) = (0, step);
-            if taps && again > 0 && owns(&own) {
-                // what comes after it, and the best plan without it
-                let others: Vec<(Honed, usize)> = {
-                    let mut all = todo.clone();
-                    all.remove(
-                        all.iter()
-                            .position(|u| *u == (kind(i), at[i] as usize))
-                            .unwrap(),
-                    );
-                    all
-                };
-                let done = |ups: &[(Honed, usize)], price: &Amounts| -> Vec<Done> {
-                    ups.iter()
-                        .map(|u| Done::new(u.0, u.1, price, &own))
-                        .collect()
-                };
-                let later = |ups: &[(Honed, usize)], price: &Amounts| {
-                    Later::new(&done(ups, price).iter().collect::<Vec<_>>(), &own)
-                };
-                let rest = later(&others, &price);
-                let end = bought(left(&to));
-                let still = left(&at);
-                let cheap = Need((0..Need::len()).map(|j| bought(j as f64 * STEP)).collect());
-                let nothing = [crate::system::Outcome {
-                    p: 1.0,
-                    gold: 0.0,
-                    used: Amounts::default(),
-                }];
-                let without = (prices.iter())
-                    .map(|p| {
-                        let table = bench.table(p, &own, still + 0.5, Some(i));
-                        let set = table.sets[table.best(still, &cheap).0].2;
-                        let later = later(&bench.upgrades(&set), p);
-                        let end = bought(left(&set));
-                        (
-                            later.after(&nothing, &own, &market.materials) + end,
-                            later,
-                            end,
-                            set,
-                            *p,
-                        )
-                    })
-                    .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .unwrap();
-                let ways: Vec<_> = (prices.iter().chain([&price]))
-                    .map(|p| up.best(p))
-                    .collect();
-                let mut way = ways.len() - 1;
-                let mut gone = false;
-                while owns(&own) {
-                    let go: Vec<Step> = (ways.iter())
-                        .map(|w| up.step(&up.plan(artisan, |a| w.juice(a))))
+            let mut done = false;
+            // with nothing owned a plan by tap has nothing to change, but a streak has one setting only
+            if again > 0 && (within == Within::Streak || within == Within::Tap && owns(&own)) {
+                let later = |ups: &[(Honed, usize)], price: &Amounts, own: &Stock| {
+                    let all: Vec<Done> = (ups.iter())
+                        .map(|u| Done::new(u.0, u.1, price, own))
                         .collect();
-                    let cost = |s: &Step| rest.after(&s.outcomes, &own, &market.materials) + end;
-                    let all: Vec<f64> = go.iter().map(cost).collect();
-                    let best = (0..all.len())
-                        .min_by(|a, b| all[*a].total_cmp(&all[*b]))
-                        .unwrap();
-                    let quit = without.1.after(&nothing, &own, &market.materials) + without.2;
-                    saved += all[way] - all[best].min(quit);
-                    if quit < all[best] {
-                        gone = true;
+                    Later::new(&all.iter().collect::<Vec<_>>(), own)
+                };
+                let mut others = todo.clone();
+                let this = (kind(i), at[i] as usize);
+                others.remove(others.iter().position(|u| *u == this).unwrap());
+                let (rest, end) = (later(&others, &price, &own), bought(left(&to)));
+                // the best plan without it, worked out when first needed
+                let without = |own: &Stock| {
+                    let still = left(&at);
+                    let cheap = Need((0..Need::len()).map(|j| bought(j as f64 * STEP)).collect());
+                    (prices.iter())
+                        .map(|p| {
+                            let table = bench.table(p, own, still + 0.5, Some(i));
+                            let set = table.sets[table.best(still, &cheap).0].2;
+                            let later = later(&bench.upgrades(&set), p, own);
+                            (later, bought(left(&set)), set, *p)
+                        })
+                        .min_by(|a, b| {
+                            let gold = |x: &(Later, f64, Levels, Amounts)| {
+                                x.0.after(&NOTHING, own, &market.materials) + x.1
+                            };
+                            gold(a).total_cmp(&gold(b))
+                        })
+                        .unwrap()
+                };
+                let mut other = None;
+                let ways: Vec<_> = prices.iter().map(|p| up.best(p)).collect();
+                let (mut choose, mut tapped, mut gone) = (true, false, false);
+                loop {
+                    if choose {
+                        let from = artisan[i];
+                        let plans: Vec<Vec<usize>> = if within == Within::Tap {
+                            ways.iter().map(|w| up.plan(from, |a| w.juice(a))).collect()
+                        } else {
+                            // none, all of it, and all as long as owned juice lasts
+                            let last = (own.0[up.juice_material] / up.juice as f64) as usize;
+                            let lasts = |n: usize| {
+                                let k = std::cell::Cell::new(0);
+                                up.plan(from, |_| up.juice * (k.replace(k.get() + 1) < n) as usize)
+                            };
+                            [0, last, usize::MAX].map(lasts).to_vec()
+                        };
+                        let cost = |plan: &Vec<usize>| {
+                            let step = up.step(plan);
+                            rest.after(&step.outcomes, &own, &market.materials) + end
+                        };
+                        let now = cost(&plan);
+                        let (least, best) = (plans.into_iter().map(|p| (cost(&p), p)))
+                            .min_by(|a, b| a.0.total_cmp(&b.0))
+                            .unwrap();
+                        if within == Within::Streak || least < now {
+                            plan = best;
+                        }
+                        let go_on = if within == Within::Streak {
+                            least
+                        } else {
+                            least.min(now)
+                        };
+                        // given up only after a tap, or two pieces could be given up for each other for ever
+                        let quit = if tapped {
+                            let w = other.get_or_insert_with(|| without(&own));
+                            w.0.after(&NOTHING, &own, &market.materials) + w.1
+                        } else {
+                            f64::INFINITY
+                        };
+                        saved += now - go_on.min(quit);
+                        if quit < go_on {
+                            gone = true;
+                            break;
+                        }
+                    }
+                    if !owns(&own) {
                         break;
                     }
-                    way = best;
-                    step = go[way].clone();
                     // one tap: the first way it can go, or on from a fuller Artisan's
-                    let o = step.outcomes[0];
+                    let o = up.step(&plan).outcomes[0].clone();
+                    let had = own;
                     gold += o.gold + own.cost(&o.used, &market.materials);
                     own = own.less(&o.used);
                     if rng.random::<f64>() < o.p {
-                        artisan = usize::MAX;
+                        done = true;
                         break;
                     }
-                    artisan += up.unit() * (up.juice + o.used[up.juice_material] as usize);
+                    plan.remove(0);
+                    artisan[i] += up.unit() * (up.juice + o.used[up.juice_material] as usize);
+                    tapped = true;
+                    choose = within == Within::Tap
+                        || (uses.iter()).any(|m| own.0[*m] < o.used[*m] && had.0[*m] >= o.used[*m]);
                 }
                 if gone {
-                    (to, price) = (without.3, without.4);
+                    let w = other.unwrap();
+                    (to, price) = (w.2, w.3);
                     continue;
                 }
-                if artisan < usize::MAX {
-                    step = up.step(&up.plan(artisan, |a| ways[way].juice(a)));
-                }
             }
-            if artisan < usize::MAX {
+            if !done {
+                let step = up.step(&plan);
                 let p: Vec<f64> = step.outcomes.iter().map(|o| o.p).collect();
                 let o = &step.outcomes[draw(&p, rng)];
                 gold += o.gold + own.cost(&o.used, &market.materials);
                 own = own.less(&o.used);
             }
+            artisan[i] = 0;
             at[i] += 1;
             if again == 0 {
                 continue;
@@ -1301,7 +1367,7 @@ pub fn infused(c: &Character, market: &Market, g: f64, rng: &mut StdRng) -> Char
 
 /// Gold really paid for this much CP (for gems what they cost on average: an account's few played runs would carry
 /// their luck into every play), counted on the whole character: the turns, then the sure upgrades, and
-/// what planning those again saves on average (`Sure::finish`). The plan may be by another stock than is owned.
+/// what planning those again saves on average (`Sure::finish`). `k`: which play, so that gem runs are taken in turn. The plan may be by another stock than is owned.
 #[allow(clippy::too_many_arguments)]
 pub fn play(
     c: &Character,
@@ -1312,7 +1378,8 @@ pub fn play(
     slots: &mut [Slot],
     runs: &Runs,
     target: f64,
-    again: (usize, bool),
+    again: (usize, Within),
+    k: usize,
     rng: &mut StdRng,
 ) -> (f64, f64) {
     let (start, orb) = (c.total(), c.orb());
@@ -1329,11 +1396,13 @@ pub fn play(
                     gold += paid;
                     from = gain;
                 }
-                let run = rng.random_range(0..runs.0.len().max(1));
+                let run = k % runs.0.len().max(1);
                 let go = runs.go_or_not(run, &stage.after, need);
                 let (paid, gain) = runs.buy(run, &go, true, from);
                 gold += paid;
-                now.log += gain / 100.0;
+                // its gain is of the whole CP, orb and all, which gems don't raise
+                let cp = now.cp(orb);
+                now.log += ((cp * (gain / 100.0).exp() - orb) / (cp - orb)).ln();
             }
             Turn::Slots(treasure) => {
                 let mine = slots.iter_mut().filter(|s| s.treasure == treasure);
@@ -1485,7 +1554,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(1);
         for need in [1.0, 4.0] {
             let paid: Vec<f64> = (0..400)
-                .map(|_| {
+                .map(|k| {
                     play(
                         &a.character,
                         &market,
@@ -1495,7 +1564,8 @@ mod tests {
                         &mut slots,
                         &runs,
                         need,
-                        (0, false),
+                        (0, Within::Never),
+                        k,
                         &mut rng,
                     )
                     .0
@@ -1509,9 +1579,9 @@ mod tests {
         }
     }
 
-    /// Planning again at every tap: gold paid and what it says it saved add up to the first plan, so it does save it.
+    /// Gold paid and what planning again says it saved add up to the first plan, so it does save it.
     #[test]
-    fn taps_save_what_they_say() {
+    fn planning_again_saves_what_it_says() {
         let market = Market::korea();
         let a = account(5003.0);
         let c = &a.character;
@@ -1549,7 +1619,12 @@ mod tests {
                 (paid, saved, both, (var / n as f64).sqrt())
             };
             let plan = sure.plan(need).unwrap().2;
-            for again in [(0, false), (4, false), (4, true)] {
+            for again in [
+                (0, Within::Never),
+                (4, Within::Never),
+                (4, Within::Streak),
+                (4, Within::Tap),
+            ] {
                 let (paid, saved, both, se) = run(again);
                 println!(
                     "{need} {again:?}: plan {plan:.0}, paid {paid:.0}, saved {saved:.0}, both {both:.0} +- {se:.0}"
