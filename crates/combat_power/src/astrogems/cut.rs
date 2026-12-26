@@ -1,27 +1,22 @@
 // One gem cut against a fixed grid (myopic), exactly: score = %CP gain of repacking the equipped
 // 24 plus this gem, minus gold / G. After seeing the 4 options: process, reroll or stop.
-// Mechanics as ignored/astrogem/cut/cut_dp.py except the cost stack: n starts at 1, a process
-// costs 900 * 2^(n-1) gold (0 at n = 0), +100% adds a stack, -100% removes one (not offered at 0).
-// Part 1 sold one extra reroll, once the free ones are used up; Part 2 in Korea has none.
+// A process costs 900 gold, nothing after -100% and 1800 after +100%: the cost stacks n are 1, 0 and 2, and a
+// change past either end is not offered (client, official odds page).
 use super::packer::Pack;
 use super::*;
 use std::cell::RefCell;
 use std::sync::{Mutex, OnceLock};
 
-const RC: usize = 6; // free rerolls held, capped; a state's r is these, + RC while the extra one can be bought
-const NN: usize = 10; // cost stacks 0..=9 (at most 8 increases in 9 turns)
+const RC: usize = 6; // rerolls held are followed up to one less than this
+const NN: usize = 3; // cost stacks 0..=2
 // a process must beat stopping by this: at price 0 many draws tie up to rounding, and the DP's
 // expectations must break ties as the plays do
 const TIE: f64 = 1e-12;
-// turns, free rerolls
+// turns, rerolls
 const RARITIES: [(usize, usize); 3] = [(9, 2), (7, 1), (5, 0)];
 
 fn gold(n: usize) -> f64 {
-    if n == 0 {
-        0.0
-    } else {
-        900.0 * (1u64 << (n - 1)) as f64
-    }
+    900.0 * n as f64
 }
 
 #[derive(Clone, Copy)]
@@ -59,18 +54,8 @@ const WS: [f64; 8] = [11.65, 4.40, 1.75, 0.45, 3.00, 3.25, 2.5, 0.75];
 // lv: willpower efficiency, points, effect 1, effect 2; sl: effect slots (indices into OPTS[base])
 type St = ([i32; 4], [usize; 2], usize, usize); // lv, sl, cost stacks, rerolls
 
-// rerolls after using one, and whether it is the bought one
-fn rerolled(r: usize) -> Option<(usize, bool)> {
-    match r {
-        0 => None,
-        RC => Some((0, true)),
-        _ => Some((r - 1, false)),
-    }
-}
-
-// rerolls after gaining k free ones
 fn more(r: usize, k: usize) -> usize {
-    r / RC * RC + (r % RC + k).min(RC - 1)
+    (r + k).min(RC - 1)
 }
 
 fn li(lv: [i32; 4]) -> usize {
@@ -191,14 +176,14 @@ fn tab(counts: [usize; 8]) -> &'static Tab {
     t
 }
 
-fn sub(lv: [i32; 4], down: bool, last: bool) -> &'static Sub {
+fn sub(lv: [i32; 4], n: usize, last: bool) -> &'static Sub {
     static C: OnceLock<Vec<OnceLock<Sub>>> = OnceLock::new();
-    let c = C.get_or_init(|| (0..625 * 4).map(|_| OnceLock::new()).collect());
-    c[(li(lv) * 2 + down as usize) * 2 + last as usize].get_or_init(|| build_sub(lv, down, last))
+    let c = C.get_or_init(|| (0..625 * NN * 2).map(|_| OnceLock::new()).collect());
+    c[(li(lv) * NN + n) * 2 + last as usize].get_or_init(|| build_sub(lv, n, last))
 }
 
 // 4 distinct ops drawn by weight without replacement, one of them applied
-fn build_sub(lv: [i32; 4], down: bool, last: bool) -> Sub {
+fn build_sub(lv: [i32; 4], n: usize, last: bool) -> Sub {
     let mut its: Vec<(f64, Op)> = vec![];
     for p in 0..4 {
         for &(ch, w) in &STAT_CHANGES {
@@ -209,8 +194,10 @@ fn build_sub(lv: [i32; 4], down: bool, last: bool) -> Sub {
     }
     its.extend([(3.25, Op::Eff(0)), (3.25, Op::Eff(1)), (1.75, Op::Nothing)]);
     if !last {
-        its.push((1.75, Op::Up));
-        if down {
+        if n + 1 < NN {
+            its.push((1.75, Op::Up));
+        }
+        if n > 0 {
             its.push((1.75, Op::Down));
         }
         its.extend([(2.5, Op::Reroll(1)), (0.75, Op::Reroll(2))]);
@@ -250,7 +237,7 @@ fn kids(op: Op, s: St) -> ([St; 2], usize) {
             }
             (out, 2)
         }
-        Op::Up => ([(lv, sl, (n + 1).min(NN - 1), r); 2], 1),
+        Op::Up => ([(lv, sl, n + 1, r); 2], 1),
         Op::Down => ([(lv, sl, n - 1, r); 2], 1),
         Op::Reroll(k) => ([(lv, sl, n, more(r, k)); 2], 1),
         Op::Nothing => ([s; 2], 1),
@@ -286,7 +273,7 @@ fn graph() -> &'static Vec<Class> {
         (rep.into_iter().map(Option::unwrap))
             .map(|(lv, sl)| {
                 let (mut stat, mut eff) = (vec![], [[0; 2]; 2]);
-                for &op in &sub(lv, false, true).ops {
+                for &op in &sub(lv, 0, true).ops {
                     let k = kids(op, (lv, sl, 1, 0)).0.map(|k| cls[ti(k.0, k.1)]);
                     match op {
                         Op::Stat(..) => stat.push(k[0]),
@@ -531,7 +518,6 @@ struct Exact<'a> {
     term: &'a [f64],
     ub: &'a [Vec<f64>],
     price: f64,
-    reroll: f64,
     /// all but the first process by `expect_some`
     near: bool,
     /// counted into the gold: what follows each finished gem, and a raw one
@@ -558,11 +544,11 @@ impl Exact<'_> {
         if self.ub[t][c] - g * self.price <= stop.0 {
             return stop;
         }
-        let mi = ((t * graph.len() + c) * 2 * RC + r) * NN + n;
+        let mi = ((t * graph.len() + c) * RC + r) * NN + n;
         if !first && !self.memo.v[mi].0.is_nan() {
             return self.memo.v[mi];
         }
-        let sb = sub(at.lv, n > 0, t == 1);
+        let sb = sub(at.lv, n, t == 1);
         let mut kv = [(0.0, 0.0); 24];
         let mut j = 0;
         // in the order of `build_sub`
@@ -579,7 +565,9 @@ impl Exact<'_> {
         }
         add(self.v(c, n, r, t - 1, false));
         if t > 1 {
-            add(self.v(c, (n + 1).min(NN - 1), r, t - 1, false));
+            if n + 1 < NN {
+                add(self.v(c, n + 1, r, t - 1, false));
+            }
             if n > 0 {
                 add(self.v(c, n - 1, r, t - 1, false));
             }
@@ -588,11 +576,10 @@ impl Exact<'_> {
             }
         }
         let mut keep = stop;
-        if let (Some((r, bought)), false) = (rerolled(r), first) {
-            let x = self.v(c, n, r, t, false);
-            let cost = if bought { self.reroll } else { 0.0 };
-            if x.0 - cost * self.price > keep.0 {
-                keep = (x.0 - cost * self.price, x.1 + cost);
+        if r > 0 && !first {
+            let x = self.v(c, n, r - 1, t, false);
+            if x.0 > keep.0 {
+                keep = x;
             }
         }
         let kv = &kv[..sb.ops.len()];
@@ -623,7 +610,7 @@ impl Exact<'_> {
         } else {
             self.term[ti(lv, sl)]
         };
-        let sb = sub(lv, n > 0, t == 1);
+        let sb = sub(lv, n, t == 1);
         let mut process = -gold(n) * self.price;
         for j in drawn {
             let (ks, m) = kids(sb.ops[j], s);
@@ -631,12 +618,9 @@ impl Exact<'_> {
                 process += self.at(*k, t - 1) / (4 * m) as f64;
             }
         }
-        let reroll = match rerolled(r) {
-            Some((r, bought)) if done > 0 => {
-                let c = if bought { self.reroll } else { 0.0 };
-                self.at((lv, sl, n, r), t) - c * self.price
-            }
-            _ => f64::NEG_INFINITY,
+        let reroll = match r > 0 && done > 0 {
+            true => self.at((lv, sl, n, r - 1), t),
+            false => f64::NEG_INFINITY,
         };
         [process, reroll, stop]
     }
@@ -664,14 +648,16 @@ impl Exact<'_> {
                         end(chance);
                         continue;
                     }
-                    let sb = sub(class.lv, n > 0, t == 1);
+                    let sb = sub(class.lv, n, t == 1);
                     // by op, in the order of `build_sub`: where it leads, evenly
                     let mut kids: Vec<Vec<(usize, usize, usize)>> = vec![];
                     kids.extend(class.stat.iter().map(|&k| vec![(k as usize, n, r)]));
                     kids.extend((class.eff).map(|e| e.map(|k| (k as usize, n, r)).to_vec()));
                     kids.push(vec![(c, n, r)]);
                     if t > 1 {
-                        kids.push(vec![(c, (n + 1).min(NN - 1), r)]);
+                        if n + 1 < NN {
+                            kids.push(vec![(c, n + 1, r)]);
+                        }
                         if n > 0 {
                             kids.push(vec![(c, n - 1, r)]);
                         }
@@ -707,7 +693,7 @@ impl Exact<'_> {
     }
 
     fn root(&mut self, sl: [usize; 2], r0: usize) -> (f64, f64) {
-        let size = self.graph.len() * (self.turns + 1) * 2 * RC * NN;
+        let size = self.graph.len() * (self.turns + 1) * RC * NN;
         if self.memo.v.len() < size {
             self.memo.v.resize(size, (f64::NAN, 0.0));
         }
@@ -800,8 +786,121 @@ pub struct Cut {
     pub worth: f64,
     pub taps: usize,
     pub rerolls: usize,
-    /// whether the extra reroll was bought
-    pub bought: bool,
+}
+
+/// A gem being cut as the game does it, every choice left to the player and every draw to the caller.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cutting {
+    pub base: usize,
+    pub rarity: usize,
+    pub side: usize,
+    /// the effects it was opened with, and all four levels and effects now
+    start: [usize; 2],
+    pub levels: [i32; 4],
+    pub effects: [usize; 2],
+    /// 1, or 2 after +100% and 0 after -100%
+    stacks: usize,
+    pub rerolls: usize,
+    /// processes left
+    pub left: usize,
+    /// reset tickets that may still be used on it
+    pub resets: usize,
+    /// the options shown, as many as are drawn yet
+    shown: [usize; 4],
+    pub drawn: usize,
+}
+
+impl Cutting {
+    pub fn new(side: usize, base: usize, rarity: usize, effects: [usize; 2]) -> Cutting {
+        let (left, rerolls) = RARITIES[rarity];
+        Cutting {
+            base,
+            rarity,
+            side,
+            start: effects,
+            levels: [1; 4],
+            effects,
+            stacks: 1,
+            rerolls,
+            left,
+            resets: 1,
+            shown: [0; 4],
+            drawn: 0,
+        }
+    }
+
+    fn sub(&self) -> &'static Sub {
+        sub(self.levels, self.stacks, self.left == 1)
+    }
+
+    /// chance of each option to be the next one shown
+    pub fn next(&self) -> Vec<f64> {
+        let sb = self.sub();
+        let mut p: Vec<f64> = sb.cls.iter().map(|c| WS[*c]).collect();
+        self.shown[..self.drawn].iter().for_each(|i| p[*i] = 0.0);
+        let sum: f64 = p.iter().sum();
+        p.iter().map(|x| x / sum).collect()
+    }
+
+    pub fn show(&mut self, option: usize) {
+        self.shown[self.drawn] = option;
+        self.drawn += 1;
+    }
+
+    /// whether it was processed before
+    pub fn begun(&self) -> bool {
+        self.left < RARITIES[self.rarity].0
+    }
+
+    pub fn gold(&self) -> f64 {
+        gold(self.stacks)
+    }
+
+    /// what comes of a process that lands on one of the four shown, all as likely
+    pub fn processed(&self, which: usize) -> Vec<Cutting> {
+        let op = self.sub().ops[self.shown[which]];
+        let (to, n) = kids(op, (self.levels, self.effects, self.stacks, 0));
+        let more = match op {
+            Op::Reroll(k) => k,
+            _ => 0,
+        };
+        (to[..n].iter())
+            .map(|s| Cutting {
+                levels: s.0,
+                effects: s.1,
+                stacks: s.2,
+                rerolls: self.rerolls + more,
+                left: self.left - 1,
+                drawn: 0,
+                ..*self
+            })
+            .collect()
+    }
+
+    pub fn can_reroll(&self) -> bool {
+        self.rerolls > 0 && self.begun() && self.left > 0
+    }
+
+    pub fn reroll(&mut self) {
+        self.rerolls -= 1;
+        self.drawn = 0;
+    }
+
+    pub fn can_reset(&self) -> bool {
+        self.resets > 0 && self.begun() && self.left > 0
+    }
+
+    /// back to how it was opened; the options are drawn anew
+    pub fn reset(&mut self) {
+        *self = Cutting {
+            resets: self.resets - 1,
+            ..Cutting::new(self.side, self.base, self.rarity, self.start)
+        };
+    }
+
+    pub fn finished(&self) -> Gem {
+        gem_of(self.base, self.levels, self.effects)
+    }
 }
 
 /// One gem's cutting DP, solved once against an end table, then asked for advice as draws come.
@@ -814,7 +913,6 @@ pub struct Cutter {
     term: Vec<f64>,
     ub: Vec<Vec<f64>>,
     price: f64,
-    reroll: Option<f64>,
     near: bool,
     after: Option<(Vec<f64>, f64)>,
     memo: Memo,
@@ -826,36 +924,21 @@ pub struct Cutter {
 
 impl Cutter {
     /// rarity: 0 epic, 1 rare, 2 uncommon; sl: start effects (slots of the base cost's four options);
-    /// price: table units per gold; reroll: gold of the extra one if there is one (not for sale to a gem
-    /// cut for free, unless it is free too)
-    pub fn new(
-        term: Vec<f64>,
-        base: usize,
-        rarity: usize,
-        sl: [usize; 2],
-        price: f64,
-        reroll: Option<f64>,
-    ) -> Cutter {
-        Cutter::solved(term, base, (rarity, sl), (price, reroll), false)
+    /// price: table units per gold
+    pub fn new(term: Vec<f64>, base: usize, rarity: usize, sl: [usize; 2], price: f64) -> Cutter {
+        Cutter::solved(term, base, (rarity, sl), price, false)
     }
 
     /// The same from a sample of the draws: 3 times as fast, its cuts lose 0.01% of a gem's worth.
-    pub fn near(
-        term: Vec<f64>,
-        base: usize,
-        rarity: usize,
-        sl: [usize; 2],
-        price: f64,
-        reroll: Option<f64>,
-    ) -> Cutter {
-        Cutter::solved(term, base, (rarity, sl), (price, reroll), true)
+    pub fn near(term: Vec<f64>, base: usize, rarity: usize, sl: [usize; 2], price: f64) -> Cutter {
+        Cutter::solved(term, base, (rarity, sl), price, true)
     }
 
     fn solved(
         term: Vec<f64>,
         base: usize,
         (rarity, sl): (usize, [usize; 2]),
-        (price, reroll): (f64, Option<f64>),
+        price: f64,
         near: bool,
     ) -> Cutter {
         let mut out = Cutter {
@@ -866,7 +949,6 @@ impl Cutter {
             ub: upper(&term, RARITIES[0].0),
             term,
             price,
-            reroll,
             near,
             after: None,
             memo: Memo::new(),
@@ -889,9 +971,8 @@ impl Cutter {
     /// Now for a gem of another rarity or start effects; most of its states are solved already.
     pub fn start(&mut self, rarity: usize, sl: [usize; 2]) {
         let (turns, free) = RARITIES[rarity];
-        let extra = (self.reroll).is_some_and(|gold| self.price > 0.0 || gold == 0.0);
         (self.turns, self.sl) = (turns, sl);
-        self.r0 = free + if extra { RC } else { 0 };
+        self.r0 = free;
         (self.value, self.gold) = self.with(|e, sl, r0| e.root(sl, r0));
     }
 
@@ -901,7 +982,6 @@ impl Cutter {
             term: &self.term,
             ub: &self.ub,
             price: self.price,
-            reroll: self.reroll.unwrap_or(0.0),
             near: self.near,
             after: self.after.as_ref(),
             memo: &mut self.memo,
@@ -909,6 +989,14 @@ impl Cutter {
             graph: graph(),
         };
         f(&mut e, self.sl, self.r0)
+    }
+
+    /// Whether to process, reroll or stop (0, 1, 2) with four options shown.
+    pub fn advice(&mut self, c: &Cutting) -> usize {
+        let s = (c.levels, c.effects, c.stacks, c.rerolls.min(RC - 1));
+        let mut a = self.with(|e, _, _| e.advise(s, c.left, c.shown));
+        a[0] -= TIE;
+        (0..3).max_by(|x, y| a[*x].total_cmp(&a[*y])).unwrap()
     }
 
     /// Chance of each finished gem by index (what is missing to 1 is left raw) and the mean gold, really: worked out
@@ -927,7 +1015,7 @@ impl Cutter {
     pub fn opening(&mut self, seed: u64) -> f64 {
         self.with(|e, sl, r0| {
             let mut rng = StdRng::seed_from_u64(mix(seed, e.turns as u64 * 64));
-            let drawn = draw4(sub([1; 4], true, false), &mut rng);
+            let drawn = draw4(sub([1; 4], 1, false), &mut rng);
             e.advise(([1; 4], sl, 1, r0), e.turns, drawn)[0].max(0.0)
         })
     }
@@ -944,7 +1032,7 @@ impl Cutter {
                 }
                 let seed = if t == e.turns { first } else { rest };
                 let mut rng = StdRng::seed_from_u64(mix(seed, t as u64 * 64 + k));
-                let sb = sub(s.0, s.2 > 0, t == 1);
+                let sb = sub(s.0, s.2, t == 1);
                 let drawn = draw4(sb, &mut rng);
                 let mut a = e.advise(s, t, drawn);
                 a[0] -= TIE;
@@ -956,13 +1044,8 @@ impl Cutter {
                 }
                 k += 1;
                 if best == 1 {
-                    let bought;
-                    (s.3, bought) = rerolled(s.3).unwrap();
+                    s.3 -= 1;
                     out.rerolls += 1;
-                    if bought {
-                        out.bought = true;
-                        out.gold += e.reroll;
-                    }
                     continue;
                 }
                 out.gold += gold(s.2);
@@ -990,14 +1073,7 @@ pub fn gem_at(base: usize, i: usize) -> Option<Gem> {
 
 /// The best cut of a gem under a hard budget: by units of `unit` gold left, the most mean value when
 /// ending with gem `i` and `y` units is worth `term[i] + after[y]` (raw: `after[y]`).
-pub fn budgeted(
-    term: &[f64],
-    rarity: usize,
-    sl: [usize; 2],
-    reroll: Option<usize>,
-    unit: f64,
-    after: &[f64],
-) -> Vec<f64> {
+pub fn budgeted(term: &[f64], rarity: usize, sl: [usize; 2], unit: f64, after: &[f64]) -> Vec<f64> {
     use rayon::prelude::*;
     type Layer = HashMap<(u32, usize, usize), (St, Vec<f64>)>;
     let cls = &classes().0;
@@ -1014,23 +1090,20 @@ pub fn budgeted(
     };
     // every state after each number of processes
     let mut layers: Vec<Layer> = vec![Layer::new()];
-    add(
-        &mut layers[0],
-        ([1; 4], sl, 1, free + if reroll.is_some() { RC } else { 0 }),
-    );
+    add(&mut layers[0], ([1; 4], sl, 1, free));
     for d in 0..turns {
         let mut next = Layer::new();
         for (s, _) in layers[d].values().filter(|x| !over(&x.0, d)) {
-            for &op in &sub(s.0, s.2 > 0, d + 1 == turns).ops {
+            for &op in &sub(s.0, s.2, d + 1 == turns).ops {
                 let (ks, m) = kids(op, *s);
                 for k in &ks[..m] {
                     let mut k = *k;
                     loop {
                         add(&mut next, k);
-                        match rerolled(k.3) {
-                            Some((r, _)) => k.3 = r,
-                            None => break,
+                        if k.3 == 0 {
+                            break;
                         }
+                        k.3 -= 1;
                     }
                 }
             }
@@ -1044,7 +1117,7 @@ pub fn budgeted(
     for d in (0..turns).rev() {
         let (a, b) = layers.split_at_mut(d + 1);
         let (layer, next) = (&mut a[d], &b[0]);
-        for r in 0..2 * RC {
+        for r in 0..RC {
             let todo: Vec<St> = (layer.values().map(|x| x.0)).filter(|s| s.3 == r).collect();
             let done: Vec<Vec<f64>> = (todo.par_iter())
                 .map(|s| {
@@ -1052,7 +1125,7 @@ pub fn budgeted(
                         let stop = |y| if d == 0 { after[y] } else { fin(s, y) };
                         return (0..after.len()).map(stop).collect();
                     }
-                    let sb = sub(s.0, s.2 > 0, d + 1 == turns);
+                    let sb = sub(s.0, s.2, d + 1 == turns);
                     let pay = (gold(s.2) / unit).round() as usize;
                     let ops: Vec<([&Vec<f64>; 2], usize)> = (sb.ops.iter())
                         .map(|&op| {
@@ -1060,16 +1133,12 @@ pub fn budgeted(
                             (ks.map(|k| &next[&key(&k)].1), m)
                         })
                         .collect();
-                    let again = (rerolled(r).filter(|_| d > 0))
-                        .map(|(r, bought)| (&layer[&(key(s).0, s.2, r)].1, bought));
+                    let again = (r > 0 && d > 0).then(|| &layer[&(key(s).0, s.2, r - 1)].1);
                     (0..after.len())
                         .map(|y| {
                             let mut keep = if d == 0 { after[y] } else { fin(s, y) };
-                            if let Some((v, bought)) = again {
-                                let c = if bought { reroll.unwrap() } else { 0 };
-                                if y >= c {
-                                    keep = keep.max(v[y - c]);
-                                }
+                            if let Some(v) = again {
+                                keep = keep.max(v[y]);
                             }
                             if y < pay {
                                 return keep;
@@ -1109,7 +1178,7 @@ mod tests {
     fn opening_is_the_mean_after_it() {
         let term = term();
         let price = 1.0 / 4e6;
-        let mut c = Cutter::new(term, 1, 1, [0, 1], price, None);
+        let mut c = Cutter::new(term, 1, 1, [0, 1], price);
         for first in 0..4 {
             let n = 20000;
             let all = (0..n).map(|i| c.retrail(first, 1000 + i));
@@ -1130,13 +1199,13 @@ mod tests {
     fn law_is_what_is_played() {
         let term = term();
         for (rarity, g) in [(2, 4e5), (1, 4e6), (0, 1e6)] {
-            let mut c = Cutter::new(term.clone(), 1, rarity, [0, 2], 1.0 / g, None);
+            let mut c = Cutter::new(term.clone(), 1, rarity, [0, 2], 1.0 / g);
             let (law, gold) = c.law();
             let mean = |l: &[f64]| l.iter().zip(&term).map(|(p, x)| p * x).sum::<f64>();
             assert!((gold - c.gold).abs() < 1e-6 * gold, "{gold} {}", c.gold);
             assert!((mean(&law) - gold / g - c.value).abs() < 1e-9);
             // the sampled one: its own policy, a little worse than it thinks
-            let mut near = Cutter::near(term.clone(), 1, rarity, [0, 2], 1.0 / g, None);
+            let mut near = Cutter::near(term.clone(), 1, rarity, [0, 2], 1.0 / g);
             let (law, gold) = near.law();
             let real = mean(&law) - gold / g;
             assert!(
@@ -1181,7 +1250,7 @@ mod tests {
     fn expect_matches_brute() {
         let mut rng = StdRng::seed_from_u64(1);
         for i in 0..300 {
-            let sb = sub(lv_of(i * 2), i % 2 == 0, i % 3 == 0);
+            let sb = sub(lv_of(i * 2), i % NN, i % 5 == 0);
             let kv: Vec<(f64, f64)> = (sb.ops.iter())
                 .map(|_| (rng.random(), rng.random()))
                 .collect();
@@ -1199,8 +1268,8 @@ mod tests {
     fn near_is_near() {
         let term = term();
         for (r, g) in [(0, 4e5), (1, 4e5), (1, 4e6), (2, 4e6)] {
-            let a = Cutter::new(term.clone(), 1, r, [0, 1], 1.0 / g, None);
-            let b = Cutter::near(term.clone(), 1, r, [0, 1], 1.0 / g, None);
+            let a = Cutter::new(term.clone(), 1, r, [0, 1], 1.0 / g);
+            let b = Cutter::near(term.clone(), 1, r, [0, 1], 1.0 / g);
             let off = (a.value - b.value).abs();
             assert!(
                 off < 0.02 * a.value + 1e-3,
@@ -1215,7 +1284,7 @@ mod tests {
     #[test]
     fn start_matches_new() {
         let term = term();
-        let new = |r, sl| Cutter::new(term.clone(), 1, r, sl, 1.0 / 4e5, None);
+        let new = |r, sl| Cutter::new(term.clone(), 1, r, sl, 1.0 / 4e5);
         let mut c = new(2, [0, 1]);
         for (r, sl) in [(1, [2, 0]), (0, [0, 1]), (2, [3, 2]), (1, [1, 3])] {
             c.start(r, sl);
@@ -1231,10 +1300,9 @@ mod tests {
         let term = term();
         let price = 1.0 / 4e5;
         let after: Vec<f64> = (0..1200).map(|y| y as f64 * 900.0 * price).collect();
-        for (rarity, reroll) in [(2, None), (1, None), (1, Some(11))] {
-            let v = budgeted(&term, rarity, [0, 1], reroll, 900.0, &after);
-            let gold = reroll.map(|n| n as f64 * 900.0);
-            let c = Cutter::new(term.clone(), 1, rarity, [0, 1], price, gold);
+        for rarity in [2, 1] {
+            let v = budgeted(&term, rarity, [0, 1], 900.0, &after);
+            let c = Cutter::new(term.clone(), 1, rarity, [0, 1], price);
             let gain = v[1199] - after[1199];
             assert!(
                 (gain - c.value).abs() < 1e-9,

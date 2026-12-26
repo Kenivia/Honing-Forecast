@@ -48,17 +48,22 @@ fn main() {
             Err(why) => row["error"] = json!(why),
             Ok(mut p) => {
                 let case = (*i as u64) << 32 | (target * 100.0) as u64;
-                let score = |p: &mut Planned, again| -> (f64, f64, f64) {
+                let score = |p: &mut Planned, again| {
                     let all: Vec<Paid> = (0..plays)
                         .map(|k| {
                             let luck = &mut Luck::new(case, k as u64);
                             play(&c, &market, &stock, &p.stages, &p.sure, &mut p.slots, &runs, target, again, luck)
                         })
                         .collect();
-                    let n = plays as f64;
+                    // plays that end short of the target have no gold: counted apart, never averaged in
+                    let short = all.iter().filter(|x| !x.gold.is_finite()).count();
+                    let all: Vec<Paid> = all.into_iter().filter(|x| x.gold.is_finite()).collect();
+                    let n = all.len() as f64;
+                    // went back to something
+                    let back = all.iter().filter(|x| x.back.iter().any(|b| b.2 > 0.0)).count();
                     let m = all.iter().map(|x| x.score).sum::<f64>() / n;
                     let var = all.iter().map(|x| (x.score - m).powi(2)).sum::<f64>() / n;
-                    (m, (var / (n - 1.0)).sqrt(), all.iter().map(|x| x.gold).sum::<f64>() / n)
+                    (m, (var / (n - 1.0)).sqrt(), all.iter().map(|x| x.gold).sum::<f64>() / n, short, back)
                 };
                 row["planned"] = json!(p.gold);
                 row["kept"] = json!(score(&mut p, (0, Within::Never)));

@@ -37,7 +37,7 @@ pub struct Plan {
     pub books: Vec<usize>,
 }
 
-fn worn(c: &Character) -> Vec<usize> {
+pub fn worn(c: &Character) -> Vec<usize> {
     let mut levels: Vec<usize> = (c.damage_gems.iter().chain(&c.cooldown_gems))
         .copied()
         .collect();
@@ -46,7 +46,7 @@ fn worn(c: &Character) -> Vec<usize> {
     levels
 }
 
-fn gem(level: usize) -> Part {
+pub fn gem(level: usize) -> Part {
     match level {
         0 => Part::default(),
         _ => parts::gem(level),

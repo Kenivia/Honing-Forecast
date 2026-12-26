@@ -1,6 +1,7 @@
 //! A real character (research/combat-power-gate/data/characters.json) as a sum of parts.
 use crate::cp::Part;
 use crate::parts::{self, Honed, Kind, Line, amount};
+use crate::polishing::Opened;
 use crate::tables::{Role, TABLES, WEIGHTS};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -162,6 +163,18 @@ impl Character {
                 parts::infusion(Self::treasure(s), phase, &lines)
             })
             .sum()
+    }
+
+    /// polishing lines, by place
+    pub fn opened(&self) -> Vec<Opened> {
+        let of = |(slot, lines): (&String, &Vec<(String, f64)>)| -> Vec<Opened> {
+            (lines.iter().enumerate())
+                .map(|(i, (name, x))| Opened::shown(self.role(), slot, i + 1, name, *x))
+                .collect()
+        };
+        let mut all: Vec<Opened> = self.polish.iter().flat_map(of).collect();
+        all.sort_by(|a, b| (&a.slot, a.place).cmp(&(&b.slot, b.place)));
+        all
     }
 
     pub fn polishing(&self) -> Part {

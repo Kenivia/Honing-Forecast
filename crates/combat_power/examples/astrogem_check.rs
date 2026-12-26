@@ -42,15 +42,9 @@ fn main() {
             .collect();
         let table = t.elapsed() / 20;
         let t = Instant::now();
-        let value = |reroll| -> f64 {
-            let cut = |x: &Vec<f64>| Cutter::new(x.clone(), 1, 0, [0, 1], 1.0 / 4e5, reroll).value;
-            terms.iter().map(cut).sum::<f64>() / 20.0
-        };
-        let mean = value(None);
+        let value = |x: &Vec<f64>| Cutter::new(x.clone(), 1, 0, [0, 1], 1.0 / 4e5).value;
+        let mean = terms.iter().map(value).sum::<f64>() / 20.0;
         let cut = t.elapsed() / 20;
-        println!(
-            "{role:?} {c}: pack {pack:?}, table {table:?}, cut {cut:?}, mean value {mean:.4}, with Part 1's extra reroll {:.4}",
-            value(Some(9900.0))
-        );
+        println!("{role:?} {c}: pack {pack:?}, table {table:?}, cut {cut:?}, mean value {mean:.4}");
     }
 }

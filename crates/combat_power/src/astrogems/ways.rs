@@ -73,7 +73,7 @@ impl Way {
             .iter()
             .map(|x| x.max(0.0) / UNIT)
             .collect();
-        let mut c = Cutter::new(term, base, 2, STARTS[0].0, 1.0 / UNIT, None);
+        let mut c = Cutter::new(term, base, 2, STARTS[0].0, 1.0 / UNIT);
         let n = types(base).gems.len();
         let mut law: [Vec<f32>; 5] = std::array::from_fn(|_| vec![0.0; n]);
         let mut gold = [0.0; 5];

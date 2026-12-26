@@ -1,5 +1,5 @@
 //! Buying astrogems with every state solved, against the rules of `run.rs` and the cap (research/combat-power-gate/
-//! README.md, "Buying astrogems"). `gem_small <cores 1-3> <G>..`: json lines. Real cores, odds and prices, cuts
+//! README.md, "Buying astrogems"). `gem_small <cores 1-3> <G>..`: json lines. `FEW=1` only the rules of `RULES`. Real cores, odds and prices, cuts
 //! by the book; made small by one side, gems of base cost 9 and 10, and eight kinds of finished gem: willpower, points
 //! and boss level good or not. A state is every gem owned, worn or one of three spares, as the rules keep them.
 use hf_cp::accounts::Account;
@@ -185,7 +185,11 @@ fn main() {
         .find(|a| !a.held && a.character.role() == Role::Dps && a.character.cp > 5000.0);
     let (w, _, _) = worn(&who.unwrap().character);
     let mut cores = [Core::NONE; 6];
-    for (k, name) in ["질서 별", "질서 달"].iter().enumerate().take(count) {
+    for (k, name) in ["질서 별", "질서 달", "질서 해"]
+        .iter()
+        .enumerate()
+        .take(count)
+    {
         cores[2 - k] = w.core(name, 3);
     }
     let market = prices(&Market::korea());
@@ -316,7 +320,7 @@ fn main() {
                 .flat_map(|b| (0..3).map(move |r| (*b, r)))
                 .map(|(b, r)| {
                     let term = table(b, &worth(b, &by)).iter().map(|x| x / UNIT).collect();
-                    let mut c = Cutter::new(term, b, 2, STARTS[0].0, 1.0 / UNIT, None);
+                    let mut c = Cutter::new(term, b, 2, STARTS[0].0, 1.0 / UNIT);
                     mean(&mut c, r).0 - sold[0][b][r]
                 });
             let short = exact.fold(f64::MIN, f64::max) - net(&by);
@@ -340,10 +344,9 @@ fn main() {
             };
             let more = [0.5, 0.85, 1.0]
                 .map(|part| [0.7, 1.0, 1.5, 3.0].map(|times| Ahead { part, times }));
-            let rules: Vec<Ahead> = RULES
-                .into_iter()
-                .chain(more.into_iter().flatten())
-                .collect();
+            let few = std::env::var("FEW").is_ok();
+            let more = more.into_iter().flatten().filter(|_| !few);
+            let rules: Vec<Ahead> = RULES.into_iter().chain(more).collect();
             let rules: Vec<_> = rules.into_iter().map(rule).collect();
             println!(
                 "{}",

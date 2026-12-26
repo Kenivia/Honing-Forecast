@@ -1,6 +1,6 @@
 //! Everything together on the test accounts that are not held out (research/combat-power-gate/README.md).
 //! `gate runs <plays> <most>`: plays buying astrogems up to a price, for all else to use: json lines on stdout; half are
-//! planned by, half played; `FROM=256` adds to those there are. Both rules of buying (`run::RULES`), or `RULE=1`. `gate caps` adds the most that gems can save: append it to the same file.
+//! planned by, half played; `FROM=256` adds to those there are. All rules of buying (`run::RULES`), or `RULE=1`. `gate caps` adds the most that gems can save: append it to the same file.
 //! `gate owned <plays>`: piles of 60 and 12 owned uncut gems cut at several prices of CP: json lines.
 //! `gate after <plays> <most>`: what buying costs after a pile. `gate piles <runs file> <plays>`, with `OWNED=<file of
 //! owned>`: owned gems in the whole plan, cut by the rule and against the real cost of what is left.

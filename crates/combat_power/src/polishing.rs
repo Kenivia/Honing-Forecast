@@ -196,6 +196,21 @@ pub fn draws(slot: &str, place: usize) -> (Vec<Line>, [Vec<f64>; 2]) {
     (lines, p)
 }
 
+/// gold of a reroll
+pub fn reroll_gold(slot: &str) -> f64 {
+    FILE.polishing.reroll.gold[side(slot)]
+}
+
+/// Whether a line can't be rerolled any more: a flash of the best kind its place has. That the best kind is the
+/// rarest is taken from the notice's words, not checked.
+pub fn is_best(line: &Opened) -> bool {
+    let best = match line.place {
+        3 | 5 => Kind::Special,
+        _ => Kind::WeaponPct,
+    };
+    line.line.flash && line.line.kind == best
+}
+
 /// what a line adds; special points are summed apart
 fn amount(line: Line) -> Part {
     match line.kind {
@@ -509,6 +524,7 @@ pub fn solve(state: &State, rest: &Rest, runs: usize) -> Solution {
 }
 
 /// one step of one piece with an owned copy
+#[derive(Clone)]
 pub struct CopyStep {
     pub slot: &'static str,
     /// the step taken, 1-5
@@ -519,6 +535,8 @@ pub struct CopyStep {
     /// ln CP gained by it, and on average by the line it opens (before any reroll), each against the character as it is
     pub gain: f64,
     pub line_gain: f64,
+    /// whether it opens a line
+    pub opens: bool,
 }
 
 /// Every step still open to each piece of a character, by the item level its pages show. A fully polished piece of
@@ -583,6 +601,7 @@ pub fn steps(c: &Character) -> Vec<CopyStep> {
                 part,
                 gain: ln(total + part) - ln(total),
                 line_gain,
+                opens: grade == "ancient",
             });
         }
     }

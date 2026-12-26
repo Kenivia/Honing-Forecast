@@ -6,12 +6,13 @@ What there is, how good it is and every gap by number: `README.md`, "State and g
 
 The user decides what to run and when; nothing starts, Avon least of all, without their go. Report after each round. Long runs: one job a thread, longest first, after a smoke test on the user's PC.
 
-Submitted on 2026-12-26, results not in yet: 26 settings of the buying rule (`astrogem_buy rules`, by halves), and looking ahead at 0.5 and 0.7 times; owned stock with prices of 2026-12-25 and with four shuffled sets (`PRICES`); coins again; longer exact walks of infusion (`play_check every`); points 1 and 2 below.
+1. **How few gem runs are enough** (gap 13), not started: plans by 16, 32 and 64 runs a rule out of those in `results/runs.jsonl` (128 are planned by now), judged by the runs kept for playing (`play_check noise`, on the user's PC). It decides whether live advice is practical.
+2. **What each simplification costs** ("Everything together", its mode is gone and its table is old, gap 2), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
+3. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
 
-1. **Large targets with gem runs to 20M a %** (gap 8b): `gate runs 256 2e7`, then `far`.
-2. **A better rule for buying gems** (gap 8e): the exact game with two and three cores (`gem_small`), and looking ahead at 0.5 to 0.7 times the break-even price on real accounts.
-3. **What each simplification costs** ("Everything together", its mode is gone), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
-4. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
+Settled, don't take up again without a new reason: the rule for buying gems, the order of turns and going back.
+
+Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets, owned scrolls, manuals and polishing; policies that choose which gems to buy, with fusion and crafting from shards (gap 9b).
 
 Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups split at big steps (gap 6), planning after every tap (gap 7), a tighter bound (gap 5): for bought gems it is a proved cap now, for the owned pile and the points that count in steps it could be tighter.
 
@@ -21,20 +22,24 @@ Smaller, if they turn out to matter: owned gems cut against what is really still
 - **What is still to pay is a curve,** `Need`, by % CP still needed, up to the target. For targets over about 8% use `plan_to`, as percentages of slots don't add up.
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
+- **What the planner does it also notes** (`Luck::done`), so that `game.rs` can play it again: `policies again` after any change to a play, it must come to the same gold. A new rule of the game goes into `game.rs` first.
 - **Owned stock** is used first and worth nothing left over.
-- **Gems are bought by one of two rules,** picked per target ("Buying astrogems"). Two cleverer ones gained nothing overall, but an exact game says there is more to get; test a rule at small targets and on weak grids too, where the better one is another.
+- **Gems are bought by one of two rules,** picked per target ("Buying astrogems"). Two cleverer ones, a third one on the menu and 33 other settings gained next to nothing; an exact game says about 6% of what gems save is left at 1M a %. Test a rule at small targets and on weak grids too, where the better one is another.
+- **The order of turns is settled:** a play goes back to what it left where that saves gold, which is hardly ever ("Going back").
 - **Before optimizing another system,** look in the patch notes and the client's texts for a button like consecutive honing: a strategy that needs a decision the game does not offer in one press will not be followed.
 
 Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10); which of the two first is not.
 
 ## Decided (user)
 
-- **Polishing** is no upgrade option (2026-12-24): copies that drop are used, its gold is negligible.
+- **Polishing** is limited by drops and its gold is negligible, so a copy is best used at once (2026-12-24, 12-26). It is in the game; the planner leaves it out.
 - **Owned stock** is swept over a wide range, middling stock the key test (2026-12-24).
 - **Honing by the game's streaks,** planned again when one ends (2026-12-24).
 - **Constant market prices** for now (2026-12-24).
 - **Buying uncut astrogems** is in scope; a gem may be thrown away, its first options can't be redrawn.
-- **Infusion controllers** are ignored for now, owned ones too.
+- **Infusion controllers and reset tickets** are in the game; the planner goes on ignoring them. A week's worth of controllers can be bought at the price in crystals, owned ones are free (2026-12-26).
+- **Reroll tickets** are Part 1's: nowhere in the code (2026-12-26).
+- **A policy that doesn't reach the target has failed,** and is reported so (2026-12-26).
 - **Variance reduction has to be proved unbiased** (2026-12-25), the checks showing that the code does what is proved.
 - **The groups of near lines stay** at 0.1% CP (2026-12-25).
 - **Supports** are in, beside DPS.

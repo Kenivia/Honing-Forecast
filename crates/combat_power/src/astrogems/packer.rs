@@ -939,13 +939,8 @@ mod tests {
                     new.push(p.gain(&Gem { req, pt, st }, h));
                 }
             }
-            if i < 2 {
-                let term = crate::astrogems::cut::myopic_table(&p, 1, 0);
-                let c =
-                    crate::astrogems::cut::Cutter::new(term, 1, 0, [0, 1], 1.0 / 4e5, Some(9900.0));
-                new.push(c.value);
-            }
-            assert_eq!(new.len(), old.len());
+            // the first two end with a cut by Part 1's rules
+            assert_eq!(new.len(), old.len() - (i < 2) as usize);
             for (a, b) in new.iter().zip(*old) {
                 worst = worst.max((a - b).abs());
             }

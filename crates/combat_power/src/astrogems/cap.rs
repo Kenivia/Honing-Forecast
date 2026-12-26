@@ -324,7 +324,7 @@ impl Cap {
                 let mut slot = from.slot;
                 loop {
                     let worth: Vec<f64> = bare.iter().map(|x| (x - slot).max(0.0) / UNIT).collect();
-                    let mut c = Cutter::new(table(b, &worth), b, 2, STARTS[0].0, 1.0 / UNIT, None);
+                    let mut c = Cutter::new(table(b, &worth), b, 2, STARTS[0].0, 1.0 / UNIT);
                     // how much dearer slots have to get, by how often the book's ways keep a gem
                     let short = (sold(prices, h).into_iter().filter(|s| s.0 == b))
                         .map(|(_, rarity, price)| {

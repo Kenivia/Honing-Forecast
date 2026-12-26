@@ -491,7 +491,7 @@ mod tests {
                         .map(|i| gem_at(BASE, i).map_or(0.0, |g| by[class(&g)] / UNIT))
                         .collect();
                     mean(
-                        &mut Cutter::new(term, BASE, 2, STARTS[0].0, 1.0 / UNIT, None),
+                        &mut Cutter::new(term, BASE, 2, STARTS[0].0, 1.0 / UNIT),
                         RARITY,
                     )
                     .0 - price

@@ -3,6 +3,8 @@
 //! average, by a guess. The mean is over the very chances drawn by, so the score is unbiased for any policy and any
 //! guess; a bad guess only leaves more luck in.
 
+use crate::game::Act;
+
 /// How a guess is spoiled, to test that guesses don't matter and chances do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Spoil {
@@ -31,6 +33,8 @@ pub struct Luck {
     chance: f64,
     /// luck so far: gold more to pay than on average
     pub off: f64,
+    /// what the planner did, for `game.rs` to do again
+    pub done: Vec<Act>,
 }
 
 /// evenly spread bits (splitmix64)
@@ -50,6 +54,7 @@ impl Luck {
             taken: vec![],
             chance: 1.0,
             off: 0.0,
+            done: vec![],
         }
     }
 
@@ -85,6 +90,11 @@ impl Luck {
         }
     }
 
+    /// whether every way is walked through
+    pub fn walked(&self) -> bool {
+        matches!(self.source, Source::Path(_))
+    }
+
     pub fn over(&self) -> bool {
         self.taken.len() >= self.limit
     }
@@ -92,6 +102,13 @@ impl Luck {
     /// Takes a result by its chance, `x` being even over 0 to 1. `guess`: gold still to pay after each, any
     /// constant left out.
     pub fn pick(&mut self, x: f64, p: &[f64], guess: &[f64]) -> usize {
+        let i = self.choose(x, p);
+        self.off += self.lucky(p, guess, i);
+        i
+    }
+
+    /// `pick` without taking any luck off
+    pub fn choose(&mut self, x: f64, p: &[f64]) -> usize {
         let can = |i: &usize| p[*i] > 0.0;
         let i = match &self.source {
             Source::Seed(..) => {
@@ -109,6 +126,15 @@ impl Luck {
                 .or((0..p.len()).find(can))
                 .unwrap(),
         };
+        let next = (i + 1..p.len()).find(can);
+        self.taken.push((i, next));
+        self.chance *= p[i];
+        i
+    }
+
+    /// how much more is to pay by a guess after the result `i` than on average
+    pub fn lucky(&self, p: &[f64], guess: &[f64], i: usize) -> f64 {
+        let can = |i: &usize| p[*i] > 0.0;
         let guess: Vec<f64> = match self.spoil {
             Spoil::Guess => (0..p.len() as u64)
                 .map(|i| 1e6 * (mix(i ^ mix(self.taken.len() as u64)) % 1000) as f64 / 1e3)
@@ -116,23 +142,20 @@ impl Luck {
             _ => guess.to_vec(),
         };
         // no guess at all where one has no end
-        if (0..p.len()).filter(can).all(|i| guess[i].is_finite()) {
-            let mean = (0..p.len())
-                .filter(can)
-                .map(|i| p[i] * guess[i])
-                .sum::<f64>();
-            let first = (0..p.len()).find(can).unwrap();
-            let last = (0..p.len()).rfind(can).unwrap();
-            let wrong = match self.spoil {
-                Spoil::Chance => 0.02 * p[first].min(p[last]) * (guess[last] - guess[first]),
-                _ => 0.0,
-            };
-            self.off += guess[i] - mean - wrong;
+        if !(0..p.len()).filter(can).all(|i| guess[i].is_finite()) {
+            return 0.0;
         }
-        let next = (i + 1..p.len()).find(can);
-        self.taken.push((i, next));
-        self.chance *= p[i];
-        i
+        let mean = (0..p.len())
+            .filter(can)
+            .map(|i| p[i] * guess[i])
+            .sum::<f64>();
+        let first = (0..p.len()).find(can).unwrap();
+        let last = (0..p.len()).rfind(can).unwrap();
+        let wrong = match self.spoil {
+            Spoil::Chance => 0.02 * p[first].min(p[last]) * (guess[last] - guess[first]),
+            _ => 0.0,
+        };
+        guess[i] - mean - wrong
     }
 }
 

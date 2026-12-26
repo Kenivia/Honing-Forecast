@@ -204,6 +204,7 @@ fn noise(file: &str, count: u64) {
                 let t = Instant::now();
                 let mut plays = vec![];
                 let mut along: Vec<Vec<f64>> = vec![];
+                let mut back = vec![];
                 for k in 0..count {
                     let luck = &mut Luck::new(case, k);
                     let p = play(
@@ -211,9 +212,10 @@ fn noise(file: &str, count: u64) {
                     );
                     plays.push([p.gold, p.score, p.saved]);
                     along.push(p.along);
+                    back.push(p.back);
                 }
                 rows.push(json!({"need": need, "way": name, "planned": now.at(need),
-                    "seconds": t.elapsed().as_secs_f64(), "plays": plays, "along": along}));
+                    "seconds": t.elapsed().as_secs_f64(), "plays": plays, "along": along, "back": back}));
             }
         }
         let _lock = out.lock().unwrap();

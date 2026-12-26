@@ -102,7 +102,7 @@
     "rules": "official: an infusion rolls all 3 lines, each its kind and grade by itself, so kinds can repeat; saving puts all 3 in place of the saved 3; not saving loses them at the next infusion. xp left over is lost when the phase rises. At phase 11 infusing goes on without xp",
     "kind_pct": {"skill_power": 4.5, "skill_damage": 7, "flat_attack": 10.5, "main_stat": 18, "mana": 20, "physical_defence": 20, "magic_defence": 20},
     "grade_pct_low_to_high": [32, 28, 24, 10.5, 5.5],
-    "values_note": "at phase 1, low to high; x (1 + 0.15 x (phase - 1))",
+    "values_note": "at phase 1, low to high; x (1 + 0.15 x (phase - 1)), shown rounded down to 0.01%",
     "values": {
       "treasure": {
         "skill_power": [0.33, 0.45, 0.56, 1.11, 1.5],

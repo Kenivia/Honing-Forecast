@@ -32,6 +32,18 @@ pub struct Tables {
     pub infusion: Infusion,
     pub gems: Gems,
     pub scrolls: Scrolls,
+    pub engraving_slots: EngravingSlots,
+}
+
+#[derive(Deserialize)]
+pub struct EngravingSlots {
+    pub cost_to_level_1_to_7: Manuals,
+}
+
+#[derive(Deserialize)]
+pub struct Manuals {
+    #[serde(rename = "engraving_manual (각인 비법서, 65221001)")]
+    pub manuals: [usize; 7],
 }
 
 #[derive(Deserialize)]
