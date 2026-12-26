@@ -150,3 +150,34 @@ test("KR is always in Part 2, with only the new materials at their prices", asyn
   await expect(page.getByText("618", { exact: true })).toBeVisible();
   await expect(page.getByText("Made from")).toHaveCount(0);
 });
+
+test("the preview advises how to spend Growth Coins", async ({ page }) => {
+  const errors = hf.watch_errors(page);
+  await hf.stub_market(page);
+  await hf.open(page);
+  await page.getByRole("button", { name: "Convert to T4.5 Serca" }).click();
+  await hf.cell(page, "normal", "Weapon", 13).click();
+  const leaps = page.getByRole("group", { name: "Serca Leaps", exact: true });
+  await leaps.getByRole("textbox").first().fill("1000");
+  await leaps.getByRole("textbox").first().blur();
+  await page.getByRole("button", { name: "Preview Part 2" }).click();
+  await hf.wait_for_optimizer(page);
+  const chests = page.getByRole("group", { name: "Chest opening advice" });
+  await expect(chests.getByText(/Spend [\d,]+ coins on/)).toBeVisible();
+  const before = await hf.read_gold(page);
+
+  await page.getByLabel("Edit chests").check();
+  await expect(page.getByText("+ 1,000 Growth Coins from old")).toBeVisible();
+  await page.getByLabel("Growth Coins count").first().fill("5000");
+  await page.getByLabel("Growth Coins count").first().blur();
+  await hf.wait_for_optimizer(page);
+  expect(await hf.read_gold(page)).toBeLessThan(before);
+  await page.getByLabel("Edit chests").uncheck();
+  await page
+    .locator(".card-shell", { hasText: "Chest opening advice" })
+    .locator(".question-mark")
+    .hover();
+  await expect(page.getByText("Your Growth Coins come from:")).toBeVisible();
+  await expect(page.getByText("6,000", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

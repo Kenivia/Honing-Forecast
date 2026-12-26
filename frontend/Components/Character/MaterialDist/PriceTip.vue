@@ -79,8 +79,8 @@ const rows = computed(() =>
       </template>
     </div>
     <span v-if="in_preview">
-      Leaps, shards, books and special leaps become coins, which are not
-      counted, so real costs should be lower
+      Only coins from leaps, shards, books, scrolls and special leaps are
+      included, there may be more sources of coins
     </span>
   </div>
 </template>

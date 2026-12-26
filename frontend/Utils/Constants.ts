@@ -260,6 +260,43 @@ export const PART2_SOURCES: Record<string, [string, number][]> = {
   "Great Ember": [["Lava's Breath", 1]],
 };
 
+// Growth Coins (I): what the update makes of the old materials with no new one, spent in a shop. Not a
+// material with a stock of its own, only what a chest holds.
+export const COIN = "Growth Coin";
+// The shop's offers for this many coins, all character bound whichever coins pay
+export const COIN_LOT = 10;
+export const COIN_SHOP: Record<string, number>[] = [
+  { "Life Red": 3 },
+  { "Life Blue": 30 },
+  { "Lumenter Fusion": 0.5 },
+];
+// Coins for one, [character bound, tradable]. Roster bound ones give the character bound rate, but shard
+// pouches the tradable one. No rate was published for loose shards: a bound pouch's fits what one player got.
+export const COIN_RATES: Record<string, [number, number]> = {
+  Leaps: [0.2, 0.4],
+  "Serca Leaps": [1, 2],
+  Shards: [0.003, 0.006],
+  "11-14 Armor": [50, 100],
+  "11-14 Weapon": [50, 100],
+  "15-18 Armor": [1, 2],
+  "15-18 Weapon": [2, 4],
+  "19-20 Armor": [10, 20],
+  "19-20 Weapon": [25, 50],
+  ...Object.fromEntries(
+    [1, 2, 3, 4].flatMap((n) =>
+      ["Armor", "Weapon"].map((piece) => [`Scroll ${n} ${piece}`, [1, 2]]),
+    ),
+  ),
+  "Enhanced 19-20 Armor": [375, 750],
+  "Enhanced 19-20 Weapon": [500, 1000],
+  "12-15 Armor": [100, 200],
+  "12-15 Weapon": [100, 200],
+  "16-19 Armor": [250, 500],
+  "16-19 Weapon": [500, 1000],
+  "Special Leap": [10, 10],
+  "Serca Special Leap": [50, 50],
+};
+
 export interface Material {
   label: string;
   tiers: number[];
@@ -601,6 +638,7 @@ const OTHER_ICONS: Record<string, string> = {
   Pity: "/Icons/Artist Caught.png",
   Warning: "/Icons/Warning.png",
   "Artist Cry": "/Icons/artist_cry.png",
+  [COIN]: "/Icons/Materials/Part 2/Growth Coin.webp",
 };
 
 export const IconMap: Record<string, string> = {

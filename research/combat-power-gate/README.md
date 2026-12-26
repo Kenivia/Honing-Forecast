@@ -517,7 +517,7 @@ This bent decisions and the plan's own figure, never the score: the curve is onl
 - **Guardian stones only while few coins and few stones are owned.** With more, most go to destruction and fusion, about a fifth to accessory cores, next to none to treasure cores.
 - **Coins II go to accessory cores:** all of them there is within 0.1% pooled of the best split (720 cases). At +4% on a Western stock 30,000 save 8%, 100,000 18%. Karma alone was seen to give 48,000 and 122,800 (`AI notes/Game/Part 2 update.md`, Gaps); the test accounts own none.
 - **A coin saves far less than its market worth of 33 gold** once there are many: at +4% with nothing owned 25 gold at 3,000 coins, 14 at 30,000, 7 at 100,000.
-- **Assumed:** loose Destiny Shards give 3 coins per 1,000, as character-bound pouches do. The notices say they become coins, but no rate was found. Tradable coins, which sell at a fixed 10 gold, are treated as bound ones.
+- **Assumed:** loose Destiny Shards give 3 coins per 1,000, as character-bound pouches do. The notices say they become coins without a rate; one Korean character fits it to 0.3% (`AI notes/Game/Part 2 update.md`, "What transfers"). Tradable coins, which sell at a fixed 10 gold, are treated as bound ones.
 
 `Sure::more` also looks at the prices of the plans without the coins, so that coins never make a plan dearer.
 

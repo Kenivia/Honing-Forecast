@@ -5,7 +5,13 @@ import {
   SPECIAL_LEAP_LABELS,
 } from "@/Utils/Constants";
 import { column_labels, set_cell } from "@/Utils/InputColumn";
-import { add_stack, type Bag, type ManifestChest, merge } from "@/Utils/Chest";
+import {
+  add_stack,
+  type Bag,
+  is_coins,
+  type ManifestChest,
+  merge,
+} from "@/Utils/Chest";
 import {
   add_loose,
   add_material,
@@ -562,11 +568,15 @@ export function export_manifest() {
     const total = materials[label].reduce((sum, amount) => sum + amount, 0);
     set_cell(profile.special_budget, label, String(total));
   }
-  // what any character of the roster can open belongs to the roster
-  profile.chests = copy(chests.filter((chest) => !chest.band));
-  config.roster_chests[profile.roster_id] = copy(
-    chests.filter((chest) => chest.band),
-  );
+  // what any character of the roster can open belongs to the roster; coins typed in stay
+  profile.chests = [
+    ...profile.chests.filter(is_coins),
+    ...copy(chests.filter((chest) => !chest.band)),
+  ];
+  config.roster_chests[profile.roster_id] = [
+    ...(config.roster_chests[profile.roster_id] ?? []).filter(is_coins),
+    ...copy(chests.filter((chest) => chest.band)),
+  ];
 
   const at = Date.now();
   save_pages(

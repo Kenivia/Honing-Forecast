@@ -6,7 +6,8 @@ import OptimizerControlPanel from "./OptimizerControlPanel/OptimizerControlPanel
 import StatusInput from "./StatusInput/StatusInput.vue";
 import ChestPanels from "@/Components/Common/ChestPanels.vue";
 import ChestEditor from "./ChestEditor.vue";
-import QuestionMark from "@/Components/Common/QuestionMark.vue";
+import CoinTip from "./CoinTip.vue";
+import HoverTip from "@/Components/Common/HoverTip.vue";
 import { storeToRefs } from "pinia";
 import { start_all_workers } from "./CharWorkerUtils.js";
 import { useRosterStore } from "@/Stores/RosterConfig.js";
@@ -126,10 +127,13 @@ onUnmounted(() => {
         </label>
       </template>
       <template v-if="active_profile.tier === PART2" #default>
-        <QuestionMark
-          class="mx-auto"
-          text="We convert the content as if they're opened, the game might convert differently if you don't open"
-        />
+        <HoverTip
+          class="question-mark mx-auto"
+          placement="right"
+          :max-width="440"
+        >
+          <template #tip><CoinTip /></template>
+        </HoverTip>
       </template>
     </ChestPanels>
     <OptimizerControlPanel class="self-center" />

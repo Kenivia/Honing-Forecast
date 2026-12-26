@@ -6,7 +6,7 @@ import { createPinia, setActivePinia } from "pinia";
 import ChestEditor from "@/Components/Character/ChestEditor.vue";
 import ChestPanels from "@/Components/Common/ChestPanels.vue";
 import { useRosterStore } from "@/Stores/RosterConfig";
-import type { Chest, ManifestChest } from "@/Utils/Chest";
+import { process_chests, type Chest, type ManifestChest } from "@/Utils/Chest";
 import { ALL_LABELS, SPECIAL_LEAP_LABELS } from "@/Utils/Constants";
 
 const own: ManifestChest = {
@@ -117,6 +117,31 @@ describe("ChestEditor", () => {
     expect(offered).toEqual([...ALL_LABELS[1], SPECIAL_LEAP_LABELS[1]]);
   });
 
+  it("lists the coins of the character and the roster in Part 2, typed in like a count", async () => {
+    const { wrapper, store } = editor(2);
+    const inputs = () =>
+      wrapper.findAll('input[aria-label="Growth Coins count"]');
+    expect(inputs()).toHaveLength(2);
+    expect(store.active_profile.chests).toHaveLength(1);
+    await inputs()[0].setValue("500");
+    await inputs()[1].setValue("80");
+    await inputs()[0].setValue("600");
+    expect(store.active_profile.chests.at(-1)).toMatchObject({
+      band: 0,
+      count: 600,
+    });
+    const roster =
+      store.roster_config.roster_chests[store.active_profile.roster_id];
+    expect(roster.at(-1)).toMatchObject({ band: 1, count: 80 });
+    expect(store.processed_chests.at(-1)).toMatchObject({
+      key: "coins",
+      count: 68,
+    });
+    store.active_profile.tier = 1;
+    await wrapper.vm.$nextTick();
+    expect(inputs()).toHaveLength(0);
+  });
+
   it("adds a chest only once an option has a material and an amount", async () => {
     const { wrapper, store } = editor();
     store.roster_config.roster_chests = {};
@@ -213,6 +238,14 @@ describe("ChestPanels opening split", () => {
     expect(text).toContain(
       "PickoneRosterboundOpen1,000boxesasx10.3,open500boxesasx20x2",
     );
+  });
+
+  it("shows what the coins are spent on in all", () => {
+    const [stack] = process_chests([], 2, 300);
+    const text = state_panel([stack], [["coins", [10, 0, 20]]])
+      .text()
+      .replace(/\s+/g, "");
+    expect(text).toContain("Spend100coinsonx30,spend200coinsonx10");
   });
 
   // the same rule as chest_gains, the "+n from chests" beside it

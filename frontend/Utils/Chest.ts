@@ -1,4 +1,14 @@
-import { CONVERTIBLE_MATERIALS, MATERIALS, PART2_SOURCES } from "./Constants";
+import {
+  COIN,
+  COIN_LOT,
+  COIN_RATES,
+  COIN_SHOP,
+  CONVERTIBLE_MATERIALS,
+  MATERIALS,
+  PART2,
+  PART2_SOURCES,
+  SPECIAL_LEAP_LABELS,
+} from "./Constants";
 
 export type Bag = Record<string, number>; // label -> amount
 
@@ -12,6 +22,8 @@ export interface Chest {
   options: Bag[];
   // the art each chest of the stack is drawn with, as icon@rarity; none for one added by hand
   icons?: string[];
+  // of the stack of Growth Coins: all of them, those short of a lot too
+  coins?: number;
 }
 
 // A stack as the scanner found it, with both tiers in it.
@@ -28,6 +40,9 @@ export function merge(bags: Bag[]): Bag {
   }
   return out;
 }
+
+export const total = (bag: Bag) =>
+  Object.values(bag).reduce((sum, amount) => sum + amount, 0);
 
 export const amount_text = (amount: number) =>
   amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
@@ -57,6 +72,65 @@ const to_tier = (option: Bag, tier: number): Bag =>
     }),
   );
 export const to_serca = (option: Bag): Bag => to_tier(option, 1);
+
+// Growth Coins as chests. Those typed in are stored as a chest of one coin each, one per character and one
+// per roster; all that can be spent is a stack of COIN_LOTs, opened as one of the shop's offers.
+const COINS_KEY = "coins";
+export const is_coins = (chest: Chest) => chest.key.startsWith(COINS_KEY);
+export const coin_chest = (band: number, count: number): ManifestChest => ({
+  key: `${COINS_KEY}|${band}`,
+  title: "Growth Coins",
+  band,
+  count,
+  options: [{ [COIN]: 1 }],
+  obtain_all: true,
+});
+
+// the coins a material of the band turns into
+const coin_rate = (label: string, band: number) =>
+  COIN_RATES[label]?.[band === 2 || (band === 1 && label === "Shards") ? 1 : 0];
+
+// The coins a stock turns into, per band and material, each rounded. Special leaps count from the free taps alone: the scanner's
+// export writes them to the bands too.
+export function stock_coins(bands: Bag[], special: Bag = {}): Bag[] {
+  return bands.map((stock, band) => {
+    const own = Object.entries(stock).filter(
+      ([label]) => !SPECIAL_LEAP_LABELS.includes(label),
+    );
+    return Object.fromEntries(
+      [...own, ...(band ? [] : Object.entries(special))]
+        .map(([label, amount]): [string, number] => [
+          label,
+          Math.round((coin_rate(label, band) ?? 0) * amount),
+        ])
+        .filter(([, coins]) => coins),
+    );
+  });
+}
+
+const to_coins = (option: Bag, band: number): Bag =>
+  merge(
+    Object.entries(option).map(([label, amount]) => {
+      const rate = coin_rate(label, band);
+      return rate ? { [COIN]: amount * rate } : { [label]: amount };
+    }),
+  );
+
+// an option as what its coins can buy
+function spend_coins({ [COIN]: coins, ...rest }: Bag): Bag[] {
+  if (!coins) return [rest];
+  return COIN_SHOP.map((offer) =>
+    merge([
+      rest,
+      Object.fromEntries(
+        Object.entries(offer).map(([label, amount]) => [
+          label,
+          (amount * coins) / COIN_LOT,
+        ]),
+      ),
+    ]),
+  );
+}
 
 // the same options whatever order they, or the things in them, were listed in
 const sorted = (options: Bag[]): Bag[] =>
@@ -91,10 +165,27 @@ const covers = (a: Bag, b: Bag) =>
     (label) => (a[label] ?? 0) >= (b[label] ?? 0),
   );
 
+// without the options that another is at least as good as; of two alike the first stays
+const undominated = (bags: Bag[]) =>
+  bags.filter(
+    (bag, at) =>
+      !bags.some(
+        (other, index) =>
+          index !== at &&
+          covers(other, bag) &&
+          (index < at || !covers(bag, other)),
+      ),
+  );
+
 // The stacks as a character of this tier takes them: T4 materials as Serca ones for a Serca
 // character, both as Part 2 ones in Part 2, nothing of the other tier, and no option that another is at least as good as.
-// Stacks that come out alike are one, keyed by what they give.
-export function process_chests(chests: ManifestChest[], tier: number): Chest[] {
+// Stacks that come out alike are one, keyed by what they give. In Part 2 the coins of chests with no choice
+// join `coins`, those of the stock, in one stack, the last.
+export function process_chests(
+  chests: ManifestChest[],
+  tier: number,
+  coins = 0,
+): Chest[] {
   const out = new Map<string, Chest>();
   for (const chest of chests) {
     const converted =
@@ -103,26 +194,32 @@ export function process_chests(chests: ManifestChest[], tier: number): Chest[] {
         Object.keys(option).some((label) => INTO[1][label]),
       );
     // a material converted to Serca is roster bound at best, and a stack has one band
-    const band = converted ? Math.min(chest.band, 1) : chest.band;
+    let band = converted ? Math.min(chest.band, 1) : chest.band;
     const bags = chest.options
       .map((option) =>
         Object.fromEntries(
-          Object.entries(to_tier(option, tier)).filter(([label]) =>
-            MATERIALS[label]?.tiers.includes(tier),
+          Object.entries(
+            tier === PART2
+              ? to_coins(to_tier(option, tier), chest.band)
+              : to_tier(option, tier),
+          ).filter(
+            ([label]) =>
+              MATERIALS[label]?.tiers.includes(tier) ||
+              (tier === PART2 && label === COIN),
           ),
         ),
       )
       .filter((bag) => Object.keys(bag).length);
-    // of two alike the first stays
-    const options = bags.filter(
-      (bag, at) =>
-        !bags.some(
-          (other, index) =>
-            index !== at &&
-            covers(other, bag) &&
-            (index < at || !covers(bag, other)),
-        ),
-    );
+    let options = undominated(bags);
+    if (options.length === 1 && options[0][COIN]) {
+      const { [COIN]: each, ...rest } = options[0];
+      coins += Math.round(each * chest.count);
+      options = Object.keys(rest).length ? [rest] : [];
+    } else if (options.some((option) => option[COIN])) {
+      // what coins buy is character bound, and a stack has one band
+      band = 0;
+      options = undominated(options.flatMap(spend_coins));
+    }
     if (options.length)
       add_stack(out, {
         title: chest.title,
@@ -132,6 +229,16 @@ export function process_chests(chests: ManifestChest[], tier: number): Chest[] {
         icons: chest.icons,
       });
   }
+  const lots = Math.floor(coins / COIN_LOT);
+  if (lots)
+    out.set(COINS_KEY, {
+      key: COINS_KEY,
+      title: "Growth Coins",
+      band: 0,
+      count: lots,
+      options: COIN_SHOP,
+      coins,
+    });
   return [...out.values()];
 }
 

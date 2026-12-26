@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { vTip } from "@/Utils/Tip";
 import { computed } from "vue";
-import { BAND_COLORS, BAND_NAMES } from "@/Utils/Constants";
+import { BAND_COLORS, BAND_NAMES, COIN_LOT } from "@/Utils/Constants";
 import { get_icon_bg, get_icon_path } from "@/Utils/Helpers";
-import { amount_text, state_fits, type Chest } from "@/Utils/Chest";
+import { amount_text, is_coins, state_fits, type Chest } from "@/Utils/Chest";
 import ChestIcon from "./ChestIcon.vue";
 import IconButton from "./IconButton.vue";
 
@@ -11,7 +11,7 @@ import IconButton from "./IconButton.vue";
 // column in a list, is half the card, one under another below 480px. Which chest goes where is
 // the page's to say. The default slot is the foot of the card, below both lists, `controls` sits
 // in the header. With `states`, a selection chest whose state fits shows how many go to each
-// option (provisional: the histogram's latest state). A `forbidden` chest is shown greyed, with
+// option (provisional: the histogram's latest state); Growth Coins show the totals instead. A `forbidden` chest is shown greyed, with
 // its allow button; only a roster or tradable chest can be forbidden, editing or not.
 const props = defineProps<{
   selection: Chest[];
@@ -116,14 +116,14 @@ const panels = computed(() => [
             :class="
               hide_count
                 ? 'grid-cols-[4rem_minmax(0,1fr)_auto]'
-                : 'grid-cols-[4rem_4rem_minmax(0,1fr)_auto]'
+                : 'grid-cols-[5.5rem_4rem_minmax(0,1fr)_auto]'
             "
           >
             <input
               v-if="!hide_count"
               type="number"
               min="0"
-              class="generic-input h-7! w-16 pl-1"
+              class="generic-input h-7! w-22 pl-1"
               :class="{ 'opacity-50': is_forbidden(chest) }"
               :disabled="!editing || is_forbidden(chest)"
               :aria-label="`${chest.title} count`"
@@ -145,6 +145,9 @@ const panels = computed(() => [
             <span v-if="is_forbidden(chest)" class="text-(--text-very-muted)">
               Forbidden on this character
             </span>
+            <span v-else-if="editing && is_coins(chest)">{{
+              chest.title
+            }}</span>
             <span v-else class="flex flex-wrap items-center gap-2">
               <template
                 v-for="({ option, n }, index) in shown(chest, at)"
@@ -154,9 +157,16 @@ const panels = computed(() => [
                   v-if="index || n === undefined"
                   class="text-(--text-very-muted)"
                 >
+                  <template v-if="!index && is_coins(chest)">
+                    {{ COIN_LOT }} coins
+                  </template>
                   {{ index ? (n === undefined ? "or" : ",") : ":" }}
                 </span>
-                <span v-if="n !== undefined">
+                <span v-if="n !== undefined && is_coins(chest)">
+                  {{ index ? "spend" : "Spend" }}
+                  {{ (n * COIN_LOT).toLocaleString() }} coins on
+                </span>
+                <span v-else-if="n !== undefined">
                   {{ index ? "open" : "Open" }} {{ n.toLocaleString() }}
                   {{ n === 1 ? "box" : "boxes" }} as
                 </span>
@@ -172,7 +182,10 @@ const panels = computed(() => [
                     :alt="label"
                     v-tip="label"
                   />
-                  <span :class="{ 'opacity-50': n !== undefined }">
+                  <span v-if="n !== undefined && is_coins(chest)">
+                    x{{ Math.floor(amount * n).toLocaleString() }}
+                  </span>
+                  <span v-else :class="{ 'opacity-50': n !== undefined }">
                     x{{ amount_text(amount) }}
                   </span>
                 </span>

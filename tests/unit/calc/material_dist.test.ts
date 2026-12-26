@@ -19,7 +19,11 @@ import { UpgradeStatus } from "@/Utils/KeyedUpgrades";
 import type { ManifestChest } from "@/Utils/Chest";
 
 async function setup(tier = 0, before?: (store: any) => void) {
-  const { wrapper } = await mount_app(MaterialDist, {}, "/chars/NA/Newchar/calc");
+  const { wrapper } = await mount_app(
+    MaterialDist,
+    {},
+    "/chars/NA/Newchar/calc",
+  );
   const store = useRosterStore();
   const runtime = useRuntimeStore();
   store.active_profile.tier = tier;
@@ -64,7 +68,11 @@ const chest = (over: Partial<ManifestChest>): ManifestChest => ({
 
 describe("MaterialDist columns", () => {
   it("shows nothing but N/A before a histogram arrives", async () => {
-    const { wrapper } = await mount_app(MaterialDist, {}, "/chars/NA/Newchar/calc");
+    const { wrapper } = await mount_app(
+      MaterialDist,
+      {},
+      "/chars/NA/Newchar/calc",
+    );
     expect(rows(wrapper)).toEqual([]);
     expect(wrapper.find(".metric-result").text()).toBe("N/A");
   });
@@ -302,6 +310,29 @@ describe("MaterialDist +c from T4", () => {
       "(Roster)": 1,
     });
     expect(graph(wrapper, "Serca Red").props("annotations")).toEqual([100, 4]);
+  });
+
+  it("shows char and roster bound as one under tradable in the preview", async () => {
+    const { wrapper } = await setup(2, (store) => {
+      stock(store);
+      store.active_profile.part1 = {};
+      store.active_profile.bound_budgets.values["Life Red"] = "7";
+      store.active_roster_mats_owned.values["Serca Red"] = "10";
+      store.active_tradable_mats_owned.values.Red = "50";
+    });
+    // 7, and 33 for the 110 coins of the special leaps
+    await pick_band(wrapper, 1);
+    expect(plus(wrapper, "Life Red")).toEqual({
+      "(Chests)": 0,
+      "(old)": 2,
+      "(Char)": 40,
+    });
+    await pick_band(wrapper, 2);
+    expect(plus(wrapper, "Life Red")).toEqual({
+      "(Chests)": 0,
+      "(old)": 2,
+      "(Bound)": 42,
+    });
   });
 
   it("adds nothing from a disabled T4 material, nor for a T4 character", async () => {

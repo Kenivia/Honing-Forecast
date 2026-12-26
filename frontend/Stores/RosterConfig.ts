@@ -5,6 +5,7 @@ import {
   default_selected_bundles,
   effective_unit_prices,
   FALLBACK_PRICES,
+  PART2,
   sells_part2,
   unit_prices,
 } from "@/Utils/Constants";
@@ -42,7 +43,15 @@ import {
   use_moved_save,
 } from "./ConfigStorage";
 import { settle_import } from "@/Utils/MoveReport";
-import { process_chests, type Chest, type ManifestChest } from "@/Utils/Chest";
+import {
+  type Bag,
+  merge,
+  process_chests,
+  stock_coins,
+  total,
+  type Chest,
+  type ManifestChest,
+} from "@/Utils/Chest";
 import type { ScanCurrencies, ScanPage, Snapshot } from "@/Utils/Scans";
 import type { CustomChoice } from "@/Utils/Choices";
 import { default_shop_settings, type ShopSettings } from "@/Utils/ShopSettings";
@@ -287,9 +296,31 @@ export const useRosterStore = defineStore("roster", {
         (chest) => !forbidden.includes(chest.key),
       );
     },
+    // the Growth Coins that each old material turns into; an unticked one's too, as it isn't bought anyway
+    old_coins_by_label(): Bag {
+      const nums = (column: InputColumn) => input_column_to_num(column, true);
+      const { tier, bound_budgets, special_budget } = this.active_profile;
+      if (tier !== PART2) return {};
+      const bands = stock_coins(
+        [
+          bound_budgets,
+          this.active_roster_mats_owned,
+          this.active_tradable_mats_owned,
+        ].map(nums),
+        nums(special_budget),
+      );
+      return merge(bands);
+    },
+    old_coins(): number {
+      return total(this.old_coins_by_label);
+    },
     // what the payload sends: the allowed chests as the character's tier takes them
     processed_chests(): Chest[] {
-      return process_chests(this.allowed_chests, this.active_profile.tier);
+      return process_chests(
+        this.allowed_chests,
+        this.active_profile.tier,
+        this.old_coins,
+      );
     },
     // the forbidden ones, only to be shown: each processed alone, keeping its stored key
     forbidden_processed_chests(): Chest[] {
@@ -297,10 +328,14 @@ export const useRosterStore = defineStore("roster", {
       return this.active_chests
         .filter((chest) => forbidden.includes(chest.key))
         .flatMap((chest) =>
-          process_chests([chest], this.active_profile.tier).map((out) => ({
-            ...out,
-            key: chest.key,
-          })),
+          process_chests([chest], this.active_profile.tier)
+            .slice(0, 1)
+            .map((out) => ({
+              ...out,
+              key: chest.key,
+              title: chest.title,
+              icons: chest.icons,
+            })),
         );
     },
     active_region(state): MarketRegions {

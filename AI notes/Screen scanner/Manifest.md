@@ -63,9 +63,9 @@ Pages persist slot by slot (`scan_pages` in the roster config): place, icon, ite
 
 ## On the calculator page
 
-`process_chests(chests, tier)` turns the character's and roster's chests (`active_chests`) into what is shown and sent (store getter `processed_chests`); none of it is stored.
+`process_chests(chests, tier, coins)` turns the character's and roster's chests (`active_chests`) into what is shown and sent (store getter `processed_chests`); none of it is stored.
 
-- Lower tiers' materials become the character's tier's, unrounded; on Serca a converted chest is roster bound at best, all of it (a stack has one band). Labels of other tiers, dominated options (label for label, missing = 0) and empty chests are dropped. Tradable gold is kept. Alike stacks merge.
+- Lower tiers' materials become the character's tier's, unrounded; on Serca a converted chest is roster bound at best, all of it (a stack has one band). Labels of other tiers, dominated options (label for label, missing = 0) and empty chests are dropped. Tradable gold is kept. Alike stacks merge. In Part 2 what gives Growth Coins is handled too (`Frontend/State and persistence.md`, "Growth Coins").
 - **The key is band + options**, `chest_states` is keyed by it, and a state is indexed in the key's sorted option order, not the scanned one.
 - `chest_gains` mirrors Rust's `resolve_chests` / `apply_chest_state` (a missing or unfitting state puts the stack on its first option, each band floored). Keep them the same.
 - **"Edit chests"** (`ChestEditor.vue`) edits the stored, unprocessed chests. Forbidding one puts its stored key in the profile's `forbidden_chests` (per character, also for roster chests; keys come from contents, so it survives a re-export). Forbidding from the calculator's view forbids every stored chest whose processed key matches.

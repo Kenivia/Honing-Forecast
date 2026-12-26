@@ -2,6 +2,13 @@ import type { CharProfile } from "@/Stores/CharacterProfile";
 import type { RosterConfig } from "@/Stores/RosterConfig";
 import type { SavedConfig } from "@/Stores/SavedConfig";
 import {
+  coin_chest,
+  is_coins,
+  type ManifestChest,
+  stock_coins,
+  total,
+} from "./Chest";
+import {
   ADV_COLS,
   bundle_key,
   MATERIALS,
@@ -319,6 +326,21 @@ function convert_stock(
     if (!MATERIALS[label]?.tiers.includes(PART2)) values[label] = 0;
 }
 
+// The chests with the coins the old stock gives, added to those typed in if they are real
+function with_coins(
+  chests: ManifestChest[] | undefined,
+  band: number,
+  coins: number,
+  real: boolean,
+): ManifestChest[] {
+  const typed = (real && chests?.find(is_coins)?.count) || 0;
+  const count = typed + coins;
+  return [
+    ...(chests ?? []).filter((chest) => !is_coins(chest)),
+    ...(count ? [coin_chest(band, count)] : []),
+  ];
+}
+
 // The old stock of a roster where Part 2 is out, which the game has converted already. Returns the
 // changed columns with their values from before.
 export function convert_where_out(
@@ -363,8 +385,27 @@ export function transfer_save(data: Partial<SavedConfig>) {
     }
     profile.part1 = null;
     profile.part2_wants = null;
+    const [coins] = stock_coins(
+      [profile.bound_budgets?.values ?? {}],
+      profile.special_budget?.values,
+    );
+    profile.chests = with_coins(profile.chests, 0, total(coins), out);
     convert_stock(profile.bound_budgets?.values, out);
     profile.special_budget = { values: {} };
+  }
+  data.roster_chests ??= {};
+  for (const roster_id of Object.keys(data.all_regions ?? {})) {
+    const [, roster, tradable] = stock_coins([
+      {},
+      data.roster_mats_owned?.[roster_id]?.values ?? {},
+      data.tradable_mats_owned?.[roster_id]?.values ?? {},
+    ]);
+    data.roster_chests[roster_id] = with_coins(
+      data.roster_chests[roster_id],
+      1,
+      total(roster) + total(tradable),
+      is_out(roster_id),
+    );
   }
   for (const columns of [data.roster_mats_owned, data.tradable_mats_owned])
     for (const [roster_id, column] of Object.entries(columns ?? {}))

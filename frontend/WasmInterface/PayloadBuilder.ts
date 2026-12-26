@@ -476,7 +476,11 @@ export function store_payload(extra: ManifestChest[] = []): Payload {
     input_column_to_num(store.active_tradable_mats_owned),
     input_column_to_num(profile.special_budget),
     extra.length
-      ? process_chests([...store.allowed_chests, ...extra], profile.tier)
+      ? process_chests(
+          [...store.allowed_chests, ...extra],
+          profile.tier,
+          store.old_coins,
+        )
       : store.processed_chests,
     input_column_to_num(store.active_mats_prices),
     store.active_selected_bundles,

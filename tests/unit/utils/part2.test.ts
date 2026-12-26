@@ -15,10 +15,11 @@ import {
   apply_remaining_mats,
   deduct,
 } from "@/Components/Character/Instructions/Details/NormalDetails/SuccessUtils";
+import CoinTip from "@/Components/Character/CoinTip.vue";
 import PriceTip from "@/Components/Character/MaterialDist/PriceTip.vue";
 import { toggle_preview } from "@/Components/Character/StatusInput/StatusInputUtil";
 import { apply_results } from "@/Components/Common/Uwuowo/ApplyResults";
-import { process_chests } from "@/Utils/Chest";
+import { coin_chest, process_chests } from "@/Utils/Chest";
 import { bundle_key, RUST_LABELS } from "@/Utils/Constants";
 import { ilevel } from "@/Utils/HoningUtil";
 import { grids_to_keyed, UpgradeStatus } from "@/Utils/KeyedUpgrades";
@@ -488,11 +489,45 @@ describe("the preview's payload", () => {
       band: 2,
       count: 4,
       obtain_all: false,
-      options: [{ "Serca Blue": 10 }, { Blue: 25 }, { Leaps: 3 }],
+      options: [{ "Serca Blue": 10 }, { Blue: 25 }, { Leaps: 25 }],
     };
-    // 2 beat 1, and leapstones give nothing
+    // the leapstones' 10 coins as red, blue or fusion; their blue beats both stones
     expect(process_chests([chest], 2)).toMatchObject([
-      { band: 2, count: 4, options: [{ "Life Blue": 2 }] },
+      {
+        band: 0,
+        count: 4,
+        options: [
+          { "Life Blue": 30 },
+          { "Life Red": 3 },
+          { "Lumenter Fusion": 0.5 },
+        ],
+      },
     ]);
+  });
+
+  it("counts old leapstones, shards and books as coins, unticked ones too", () => {
+    serca();
+    profile.bound_budgets.values["Serca Leaps"] = "100";
+    profile.bound_budgets.enabled["Serca Leaps"] = false;
+    store.active_tradable_mats_owned.values["Shards"] = "10000";
+    expect(store_payload().chests).toEqual({});
+    toggle_preview(profile);
+    expect(store_payload().chests.coins).toMatchObject({ band: 0, count: 16 });
+    // the same by source, with the chests' and those typed in
+    profile.chests = [
+      coin_chest(0, 25),
+      { ...coin_chest(0, 2), key: "a", options: [{ "12-15 Armor": 1 }] },
+    ];
+    const cells = mount(CoinTip).findAll(".grid > span");
+    expect(cells.slice(3).map((x) => x.text())).toEqual([
+      ...["Serca Leaps", "1 / 2", "100"],
+      ...["Shards", "3 / 6 per 1,000", "60"],
+      ...["Chests", "", "200"],
+      ...["Typed in", "", "25"],
+      ...["Total", "385"],
+    ]);
+    profile.chests = [];
+    toggle_preview(profile);
+    expect(store_payload().chests).toEqual({});
   });
 });

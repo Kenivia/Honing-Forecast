@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { vTip } from "@/Utils/Tip";
 import { computed } from "vue";
-import type { Chest } from "@/Utils/Chest";
-import { rarity_bg } from "@/Utils/Helpers";
+import { type Chest, is_coins } from "@/Utils/Chest";
+import { COIN } from "@/Utils/Constants";
+import { get_icon_bg, get_icon_path, rarity_bg } from "@/Utils/Helpers";
 import { chest_art } from "@/Utils/ChestArt";
 
 // A stack's art, its title on hover; a chest without known art shows its title.
@@ -16,8 +17,16 @@ const srcs = computed(() => parts.value?.map(([icon]) => chest_art(icon)));
 </script>
 
 <template>
+  <img
+    v-if="is_coins(chest)"
+    :src="get_icon_path(COIN)"
+    :style="get_icon_bg(COIN)"
+    class="piece-icon generic-icon h-8 w-8"
+    :alt="chest.title"
+    v-tip="chest.title"
+  />
   <span
-    v-if="srcs?.length && srcs.every(Boolean)"
+    v-else-if="srcs?.length && srcs.every(Boolean)"
     class="flex items-center gap-0.5"
     v-tip="chest.title"
   >

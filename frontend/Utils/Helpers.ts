@@ -268,6 +268,7 @@ const MATERIAL_RARITY: Record<string, string> = {
   "Lumenter Fusion": "epic",
   "Great Needle": "epic",
   "Great Ember": "epic",
+  "Growth Coin": "epic",
 };
 for (const item of ITEMS as any[])
   if (item.label && item.rarity) MATERIAL_RARITY[item.label] ??= item.rarity;

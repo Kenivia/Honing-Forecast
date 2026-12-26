@@ -123,6 +123,35 @@ describe("the transfer", () => {
     expect(config.mats_prices.Custom.values["Life Red x1"]).toBe("40");
   });
 
+  it("turns leapstones, shards and books into coins", () => {
+    const coins = (region: string) => {
+      const save = v15();
+      save.all_regions.r = region;
+      save.profiles[0].bound_budgets.values["Serca Leaps"] = 21;
+      save.roster_mats_owned.r.values["Shards"] = 5000;
+      save.tradable_mats_owned.r.values["12-15 Weapon"] = 1;
+      const typed = (band: number, count: number) => ({
+        key: `coins|${band}`,
+        title: "Growth Coins",
+        band,
+        count,
+        options: [{ "Growth Coin": 1 }],
+        obtain_all: true,
+      });
+      save.profiles[0].chests = [typed(0, 1000)];
+      save.roster_chests = { r: [typed(1, 1000)] };
+      const config = storage.import_config(JSON.stringify(save));
+      return [
+        ...config.profiles.map((p) => p.chests),
+        config.roster_chests["r"],
+      ].map((chests) => chests.map((x) => x.count));
+    };
+    // 99 leapstones (19.8, rounded), 9 special leaps and 21 Serca leapstones; those typed in the preview are gone
+    expect(coins("Custom")).toEqual([[20 + 90 + 21], [], [230]]);
+    // real where Part 2 was already out
+    expect(coins("kr")).toEqual([[1131], [], [1230]]);
+  });
+
   it("adds to the new stock typed where Part 2 was already out", () => {
     const save = v15();
     save.all_regions.r = "kr";

@@ -112,13 +112,24 @@ const LOWER_TAGS = [
   { text: "(Char)", color: "var(--bound)" },
   { text: "(Roster)", color: "var(--roster)" },
 ];
-const lower_lines = (label: string, band: number) =>
-  LOWER_TAGS.slice(0, band)
-    .map((tag, b) => ({
-      ...tag,
-      amount: owned.value[b][label] + gain(label, b) + t4_gain(label, b),
-    }))
-    .filter((line) => line.amount > 0);
+const lower_lines = (label: string, band: number) => {
+  const lines = LOWER_TAGS.slice(0, band).map((tag, b) => ({
+    ...tag,
+    amount: owned.value[b][label] + gain(label, b) + t4_gain(label, b),
+  }));
+  // the preview has the old stock's line too, and a fourth does not fit
+  const shown =
+    in_preview.value && lines.length === 2
+      ? [
+          {
+            text: "(Bound)",
+            color: "var(--bound)",
+            amount: lines[0].amount + lines[1].amount,
+          },
+        ]
+      : lines;
+  return shown.filter((line) => line.amount > 0);
+};
 
 // This is average mats cost (not gold)
 const average_breakdown = computed(

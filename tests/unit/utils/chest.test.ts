@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  COIN_RATES,
+  COIN_SHOP,
+  MATERIALS,
+  PART2_SOURCES,
+} from "@/Utils/Constants";
+import {
   add_stack,
   amount_text,
   chest_gains,
+  coin_chest,
   merge,
   process_chests,
+  stock_coins,
   to_serca,
   type Bag,
   type Chest,
@@ -185,6 +193,65 @@ describe("add_stack", () => {
       ['true|0|[{"Red":1}]', 2],
       ['false|0|[{"Red":1}]', 1],
     ]);
+  });
+});
+
+describe("Growth Coins", () => {
+  const coins = (count: number) => ["Growth Coins", 0, count, COIN_SHOP];
+
+  it("every old material turns into a new one or into coins", () => {
+    const converted = Object.values(PART2_SOURCES)
+      .flat()
+      .map(([x]) => x);
+    for (const { label, tiers } of Object.values(MATERIALS))
+      if (!tiers.includes(2))
+        expect(converted.includes(label) !== label in COIN_RATES).toBe(true);
+  });
+
+  it("a stock's coins go by band, special leaps by the free taps alone", () => {
+    // 2.2 and 4.4 coins of leapstones, 3.3 and 6.6 of shards, each rounded
+    const stock = { Leaps: 11, Shards: 1100, Red: 5, "Special Leap": 3 };
+    const [bound, roster, tradable] = stock_coins([stock, stock, stock], {
+      "Special Leap": 3,
+    });
+    expect(bound).toEqual({ Leaps: 2, Shards: 3, "Special Leap": 30 });
+    // roster bound leapstones as bound ones, shards as tradable ones
+    expect(roster).toEqual({ Leaps: 2, Shards: 7 });
+    expect(tradable).toEqual({ Leaps: 4, Shards: 7 });
+  });
+
+  it("chests with no choice, typed coins and the stock's are one stack, by tens", () => {
+    const out = process_chests(
+      [
+        chest("All", 0, 2, [{ "Serca Red": 10, "Serca Leaps": 20 }]),
+        chest("Books", 2, 1, [{ "12-15 Armor": 1 }, { "19-20 Armor": 1 }]),
+        coin_chest(1, 7),
+      ],
+      2,
+      12,
+    );
+    // 40 + 200 + 7 + 12
+    expect(brief(out)).toEqual([["All", 0, 2, [{ "Life Red": 2 }]], coins(25)]);
+  });
+
+  it("an option's coins become what they buy, the stack character bound", () => {
+    const [out, none] = process_chests(
+      [chest("Pick", 1, 4, [{ "Serca Red": 25 }, { "Serca Leaps": 20 }])],
+      2,
+    );
+    expect(out).toMatchObject({ band: 0, count: 4 });
+    // 5 red and the coins' 6
+    expect(out.options).toEqual([
+      { "Life Blue": 60 },
+      { "Life Red": 6 },
+      { "Lumenter Fusion": 1 },
+    ]);
+    expect(none).toBeUndefined();
+  });
+
+  it("are nothing outside Part 2, or under ten", () => {
+    expect(process_chests([coin_chest(0, 500)], 1)).toEqual([]);
+    expect(process_chests([coin_chest(0, 9)], 2)).toEqual([]);
   });
 });
 
