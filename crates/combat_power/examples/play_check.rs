@@ -89,7 +89,7 @@ fn small(file: &str) {
         let mut rng = StdRng::seed_from_u64(a as u64);
         let c = infused(&accounts[a].character, &market, 3e6, &mut rng);
         let stock = owned(&accounts[a], part);
-        let sure = Sure::new(&c, &market, &stock, 2);
+        let sure = Sure::new(&c, &market, &stock, 2, 8.0);
         let mut slots = slots(&c, &market, true);
         let runs = match t {
             3 => gems
@@ -183,7 +183,7 @@ fn noise(file: &str, count: u64) {
             .cloned()
             .unwrap_or_default();
         let mut slots = slots(&c, &market, true);
-        let sure = Sure::new(&c, &market, &stock, 6);
+        let sure = Sure::new(&c, &market, &stock, 6, 8.0);
         let (now, stages) = plan(&order, &sure.need, &mut slots, &runs, &market, &stock);
         let mut rows = vec![];
         let names: Vec<_> = (slots.iter()).map(|s| (s.name, s.treasure)).collect();
@@ -247,7 +247,7 @@ fn error(file: &str) {
             by: one.by.iter().map(halves).collect(),
             ..Default::default()
         };
-        let sure = Sure::new(&c, &market, &stock, 6);
+        let sure = Sure::new(&c, &market, &stock, 6, 8.0);
         let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
         let mut slots = slots(&c, &market, true);
         let [x, y] =

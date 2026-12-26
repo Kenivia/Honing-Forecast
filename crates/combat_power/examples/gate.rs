@@ -107,7 +107,7 @@ fn runs(plays: usize, most: f64) {
             let luck = 1_000_000 * key(all[a].0.character.cp) as u64 + seed as u64;
             let mut run = buyer.run(&all[a].1.2, most, luck, &ASKED);
             // no target is that far
-            run.retain(|s| s.from < FAR + 1.0);
+            run.retain(|s| s.from < GEMS_FAR);
             let short = |x: f64, by: f64| (x * by).round() / by;
             let of = |s: &Stretch| {
                 let of = |w: &(f64, f64)| [short(w.0, 1e6), short(w.1, 1e5)];
@@ -270,7 +270,7 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
         let runs = mine.unwrap_or_default().with(pile);
         let mut slots = slots(&c, &market, true);
         let mut planned = |stock: &Stock| {
-            let sure = Sure::new(&c, &market, stock, rounds);
+            let sure = Sure::new(&c, &market, stock, rounds, 8.0);
             let (now, stages) = plan(&order, &sure.need, &mut slots, &runs, &market, stock);
             Planned { sure, now, stages }
         };
@@ -399,7 +399,7 @@ fn coins(file: &str, parts: usize, plays: usize) {
                 .unwrap_or_else(|| {
                     // more stock is never dearer once the prices of the plans without coins are looked at too
                     let also = sures.first().map_or(vec![], |x| by(&x.1));
-                    sures.push((honed, Sure::more(&c, &market, &honed, 6, &also)));
+                    sures.push((honed, Sure::more(&c, &market, &honed, 6, 8.0, &also)));
                     sures.len() - 1
                 });
             let now = plan(&order, &sures[k].1.need, &mut slots, &runs, &market, &stock).0;
@@ -464,7 +464,7 @@ fn coins(file: &str, parts: usize, plays: usize) {
                 for split in [Split::default(), split] {
                     let stock = opened(&own, &chest, &split);
                     let k = planned(&split, &mut sures).1;
-                    let sure = Sure::more(&c, &market, &stock, 6, &by(&sures[k].1));
+                    let sure = Sure::more(&c, &market, &stock, 6, 8.0, &by(&sures[k].1));
                     let mut slots = self::slots(&c, &market, true);
                     let stages = plan(&order, &sure.need, &mut slots, &runs, &market, &stock).1;
                     let gold: Vec<f64> = (0..plays)
@@ -605,7 +605,7 @@ fn piles_of(file: &str, plays: usize, all: &[(Account, Worn)], buyers: &[Buyer])
                 .stock(),
             false => Stock::default(),
         };
-        let sure = Sure::new(&c, &market, &stock, 8);
+        let sure = Sure::new(&c, &market, &stock, 8, 8.0);
         let order = [Turn::Slots(true), Turn::Slots(false)];
         let none = Runs::default();
         let mut slots = slots(&c, &market, true);

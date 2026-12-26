@@ -32,6 +32,7 @@ pub struct Plan {
     pub gold: f64,
     /// ln CP gained
     pub gain: f64,
+    pub part: Part,
     pub gems: Vec<usize>,
     pub books: Vec<usize>,
 }
@@ -186,6 +187,11 @@ pub fn frontier(c: &Character, market: &Market) -> Vec<Plan> {
         .map(|(gold, gain, (i, j))| Plan {
             gold,
             gain: ((product * gain.exp() + orb) / (product + orb)).ln(),
+            part: gems[i].2.iter().map(|l| gem(*l)).sum::<Part>() - c.gems()
+                + Part {
+                    log: books[j].1,
+                    ..Part::default()
+                },
             gems: gems[i].2.clone(),
             books: books[j].2.clone(),
         })

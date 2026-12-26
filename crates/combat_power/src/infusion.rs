@@ -312,8 +312,8 @@ impl Chain {
                 .iter()
                 .map(|&(price, phase, set)| solved.value(phase + 1, 0, set) - price);
             let (w, scroll) = best(found);
-            // within a gold
-            if w <= solved.w + 1.0 {
+            // within a gold, or a millionth
+            if w <= solved.w || w - solved.w <= (-1e-6 * w).max(1.0) {
                 return solved;
             }
             (solved.w, solved.scroll) = (w, scroll);

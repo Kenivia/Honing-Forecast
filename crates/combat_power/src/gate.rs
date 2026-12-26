@@ -6,7 +6,7 @@ use crate::astrogems::run::{RULES, Stretch};
 use crate::character::{ACCESSORIES, ARMOUR, Character, TREASURES};
 use crate::cp::Part;
 use crate::honing::Upgrade;
-use crate::infusion::{Action, CORES, Chain, GOLD, Keep, Owned, SETS};
+use crate::infusion::{Action, CORES, Chain, GOLD, Keep, Owned, PHASES, SETS};
 use crate::luck::Luck;
 use crate::parts::{self, Honed};
 use crate::purchases::{self, Plan};
@@ -18,23 +18,42 @@ use rand::{Rng, SeedableRng};
 use serde::Deserialize;
 use std::collections::HashMap;
 
-/// step of `Need` in % CP, and how far it goes
+/// step of `Need` in % CP
 pub const STEP: f64 = 0.02;
-pub const FAR: f64 = 9.0;
+/// how far in % CP runs of buying gems are kept
+pub const GEMS_FAR: f64 = 30.0;
 /// points an owned material's use is followed on
 const GRID: usize = 64;
+
+/// The needs worked out, as places in a `Need`: every one while one upgrade more or less matters, then ever fewer with
+/// a line between.
+fn needs(n: usize, close: f64) -> Vec<usize> {
+    let of = |x: f64| (x / STEP) as usize;
+    let some =
+        |i: &usize| *i <= of(close) || i % 5 == 0 && *i <= of(10.0) || i % 25 == 0 || *i == n - 1;
+    (1..n).filter(some).collect()
+}
+
+/// on the line between two; either may be infinite
+fn between(a: f64, b: f64, part: f64) -> f64 {
+    match part {
+        0.0 => a,
+        1.0 => b,
+        _ => a * (1.0 - part) + b * part,
+    }
+}
 
 /// how finely the steps of sure upgrades are kept, in % CP
 const FINE: f64 = 1e-3;
 
-/// Gold still to pay by % CP still needed, every STEP from 0. Before luck it goes up in steps, some of millions, so
+/// Gold still to pay by % CP still needed, every STEP from 0 to the target; infinite where it can't be done. Before luck it goes up in steps, some of millions, so
 /// for sure upgrades alone it is also kept every FINE, never too low; empty otherwise.
 #[derive(Clone, Debug)]
 pub struct Need(pub Vec<f64>, pub Vec<f64>);
 
 impl Need {
-    pub fn len() -> usize {
-        (FAR / STEP).round() as usize + 1
+    pub fn len(far: f64) -> usize {
+        (far / STEP - 1e-6).ceil() as usize + 1
     }
 
     /// between two steps on the line between them
@@ -42,6 +61,11 @@ impl Need {
         if need <= 0.0 {
             return 0.0;
         }
+        let end = (self.0.len() - 1) as f64 * STEP;
+        assert!(
+            need <= end + 1e-6,
+            "{need}% CP is needed, planned only up to {end}%"
+        );
         if !self.1.is_empty() {
             let i = (need / FINE - 1e-6).ceil() as usize;
             return self.1[i.min(self.1.len() - 1)];
@@ -63,24 +87,27 @@ impl Need {
         self.0[i] * (1.0 - part) + self.0[i + 1] * part
     }
 
+    /// What is to pay once a slot is left at this worth. Never worse than it came, only a scroll could do that; its own
+    /// group of near sets may be a little under it.
+    fn left(&self, need: f64, worth: f64) -> f64 {
+        if worth < -100.0 * WIDTH {
+            return f64::INFINITY;
+        }
+        self.at((need - worth).min((self.0.len() - 1) as f64 * STEP))
+    }
+
     /// this much of the other
     fn mixed(&self, o: &Need, part: f64) -> Need {
         let mix = |a: &[f64], b: &[f64]| {
-            let line = |(a, b): (&f64, &f64)| {
-                if part < 1.0 {
-                    a * (1.0 - part) + b * part
-                } else {
-                    *b
-                }
-            };
+            let line = |(a, b): (&f64, &f64)| between(*a, *b, part);
             a.iter().zip(b).map(line).collect()
         };
         Need(mix(&self.0, &o.0), mix(&self.1, &o.1))
     }
 
     /// from (% CP, gold) of sure sets
-    pub fn of(sets: impl Iterator<Item = (f64, f64)>) -> Need {
-        let mut v = vec![f64::INFINITY; Need::len()];
+    pub fn of(sets: impl Iterator<Item = (f64, f64)>, far: f64) -> Need {
+        let mut v = vec![f64::INFINITY; Need::len(far)];
         v[0] = 0.0;
         for (gain, gold) in sets {
             let i = ((gain / STEP + 1e-9) as usize).min(v.len() - 1);
@@ -117,8 +144,8 @@ pub struct Honing {
     pub at: usize,
 }
 
-/// % CP that prices are tuned for, and how many near those of the best plan are tried in how many passes
-const NEEDS: [f64; 9] = [0.3, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0, 5.5, 8.0];
+/// parts of the target that prices are tuned for, and how many near those of the best plan are tried in how many passes
+const NEEDS: [f64; 9] = [0.04, 0.09, 0.125, 0.19, 0.25, 0.375, 0.5, 0.7, 1.0];
 const NEARBY: usize = 4;
 const PASSES: i32 = 5;
 /// how far apart in ln prices to plan again by are
@@ -127,6 +154,8 @@ const APART: f64 = 0.5;
 /// The cheapest sets of sure upgrades with owned stock, by prices tuned to it: a material counted under its
 /// market price is as good as partly owned. Every set met is scored at its real mean cost.
 pub struct Sure {
+    /// % CP planned up to
+    pub far: f64,
     pub need: Need,
     /// no sure plan costs less, replanned after every tap or not
     pub bound: Need,
@@ -364,7 +393,14 @@ impl Bench {
     fn table(&self, price: &Amounts, stock: &Stock, far: f64, alone: Option<usize>) -> Table {
         let mut one: HashMap<(Honed, usize), Done> = HashMap::new();
         let mut done: [Vec<Done>; 8] = Default::default();
-        let most = (0..).find(|a| self.gain(*a as f64) > far).unwrap() as f64;
+        let all: f64 = (0..8)
+            .map(|i| {
+                let at = |l: usize| parts::honing(kind(i), l).amplification;
+                at(25) - at(self.start[i] as usize)
+            })
+            .sum();
+        let most = (0..=all as usize).find(|a| self.gain(*a as f64) > far);
+        let most = most.map_or(all.ceil(), |a| a as f64);
         let mut sets = vec![(0.0, 0.0, self.start)];
         for i in 0..8 {
             let from = self.start[i] as usize;
@@ -409,6 +445,35 @@ impl Bench {
     }
 }
 
+/// By need, STEP by STEP from 0, the cheapest of these (% CP, gold) with what is bought to reach it: which, and gold.
+fn joined(sets: impl Iterator<Item = (f64, f64)>, bought: &Need) -> Vec<(usize, f64)> {
+    let n = bought.0.len();
+    let mut by = vec![(f64::INFINITY, 0); n];
+    for (i, (gain, gold)) in sets.enumerate() {
+        let k = ((gain / STEP + 1e-9) as usize).min(n - 1);
+        if gold < by[k].0 {
+            by[k] = (gold, i);
+        }
+    }
+    // what gains more than is needed is enough too
+    let mut own = vec![true; n];
+    for k in (0..n - 1).rev() {
+        if by[k + 1].0 <= by[k].0 {
+            (by[k], own[k]) = (by[k + 1], false);
+        }
+    }
+    let mut best: Vec<(usize, f64)> = by.iter().map(|b| (b.1, b.0)).collect();
+    for k in (0..n).filter(|k| own[*k]) {
+        let (gold, i) = by[k];
+        for (b, more) in best[k..].iter_mut().zip(&bought.0) {
+            if gold + more < b.1 {
+                *b = (i, gold + more);
+            }
+        }
+    }
+    best
+}
+
 impl Table {
     /// the cheapest set and purchases for this need: index and gold at these prices
     fn best(&self, need: f64, bought: &Need) -> (usize, f64) {
@@ -424,29 +489,7 @@ impl Table {
 
     /// The same for every need, STEP by STEP from 0.
     fn every(&self, bought: &Need) -> Vec<(usize, f64)> {
-        let n = Need::len();
-        let mut by = vec![(f64::INFINITY, 0); n];
-        for (i, s) in self.sets.iter().enumerate() {
-            let k = ((s.0 / STEP + 1e-9) as usize).min(n - 1);
-            if s.1 < by[k].0 {
-                by[k] = (s.1, i);
-            }
-        }
-        let mut best = vec![(0, f64::INFINITY); n];
-        for (k, (gold, i)) in by.iter().enumerate().filter(|b| b.1.0.is_finite()) {
-            for (b, more) in best[k..].iter_mut().zip(&bought.0) {
-                if gold + more < b.1 {
-                    *b = (*i, gold + more);
-                }
-            }
-            // what gains more than is needed is enough too
-            for b in &mut best[..k] {
-                if *gold < b.1 {
-                    *b = (*i, *gold);
-                }
-            }
-        }
-        best
+        joined(self.sets.iter().map(|s| (s.0, s.1)), bought)
     }
 
     /// by piece, all its levels up to these
@@ -460,8 +503,8 @@ impl Table {
 
 impl Sure {
     /// `rounds` of tuning for each of a few targets
-    pub fn new(c: &Character, market: &Market, stock: &Stock, rounds: usize) -> Sure {
-        Sure::more(c, market, stock, rounds, &[])
+    pub fn new(c: &Character, market: &Market, stock: &Stock, rounds: usize, far: f64) -> Sure {
+        Sure::more(c, market, stock, rounds, far, &[])
     }
 
     /// The same, looking at these prices too: with those of the best plans for a smaller stock, more is never dearer.
@@ -470,6 +513,7 @@ impl Sure {
         market: &Market,
         stock: &Stock,
         rounds: usize,
+        far: f64,
         also: &[Amounts],
     ) -> Sure {
         let bench = Bench {
@@ -478,9 +522,10 @@ impl Sure {
             start: PIECES.map(|p| c.slots[p].1 as u8),
         };
         let purchases = purchases::frontier(c, market);
-        let bought = Need::of(purchases.iter().map(|p| (100.0 * p.gain, p.gold)));
-        let n = Need::len();
+        let bought = Need::of(purchases.iter().map(|p| (100.0 * p.gain, p.gold)), far);
+        let n = Need::len(far);
         let mut sure = Sure {
+            far,
             need: Need(vec![f64::INFINITY; n], vec![]),
             bound: Need(vec![0.0; n], vec![]),
             blind: Need(vec![f64::INFINITY; n], vec![]),
@@ -488,16 +533,24 @@ impl Sure {
             purchases,
             tried: vec![],
         };
-        // one set of prices: the cheapest honing for every need at them, scored; mean use of the plan at each need
+        let place = |need: f64| ((need / STEP) as usize).max(1);
+        let mut scored = vec![false; n];
+        (needs(n, 10.0).into_iter()).for_each(|j| scored[j] = true);
+        (NEEDS.iter()).for_each(|x| scored[place(x * far)] = true);
+        // one set of prices: the cheapest honing for the needs at them, scored; mean use of the plan at each need
         let look = |price: Amounts, sure: &mut Sure| -> Vec<[f64; HONED]> {
             let at = sure.tried.len();
             sure.tried.push(price);
-            let table = bench.table(&price, stock, FAR, None);
+            let table = bench.table(&price, stock, far, None);
             let owned: f64 = (0..HONED).map(|m| price[m] * stock.0[m]).sum();
             let mut uses: Vec<[f64; HONED]> = vec![];
             let mut seen: HashMap<usize, [f64; HONED]> = HashMap::new();
             for (j, (best, gold)) in table.every(&bought).into_iter().enumerate() {
                 sure.bound.0[j] = sure.bound.0[j].max(gold - owned);
+                if !scored[j] || gold.is_infinite() {
+                    uses.push([0.0; HONED]);
+                    continue;
+                }
                 uses.push(*seen.entry(best).or_insert_with(|| {
                     let s = &table.sets[best];
                     let all = table.done(&s.2);
@@ -513,20 +566,14 @@ impl Sure {
             uses
         };
         let join = |honing: &[Honing]| {
-            let mut v = Need(vec![f64::INFINITY; n], vec![]);
-            for h in honing {
-                for (j, x) in v.0.iter_mut().enumerate() {
-                    let left = ((j as f64 * STEP - h.gain) / STEP - 1e-9).ceil().max(0.0) as usize;
-                    *x = x.min(h.gold + bought.0[left]);
-                }
-            }
-            v
+            let all = joined(honing.iter().map(|h| (h.gain, h.gold)), &bought);
+            Need(all.into_iter().map(|x| x.1).collect(), vec![])
         };
         let first = look(market.materials, &mut sure);
         sure.blind = join(&sure.honing);
         if stock.0[..HONED].iter().any(|x| *x > 0.0) {
-            for need in NEEDS {
-                let j = (need / STEP) as usize;
+            for need in NEEDS.map(|x| x * far) {
+                let j = place(need);
                 let mut price = market.materials;
                 let mut used = first[j];
                 for round in 0..rounds {
@@ -550,7 +597,7 @@ impl Sure {
         if rounds > 0 && stock.0[..HONED].iter().any(|x| *x > 0.0) {
             let mut rng = StdRng::seed_from_u64(1);
             for pass in 0..PASSES {
-                for need in NEEDS {
+                for need in NEEDS.map(|x| x * far) {
                     let gold = |h: &&Honing| {
                         let left = ((need - h.gain) / STEP - 1e-9).ceil().max(0.0) as usize;
                         h.gold + bought.0[left]
@@ -571,7 +618,7 @@ impl Sure {
                     }
                 }
             }
-            for need in NEEDS {
+            for need in NEEDS.map(|x| x * far) {
                 let better = sure.swapped(c, market, stock, need);
                 sure.honing.extend(better);
             }
@@ -583,7 +630,7 @@ impl Sure {
 
     /// what is to pay by need, every FINE
     fn steps(&self) -> Vec<f64> {
-        let n = (FAR / FINE).round() as usize + 1;
+        let n = (self.far / FINE).ceil() as usize + 1;
         let at = |gain: f64| ((gain / FINE + 1e-6) as usize).min(n - 1);
         let mut honed = vec![f64::INFINITY; n];
         for h in &self.honing {
@@ -757,6 +804,11 @@ impl Sure {
             let i = (self.purchases).partition_point(|p| 100.0 * p.gain < left - 1e-9);
             self.purchases.get(i).map_or(f64::INFINITY, |p| p.gold)
         };
+        // the same by the real CP
+        let buy = |from: Part| {
+            let i = (self.purchases).partition_point(|p| reached(from + p.part) < need - 1e-9);
+            self.purchases.get(i).map_or(f64::INFINITY, |p| p.gold)
+        };
         let honed = |to: &Levels| -> Part {
             let more = |i: usize| {
                 parts::honing(kind(i), to[i] as usize) - parts::honing(kind(i), start[i] as usize)
@@ -766,7 +818,7 @@ impl Sure {
         // the first plan, by the curve; sums are not quite additive, so it is made to reach the need for real
         let left = |to: &Levels| need - reached(now + honed(to));
         let first = (self.honing.iter())
-            .map(|h| (h, h.gold + bought(left(&h.levels))))
+            .map(|h| (h, h.gold + buy(now + honed(&h.levels))))
             .min_by(|a, b| a.1.total_cmp(&b.1));
         let Some((h, _)) = first.filter(|f| f.1.is_finite()) else {
             return (f64::INFINITY, 0.0);
@@ -790,7 +842,7 @@ impl Sure {
             };
             let todo = bench.upgrades(&to);
             if todo.is_empty() {
-                return (gold + bought(left(&at)), saved);
+                return (gold + buy(now + honed(&at)), saved);
             }
             // the one whose cost varies most first: luck shows while there is something left to change
             let spread = |i: usize| {
@@ -824,7 +876,7 @@ impl Sure {
             let mut others = todo.clone();
             let this = (kind(i), at[i] as usize);
             others.remove(others.iter().position(|u| *u == this).unwrap());
-            let (rest, end) = (later(&others, &price, &own), bought(left(&to)));
+            let (rest, end) = (later(&others, &price, &own), buy(now + honed(&to)));
             // One luck a level, however it is tapped: it comes once the chance that it had not falls below `x`.
             let x = luck.of(i as u64, at[i] as u64);
             let even = |kept: f64| 1.0 - x / kept;
@@ -834,7 +886,9 @@ impl Sure {
                 let without = |own: &Stock| {
                     let still = left(&at);
                     let cheap = Need(
-                        (0..Need::len()).map(|j| bought(j as f64 * STEP)).collect(),
+                        (0..Need::len(still))
+                            .map(|j| bought(j as f64 * STEP))
+                            .collect(),
                         vec![],
                     );
                     (prices.iter())
@@ -842,7 +896,7 @@ impl Sure {
                             let table = bench.table(p, own, still + 0.5, Some(i));
                             let set = table.sets[table.best(still, &cheap).0].2;
                             let later = later(&bench.upgrades(&set), p, own);
-                            (later, bought(left(&set)), set, *p)
+                            (later, buy(now + honed(&set)), set, *p)
                         })
                         .min_by(|a, b| {
                             let gold = |x: &(Later, f64, Levels, Amounts)| {
@@ -959,12 +1013,15 @@ impl Sure {
                 let all: Vec<Done> = (bench.upgrades(to).iter())
                     .map(|u| Done::new(u.0, u.1, price, &own))
                     .collect();
-                real(&all.iter().collect::<Vec<_>>(), &market.materials, &own) + bought(left(to))
+                real(&all.iter().collect::<Vec<_>>(), &market.materials, &own)
+                    + buy(now + honed(to))
             };
             let keep = cost(&to, &price);
             let mut best = (keep, to, price);
             let cheap = Need(
-                (0..Need::len()).map(|j| bought(j as f64 * STEP)).collect(),
+                (0..Need::len(still))
+                    .map(|j| bought(j as f64 * STEP))
+                    .collect(),
                 vec![],
             );
             for p in &prices {
@@ -1107,7 +1164,7 @@ impl Slot {
 
     /// the value of leaving it by phase and set, with this much needed
     fn stops(&self, after: &Need, need: f64) -> Vec<Vec<f64>> {
-        let of = |w: &Vec<f64>| w.iter().map(|w| -after.at(need - w)).collect();
+        let of = |w: &Vec<f64>| w.iter().map(|w| -after.left(need, *w)).collect();
         self.chain.worth.iter().map(of).collect()
     }
 
@@ -1124,11 +1181,10 @@ impl Slot {
     /// The same by owned cores left (`grid`, in infusions' worth): what is to pay after this slot comes that way
     /// and what is to pay before it leaves so. `chain.cost` is without cores.
     pub fn over_cores(&mut self, after: &[Need], grid: &[usize]) -> Vec<Need> {
-        // every step while one upgrade more or less matters, then every fifth with a line between
-        let close = (2.0 / STEP) as usize;
-        let mut v = vec![vec![0.0; Need::len()]; after.len()];
+        let n = after[0].0.len();
+        let mut v = vec![vec![0.0; n]; after.len()];
         let (mut last, mut each) = (0, 1);
-        for i in (1..Need::len()).filter(|i| *i <= close || i % 5 == 0) {
+        for i in needs(n, 2.0) {
             let from = (self.phase, 0, self.set);
             let values = match after.len() {
                 1 => {
@@ -1144,8 +1200,7 @@ impl Slot {
                     let at = |n: &usize| {
                         let x = (*n as f64 / each as f64).min(values.len() as f64 - 1.0);
                         let k = (x as usize).min(values.len() - 2);
-                        let part = x - k as f64;
-                        values[k] * (1.0 - part) + values[k + 1] * part
+                        between(values[k], values[k + 1], x - k as f64)
                     };
                     grid.iter().map(at).collect()
                 }
@@ -1344,12 +1399,16 @@ impl Runs {
             let by = self.by.iter().map(|r| r.mean(after, need, &first));
             by.reduce(f64::min).unwrap_or(none)
         };
-        Need(
-            (0..Need::len())
-                .map(|j| if j == 0 { 0.0 } else { of(j) })
-                .collect(),
-            vec![],
-        )
+        let mut v = vec![0.0; after.0.len()];
+        let mut last = 0;
+        for i in needs(v.len(), 10.0) {
+            v[i] = of(i);
+            for j in last + 1..i {
+                v[j] = between(v[last], v[i], (j - last) as f64 / (i - last) as f64);
+            }
+            last = i;
+        }
+        Need(v, vec![])
     }
 
     /// The runs that are cheaper from this much gained on, by the plan, and how much of either luck to take off them.
@@ -1424,7 +1483,7 @@ impl Played {
             let all: Vec<f64> = plan.iter().filter_map(first).collect();
             all.iter().sum::<f64>() / all.len() as f64
         };
-        let starts = (0..Need::len()).map(start).collect();
+        let starts = (0..Need::len(GEMS_FAR)).map(start).collect();
         Played {
             plan,
             play,
@@ -1471,9 +1530,10 @@ impl Played {
                 return None;
             }
             let some = &near[from..to];
-            let mut chance = vec![0.0; Need::len() + 1];
+            let all = Need::len(GEMS_FAR);
+            let mut chance = vec![0.0; all + 1];
             for (p, gain) in some.iter().flat_map(|s| &s.ways) {
-                let x = (gain / STEP).min(Need::len() as f64 - 1.0);
+                let x = (gain / STEP).min(all as f64 - 1.0);
                 chance[x as usize] += p * (1.0 - x.fract());
                 chance[x as usize + 1] += p * x.fract();
             }
@@ -1485,7 +1545,7 @@ impl Played {
             chance.truncate(chance.iter().rposition(|p| *p > 0.0).map_or(0, |i| i + 1));
             Some((some.iter().map(|s| s.gold).sum::<f64>() / on, chance))
         };
-        (0..Need::len()).map(at).collect()
+        (0..Need::len(GEMS_FAR)).map(at).collect()
     }
 
     /// What is still to pay by gain, going on or not, whichever is less, with this much needed at the start; by the other
@@ -1503,7 +1563,7 @@ impl Played {
             let Some(Some((gold, chance))) = self.ahead[1 - run % 2].get(i) else {
                 continue;
             };
-            let ways = || chance.iter().enumerate();
+            let ways = || chance.iter().enumerate().filter(|w| *w.1 > 0.0);
             let then = ways().map(|(k, p)| p * left.on[(i + k).min(n)]);
             let going = gold + then.sum::<f64>();
             let gain = ways().map(|(k, p)| p * k as f64).sum::<f64>().max(1.0);
@@ -1538,7 +1598,7 @@ impl Played {
         // what is to pay with this much gained
         let then = |gained: f64| {
             let x = gained / STEP;
-            let line = on(x as usize) * (1.0 - x.fract()) + on(x as usize + 1) * x.fract();
+            let line = between(on(x as usize), on(x as usize + 1), x.fract());
             line.min(after.at(need - gained))
         };
         let begin = self.enter(from);
@@ -1549,7 +1609,10 @@ impl Played {
                 break;
             }
             gold += s.gold;
-            luck[0] += then(gained + s.ways[s.came].1) - mean;
+            // no guess where one has no end
+            if mean.is_finite() {
+                luck[0] += then(gained + s.ways[s.came].1) - mean;
+            }
             let (end, price) = left.stops[((gained / STEP) as usize).min(left.stops.len() - 1)];
             let far = 1.0 - (-(end as f64 * STEP - gained).max(0.0) / FAR_OFF).exp();
             if !s.lucky.is_empty() {
@@ -1621,7 +1684,7 @@ pub const PARTS: [f64; 6] = [0.0, 0.1, 0.25, 0.45, 0.7, 1.0];
 /// Under what any order and any change of plan can do: every system gains what it can at one price of CP and of
 /// each material, and the best such prices are taken.
 pub fn bound(sure: &Sure, slots: &mut [Slot], runs: &Runs, market: &Market, stock: &Stock) -> Need {
-    let mut v = Need(vec![0.0; Need::len()], vec![]);
+    let mut v = Need(vec![0.0; sure.need.0.len()], vec![]);
     for k in 0..=32 {
         let g = 1e4 * 1e3f64.powf(k as f64 / 32.0);
         let mut saved: f64 = (sure.bound.0.iter().enumerate())
@@ -1746,6 +1809,9 @@ fn draw(p: &[f64], rng: &mut StdRng) -> usize {
         .unwrap_or(0)
 }
 
+/// infusions of a slot, over 700M gold, after which a play has failed
+const TOO_MANY: usize = 100_000;
+
 /// where a slot is while it is worked at: phase, infusions since it rose, the full set of lines
 type At = (usize, usize, usize);
 
@@ -1761,13 +1827,13 @@ struct Here<'a> {
 impl Here<'_> {
     /// the value of leaving the slot at this worth with cores for so many infusions
     fn stop(&self, left: usize, worth: f64) -> f64 {
-        let need = self.need - worth;
+        let of = |after: &Need| after.left(self.need, worth);
         let i = self.grid.partition_point(|g| *g < left);
         if i == 0 {
-            return -self.after[0].at(need);
+            return -of(&self.after[0]);
         }
         let part = (left - self.grid[i - 1]) as f64 / (self.grid[i] - self.grid[i - 1]) as f64;
-        -self.after[i - 1].at(need) * (1.0 - part) - self.after[i].at(need) * part
+        -between(of(&self.after[i - 1]), of(&self.after[i]), part)
     }
 }
 
@@ -1789,9 +1855,14 @@ fn work_slot(
     let mut order: Vec<usize> = (0..SETS.prob.len()).collect();
     let top = here.worth.last().unwrap();
     order.sort_by(|a, b| top[*a].total_cmp(&top[*b]));
+    // at the last phase most infusions change nothing
+    let mut last = None;
     loop {
         if luck.over() {
             return ((phase, count, set), gold, n, true);
+        }
+        if n > TOO_MANY {
+            return ((phase, count, set), f64::INFINITY, n, true);
         }
         let at = (phase, count, slot.bin[set]);
         let (_, (scroll, k)) = match owned {
@@ -1825,24 +1896,30 @@ fn work_slot(
             Some(_) => (phase, count + 1),
             None => (phase, 0),
         };
-        let ways = [(up, chance), (stay, 1.0 - chance)].map(|((phase, count), chance)| {
-            let (mut to, mut p, mut then) = (vec![set], vec![0.0], vec![0.0]);
-            if chance > 0.0 {
-                let worth = &here.worth[phase - 1];
-                then[0] = guess(phase, count, set);
-                for s in &order {
-                    if worth[*s] > worth[set] {
-                        to.push(*s);
-                        p.push(SETS.prob[*s]);
-                        then.push(guess(phase, count, *s));
-                    } else {
-                        p[0] += SETS.prob[*s];
+        let all = || {
+            [(up, chance), (stay, 1.0 - chance)].map(|((phase, count), chance)| {
+                let (mut to, mut p, mut then) = (vec![set], vec![0.0], vec![0.0]);
+                if chance > 0.0 {
+                    let worth = &here.worth[phase - 1];
+                    then[0] = guess(phase, count, set);
+                    for s in &order {
+                        if worth[*s] > worth[set] {
+                            to.push(*s);
+                            p.push(SETS.prob[*s]);
+                            then.push(guess(phase, count, *s));
+                        } else {
+                            p[0] += SETS.prob[*s];
+                        }
                     }
                 }
-            }
-            let mean: f64 = p.iter().zip(&then).map(|(p, v)| p * v).sum();
-            (to, p, then, mean)
-        });
+                let mean: f64 = p.iter().zip(&then).map(|(p, v)| p * v).sum();
+                (to, p, then, mean)
+            })
+        };
+        let ways = match last.take() {
+            Some((same, ways)) if owned.is_none() && same == (phase, count, set) => ways,
+            _ => all(),
+        };
         // once more, by what may really come: a bin's mean may be over a step of what is to pay that the set is under
         let cost = match owned {
             Some(_) => GOLD[slot.treasure as usize],
@@ -1863,6 +1940,7 @@ fn work_slot(
             continue;
         }
         left = after;
+        let from = (phase, count, set);
         let what = 100 + 2 * nth.0;
         let nth = (nth.1 + n) as u64;
         let x = luck.of(what, nth);
@@ -1871,6 +1949,7 @@ fn work_slot(
         let (to, p, then, _) = &ways[rises];
         let x = luck.of(what + 1, nth);
         set = to[luck.pick(x, p, then)];
+        last = Some((from, ways));
         n += 1;
     }
 }
@@ -1918,6 +1997,111 @@ pub fn infused(c: &Character, market: &Market, g: f64, rng: &mut StdRng) -> Char
     c
 }
 
+/// A plan for one target.
+pub struct Planned {
+    pub sure: Sure,
+    pub slots: Vec<Slot>,
+    pub stages: Vec<Stage>,
+    /// what is to pay in all
+    pub gold: f64,
+}
+
+/// plays that show what the slots give, and how many times it is planned by them
+const SHOWN: u64 = 12;
+const AGAIN: usize = 2;
+
+/// The most CP there is with everything in the model at its best, however dear: every piece at 25, all purchases, every
+/// slot with the best lines at the last phase, and the most that any played run of buying gems gained.
+pub fn most_cp(c: &Character, market: &Market, runs: &Runs) -> f64 {
+    let orb = c.orb();
+    let mut all = c.total();
+    for p in PIECES {
+        let k = Character::honed(p);
+        all += parts::honing(k, 25) - parts::honing(k, c.slots[p].1);
+    }
+    for name in SLOTS {
+        let treasure = Character::treasure(name);
+        let (phase, lines) = c.infused(name);
+        let others = all - parts::infusion(treasure, phase, &lines);
+        let sets = (SETS.lines.iter()).map(|l| others + parts::infusion(treasure, PHASES, l));
+        all = sets.max_by(|a, b| a.cp(orb).total_cmp(&b.cp(orb))).unwrap();
+    }
+    all += purchases::frontier(c, market).last().unwrap().part;
+    let runs = runs.by.iter().flat_map(|r| r.plan.iter().chain(&r.play));
+    let gems = runs.filter_map(|r| r.last()).map(|s| s.from + s.gain);
+    all.cp(orb) * (gems.fold(0.0, f64::max) / 100.0).exp()
+}
+
+/// Planned for a target of any size, gems first, then the slots. Percentages of slots don't add up over much CP, so
+/// each is planned on the character as those before it leave it on average, and the sure upgrades as all do; found
+/// by playing the plan and planning again. An error if the target can't be reached.
+pub fn plan_to(
+    c: &Character,
+    market: &Market,
+    stock: &Stock,
+    runs: &Runs,
+    target: f64,
+    rounds: usize,
+) -> Result<Planned, String> {
+    let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
+    let (goal, most) = (c.cp * (target / 100.0).exp(), most_cp(c, market, runs));
+    if goal > most {
+        return Err(format!(
+            "{goal:.0} CP can't be reached from {:.0}: {most:.0} is the most with everything at its best",
+            c.cp
+        ));
+    }
+    let near = || {
+        Err(format!(
+            "{goal:.0} CP is too near the most there is, {most:.0}: plays never end or fall short"
+        ))
+    };
+    let mut gave = vec![Part::default(); SLOTS.len()];
+    let mut again = 0;
+    loop {
+        let on = |k: usize| {
+            let mut c = c.clone();
+            c.more = gave[..k].iter().copied().sum();
+            c
+        };
+        let sure = Sure::new(&on(SLOTS.len()), market, stock, rounds, target);
+        let mut slots: Vec<Slot> = (SLOTS.iter().enumerate())
+            .map(|(k, name)| Slot::new(&on(k), name, market, true, WIDTH))
+            .collect();
+        let (need, stages) = plan(&order, &sure.need, &mut slots, runs, market, stock);
+        let gold = need.at(target);
+        if !gold.is_finite() {
+            return near();
+        }
+        again += 1;
+        let mut sum = vec![Part::default(); SLOTS.len()];
+        // the first plans may count on more than there is, not the last
+        let mut fell_short = false;
+        for k in 0..SHOWN {
+            let luck = &mut Luck::new(u64::MAX, k);
+            let kept = (0, Within::Never);
+            let p = play(
+                c, market, stock, &stages, &sure, &mut slots, runs, target, kept, luck,
+            );
+            fell_short |= !p.gold.is_finite();
+            (sum.iter_mut().zip(&p.gave)).for_each(|(s, g)| *s += *g);
+        }
+        if again > AGAIN {
+            return if fell_short {
+                near()
+            } else {
+                Ok(Planned {
+                    sure,
+                    slots,
+                    stages,
+                    gold,
+                })
+            };
+        }
+        gave = sum.iter().map(|s| *s * (1.0 / SHOWN as f64)).collect();
+    }
+}
+
 /// Gold really paid for this much CP, counted on the whole character: the turns, then the sure upgrades, and
 /// what planning those again saves on average (`Sure::finish`). The plan may be by another stock than is owned.
 /// Each play has a run of buying gems of its own (`Runs::play`), as long as there are as many.
@@ -1934,15 +2118,26 @@ pub fn play(
     again: (usize, Within),
     luck: &mut Luck,
 ) -> Paid {
-    let mut along = vec![];
+    let (mut along, mut gave) = (vec![], vec![]);
     let (gold, saved) = spend(
-        c, market, stock, stages, sure, slots, runs, target, again, luck, &mut along,
+        c,
+        market,
+        stock,
+        stages,
+        sure,
+        slots,
+        runs,
+        target,
+        again,
+        luck,
+        (&mut along, &mut gave),
     );
     Paid {
         gold,
         score: gold - luck.off,
         saved,
         along,
+        gave,
     }
 }
 
@@ -1958,6 +2153,8 @@ pub struct Paid {
     /// After the gems and after every slot: the score so far and what the plan says is still to pay. Where it moves
     /// on average, the plan is wrong about that turn.
     pub along: Vec<f64>,
+    /// by slot worked at, what it gave
+    pub gave: Vec<Part>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1972,7 +2169,7 @@ fn spend(
     target: f64,
     again: (usize, Within),
     luck: &mut Luck,
-    along: &mut Vec<f64>,
+    (along, gave): (&mut Vec<f64>, &mut Vec<Part>),
 ) -> (f64, f64) {
     let (start, orb) = (c.total(), c.orb());
     let gained = |now: Part| 100.0 * (now.cp(orb) / start.cp(orb)).ln();
@@ -2069,6 +2266,7 @@ fn spend(
                     gold += paid + n as f64 * GOLD[treasure as usize];
                     gold += (used - left.0[m]).max(0.0) * market.materials[m];
                     left.0[m] = (left.0[m] - used).max(0.0);
+                    gave.push(others + part(at.0, at.2) - now);
                     now = others + part(at.0, at.2);
                     let then = Here {
                         worth: vec![],
@@ -2114,7 +2312,7 @@ mod tests {
         for (i, p) in PIECES.iter().enumerate() {
             c.slots.get_mut(*p).unwrap().1 = 23 + i % 2;
         }
-        let sure = Sure::new(&c, &market, &Stock::default(), 0);
+        let sure = Sure::new(&c, &market, &Stock::default(), 0, 5.0);
         let (total, orb) = (c.total(), c.orb());
         let mut sets = vec![(0.0, 0.0)];
         for (i, p) in PIECES.iter().enumerate() {
@@ -2160,13 +2358,15 @@ mod tests {
         // elsewhere: 300k a % CP and 400k more from 3% on
         let after = |need: f64| 3e5 * need.max(0.0) + if need > 3.0 { 4e5 } else { 0.0 };
         let after = Need(
-            (0..Need::len()).map(|i| after(i as f64 * STEP)).collect(),
+            (0..Need::len(8.0))
+                .map(|i| after(i as f64 * STEP))
+                .collect(),
             vec![],
         );
         let mut rng = StdRng::seed_from_u64(1);
         let mut run = || {
             let (mut i, mut out) = (0, vec![]);
-            while i < Need::len() {
+            while i < Need::len(9.0) {
                 let x: f64 = rng.random();
                 let came = (x > 0.5) as usize + (x > 0.8) as usize;
                 out.push(Stretch {
@@ -2240,13 +2440,13 @@ mod tests {
             .find(|s| s.name == "western")
             .unwrap()
             .stock();
-        let sure = Sure::new(&a.character, &market, &stock, 4);
+        let sure = Sure::new(&a.character, &market, &stock, 4, 8.0);
         let mut slots = slots(&a.character, &market, true);
         let runs = Runs::default();
         let order = [Turn::Slots(true), Turn::Slots(false)];
         let (now, stages) = plan(&order, &sure.need, &mut slots, &runs, &market, &stock);
         let under = bound(&sure, &mut slots, &runs, &market, &stock);
-        for i in 0..Need::len() {
+        for i in 0..now.0.len() {
             assert!(sure.bound.0[i] <= sure.need.0[i] + 1.0);
             assert!(under.0[i] <= now.0[i] + 1.0);
             assert!(sure.need.0[i] <= sure.blind.0[i] + 1.0);
@@ -2291,7 +2491,7 @@ mod tests {
             .unwrap()
             .stock();
         stock.0.iter_mut().for_each(|x| *x *= 0.7);
-        let sure = Sure::new(c, &market, &stock, 4);
+        let sure = Sure::new(c, &market, &stock, 4, 8.0);
         let start: Levels = PIECES.map(|p| c.slots[p].1 as u8);
         let n = 40;
         for need in [1.0, 3.0] {

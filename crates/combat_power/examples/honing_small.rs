@@ -458,7 +458,7 @@ fn main() {
             .each_ref()
             .map(|u| Small::new(u, gain(u.part), &market.materials));
         let bought = purchases::frontier(c, &market);
-        let bought = Need::of(bought.iter().map(|p| (100.0 * p.gain, p.gold)));
+        let bought = Need::of(bought.iter().map(|p| (100.0 * p.gain, p.gold)), 9.0);
         let all: f64 = small.iter().map(|s| s.gain).sum();
         // mean use of all three with half of the juice
         let unit: [f64; M] = std::array::from_fn(|m| {

@@ -49,6 +49,9 @@ pub struct Character {
     pub cooldown_gems: Vec<usize>,
     /// every core worn: order or chaos, sun moon or star, name, grade, its gems
     pub astrogems: Vec<(String, String, String, String, Vec<Astrogem>)>,
+    /// what other systems are expected to have added when this one is planned
+    #[serde(skip)]
+    pub more: Part,
 }
 
 /// willpower cost, points, then both effects (by the names of `grid`) with their levels
@@ -226,7 +229,7 @@ impl Character {
             + parts::stats(self.crit + self.spec + self.swift + self.prowess)
             + parts::cards();
         all.attack_pct += (100.0 + all.attack_pct) * (self.base_attack / all.base_attack() - 1.0);
-        all
+        all + self.more
     }
 
     /// base attack % that nothing known gives

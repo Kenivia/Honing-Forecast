@@ -3,7 +3,7 @@
 //! DPS and supports count alike: only what a part is worth (`parts.rs`) depends on the role.
 use crate::tables::WEIGHTS;
 use std::iter::Sum;
-use std::ops::{Add, AddAssign, Sub};
+use std::ops::{Add, AddAssign, Mul, Sub};
 
 /// What some item, line or level gives. Percentages are in %.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
@@ -97,6 +97,27 @@ impl Sub for Part {
             grid_additional: self.grid_additional - o.grid_additional,
             grid_flat: self.grid_flat - o.grid_flat,
             log: self.log - o.log,
+        }
+    }
+}
+
+impl Mul<f64> for Part {
+    type Output = Part;
+    fn mul(self, x: f64) -> Part {
+        Part {
+            main_stat: self.main_stat * x,
+            main_pct: self.main_pct * x,
+            weapon_power: self.weapon_power * x,
+            weapon_pct: self.weapon_pct * x,
+            flat_attack: self.flat_attack * x,
+            amplification: self.amplification * x,
+            attack_pct: self.attack_pct * x,
+            infusion: self.infusion * x,
+            gems: self.gems * x,
+            grid_attack: self.grid_attack * x,
+            grid_additional: self.grid_additional * x,
+            grid_flat: self.grid_flat * x,
+            log: self.log * x,
         }
     }
 }

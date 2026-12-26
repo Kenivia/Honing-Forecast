@@ -20,7 +20,11 @@ fn read<T: DeserializeOwned>(json: &str) -> T {
 
 pub static TABLES: LazyLock<Tables> = LazyLock::new(|| read(data!("tables.json")));
 pub static WEIGHTS: LazyLock<Weights> = LazyLock::new(|| read(data!("weights.json")));
-pub static PRICES: LazyLock<Prices> = LazyLock::new(|| read(data!("prices.json")));
+/// other prices from the file `PRICES`
+pub static PRICES: LazyLock<Prices> = LazyLock::new(|| match std::env::var("PRICES") {
+    Ok(file) => read(&std::fs::read_to_string(file).unwrap()),
+    _ => read(data!("prices.json")),
+});
 
 #[derive(Deserialize)]
 pub struct Tables {
