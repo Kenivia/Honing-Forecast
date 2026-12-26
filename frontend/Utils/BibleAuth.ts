@@ -3,6 +3,7 @@ import * as oauth from "oauth4webapi";
 import { computed, shallowRef } from "vue";
 import { StorageSerializers, useStorage } from "@vueuse/core";
 import transliterate from "@sindresorhus/transliterate";
+import { WORKER_URL } from "./Constants";
 
 export const BIBLE = "https://lostark.bible";
 const AS: oauth.AuthorizationServer = {
@@ -72,8 +73,18 @@ export async function sign_in() {
   location.assign(url);
 }
 
-// finishes the sign-in on /auth/callback; returns the path to go back to
-export async function handle_callback(): Promise<string> {
+// the Worker exchanges the code itself: cloud saves accept only tokens it got that way (cloudflare/users.js, signIn)
+async function exchange_in_worker(code: string, verifier: string) {
+  const response = await fetch(`${WORKER_URL}/user/session`, {
+    method: "POST",
+    body: JSON.stringify({ code, verifier, redirect_uri: redirect_uri() }),
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return response;
+}
+
+// finishes the sign-in on /auth/callback; returns the path to go back to. in_worker: where cloud saves work
+export async function handle_callback(in_worker = false): Promise<string> {
   const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY));
   sessionStorage.removeItem(PENDING_KEY);
   const params = oauth.validateAuthResponse(
@@ -82,14 +93,16 @@ export async function handle_callback(): Promise<string> {
     new URL(location.href),
     pending.state,
   );
-  const response = await oauth.authorizationCodeGrantRequest(
-    AS,
-    client(),
-    oauth.None(),
-    params,
-    redirect_uri(),
-    pending.verifier,
-  );
+  const response = in_worker
+    ? await exchange_in_worker(params.get("code"), pending.verifier)
+    : await oauth.authorizationCodeGrantRequest(
+        AS,
+        client(),
+        oauth.None(),
+        params,
+        redirect_uri(),
+        pending.verifier,
+      );
   const tokens = await oauth.processAuthorizationCodeResponse(
     AS,
     client(),

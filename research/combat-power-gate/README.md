@@ -59,15 +59,15 @@ Planned again by streaks, 200 plays: `CP=1979,3590,5003,7550,11227,13195 ONLY=21
 
 **Gaps in the planner:**
 
-5. **How far from the best is not known** on whole characters. The bound is 7 to 30% under in most cases at +4 and +8%, but loose; only small cases are solved exactly. For bought gems alone the most they can save is known at a price of CP: 7 to 34% more than they do, part of it out of reach ("Buying astrogems").
+5. **How far from the best is not known** on whole characters. The bound is 7 to 30% under in most cases at +4 and +8%, but loose; only small cases are solved exactly. For bought gems alone the most they can save is known at a price of CP: 7 to 34% more than they do, and much of that seems within reach ("Buying astrogems").
    - **5b. With 10 times the cores and more the plan's figure is too dear,** by 2 to 10%: it follows cores in too few steps ("Owned materials"). What is paid is not touched.
 6. **Just short of a big step:** about 2% of plays at +4% still pay over 5% of the plan more at the last slot (0.24% of the plan on average, 0.56 before). The plan prices near sets of lines as one group.
 7. **Planning again after every tap saves less than by streaks** at +4 and +8%, though it can do all that streaks can: it is planned worse.
 8. **Slots are left for good** once the next is begun, gems are never bought again after infusing, and when to open a chest is not looked at.
-   - **8b. Targets over 8% CP don't work.** The curves (`FAR`) and the gem runs on file end at 9%, and past that `Need::at` gives its last value without a warning. The test accounts' targets for the next raid or reward tier, up to 60%, were never run.
+   - **8b. Large targets are planned (`plan_to`), but not yet with full gem runs.** Those on file end at 10% CP and 5M a %, so gems count for too little beyond ("Large targets").
    - **8c. An owned pile of gems is cut by a rule that is known to be worse** for small targets: 60 gems save 4 to 6 points less at +1% than when each is cut against what is really still to pay ("Owned uncut astrogems"). Not built into `play`.
    - **8d. Buying on after a pile** is planned 30 to 80k an account too rosy where the grid isn't weak (same section).
-   - **8e. Buying gems knows two rules only,** and the look-ahead one was tuned once, on half the accounts at first-day prices from 600k a % CP on. Tests at other prices say it holds.
+   - **8e. Buying gems knows two rules only,** and the look-ahead one was tuned once, on half the accounts at first-day prices from 600k a % CP on. In a game of real size with every state solved it leaves 6 to 12% of what gems can save at 1M a % and over, far more below ("Buying astrogems"), so a better rule is worth looking for.
 
 **Gaps in the model of the game:**
 
@@ -256,7 +256,23 @@ What `AHEAD` saves over `EVEN` by the price of CP at which buying stops, on the 
 - **They cap what gems can save, whatever is done** (`../theory/`, Proposition 8, proved in Lean; `Cap::certain` solves the cuts exactly). About a second for an account and a price on 16 threads. The proof covers what the code computes, not the code. Against the code: a small game with every state solved, and plays on 34 accounts at 3 prices of CP, none of which saves more than the cap.
 - **They say what a gem is worth once buying is done** (Proposition 9: exact if all places were alike). Real cores aren't alike, so counting a gem 100% by them loses up to 21% on an account.
 
-**How near the best:** `AHEAD` saves 75 / 88 / 94% of the cap at 400k / 1M / 3M a % (88% at 1M with the prices of 2026-12-25). In the small game it saves 98 to 99.4% of what the best policy does, where the cap is 49 / 5 / 0.5% over the best at 0.3 / 1 / 3M. So much of the gap is the cap being loose: points count in steps (10, 14, 17 to 20) and it fills cores by averages. How much is not known.
+**How near the best:** `AHEAD` saves 75 / 88 / 94% of the cap at 400k / 1M / 3M a % (88% at 1M with the prices of 2026-12-25).
+
+**With every state solved** (`gem_small`, 2026-12-26): one core, gems of base cost 9 and 10 in all rarities, real odds, prices and book of cuts, eight kinds of finished gem (willpower, points, boss level each good or not) and three spares, 6,435 states. Saved, % of the best policy, with the rules worked out exactly and stopped when that is best, as plans do:
+
+| Gems at first | 300k a % | 1M | 3M |
+| --- | --- | --- | --- |
+| None, `AHEAD` / `EVEN` | 77 / 50 | 90 / 60 | 94 / 76 |
+| 4 of the worst kind | 72 / 28 | 90 / 57 | 94 / 74 |
+| 4 with good points only | 51 / 49 | 88 / 40 | 92 / 55 |
+| The cap, % of the best | 214 to 571 | 110 to 114 | 104 to 105 |
+
+- **So the rules do leave something,** and from 1M a % on the cap is not loose by much.
+- **Looking ahead at 0.7 times the break-even price instead of 1.5** gets 93 to 94% at 1M and 96% at 3M here. Not tried on real accounts yet, where 1.5 was tuned.
+- **When to stop matters as much:** stopping once the next gem costs more than CP is worth gets 35 to 57% at 1M, as points count in steps that take several gems. Plans look past that (`Played::left`), `astrogem_buy rules` does not: it compares rules by the price alone.
+- **From an empty grid a first gem gains nothing,** so by that measure the rules never begin at 300k.
+- **An older small game** (`run.rs`, a test: finished gems in a chain, each better in all than the last) gives 98 to 99.4%. It has no choice between kinds, so don't read it as how good the rules are.
+- By the book a gem comes to 2.5k to 5k gold less than cut exactly, at first.
 
 **The book** (`Book`, `results/ways.bin`): 2,987 ways to cut, each with the exact chance of every finished gem and its mean gold. How a gem can be cut depends on nothing else, not on account, prices or market, so the best way for what gems are worth somewhere is found by sums, a thousand times faster than solving it. `astrogem_buy learn` adds a way wherever the book is clearly worse than the exact cut; on worths it hasn't seen it is short by 1 to 1.7% of what a gem costs. Only a change of the cutting odds makes it wrong.
 
@@ -295,7 +311,8 @@ To redo, with `buy` = `cargo run --release -p hf-cp --example astrogem_buy --`; 
 
 - `buy learn 3000` (seconds; it goes on from the book there is) writes `results/ways.bin`. It is not in git and everything about gems needs it; again only after a change of the cutting odds
 - `HALF=1 buy rules 24 0,1 0.85,1.5` (part and times of each rule, `HALF=0` is the half tuned on); `buy cap 1e6 48`; `buy prices 32` (`F` times the listings, `PHEON`, `ONLY=epic`); `buy stock 1e6`
-- Data is read at build time, `ways.bin` from `HF_ROOT` at run time. For other prices build with `HF_ROOT` set to a folder with a copy of `research/combat-power-gate/data` and another `prices.json`. To run on another machine build with `HF_ROOT=../../..` (from the source files) and start it three folders below the one that holds `research/`; `HF_ROOT=.` doesn't build
+- `cargo run --release -p hf-cp --example gem_small -- 1 3e5 1e6 3e6` (cores, then gold a % CP; a minute and a half for one core, much longer for two and three)
+- For other prices set `PRICES` to another `prices.json`; everything in `hf-cp` then uses it. Other data is read at build time, `ways.bin` from `HF_ROOT` at run time: to run on another machine build with `HF_ROOT=../../..` (from the source files) and start it three folders below the one that holds `research/`; `HF_ROOT=.` doesn't build
 
 ## Everything together
 
@@ -331,6 +348,33 @@ Mean gold over the 200 cases of each, and how much dearer it gets when something
 - **The order hardly matters,** gems included. A fixed one will do: gems, relic and seal, then the accessories. Treasures before accessories is the only part worth keeping.
 - **Astrogems matter a lot on weak grids and little elsewhere.** With the present code, infused to 1M, plans without buying any are 14 / 14 / 15% dearer at +1 / 4 / 8% (±0.2; `play_check noise`, 40 accounts by 4 stocks; 20 / 17 / 15% with nothing owned). 84 / 56 / 41% of the cases hardly need them (under 0.5%), the worst tenth is over 32 / 113 / 98% dearer, the worst 8 times as dear (3395, at +8%).
 - **Little is left to gain with nothing owned:** 3-7% over the bound at +4 and +8%.
+
+### Large targets
+
+`plan_to` (`gate.rs`) plans for one target of any size, such as a new class of 2,000 CP to 5,000 (+93%). Tried by the example `far`.
+
+**What it needs beyond `plan`:**
+
+- **Slots don't add up over much CP:** lines of all slots are one sum. All eight at their best give 4 to 11% CP less than one by one. So each slot is planned on the character as the slots before it leave it on average, and honing and purchases on the character as all do. Found by playing the plan 12 times and planning again, twice. Added up as in `plan`, a plan is 7% too cheap at +93% and 19% at +126%.
+- **What is bought last is checked against the real CP** (`Sure::finish`).
+- **Curves end at the target.** Asking past the end panics; a slot left worse than it came counts as impossible.
+
+**It says so if it can't be done:** over the most there is (`most_cp`: everything at 25, best lines at phase 11, all purchases, the best gem run), or so near it that plays need over 100,000 infusions in a slot or fall short. For the DPS of 1,979 CP the most is about 9,050 without gems, and 8,000 is already too near.
+
+**Checked** (nothing owned, no gems bought, 24 plays; 40 accounts): plan against paid +0.1 / 1.9 / 0.5% pooled at +15 / 30 / 50%, 5.5% too dear at worst; 7 of 40 accounts can't do +50%. All 69 targets for the next raid and reward tier (Western stock, short gem runs), 49 of them over 8%: +0.2 / 0.3% pooled. Small targets come out as by `plan`.
+
+**What it costs,** DPS of 1,979 CP, first-day prices, planning 8 s to a minute:
+
+| To | Nothing owned, no gems | With gems bought |
+| --- | --- | --- |
+| 3,000 | 9.0M | 8.9M |
+| 5,000 | 61.5M | 52.3M (24 runs to 20M a %) |
+| 7,000 | 198M | |
+| 7,500 | 307M | |
+
+Limits: astrogem cores and their grades stay as they are, which a new class would gain by playing; so do engraving slots.
+
+To redo: `cargo run --release -p hf-cp --example far -- <runs file> 24 5000 +30 raid reward` (`CP`, `OWNED=western`, `GROWN`, `STREAKS`; an empty file buys no gems).
 
 ### Owned materials
 

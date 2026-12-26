@@ -10,6 +10,7 @@ import { sign_in, signed_in } from "@/Utils/BibleAuth";
 import { download_json } from "@/Utils/Helpers";
 import {
   Overwritten,
+  SIGN_IN_AGAIN,
   cloud,
   cloud_allowed,
   cloud_state,
@@ -119,7 +120,14 @@ function confirm_load() {
         >
           <Spinner v-if="cloud.busy" class="m-px h-full w-full" />
         </IconButton>
-        <span v-if="cloud.error" class="text-sm text-(--warning)">{{
+        <button
+          v-if="cloud.error === SIGN_IN_AGAIN"
+          class="cursor-pointer text-sm text-(--uwuowo) underline"
+          @click="sign_in"
+        >
+          {{ SIGN_IN_AGAIN }}
+        </button>
+        <span v-else-if="cloud.error" class="text-sm text-(--warning)">{{
           cloud.error
         }}</span>
         <span v-else-if="deleted_all" class="annotation"

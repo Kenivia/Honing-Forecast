@@ -1,4 +1,4 @@
-//! Plans for targets of any size. `far <runs file> <plays> <targets>`, targets as CP (`5000`) or `+4` %; `CP=1979`
+//! Plans for targets of any size. `far <runs file> <plays> <targets>`, targets as CP (`5000`), `+4` % or `raid` and `reward`; `CP=1979`
 //! takes one account, `OWNED=western` a stock of its own (none by default), `GROWN=1e6` infuses it first.
 use hf_cp::accounts::Account;
 use hf_cp::gate::*;
@@ -31,9 +31,11 @@ fn main() {
         let stock = std::env::var("OWNED").map_or(Stock::default(), |n| {
             a.stocks.iter().find(|s| s.name == n).unwrap().stock()
         });
-        let target = match to.strip_prefix('+') {
-            Some(x) => x.parse().unwrap(),
-            _ => 100.0 * (to.parse::<f64>().unwrap() / c.cp).ln(),
+        let from = |cp: f64| 100.0 * (cp / c.cp).ln();
+        let target = match (to.strip_prefix('+'), to.parse()) {
+            (Some(x), _) => x.parse().unwrap(),
+            (_, Ok(cp)) => from(cp),
+            _ => (a.targets.iter().find(|t| t.name == **to)).map_or(0.0, |t| from(t.cp)),
         };
         if target <= 0.0 {
             return;

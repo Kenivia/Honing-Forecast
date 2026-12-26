@@ -72,8 +72,11 @@ preview_database_id = "5b9d6b93-259e-4ede-8491-403ba34d9a54"
 [triggers]
 crons = ["*/5 * * * *"]
 
+# BIBLE_CLIENT_ID: the lostark.bible app whose sign-ins cloud saves accept, as VITE_BIBLE_CLIENT_ID in .env.production;
+# `pnpm cloudflare-dev` passes the dev one
 [vars]
 DISCORD_CHANNEL_ID = "1574150261155299339"
+BIBLE_CLIENT_ID = "neo4jftkdouw34nezprvesqdaq"
 
 # the test site's Worker (test.honing-forecast.com, branch "test"): `pnpm cloudflare-deploy-test`. Own users and analytics
 # databases, the production market data (only the cron and the relay write it, and this one has neither)
@@ -82,6 +85,7 @@ name = "test-snowy-base-1817"
 routes = [{ pattern = "test-api.honing-forecast.com", custom_domain = true }]
 workers_dev = false
 triggers = { crons = [] }
+vars = { BIBLE_CLIENT_ID = "neo4jftkdouw34nezprvesqdaq" }
 
 [[env.test.ratelimits]]
 name = "LIMIT_BIBLE"

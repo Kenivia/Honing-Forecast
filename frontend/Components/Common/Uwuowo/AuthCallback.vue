@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { handle_callback } from "@/Utils/BibleAuth";
-import { after_launch } from "@/Utils/CloudSync";
+import { after_launch, cloud_allowed } from "@/Utils/CloudSync";
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
@@ -9,7 +9,7 @@ const error = ref("");
 
 onMounted(async () => {
   try {
-    await router.replace(await handle_callback());
+    await router.replace(await handle_callback(cloud_allowed));
     // the cloud save first, then the roster sync
     after_launch(true);
   } catch (e) {

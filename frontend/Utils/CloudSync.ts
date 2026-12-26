@@ -157,6 +157,7 @@ export function fingerprint(config: RosterConfig): string {
   return hash(JSON.stringify([rest, prices, bundles, kept]));
 }
 
+export const SIGN_IN_AGAIN = "Sign in with lostark.bible again to keep syncing";
 async function api(path: string, init: RequestInit = {}) {
   const response = await fetch(`${WORKER_URL}/user${path}`, {
     ...init,
@@ -165,8 +166,7 @@ async function api(path: string, init: RequestInit = {}) {
       Authorization: `Bearer ${bible_auth.value?.token}`,
     },
   });
-  if (response.status === 401)
-    throw new Error("Sign in with lostark.bible again to keep syncing");
+  if (response.status === 401) throw new Error(SIGN_IN_AGAIN);
   if (!response.ok)
     throw new Error((await response.text()) || `error ${response.status}`);
   return response;
@@ -464,7 +464,7 @@ export const resolve_conflict = (load_theirs: boolean) =>
     await refresh_list();
   });
 
-// the Worker trusts a checked token for a day (cloudflare/users.js): signing out makes it forget this one
+// signing out makes the Worker forget the token, which it otherwise trusts for a day (cloudflare/users.js)
 export function cloud_sign_out() {
   const token = bible_auth.value?.token;
   if (cloud_allowed && token)

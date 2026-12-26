@@ -228,6 +228,31 @@ describe("sign-in callback", () => {
     expect(String(fn.mock.calls[0][1].body)).toContain("code_verifier=");
   });
 
+  it("has the Worker exchange the code where cloud saves work", async () => {
+    pending("s1");
+    history.replaceState(null, "", "/auth/callback?code=c1&state=s1");
+    const fn = serve({
+      "/user/session": () =>
+        json({
+          access_token: "uwo_new",
+          token_type: "Bearer",
+          expires_in: 7776000,
+        }),
+      "/api/oauth/user": () =>
+        json({ id: 1, discordId: "80351110224678912", discordUsername: "me" }),
+    });
+    expect(await handle_callback(true)).toBe("/roster-setup");
+    expect(bible_auth.value).toMatchObject({ token: "uwo_new", name: "me" });
+    expect(JSON.parse(fn.mock.calls[0][1].body)).toEqual({
+      code: "c1",
+      verifier: "v".repeat(43),
+      redirect_uri: `${location.origin}/auth/callback`,
+    });
+    expect(urls(fn).some((u: string) => u.includes("/oauth/token"))).toBe(
+      false,
+    );
+  });
+
   it("rejects a callback whose state does not match", async () => {
     pending("s1");
     history.replaceState(null, "", "/auth/callback?code=c1&state=other");

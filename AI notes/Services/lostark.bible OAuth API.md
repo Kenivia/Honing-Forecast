@@ -137,11 +137,11 @@ Users can revoke access to your app at any time from [their Apps page](https://l
 - `logs/{name}`: an **object keyed `"0"`…`"24"`** (not an array) of `{id, name, boss, difficulty, dps, bdps, ndps, rdps, rContribution, buffs, class (display name), spec, gearScore, combatPower, percentile, contributionPercentile, duration, timestamp (ms), isBus, isDead}`.
 
 ## How we use it (not from the page)
-- Public client, PKCE, scopes `identify rosters loadouts`; done in the browser with `oauth4webapi` (`Utils/BibleAuth.ts`). Token, revoke and API endpoints all answer CORS `*`. Arctic, which the page suggests, is deprecated on npm.
+- Public client, PKCE, scopes `identify rosters loadouts`; done in the browser with `oauth4webapi` (`Utils/BibleAuth.ts`), except that the Worker exchanges the code where cloud saves work (`Services/Cloud saves.md`, "Auth"). Token, revoke and API endpoints all answer CORS `*`. Arctic, which the page suggests, is deprecated on npm.
 - Client ids: dev `VITE_BIBLE_CLIENT_ID` in `.env.development` (redirect `http://localhost:5173/auth/callback`), production in `.env.production` (`https://honing-forecast.com/auth/callback`, `https://honing-forecast.pages.dev/auth/callback`). Ids are public; nothing secret exists for a public client.
 - Redirect URI is `location.origin + "/auth/callback"`, a route placed before the catch-all old `/:characterName` redirect; `AuthCallback.vue` finishes the exchange and returns to the page that started it.
 - Token stored with `expires_at = now + expires_in`; a 401 forgets it. Sign-out revokes it. The grant is per user + client, not per domain, so moving domain needs a new sign-in only (silent), not a token copy.
 - UI: `SignInHint.vue` (a small muted line under the roster fetch button and on the character page's import card, hidden when signed in); header shows "lostark.bible: <name> · Sign out" when signed in.
 - Signed in, characters refresh on launch and rosters sync at sign-in (`Utils/BibleSync.ts`; `Services/Character import.md`).
 - Only the user's linked rosters are reachable; the hourly analytics follow-ups stay on the Worker's public scraping.
-- Cloud saves are keyed by the `id` from `/api/oauth/user`, which the Worker checks (`Services/Cloud saves.md`).
+- Cloud saves are keyed by the `id` from `/api/oauth/user` (`Services/Cloud saves.md`). No response says which app a token was issued to, so that endpoint alone proves nothing to our Worker.

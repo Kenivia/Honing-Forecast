@@ -6,8 +6,11 @@ import { unhex } from "./series.js";
 // client's call.
 
 const BIBLE_USER = "https://lostark.bible/api/oauth/user";
+const BIBLE_TOKEN = "https://lostark.bible/oauth/token";
 // a checked token is trusted this long before lostark.bible is asked again
 const RECHECK_MS = 24 * 3600 * 1000;
+// how long lostark.bible's tokens live: a row not checked for this long is of an expired one
+const TOKEN_LIFE = 90 * 24 * 3600 * 1000;
 // under D1's 2 MB row
 const MAX_SAVE = 1_900_000;
 const MAX_DEVICES = 20;
@@ -23,31 +26,63 @@ async function tokenHash(token) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const bearer = (request) => request.headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
+
+// lostark.bible answers only Workers it allows (ours; not a local `wrangler dev`)
+const askUser = (token) =>
+  fetch(BIBLE_USER, {
+    headers: { "User-Agent": "honing-forecast.com", Authorization: `Bearer ${token}` },
+  });
+
+// Sign-in: the code is exchanged here, so the token is known to be issued to this site. lostark.bible does not say which
+// app a token belongs to, so one that did not come through here is never accepted (userOf).
+async function signIn(request, env) {
+  const { code, verifier, redirect_uri } = await request.json();
+  const response = await fetch(BIBLE_TOKEN, {
+    method: "POST",
+    headers: { "User-Agent": "honing-forecast.com" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      client_id: env.BIBLE_CLIENT_ID,
+      code,
+      code_verifier: verifier,
+      redirect_uri,
+    }),
+  });
+  if (!response.ok) return reply(`lostark.bible ${response.status}`, 502);
+  const tokens = await response.json();
+  const user = await askUser(tokens.access_token);
+  if (!user.ok) return reply(`lostark.bible ${user.status}`, 502);
+  const { id } = await user.json();
+  const now = Date.now();
+  await env.USERS.batch([
+    env.USERS.prepare(`DELETE FROM tokens WHERE checked_at <= ?`).bind(now - TOKEN_LIFE),
+    env.USERS.prepare(`INSERT OR REPLACE INTO tokens (hash, user_id, checked_at) VALUES (?, ?, ?)`).bind(
+      await tokenHash(tokens.access_token),
+      id,
+      now,
+    ),
+  ]);
+  return json(tokens);
+}
+
 // the user id, or a Response to send instead
 async function userOf(request, env) {
-  const token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  const token = bearer(request);
   if (!token) return reply("Sign in with lostark.bible", 401);
   const hash = await tokenHash(token);
   const now = Date.now();
-  const known = await env.USERS.prepare(`SELECT user_id FROM tokens WHERE hash = ? AND checked_at > ?`)
-    .bind(hash, now - RECHECK_MS)
-    .first();
-  if (known) return known.user_id;
-  // lostark.bible answers only Workers it allows (ours; not a local `wrangler dev`)
-  const response = await fetch(BIBLE_USER, {
-    headers: { "User-Agent": "honing-forecast.com", Authorization: `Bearer ${token}` },
-  });
-  if (response.status === 401) return reply("Sign in with lostark.bible again", 401);
+  const known = await env.USERS.prepare(`SELECT user_id, checked_at FROM tokens WHERE hash = ?`).bind(hash).first();
+  if (!known) return reply("Sign in with lostark.bible again", 401);
+  if (known.checked_at > now - RECHECK_MS) return known.user_id;
+  const response = await askUser(token);
+  if (response.status === 401) {
+    await env.USERS.prepare(`DELETE FROM tokens WHERE hash = ?`).bind(hash).run();
+    return reply("Sign in with lostark.bible again", 401);
+  }
   if (!response.ok) return reply(`lostark.bible ${response.status}`, 502);
-  const { id } = await response.json();
-  await env.USERS.batch([
-    env.USERS.prepare(`DELETE FROM tokens WHERE checked_at <= ?`).bind(now - RECHECK_MS),
-    env.USERS.prepare(
-      `INSERT INTO tokens (hash, user_id, checked_at) VALUES (?, ?, ?)
-       ON CONFLICT (hash) DO UPDATE SET user_id = excluded.user_id, checked_at = excluded.checked_at`,
-    ).bind(hash, id, now),
-  ]);
-  return id;
+  await env.USERS.prepare(`UPDATE tokens SET checked_at = ? WHERE hash = ?`).bind(now, hash).run();
+  return known.user_id;
 }
 
 // /user/... routes; null when none matches
@@ -58,9 +93,11 @@ export async function handleUser(request, env, path) {
   const method = request.method;
 
   if (kind === "session") {
-    // sign-out: forget the token here too, so it is checked again on its next use
-    if (method !== "DELETE" || key) return null;
-    const token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
+    if (key) return null;
+    if (method === "POST") return await signIn(request, env);
+    // sign-out: the token is no longer accepted here
+    if (method !== "DELETE") return null;
+    const token = bearer(request);
     if (token) await env.USERS.prepare(`DELETE FROM tokens WHERE hash = ?`).bind(await tokenHash(token)).run();
     return done();
   }

@@ -4,6 +4,8 @@
 // Workers it lets through, which a plain local `wrangler dev` is not (403). One project: both would share the data.
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
+import { execSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import * as hf from "./helpers.ts";
@@ -29,7 +31,24 @@ test.beforeAll(async ({ request, browserName }) => {
   test.skip(browserName !== "chromium", "one project: the runs share data");
   const up = await request.get(`${LIVE}/user/saves`).catch(() => null);
   test.skip(!up, "needs the remote dev Worker: pnpm cloudflare-dev");
+
+  // BIBLE_TOKEN is valid on lostark.bible but not issued through the Worker: refused
+  await request.delete(`${LIVE}/user/session`, { headers: AUTH });
+  const refused = await request.get(`${LIVE}/user/saves`, { headers: AUTH });
+  expect(refused.status()).toBe(401);
+  // then entered as if it had been, long ago, so its first use is checked with lostark.bible
+  const user = await request.get("https://lostark.bible/api/oauth/user", {
+    headers: AUTH,
+  });
+  const { id } = await user.json();
+  const hash = crypto.createHash("sha256").update(TOKEN).digest("hex");
+  execSync(
+    `pnpm exec wrangler d1 execute test-hf-users --remote --env test --config cloudflare/wrangler.toml --command "INSERT INTO tokens VALUES ('${hash}', ${Number(id)}, 0)"`,
+  );
 });
+test.afterAll(({ request }) =>
+  request.delete(`${LIVE}/user/session`, { headers: AUTH }),
+);
 const set_account = (request: APIRequestContext, data: "on" | "off") =>
   request.put(`${LIVE}/user/account`, { headers: AUTH, data });
 // every test starts and ends with no saves, and syncing on (deleting turns it off)
@@ -90,16 +109,23 @@ const keep = (
     data: body === null ? undefined : zlib.gzipSync(JSON.stringify(body)),
   });
 
-test("the Worker checks the token with lostark.bible", async ({ request }) => {
+test("the Worker accepts only tokens and codes of its own sign-in", async ({
+  request,
+}) => {
   expect((await request.get(`${LIVE}/user/saves`)).status()).toBe(401);
   const bad = await request.get(`${LIVE}/user/saves`, {
     headers: { Authorization: "Bearer uwo_not_a_token" },
   });
   expect(bad.status()).toBe(401);
-  // forgetting the token makes the next request check it again
-  expect(
-    (await request.delete(`${LIVE}/user/session`, { headers: AUTH })).status(),
-  ).toBe(200);
+  // 400 is lostark.bible's answer to a made-up code: the Worker reaches its token endpoint
+  const code = await request.post(`${LIVE}/user/session`, {
+    data: JSON.stringify({
+      code: "made_up",
+      verifier: "v".repeat(43),
+      redirect_uri: "http://localhost:5173/auth/callback",
+    }),
+  });
+  expect(await code.text()).toBe("lostark.bible 400");
   expect(await list(request)).toEqual([]);
 });
 

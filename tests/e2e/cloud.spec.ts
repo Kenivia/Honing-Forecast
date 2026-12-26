@@ -17,6 +17,8 @@ class CloudStub {
   saves = new Map<string, any>();
   overwritten: any[] = [];
   on = true;
+  // the Worker knows the token: it exchanged the code itself
+  issued = true;
   next_n = 1;
   next_id = 1;
   clock = 1_000;
@@ -47,7 +49,16 @@ async function stub_cloud(page: Page, cloud: CloudStub) {
         : route.fulfill({ status: 404, headers: CORS });
     const meta = () => JSON.parse(req.headers()["x-save-meta"]);
     const now = () => (cloud.clock += 1_000);
+    if (kind === "session" && method === "POST") {
+      cloud.issued = true;
+      return json({
+        access_token: "uwo_t",
+        token_type: "Bearer",
+        expires_in: 7776000,
+      });
+    }
     if (kind === "session") return ok();
+    if (!cloud.issued) return route.fulfill({ status: 401, headers: CORS });
     if (kind === "account") {
       cloud.on = req.postData() === "on";
       return ok();
@@ -329,6 +340,25 @@ test("a save of a newer version reloads once, then says so", async ({
   ).toBeVisible();
   expect(await roster_labels(phone.page)).toEqual(["Roster 1"]);
   await phone.close();
+});
+
+test("a token from before the Worker's sign-in asks for a new one, then syncs", async ({
+  browser,
+}) => {
+  const cloud = new CloudStub();
+  cloud.issued = false;
+  const pc = await device(browser, cloud, "/roster-setup/saves");
+  await add_roster(pc.page, "Main");
+  await sync(pc.page);
+  expect(cloud.puts).toHaveLength(0);
+  await pc.page
+    .getByRole("button", { name: "Sign in with lostark.bible again" })
+    .click();
+  await expect(pc.page.getByText(/Last synced/)).toBeVisible();
+  await expect(pc.page).toHaveURL(/\/roster-setup\/saves$/);
+  await expect.poll(() => cloud.puts.length).toBeGreaterThan(0);
+  expect(await roster_labels(pc.page)).toContain("Main");
+  await pc.close();
 });
 
 test("signed out, the tab offers the sign-in", async ({ page }) => {

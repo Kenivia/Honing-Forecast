@@ -6,20 +6,23 @@ What there is, how good it is and every gap by number: `README.md`, "State and g
 
 The user decides what to run and when; nothing starts, Avon least of all, without their go. Report after each round. Long runs: one job a thread, longest first, after a smoke test on the user's PC.
 
-1. **The sweeps again** with the present planner, gem runs and right errors (gap 2): "Everything together" (its mode is gone) and coins. Owned stock is done. `gate coins` uses the score and gives every case its own luck, but numbers cases after picking some: see `stocks` before splitting it over jobs.
-2. **Experiments:** fresh prices first (`data/prices.py`, then `gate runs` and `gate caps` again, about 2.5 hours on 16 threads), prices shuffled by 1/4 to 4, what each simplification costs with the two roles apart and worst cases first, the held-out accounts once at the very end (gap 4).
-3. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
+Submitted on 2026-12-26, results not in yet: 26 settings of the buying rule (`astrogem_buy rules`, by halves), and looking ahead at 0.5 and 0.7 times; owned stock with prices of 2026-12-25 and with four shuffled sets (`PRICES`); coins again; longer exact walks of infusion (`play_check every`); points 1 and 2 below.
 
-Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), targets over 8% (gap 8b, needed for raid gates), finer steps for many owned cores (gap 5b, planning 5 times as long), groups split at big steps (gap 6), planning after every tap (gap 7), a tighter bound (gap 5): for bought gems it is a proved cap now, for the owned pile and the points that count in steps it could be tighter.
+1. **Large targets with gem runs to 20M a %** (gap 8b): `gate runs 256 2e7`, then `far`.
+2. **A better rule for buying gems** (gap 8e): the exact game with two and three cores (`gem_small`), and looking ahead at 0.5 to 0.7 times the break-even price on real accounts.
+3. **What each simplification costs** ("Everything together", its mode is gone), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
+4. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
+
+Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups split at big steps (gap 6), planning after every tap (gap 7), a tighter bound (gap 5): for bought gems it is a proved cap now, for the owned pile and the points that count in steps it could be tighter.
 
 ## How the systems fit together
 
 - **What a system gives is a `Part`,** scored by `cp.rs`. No other CP formula anywhere.
-- **What is still to pay is a curve,** `Need`, by % CP still needed.
+- **What is still to pay is a curve,** `Need`, by % CP still needed, up to the target. For targets over about 8% use `plan_to`, as percentages of slots don't add up.
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **Owned stock** is used first and worth nothing left over.
-- **Gems are bought by one of two rules,** picked per target ("Buying astrogems"). Cleverer ones gained nothing overall; test a rule at small targets and on weak grids too, where the better one is another.
+- **Gems are bought by one of two rules,** picked per target ("Buying astrogems"). Two cleverer ones gained nothing overall, but an exact game says there is more to get; test a rule at small targets and on weak grids too, where the better one is another.
 - **Before optimizing another system,** look in the patch notes and the client's texts for a button like consecutive honing: a strategy that needs a decision the game does not offer in one press will not be followed.
 
 Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10); which of the two first is not.

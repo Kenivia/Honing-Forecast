@@ -29,7 +29,7 @@
     "deploy": "pwsh -File ./scripts/pre_deploy_check.ps1 && pnpm run no-check-deploy",
     "cloudflare-deploy": "wrangler deploy --config cloudflare/wrangler.toml",
     "cloudflare-deploy-test": "wrangler deploy --env test --config cloudflare/wrangler.toml",
-    "cloudflare-dev": "wrangler dev --remote --config cloudflare/wrangler.toml",
+    "cloudflare-dev": "wrangler dev --remote --config cloudflare/wrangler.toml --var BIBLE_CLIENT_ID:5qj3m7kt4o3ykmg6wrd4gzh7yq",
     "pull-analytics": "node scripts/pull-analytics.mjs",
     "analytics": "pnpm run pull-analytics && python -m streamlit run scripts/analytics/app.py",
     "market-dataset": "python scripts/market/dataset.py",

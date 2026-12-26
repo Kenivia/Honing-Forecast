@@ -1,7 +1,7 @@
 -- D1 hf-users: cloud saves of lostark.bible users (users.js). Apply with
 -- `wrangler d1 execute hf-users --remote --file users_schema.sql` (IF NOT EXISTS, safe to rerun).
 
--- lostark.bible tokens already checked, by SHA-256 of the token; checked again after a day
+-- lostark.bible tokens issued to this site (users.js, signIn), by SHA-256 of the token; checked again after a day
 CREATE TABLE IF NOT EXISTS tokens (
   hash TEXT PRIMARY KEY,
   user_id INTEGER,
