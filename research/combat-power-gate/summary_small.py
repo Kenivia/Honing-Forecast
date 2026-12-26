@@ -35,3 +35,18 @@ for slots, treasure in sorted({(r["slots"], r["treasure"]) for r in R}):
         table([r for r in R if (r["slots"], r["treasure"], r["need"]) == (slots, treasure, need)])
 print("\nall")
 table(R)
+
+# with none owned: how far under the best both bounds are, and whether the one in hindsight is ever over it
+R = [r for r in R if r["any"][0] > 0 and "hindsight" in r]
+if R:
+    print("\nnothing owned, % under the best play: by price, in hindsight (pooled, 90% of cases)")
+for slots, need in sorted({(r["slots"], r["need"]) for r in R}):
+    rs = [r for r in R if (r["slots"], r["need"]) == (slots, need)]
+    best = sum(r["any"][0] for r in rs)
+    text = []
+    for of in (lambda r: r["bound"][0], lambda r: r["hindsight"][0]):
+        each = sorted(1 - of(r) / r["any"][0] for r in rs)
+        text.append(f"{100 * (1 - sum(map(of, rs)) / best):7.2f} {100 * each[int(0.9 * len(each))]:7.2f}")
+    # a gold of rounding
+    over = max((r["hindsight"][0] - r["any"][0] - 1) / max(r["hindsight"][1], 1) for r in rs)
+    print(f"{slots} slots, +{need}% {len(rs):5} cases  " + "  ".join(text) + f"   over it by at most {over:.1f} errors")

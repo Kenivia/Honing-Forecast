@@ -6,8 +6,8 @@ use hf_cp::accounts::Account;
 use hf_cp::gate::*;
 use hf_cp::infusion::{Action, CORES, Chain, GOLD, Keep};
 use hf_cp::system::{ACCESSORY_CORE, Market, Stock, TREASURE_CORE};
-use rand::SeedableRng;
 use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 use serde_json::json;
 use std::collections::HashMap;
@@ -323,6 +323,91 @@ impl Case<'_> {
     }
 }
 
+/// The hindsight bound (`bound.rs`) with no cores owned, where the answer is known: mean and error.
+mod hindsight {
+    use super::*;
+
+    /// what is to pay by state at a price of 1% CP
+    fn priced(s: &Small, cost: f64, g: f64) -> Vec<f64> {
+        let mut v = vec![0.0; s.worth.len()];
+        for i in (0..v.len()).rev() {
+            let (mut on, mut same) = (cost, 0.0);
+            for &(to, p) in &s.next[i] {
+                if to == i {
+                    same += p;
+                } else {
+                    on += p * v[to];
+                }
+            }
+            let on = if same < 1.0 {
+                on / (1.0 - same)
+            } else {
+                f64::INFINITY
+            };
+            v[i] = on.min(-g * s.worth[i]);
+        }
+        v
+    }
+
+    /// one play's luck: by worth reached, the gold paid by then with its luck taken off
+    fn walk(s: &Small, cost: f64, v: &[f64], most: f64, rng: &mut StdRng) -> Vec<(f64, f64)> {
+        let (mut i, mut paid) = (s.start, 0.0);
+        let mut out = vec![(s.worth[i], 0.0)];
+        loop {
+            let mean: f64 = s.next[i].iter().map(|x| x.1 * v[x.0]).sum();
+            let mut x: f64 = rng.random();
+            let came = s.next[i].iter().find(|w| {
+                x -= w.1;
+                x < 0.0
+            });
+            i = came.unwrap_or(s.next[i].last().unwrap()).0;
+            paid += cost + mean - v[i];
+            if paid > most {
+                return out;
+            }
+            if s.worth[i] > out.last().unwrap().0 {
+                out.push((s.worth[i], paid));
+            }
+        }
+    }
+
+    fn least(slots: &[Vec<(f64, f64)>], need: f64, after: &Need) -> f64 {
+        match slots.split_first() {
+            None => after.at(need),
+            Some((first, rest)) => (first.iter())
+                .map(|(worth, paid)| paid + least(rest, need - worth, after))
+                .fold(f64::INFINITY, f64::min),
+        }
+    }
+
+    pub fn bound(case: &Case, need: f64, plays: usize) -> [f64; 2] {
+        let cost = case.cost(0);
+        let judge = |g: f64, plays: usize, seed: u64| {
+            let v: Vec<Vec<f64>> = case.slots.iter().map(|s| priced(s, cost, g)).collect();
+            let of = |k: usize| {
+                let mut rng = StdRng::seed_from_u64(seed + k as u64);
+                let slots = case.slots.iter().zip(&v);
+                let all: Vec<_> = slots
+                    .map(|(s, v)| walk(s, cost, v, case.after.at(need), &mut rng))
+                    .collect();
+                least(&all, need, case.after)
+            };
+            let x: Vec<f64> = (0..plays).map(of).collect();
+            let n = plays as f64;
+            let mean = x.iter().sum::<f64>() / n;
+            let var = x.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0);
+            [mean, (var / n).sqrt()]
+        };
+        // the price is picked on other luck than it is judged by
+        let price = |k: i32| 4e3 * 500f64.powf(k as f64 / 23.0);
+        let best = (0..24).max_by(|a, b| {
+            let of = |k: i32| judge(price(k), plays / 8, 0)[0];
+            of(*a).total_cmp(&of(*b))
+        });
+        judge(price(best.unwrap()), plays, 1 << 40)
+    }
+}
+
 fn copy(c: &Chain) -> Chain {
     Chain {
         cost: c.cost,
@@ -355,7 +440,8 @@ fn main() {
             0.0 => account.clone(),
             g => infused(account, &market, g, &mut StdRng::seed_from_u64(a as u64)),
         };
-        let sure = Sure::new(&c, &market, &Stock::default(), 0, 8.0);
+        // states that can't be reached need more than is asked for
+        let sure = Sure::new(&c, &market, &Stock::default(), 0, 24.0);
         let less = |n: &Need| Need(n.0.iter().map(|x| x / step as f64).collect(), vec![]);
         let (after, under) = (less(&sure.need), less(&sure.bound));
         let names = match treasure {
@@ -378,6 +464,7 @@ fn main() {
         let bound = case.bound(&under, &needs);
         for (need, bound) in needs.iter().zip(bound) {
             let any = case.any(*need);
+            let hindsight = hindsight::bound(&case, *need, 1000);
             let order = case.fixed(0, *need, None, &mut HashMap::new());
             let now = case.fixed(0, *need, Some(&by), &mut HashMap::new());
             let planned: Vec<f64> = (0..=case.most)
@@ -399,7 +486,7 @@ fn main() {
                 json!({"cp": account.cp, "grown": grown, "treasure": treasure, "slots": case.slots.len(), "need": need,
                     "step": step, "any": gold(&any.iter().map(|x| x.0).collect::<Vec<_>>()),
                     "steps": any.iter().map(|x| (x.1 * 100.0).round() / 100.0).collect::<Vec<_>>(),
-                    "fixed": gold(&order), "now": gold(&now), "planned": gold(&planned), "bound": gold(&bound)})
+                    "fixed": gold(&order), "now": gold(&now), "planned": gold(&planned), "bound": gold(&bound), "hindsight": hindsight.map(|x| x * step as f64)})
             );
         }
     });

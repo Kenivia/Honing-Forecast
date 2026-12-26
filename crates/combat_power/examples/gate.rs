@@ -14,6 +14,7 @@ use hf_cp::astrogems::buy::{self, worn};
 use hf_cp::astrogems::run::{AHEAD, ASKED, Buyer, RULES, Stretch};
 use hf_cp::astrogems::ways::Book;
 use hf_cp::astrogems::{Core, Gem, Wearer};
+use hf_cp::bound::Bounds;
 use hf_cp::gate::*;
 use hf_cp::luck::Luck;
 use hf_cp::system::{ACCESSORY_CORE, Amounts, HONED, Market, Stock};
@@ -276,7 +277,8 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
         };
         let without = blind[a * grown.len() + g].get_or_init(|| planned(&Stock::default()));
         let with = planned(&stock);
-        let least = bound(&with.sure, &mut slots, &runs, &market, &stock);
+        let fresh = hf_cp::gate::slots(&c, &market, true);
+        let least = Bounds::new(&c, &with.sure, fresh, &runs, &market, &stock);
         let planning = t.elapsed().as_secs_f64();
         let mean = |v: &[f64]| {
             let n = v.len() as f64;
@@ -312,7 +314,7 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
             let ignored = go(without, (0, Within::Never));
             let first = |v: &[Paid]| v.iter().map(|x| x.score).collect::<Vec<f64>>();
             let saved = |v: &[Paid]| mean(&v.iter().map(|x| x.saved).collect::<Vec<f64>>());
-            paid.push(json!({"need": need, "bound": least.at(need), "planned": with.now.at(need),
+            paid.push(json!({"need": need, "bound": least.by_price(need).0, "planned": with.now.at(need),
                 "paid": mean(&first(&counted)), "by upgrades": mean(&first(&upgrades)), "by taps": mean(&first(&taps)),
                 "saved": saved(&counted), "saved by upgrades": saved(&upgrades), "saved by taps": saved(&taps),
                 "ignored": mean(&first(&ignored))}));

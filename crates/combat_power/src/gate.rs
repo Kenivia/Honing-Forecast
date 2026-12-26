@@ -46,7 +46,7 @@ fn between(a: f64, b: f64, part: f64) -> f64 {
 }
 
 /// how finely the steps of sure upgrades are kept, in % CP
-const FINE: f64 = 1e-3;
+pub const FINE: f64 = 1e-3;
 
 /// Gold still to pay by % CP still needed, every STEP from 0 to the target; infinite where it can't be done. Before luck it goes up in steps, some of millions, so
 /// for sure upgrades alone it is also kept every FINE, never too low; empty otherwise.
@@ -159,7 +159,8 @@ pub struct Sure {
     /// % CP planned up to
     pub far: f64,
     pub need: Need,
-    /// no sure plan costs less, replanned after every tap or not
+    /// no sure plan for this need costs less, replanned after every tap or not (Proposition 12), but for gains rounded
+    /// down to STEP; `bound.rs` has it for a whole plan
     pub bound: Need,
     /// at market prices, the stock only counted once the set is chosen
     pub blind: Need,
@@ -367,22 +368,30 @@ impl Cheapest {
 }
 
 /// Honing from some levels on: the whole character then, and the most a set may add.
-struct Bench {
+pub(crate) struct Bench {
     total: Part,
     orb: f64,
     start: Levels,
 }
 
 /// everything at one set of prices
-struct Table {
+pub(crate) struct Table {
     /// by piece, from where it starts to each of its next levels
     done: [Vec<Done>; 8],
     start: Levels,
     /// % CP, gold at these prices, levels
-    sets: Vec<(f64, f64, Levels)>,
+    pub(crate) sets: Vec<(f64, f64, Levels)>,
 }
 
 impl Bench {
+    pub(crate) fn new(c: &Character) -> Bench {
+        Bench {
+            total: c.total(),
+            orb: c.orb(),
+            start: PIECES.map(|p| c.slots[p].1 as u8),
+        }
+    }
+
     fn gain(&self, amplification: f64) -> f64 {
         let part = Part {
             amplification,
@@ -392,7 +401,13 @@ impl Bench {
     }
 
     /// the cheapest sets at these prices up to a gain, exactly, with one piece left alone or none
-    fn table(&self, price: &Amounts, stock: &Stock, far: f64, alone: Option<usize>) -> Table {
+    pub(crate) fn table(
+        &self,
+        price: &Amounts,
+        stock: &Stock,
+        far: f64,
+        alone: Option<usize>,
+    ) -> Table {
         let mut one: HashMap<(Honed, usize), Done> = HashMap::new();
         let mut done: [Vec<Done>; 8] = Default::default();
         let all: f64 = (0..8)
@@ -518,11 +533,7 @@ impl Sure {
         far: f64,
         also: &[Amounts],
     ) -> Sure {
-        let bench = Bench {
-            total: c.total(),
-            orb: c.orb(),
-            start: PIECES.map(|p| c.slots[p].1 as u8),
-        };
+        let bench = Bench::new(c);
         let purchases = purchases::frontier(c, market);
         let bought = Need::of(purchases.iter().map(|p| (100.0 * p.gain, p.gold)), far);
         let n = Need::len(far);
@@ -1091,7 +1102,7 @@ pub const SLOTS: [&str; 8] = [
     ACCESSORIES[5],
 ];
 
-fn core(treasure: bool) -> usize {
+pub(crate) fn core(treasure: bool) -> usize {
     [ACCESSORY_CORE, TREASURE_CORE][treasure as usize]
 }
 
@@ -1481,7 +1492,7 @@ impl Runs {
     }
 
     /// The most that buying can save at a price of CP. It bends upwards in the price, so between two it is under the line.
-    fn most(&self, g: f64) -> f64 {
+    pub(crate) fn most(&self, g: f64) -> f64 {
         let Some(k) = self.most.iter().position(|x| x.0 >= g) else {
             // no core, no gems
             return if self.by.is_empty() {
@@ -1720,47 +1731,8 @@ impl Played {
     }
 }
 
-/// parts of the market price an owned core is counted at in `bound`
+/// parts of the market price an owned core is counted at in `bound.rs`
 pub const PARTS: [f64; 6] = [0.0, 0.1, 0.25, 0.45, 0.7, 1.0];
-
-/// Under what any order and any change of plan can do: every system gains what it can at one price of CP and of
-/// each material, and the best such prices are taken.
-pub fn bound(sure: &Sure, slots: &mut [Slot], runs: &Runs, market: &Market, stock: &Stock) -> Need {
-    let mut v = Need(vec![0.0; sure.need.0.len()], vec![]);
-    for k in 0..=32 {
-        let g = 1e4 * 1e3f64.powf(k as f64 / 32.0);
-        let mut saved: f64 = (sure.bound.0.iter().enumerate())
-            .map(|(i, b)| g * i as f64 * STEP - b)
-            .fold(0.0, f64::max);
-        for treasure in [true, false] {
-            let own = stock.0[core(treasure)];
-            let unit = market.materials[core(treasure)];
-            let at = |part: &f64| {
-                let mine = slots.iter_mut().filter(|s| s.treasure == treasure);
-                let each = mine.map(|s| {
-                    s.core_at(*part, market);
-                    for (stop, worth) in s.chain.stop.iter_mut().zip(&s.chain.worth) {
-                        stop.iter_mut().zip(worth).for_each(|(s, w)| *s = g * w);
-                    }
-                    s.chain.solve(Keep::Now).value(s.phase, 0, s.set)
-                });
-                each.sum::<f64>() + part * unit * own
-            };
-            let parts = if own > 0.0 { &PARTS[..] } else { &PARTS[5..] };
-            saved += parts.iter().map(at).fold(f64::INFINITY, f64::min);
-        }
-        saved += runs.most(g);
-        // the pile and what is bought don't get in each other's way here
-        let pile = (runs.pile.iter()).map(|p| {
-            p.1.iter().map(|(gold, gain)| g * gain - gold).sum::<f64>() / p.1.len() as f64
-        });
-        saved += pile.fold(0.0, f64::max);
-        for (i, x) in v.0.iter_mut().enumerate() {
-            *x = x.max(g * i as f64 * STEP - saved);
-        }
-    }
-    v
-}
 
 /// one after another
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -2504,6 +2476,7 @@ const _: () = assert!(HONED < MATERIALS.len());
 mod tests {
     use super::*;
     use crate::accounts::Account;
+    use crate::bound::Bounds;
 
     fn account(cp: f64) -> Account {
         let mut all = Account::read().into_iter();
@@ -2668,14 +2641,20 @@ mod tests {
         let runs = Runs::default();
         let order = [Turn::Slots(true), Turn::Slots(false)];
         let (now, stages) = plan(&order, &sure.need, &mut slots, &runs, &market, &stock);
-        let under = bound(&sure, &mut slots, &runs, &market, &stock);
+        let fresh = super::slots(&a.character, &market, true);
+        let mut under = Bounds::new(&a.character, &sure, fresh, &runs, &market, &stock);
         for i in 0..now.0.len() {
             assert!(sure.bound.0[i] <= sure.need.0[i] + 1.0);
-            assert!(under.0[i] <= now.0[i] + 1.0);
             assert!(sure.need.0[i] <= sure.blind.0[i] + 1.0);
             assert!(now.0[i] <= sure.need.0[i] + 1.0);
         }
         for need in [1.0, 4.0] {
+            let price = under.by_price(need).0;
+            let (hindsight, error, _) = under.foresight(need, 200, 1);
+            println!(
+                "{need}: at least {price:.0} by price, {hindsight:.0} +- {error:.0} in hindsight"
+            );
+            assert!(price < hindsight + 4.0 * error && hindsight < now.at(need) + 4.0 * error);
             let paid: Vec<f64> = (0..400)
                 .map(|k| {
                     play(

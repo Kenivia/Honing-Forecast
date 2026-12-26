@@ -435,6 +435,28 @@ impl Solved<'_> {
         }
     }
 
+    /// where a layer is in `rolled`, phase from 0
+    pub fn place(&self, phase: usize, count: usize) -> usize {
+        self.first[phase] + count
+    }
+
+    /// By layer and set saved before: the mean value once an infusion has come to that layer, the better set kept.
+    pub fn rolled(&self) -> Vec<Vec<f64>> {
+        let n = self.chain.prob.len();
+        let same: Vec<usize> = (0..n).collect();
+        let mut out = vec![];
+        for (p, order) in self.order.iter().enumerate() {
+            let prob: Vec<f64> = order.iter().map(|s| self.chain.prob[*s]).collect();
+            let count = self.chain.rise.get(p).map_or(1, |r| r.0);
+            for x in 0..count {
+                let mut mean = vec![0.0; n];
+                expect_best(&prob, &same, self.layer(p, x), &mut mean);
+                out.push(self.at[p].iter().map(|i| mean[*i]).collect());
+            }
+        }
+        out
+    }
+
     /// The set to save, told the phase and count after the infusion.
     pub fn keep(&self, phase: usize, count: usize, old: usize, new: usize) -> usize {
         let better = match self.keep {

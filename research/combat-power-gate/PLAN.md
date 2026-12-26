@@ -10,11 +10,13 @@ The user decides what to run and when; nothing starts, Avon least of all, withou
 2. **What each simplification costs** ("Everything together", its mode is gone and its table is old, gap 2), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
 3. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
 
-Settled, don't take up again without a new reason: the rule for buying gems, the order of turns and going back.
+Settled, don't take up again without a new reason: the rule for buying gems, the order of turns and going back, and anything about slots, scrolls or sure upgrades with nothing owned (2% at most is left, proved: "How far from the best").
 
 Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets, owned scrolls, manuals and polishing; policies that choose which gems to buy, with fusion and crafting from shards (gap 9b).
 
-Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups split at big steps (gap 6), planning after every tap (gap 7), a tighter bound (gap 5): for bought gems it is a proved cap now, for the owned pile and the points that count in steps it could be tighter.
+Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups split at big steps (gap 6), planning after every tap (gap 7).
+
+**Nearer bounds** (gap 5; `../theory/README.md`, "Known gaps" 1 and 2), if it matters to know whether stock or gems leave something to gain: the luck of taps in hindsight with honing materials at their real cost, and the best real grid at the fair prices of finished gems in place of the cap.
 
 ## How the systems fit together
 
@@ -28,7 +30,9 @@ Smaller, if they turn out to matter: owned gems cut against what is really still
 - **The order of turns is settled:** a play goes back to what it left where that saves gold, which is hardly ever ("Going back").
 - **Before optimizing another system,** look in the patch notes and the client's texts for a button like consecutive honing: a strategy that needs a decision the game does not offer in one press will not be followed.
 
-Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10); which of the two first is not.
+Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10), but not with owned honing materials; which of the two first is not. What it can matter at most: "How far from the best".
+
+Proved about the game's own rules, at any prices (Propositions 14 and 15): with none or all of the juice on a tap, all of it goes on the first taps and none after, never any where it costs more than the tap; an infusion slot is only left just after a phase or a good roll.
 
 ## Decided (user)
 

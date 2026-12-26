@@ -50,15 +50,21 @@ In `lean/`. Needs [elan](https://github.com/leanprover/elan), which fetches the 
 | `Places.lean` | 8.1 | Things found by luck (gems) that compete for places: `Finds`, and prices that bound what they are worth (Proposition 8) |
 | `Retries.lean` | 8.2, 8.3 | Actions tried again without end: exact when places are alike (Proposition 9), Proposition 6 for such projects (Proposition 10) |
 | `TwoParts.lean` | 5 | A support's CP: the exact gain, and what adding systems up gets wrong |
+| `Foresight.lean` | 9.1 | Luck drawn beforehand; the best play in hindsight, its luck taken off, is under every policy (Proposition 11) |
+| `Owned.lean` | 9.2 | A target with owned stock: a bound at fixed prices, and what planning again can save (Proposition 12) |
+| `Shared.lean` | 9.3 | Sources that share a percentage, and a plain sum on top (Proposition 13) |
 | `Examples/Attempts.lean` | first example in 3 | The worked example computed exactly; the template for a game system |
 | `Examples/Lumps.lean` | second example in 3 | Three big purchases: the best is picked by no price (`never_picked`); what each target costs |
+| `Examples/Taps.lean` | 10.1 | Honing as the game has it, at any prices: never set back, juice first and then none; a project in stages (Proposition 14) |
+| `Examples/Rises.lean` | 10.2 | Infusion as the game has it: when a slot is left (Proposition 15) |
+| `Examples/Swap.lean` | 9.2 | Why a material needs one price for all sets: with a price for each the "bound" is over the answer |
 | `Examples/Target.lean` | 6.2 | `Gear`: Proposition 5 used on two pieces, the template for a project in stages. `Lucky`: a failure that sets back, where no fixed set is best |
 
 **Names:** the statement's W(B) is `budget`, V_G is `priced` at `l = 1 / G`, W̄(B) is `IsAverage`, T(τ) is `IsTarget`, N_j is `needAll`. `n` is the most steps allowed; `V_eq_of_rank_le` says that enough steps is the same as no limit.
 
 ## What is proved
 
-Everything in `Axioms.lean` is proved; there is no `sorry`.
+Everything in `Axioms.lean` is proved; there is no `sorry`. What is open: "Known gaps".
 
 **What Proposition 1 says about G:** every average budget has a price at which the priced bound is exact (`average_duality`), and two policies without randomising, both optimal at that price, are enough to reach it (`average_two_policies`). So G loses nothing against a budget on average. Against a hard budget it can lose in two ways:
 
@@ -77,9 +83,29 @@ Everything in `Axioms.lean` is proved; there is no `sorry`.
 - **Projects whose gain is luck go first** (`unsure_first`), then the cheapest set for what is missing, if the sure ones can always finish the job. What is left is a problem of the unsure ones alone (`firstCost`).
 - **Prices bound it** as they do the budget (`target_ge_priced`), the loss from following one being at most the overshoot (`target_loss_le_overshoot`). On average the target and the budget are one problem (`average_inverse`).
 - **To compute it, let missing cost a lot** (`Process.missing`): a lower bound at any amount, exact at a large one. The bounds of `Shortcuts.lean` apply to it.
-- **Not covered: owned stock,** which makes prices change with use. Measured to matter little in most cases (`../experiments/combat_power_target/README.md`); no bound yet.
+- **With owned stock** both hold at fixed prices, which bounds it (next).
 
 The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint and so no need for general linear programming duality. If more constraints ever need it: Mathlib had only Farkas' lemma for closed cones over `ℝ` when checked (2026-12-21), and [madvorak/duality](https://github.com/madvorak/duality) (Apache 2.0) proves it over any ordered field, but for Lean 4.18, so parts would have to be ported.
+
+**What is proved about owned stock** (`Owned.lean`). Count every material at one price from 0 to the market's, for everything, and pay the stock out at it:
+
+- **That is a bound** (`owned_ge_set`, `owned_ge_first`), and what is left at fixed prices is solved by the cheapest set, the unsure projects first.
+- **A plan that is best at those prices and never changed loses at most its mean spare** (`owned_loss_le`): bought units at the market price less the price used, unused ones at the price used. For a material used on average as much as is owned that is at most half the spread of its use at the market price (`spare_le_spread`). So planning again only ever saves luck in the use, and less of it the more is done.
+- **One price for all sets, or it is no bound** (`Examples/Swap.lean`: 1/2 where the answer is 1/4). `gate.rs` had this wrong until 2026-12-26.
+
+**What is proved about how far from the best** (`Foresight.lean`, used by `crates/combat_power/src/bound.rs`):
+
+- **Luck may be drawn beforehand,** each piece read once in a play: no policy's mean changes (`mean_inWorld`). The scorer relies on this too, where policies meet the same luck.
+- **Who knows it all, scored with the luck taken off, is under every policy on average** (`foresight_le`), by any guess. The guess is what `Measuring.lean` takes off already, so the scorer gives a bound as well as a score.
+- **Never worse than the price bound, exact with the right guess** (`price_le_play`, `certificate_le_play`).
+- On exact small cases it leaves 0.1 to 2% where the price bound leaves 3 to 24%, and on whole characters without stock or bought gems 2% (`../combat-power-gate/README.md`, "How far from the best"). In the literature: information relaxation (Brown, Smith and Sun, Operations Research 58, 2010).
+
+**What the game's own rules give, at any prices:**
+
+- **A failed tap never sets honing back** (`Taps.need_mono`), so Propositions 5, 6 and 12 hold for real pieces (`Piece.stages`), not only for the example `Gear`.
+- **Juice on the first taps, then none** (`juice_first`), never any where all the juice of a tap costs more than the tap (`no_juice`). So with none or all of it on a tap, a piece has as many plans as it can have taps, and the game's streaks need one change of setting. Other amounts save 0.03% on average, 1.5% at most (3,000 random prices over all levels).
+- **An infusion slot is only left just after a phase or a good roll** (`Rises.go_on`), so for each phase and lines the best policy is one number: the infusions since the phase rose from which going on is right.
+- **How far a run can go** (worked out, not in Lean): without juice an upgrade varies by 0.73 to 0.79 of its mean cost and never costs over 2.4 to 2.8 times the mean, at every level.
 
 **What is proved about judging a policy by plays** (`Measuring.lean`; used by `Luck::pick` in `crates/combat_power/src/luck.rs`): take off, at every step, how much better a guess says the result is than the average result.
 
@@ -101,7 +127,7 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 | Shortcut in the policy maker | Tool | What would have to be shown |
 | --- | --- | --- |
 | %CP added up over systems, for a support | `V_close_twoParts`, `loss_of_close` | Done, given a floor on the attack share, the most it moves and the most attack-only systems add |
-| %CP added up over systems that share a percentage | `V_close`, `loss_of_close` | Open, see below |
+| %CP added up over systems that share a percentage | `sum_log_le`, then `V_close`, `loss_of_close` | Done where nothing takes from the percentage, see below |
 | Approximate gains of a gem (`near_gain`, quick packs) | `V_close`, `Rule.greedy_loss` | The most a gain is off by |
 | Steps picked by an estimated worth (`Account::worth`) | `Rule.greedy_loss` | The most the estimate is off by |
 | Only a few steps on the menu, no pausing, a fixed price inside a gem's cut | `V_le_restrict_add`, `Rule.V_le_add` | That one step so limited loses at most δ |
@@ -121,9 +147,23 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 - **On the 30 scenarios of `support.json`,** every honing upgrade on offer done, adding up is too low by (median / worst) 0.005 / 0.019 %CP at `g` = 2%, 0.022 / 0.060 at 5% and 0.079 / 0.160 at 10%. Attack shares there are 0.70 to 0.91, so the condition of at least one half holds.
 - **Plays are scored exactly** (`CpModel::total` in `../experiments/combat_power_crate`); only decisions add up. The hard-budget policy takes `s`, and so every worth, anew after each step, which the bound does not use yet: it is for one fixed share.
 
-## Open: sources that share a percentage (DPS and supports)
+## Sources that share a percentage, and plain sums
 
-Skill gems' base attack and the vambrace's limit breaks add to one attack percentage, and the Chaos Star core "Weapon" adds weapon power as honing does. Each scored as if alone, adding up is too high: for a DPS with every skill gem upgrade on offer bought (median 15.6 %CP), by 0.06 %CP at the median, 0.18 at worst (44 scenarios of `dps.json` with a vambrace); the core up to 0.06 for a support. The exact score has both right, and the hard-budget policy counts what is already bought. What is left is the sum over steps still to come. Section 5.3 of the statement has the inequality; no bound is worked out or proved.
+- **A shared percentage** (skill gems and phases on attack %, the infusion lines of all slots, limit breaks): each scored as if alone, adding up is too high, by at most the products of every two shares (`sum_log_le`). Part 1, every skill gem upgrade on offer bought (median 15.6 %CP): 0.06 %CP too high at the median, 0.18 at worst.
+- **A plain sum on top** (the Paradise orb, up to 7.8% of CP on the weakest test accounts, and the core "Attack" inside the base attack): adding up is too low, by at most `s (1 - s) g² / 2` (`mix_sum_le`).
+- **So a bound that adds up stays one if the target is taken lower by the second** (`sum_for` in `bound.rs`); a plan that adds up is too cheap by the first.
+- **Not covered: a source that takes from one percentage and gives to another,** as a roll that trades one kind of line for another. Then adding up can be too low there too: by 0.002 to 0.02 %CP on the median account of Part 2, 0.12 at worst (`bounds sums`, 20,000 random ends an account).
+
+## Known gaps
+
+By what they matter for the policy (`../combat-power-gate/`):
+
+1. **Owned honing materials in the hindsight bound.** They count at one price, and with one to a few upgrades to do that is most of what is left of the gap. Needed: the luck of taps known in hindsight too, with the stock at its real cost. The theorem covers it; what is missing is a way to pick the best set in each world.
+2. **Gems.** The cap on what bought gems save (Proposition 8) lets places be filled by fractions of gems. In each world a finished gem can be had at its fair price, so the best real grid at those prices would do instead, and is nearer.
+3. **Which of the unsure projects goes first,** gems or a slot, is not proved, and with owned honing materials not even that they go before the sure ones: what a tap leaves of the stock can matter for them. The bound says what all of it can matter at most.
+4. **Rules that skip states** (near sets of lines as one, wide steps of cores) have no bound of their own. Rounding every set down gives what a policy can reach, up what it can't beat; the plan takes means.
+5. **A plan is a mean.** Nothing limits a bad run but the most an upgrade can cost, above.
+6. **The hard budget** (section 3) has the price bound only. The hindsight bound works there too and was not tried.
 
 ## Adding a game system
 

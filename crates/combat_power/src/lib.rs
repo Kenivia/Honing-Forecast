@@ -1,10 +1,12 @@
 //! Combat power (CP) in Part 2, for research/combat-power-gate (README.md there). `cp.rs` is how CP
 //! adds up, `parts.rs` what each system gives, `character.rs` a real character as such a sum, `tables.rs` the
 //! numbers. `system.rs` is what the systems share, and each system is a file of its own: `honing.rs`,
-//! `astrogems/`, `infusion.rs`, `polishing.rs`, `purchases.rs`. `gate.rs` puts them together to plan.
+//! `astrogems/`, `infusion.rs`, `polishing.rs`, `purchases.rs`. `gate.rs` puts them together to plan,
+//! `bound.rs` says what no plan can beat.
 //! `game.rs` is the game itself, apart from who plays it, and `policies.rs` simple ways to play it.
 pub mod accounts;
 pub mod astrogems;
+pub mod bound;
 pub mod character;
 pub mod chests;
 pub mod cp;

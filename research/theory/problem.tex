@@ -24,7 +24,7 @@
 
 \title{Spending gold on combat power:\\ statement of the problem}
 \author{}
-\date{25 December 2026}
+\date{26 December 2026}
 
 \begin{document}
 \maketitle
@@ -419,13 +419,14 @@ The sum is worth its error when systems are to be solved apart, since Propositio
 
 \subsection{Sources that share a percentage}
 
-A second departure from a product is left open here. It affects every role.
+A second departure from a product affects every role.
 Some systems add to the \emph{same} percentage, giving a factor $1 + a + d_1 + d_2$ instead of $(1 + a)(1 + d_1)(1 + d_2)$.
 Scoring each alone and adding up is then too \emph{high}, since
 \[
   \sum_i \ln\!\left(1 + \frac{d_i}{1+a}\right) \;\ge\; \ln\!\left(1 + \frac{\sum_i d_i}{1+a}\right) .
 \]
 In \eqref{eq:parts} this is harmless if the total $h + g$ is worked out from all the sources together.
+Section~\ref{sec:adding} bounds the error where it is not.
 
 \section{A target instead of a budget}\label{sec:target}
 
@@ -561,7 +562,7 @@ In words:
 Each condition is needed:
 \begin{itemize}
   \item \emph{A failure that sets back.} A gamble costs 1 and succeeds half the time; if it fails, success costs 100 more. The same gain can be bought for 20. As fixed sets they cost 51 and 20, but trying the gamble once and then buying costs $1 + \frac12 \cdot 20 = 11$.
-  \item \emph{Owned stock.} Using up a material on one piece raises what the others still need, and by how much is luck. So the best set, or the best way to do it, can change on the way.
+  \item \emph{Owned stock.} Using up a material on one piece raises what the others still need, and by how much is luck. So the best set, or the best way to do it, can change on the way. Section~\ref{sec:owned} bounds what that is worth.
   \item \emph{A gain that is luck,} such as cutting a gem. That is the next section.
 \end{itemize}
 
@@ -683,6 +684,138 @@ In Proposition~\ref{prop:first} let the other projects be of a kind that never h
 \end{proposition}
 
 So buying gems and infusing go first too.
+
+\section{How far from the best}\label{sec:bounds}
+
+What a policy loses is its cost less the least possible, which is not known for a problem of real size. A number \emph{under} the least possible will do instead, if it is near. The price bound of Proposition~\ref{prop:target} is such a number, but it treats gain as if it could be bought in any amount at one price, so it is loose where the cost of what is missing goes up in steps. This section gives a nearer one, and what it needs where stock is owned and where gains do not quite add up.
+
+\subsection{Knowing the luck}\label{sec:hindsight}
+
+Draw all luck before the play, a piece for every action that may be taken, such that no piece is read twice in a play (the $n$-th action on a project reads the $n$-th piece of that project). Call what was drawn a \emph{world} $\omega$. A policy cannot look at it, so it costs the same on average as if luck were drawn on the way.
+
+Now let someone play who knows $\omega$, and score them as in Section~\ref{sec:plays}: let $J(s)$ be any guess of the total cost from state $s$ on, what is already paid included, and take off at every step how much $J$ came out above its mean,
+\[
+  Z \;=\; C(s_T) \;-\; \sum_{t} \Bigl( J(s_{t+1}) - \E\bigl[ J(s_{t+1}) \mid s_t, a_t \bigr] \Bigr) .
+\]
+Let $Y(\omega)$ be the least score of any play in $\omega$ that ends with a gain of $\tau$ or more.
+
+\begin{proposition}\label{prop:hindsight}
+\begin{enumerate}
+  \item $\E\, Y \le T(\tau)$, for any guess $J$.
+  \item If $J(s) \le C(s)$ wherever $F(s) \ge \tau$, and no action lowers $J$ on average, then $Y(\omega) \ge J(s_0)$ in every world.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+A policy that surely reaches $\tau$ makes, in each world, one of the plays that $Y$ is the least of. By Proposition~\ref{prop:plays} its score is right on average, so its mean cost is at least $\E\,Y$.
+For 2, take a play $s_0, \dots, s_T$. By the second condition $J(s_t) \le \E[J(s_{t+1}) \mid s_t, a_t]$, so its score is at least $C(s_T) - \sum_t \bigl(J(s_{t+1}) - J(s_t)\bigr) = C(s_T) - J(s_T) + J(s_0) \ge J(s_0)$.
+\end{proof}
+
+In words:
+\begin{itemize}
+  \item \textbf{Without the score, hindsight would be no use:} who knows the luck only takes the lucky steps. The score charges every piece of luck at what it is worth, so little is left to pick.
+  \item \textbf{It is never worse than the price bound.} At a price $G$, the least of $C - G\,F$ on average from a state, plus $G\,\tau$, is a guess that meets the conditions of 2, and its value at the start is the price bound.
+  \item \textbf{It is exact with the right guess,} the least mean cost from every state. The nearer the guess, the nearer the bound.
+  \item \textbf{It can be computed where the policy can't.} With a guess at one price, the score is a sum over projects. One world then gives each project a short list of gains and what they cost by then, and $Y$ picks one from each list: a knapsack, however many orders there are to play them in.
+\end{itemize}
+The idea is known as \emph{information relaxation} (D.\,B.~Brown, J.\,E.~Smith and P.~Sun, \emph{Operations Research} 58, 2010).
+
+\subsection{Owned stock}\label{sec:owned}
+
+Take any price $q_m$ for each material, from $0$ up to the market's $\pi_m$. At these prices the stock of $m$ is worth
+\[
+  w_m(q_m) = q_m b_m + \pos{q_m - \sigma_m} t_m ,
+\]
+and $T_q(\tau)$ is the target problem of a player who owns nothing and pays $q$.
+
+\begin{proposition}\label{prop:owned}
+\begin{enumerate}
+  \item $c_m(u) \ge q_m u - w_m(q_m)$ for every $u$. So $T(\tau) \ge T_q(\tau) - \sum_m w_m(q_m)$, for every such $q$.
+  \item A policy that is the best at prices $q$ costs at most $\E \sum_m z_m(U_m)$ more than the least possible, where $z_m(u) = c_m(u) - q_m u + w_m(q_m) \ge 0$.
+  \item If nothing of $m$ can be sold and the policy uses on average just the $b_m$ units owned, then $\E\, z_m(U_m) = \pi_m\, \E\pos{U_m - b_m} \le \tfrac12 \pi_m \sqrt{\operatorname{Var} U_m}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+$c_m$ is convex with slopes $0$, $\sigma_m$ and $\pi_m$, and the line touches it where the slope passes $q_m$. Taking means gives the rest of 1, and 2, as the policy's mean cost is $T_q(\tau) - \sum_m w_m(q_m) + \E \sum_m z_m(U_m)$. For 3, $z_m(u) = \pi_m \pos{u - b_m} - q_m (u - b_m)$, and the last step is part (c) of the corollary in Section~\ref{sec:luck}.
+\end{proof}
+
+In words:
+\begin{itemize}
+  \item \textbf{Propositions~\ref{prop:stages}, \ref{prop:first} and~\ref{prop:endless} are of use with owned stock after all.} At fixed prices they hold, and give $T_q$ exactly: a cheapest set, the other projects first.
+  \item \textbf{What planning again can save is luck in how much is used.} Of a material used about as much as is owned it is at most half the spread of the use at the market price, and that share shrinks as more is done.
+  \item \textbf{The prices must be the same for all sets.} The best $q$ for each set by itself, and then the best set, is not a bound: how far to go may depend on what is left of the stock.
+\end{itemize}
+
+\begin{example}
+Two stones are owned and cost 1 gold each. A first level takes 1 stone or 2, half the time each, and gives 1; a second takes 1 and gives $\tfrac12$. Anything else gives $\tfrac12$ for $\tfrac12$ gold. For $\tau = \tfrac32$ the best is the first level, then the second if a stone is left and else the other thing, for $\tfrac14$ gold on average. With one price for all sets ($\tfrac12$ a stone) the bound is $\tfrac14$ too. With a price for each set it would be $\tfrac12$.
+\end{example}
+
+\subsection{Gains that do not quite add up}\label{sec:adding}
+
+Both bounds score systems apart. Two things make that wrong, in opposite directions.
+
+\begin{proposition}\label{prop:adding}
+\begin{enumerate}
+  \item Let sources share a percentage, source $i$ adding the share $x_i \ge 0$ of it. Then
+  \[
+    0 \;\le\; \sum_i \ln(1 + x_i) - \ln\Bigl(1 + \sum_i x_i\Bigr) \;\le\; \sum_{i<j} x_i x_j .
+  \]
+  \item Let a share $s \ge \tfrac12$ of CP be multiplied by every system, system $i$ by $e^{g_i}$ with $g_i \ge 0$, and the rest by none. With $f(g) = \ln(s e^g + 1 - s)$,
+  \[
+    f\Bigl(\sum_i g_i\Bigr) - \sum_i f(g_i) \;\le\; \tfrac12\, s (1 - s) \Bigl(\sum_i g_i\Bigr)^2 .
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For 1, add the sources one by one. With $y$ the sum of those before $x$, the difference grows by $\ln \frac{(1 + x)(1 + y)}{1 + x + y}$, which is $\ln\bigl(1 + \frac{x y}{1 + x + y}\bigr)$, between $0$ and $x y$.
+For 2, $s g \le f(g) \le s g + s (1 - s) g^2 / 2$, as in the proof of Proposition~\ref{prop:parts}.
+\end{proof}
+
+In words, a shared percentage makes a plan that adds up too cheap, and leaves a bound that adds up a bound. A plain sum on top of CP does the opposite, so a bound has to be taken for a target lower by the error in 2.
+
+\section{Two kinds of project up close}
+
+\subsection{Attempts with a guarantee}\label{sec:taps}
+
+An attempt costs $c$ and succeeds with chance $r$. Failures add up, until the next attempt is sure. For $p$ more, an attempt has twice the chance and its failure counts twice. With $m$ attempts' worth of failures missing until it is sure, success costs on average at least
+\[
+  N_0 = c, \qquad N_m = \min\bigl\{\, c + (1 - r) N_{m-1},\;\; c + p + (1 - 2r) N_{m-2} \,\bigr\}, \qquad N_{-1} = N_0 .
+\]
+
+\begin{proposition}\label{prop:taps}
+Let $c, p \ge 0$ and $2r \le 1$.
+\begin{enumerate}
+  \item $N_m$ never falls as $m$ grows. So a failure never sets back, and Propositions~\ref{prop:stages}, \ref{prop:first} and~\ref{prop:owned} hold for such a project at any prices.
+  \item If the extra is right with $m$ missing, it is right with $m + 1$ missing. So the best is the extra on the first attempts and none after.
+  \item If the extra costs more than the attempt, it is never right.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+1 is by induction, each of the two being no less with one more missing.
+For 2, let the extra be right at $m$, so $N_m = c + p + (1 - 2r) N_{m-2}$, and take $p \le c$. As $N_{m-1} \le c + (1 - r) N_{m-2}$,
+\[
+  c + p + (1 - 2r) N_{m-1} \;\le\; c + p + (1 - 2r) c + (1 - 2r)(1 - r) N_{m-2} \;\le\; c + (1 - r) N_m ,
+\]
+the last step being $r p \le r c$. For $m = 1$ it is checked by hand.
+For 3, two attempts without the extra cost $c + (1 - r) c$ and leave $(1 - r)^2 N_{m-2}$; the extra costs $c + p$ and leaves $(1 - 2r) N_{m-2}$. With $p \ge c$ the second is dearer by at least $r (c - r N_{m-2})$, and $r N_{m-2} \le c$.
+\end{proof}
+
+\subsection{Progress that is never lost}\label{sec:rises}
+
+A thing has a level and lines. A try costs $c$ and rolls new lines, which are saved if that is better. It also raises the level, by chance or surely once there have been so many tries since it last rose. A higher level makes the same lines worth no less. What it is worth to be done with it, by level and lines, is any function.
+
+\begin{proposition}\label{prop:rises}
+With the same lines, having one more try behind since the level rose is never worth less, and neither is a level more. So where going on is right, it still is after another try that brought nothing.
+\end{proposition}
+
+\begin{proof}
+Play both with the same luck: the one ahead stays ahead. If neither rises it keeps its lead. If the one behind rises it is at the start of the next level, where the one ahead is or was before. By induction over the tries left, what follows is worth no less.
+\end{proof}
+
+So such a thing is left just after its level rose or a good roll came, never just before a level that is sure to come. For each level and lines the policy is one number: how many tries since the last rise it takes for going on to be right.
 
 \section{Adding a system}
 
