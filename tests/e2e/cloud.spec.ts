@@ -342,18 +342,22 @@ test("a save of a newer version reloads once, then says so", async ({
   await phone.close();
 });
 
-test("a token from before the Worker's sign-in asks for a new one, then syncs", async ({
+test("a token the Worker refuses signs out; signing in from the header syncs", async ({
   browser,
 }) => {
   const cloud = new CloudStub();
   cloud.issued = false;
   const pc = await device(browser, cloud, "/roster-setup/saves");
+  const sign_in = pc.page
+    .locator("header")
+    .getByRole("button", { name: "Sign in" });
+  await expect(sign_in).toBeVisible();
+  expect(await bh.bible_auth(pc.page)).toBeNull();
   await add_roster(pc.page, "Main");
-  await sync(pc.page);
   expect(cloud.puts).toHaveLength(0);
-  await pc.page
-    .getByRole("button", { name: "Sign in with lostark.bible again" })
-    .click();
+  // saved before the sign-in leaves the page
+  await pc.page.waitForTimeout(1000);
+  await sign_in.click();
   await expect(pc.page.getByText(/Last synced/)).toBeVisible();
   await expect(pc.page).toHaveURL(/\/roster-setup\/saves$/);
   await expect.poll(() => cloud.puts.length).toBeGreaterThan(0);

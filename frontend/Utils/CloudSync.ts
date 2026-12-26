@@ -157,16 +157,21 @@ export function fingerprint(config: RosterConfig): string {
   return hash(JSON.stringify([rest, prices, bundles, kept]));
 }
 
-export const SIGN_IN_AGAIN = "Sign in with lostark.bible again to keep syncing";
+// a token the Worker refuses signs out, so the header offers the sign-in
 async function api(path: string, init: RequestInit = {}) {
+  const token = bible_auth.value?.token;
   const response = await fetch(`${WORKER_URL}/user${path}`, {
     ...init,
     headers: {
       ...init.headers,
-      Authorization: `Bearer ${bible_auth.value?.token}`,
+      Authorization: `Bearer ${token}`,
     },
   });
-  if (response.status === 401) throw new Error(SIGN_IN_AGAIN);
+  if (response.status === 401) {
+    // unless a new sign-in landed meanwhile
+    if (bible_auth.value?.token === token) sign_out();
+    throw new Error("Sign in with lostark.bible again to keep syncing");
+  }
   if (!response.ok)
     throw new Error((await response.text()) || `error ${response.status}`);
   return response;
