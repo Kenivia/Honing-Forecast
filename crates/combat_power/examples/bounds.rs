@@ -1,6 +1,6 @@
 //! What no policy can beat, on whole characters (`bound.rs`; research/combat-power-gate/README.md, "How far from the best").
-//! `bounds whole <runs file> <plays> <plays in hindsight>`: the plan, what is paid by streaks with its luck taken off, and
-//! both bounds: json lines on stdout. An empty file buys no gems. `EVERY=20` takes every 20th case from `FIRST` on,
+//! `bounds whole <runs file> <plays> <plays in hindsight>`: the plan, what is paid with its luck taken off, and
+//! both bounds (0 leaves the one in hindsight out): json lines on stdout. An empty file buys no gems. `EVERY=20` takes every 20th case from `FIRST` on,
 //! `GROWN=3e6` how far accounts are infused (1e6), `CP` some accounts.
 //! `bounds sums <ends>`: how far % CP added up over systems is from the truth, over random ends of a plan.
 use hf_cp::accounts::Account;
@@ -86,14 +86,20 @@ fn whole(file: &str, plays: u64, hindsight: usize) {
             let case = ((place * 10 + s) * 10) as u64 + need as u64;
             let mut one = |k| {
                 let (stages, luck) = (&stages, &mut Luck::new(case, k));
-                let again = (6, Within::Streak);
+                let again = (6, Within::Groups);
                 play(&c, &market, &stock, stages, &sure, &mut own, &runs, need, again, luck).score
             };
             let paid: Vec<f64> = (0..plays).map(&mut one).collect();
-            let (gold, error, at) = under.foresight(need, hindsight, 1_000_000 + case);
-            json!({"need": need, "planned": now.at(need), "paid": mean(&paid), "by price": under.by_price(need).0,
-                "hindsight": [gold, error], "cp price": at.cp, "gem price": at.gems, "cores": at.cores,
-                "sure": [sure.need.at(need), sure.bound.at(need)]})
+            let began = Instant::now();
+            let mut row = json!({"need": need, "planned": now.at(need), "paid": mean(&paid), "by price": under.by_price(need).0,
+                "sure": [sure.need.at(need), sure.bound.at(need)]});
+            if hindsight > 0 {
+                let (gold, error, at) = under.foresight(need, hindsight, 1_000_000 + case);
+                row["hindsight"] = json!([gold, error]);
+                row["at"] = json!({"cp": at.cp, "gem curve": at.gems, "cores": at.cores});
+            }
+            row["took"] = json!(began.elapsed().as_secs_f64());
+            row
         });
         println!(
             "{}",

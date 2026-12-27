@@ -652,7 +652,7 @@ The number $\kappa + \sum_{x \in s} \varphi(x)$ less $\lambda$ times the gold pa
 
 \textbf{The best prices.} The bound is convex in $(\varphi, z)$ and so are the conditions, so the least bound can be computed. Things already owned enter it, unfinished ones too.
 
-\textbf{What the bound leaves out.} It lets places be filled by fractions of things, on average. The true worth can be lower by what does not add up evenly.
+\textbf{What the bound leaves out.} It lets places be filled by fractions of things, on average. The true worth can be lower by what does not add up evenly. Section~\ref{sec:grids} asks for whole things instead.
 
 \subsection{When it is exact}
 
@@ -684,6 +684,21 @@ In Proposition~\ref{prop:first} let the other projects be of a kind that never h
 \end{proposition}
 
 So buying gems and infusing go first too.
+
+\subsection{What a gain costs at least}\label{sec:grids}
+
+Let $\varphi$ be fair with gold as the unit ($\lambda = 1$). Whoever ends with the things $s$, having begun with $s_0$, has paid on average at least $\E \sum_{x \in s} \varphi(x) - \sum_{x \in s_0} \varphi(x)$: the gold paid less the prices of what is owned never falls on average. What is in the places is part of $s$, and prices are not negative. So with
+\[
+  L_\varphi(x) \;=\; \min \Bigl\{ \sum_{y \in T} \varphi(y) \;:\; T \text{ fits in the places and gives at least } x \Bigr\}
+\]
+a gain of $x$ is paid for by at least $L_\varphi(x)$, less the prices of what was owned. This holds in every play, not only on average, once the luck in the price of what is found is taken off.
+
+\begin{itemize}
+  \item \textbf{Only whole things in real places count,} so the first gain costs as much as the cheapest thing that gives any, where the bound at one price of gain lets a hundredth of a thing give a hundredth of it.
+  \item \textbf{Every fair $\varphi$ gives a bound for every $x$.} Which one is highest depends on $x$. A mixture of fair prices is fair, so a mixture of such curves is a bound too.
+  \item \textbf{The best $\varphi$ for one $x$} is the answer to a game: prices that make the gain dear against grids that make it cheap. $L_\varphi(x)$ is a minimum of sums, so it bends down in $\varphi$, and the best grid at some prices says how it changes with them. Climbing it converges.
+  \item \textbf{What it leaves out} is that luck does not even out over the few things that a small gain takes.
+\end{itemize}
 
 \section{How far from the best}\label{sec:bounds}
 
@@ -774,6 +789,35 @@ For 2, $s g \le f(g) \le s g + s (1 - s) g^2 / 2$, as in the proof of Propositio
 \end{proof}
 
 In words, a shared percentage makes a plan that adds up too cheap, and leaves a bound that adds up a bound. A plain sum on top of CP does the opposite, so a bound has to be taken for a target lower by the error in 2.
+
+\subsection{Parts solved alone}\label{sec:linked}
+
+Proposition~\ref{prop:hindsight} lets the player know all luck. For a part of the game that is small enough to be solved, that gives too much away: its luck can stay unknown.
+
+Let $U(s)$ be a number for every state that no action lowers on average. Examples are the least cost of a part solved alone, whatever the player is told that is to pay after it, and the gold paid less fair prices (Section~\ref{sec:grids}). Sums of such numbers are such numbers. Score a play in a world by a guess $K$ for the \emph{other} parts, and let $Y(\omega)$ be the least of
+\[
+  C(s_T) - U(s_T) \;-\; \sum_t \Bigl( K(s_{t+1}) - \E\bigl[ K(s_{t+1}) \mid s_t, a_t \bigr] \Bigr)
+\]
+over the plays in $\omega$ that end with a gain of $\tau$ or more.
+
+\begin{proposition}\label{prop:linked}
+$U(s_0) + \E\,Y \le T(\tau)$.
+\end{proposition}
+
+\begin{proof}
+Take $J = U + K$ as the guess in Proposition~\ref{prop:hindsight}. The luck that $U$ takes off along a play is at least $U(s_0) - U(s_T)$, as $U(s_t) \le \E[U(s_{t+1}) \mid s_t, a_t]$. So the score of a play that reaches $\tau$ is at least $U(s_0) + Y(\omega)$.
+\end{proof}
+
+\textbf{Two groups that share no stock.} Weapon and vambrace use one kind of stone and juice, the armour another. Tell group $i$ that an end with the gain $a$ leaves $f_i(a)$ to pay, any functions $f_1$ and $f_2$, and let $V_i$ be its least mean cost then, with its own stock at what it really costs. In a world let the rest cost at least $R_\omega(a)$ if honing gives $a$. Then
+\[
+  V_1 + V_2 + \E \min_{a,b} \bigl[ R_\omega(a + b) - f_1(a) - f_2(b) \bigr] \;\le\; T(\tau) .
+\]
+\begin{itemize}
+  \item \textbf{The order of play is free,} between the groups too: the bound holds for policies that change over at any time.
+  \item \textbf{The stock is not at one price.} Within a group it is part of the state. Only a material that both groups use counts at one price (Proposition~\ref{prop:owned}).
+  \item \textbf{The best $f_1$ and $f_2$ can be climbed to.} The left side bends down in them, and changes with $f_i(a)$ by the chance that group $i$ ends at $a$ less the chance that the minimum is there.
+  \item \textbf{Not exact.} Neither group knows how the other went. What is lost is what that is worth.
+\end{itemize}
 
 \section{Two kinds of project up close}
 

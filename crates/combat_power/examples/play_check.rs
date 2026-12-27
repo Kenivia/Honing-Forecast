@@ -2,7 +2,7 @@
 //! README.md, "Judging a policy").
 //! `every <runs file>`: small cases, every way a play can go: the mean score must be the mean gold, with good and
 //! with senseless guesses, and must not be with slightly wrong chances.
-//! `noise <runs file> <plays>`: whole plays on the test accounts; `NEED=4`, `WAY=streaks` for one target and one way of
+//! `noise <runs file> <plays>`: whole plays on the test accounts; `NEED=4`, `WAY=groups` for one target and one way of
 //! planning again. The plays are set beforehand: stopping by time favours cases of short plays, so of cheap ones.
 //! `error <runs file>`: how much the luck of the gem runs leaves in a plan: the same accounts planned by either half of them.
 use hf_cp::accounts::Account;
@@ -37,11 +37,12 @@ fn work(count: usize, job: impl Fn(usize) + Sync) {
     });
 }
 
-const WAYS: [(&str, (usize, Within)); 4] = [
+const WAYS: [(&str, (usize, Within)); 5] = [
     ("kept", (0, Within::Never)),
     ("upgrades", (6, Within::Never)),
     ("streaks", (6, Within::Streak)),
     ("taps", (6, Within::Tap)),
+    ("groups", (6, Within::Groups)),
 ];
 
 /// a part of the account's "enough"
@@ -83,7 +84,7 @@ fn small(file: &str) {
     work(jobs.len(), |i| {
         let (a, t, part, w) = jobs[i];
         // the replanning is the honing's
-        if t > 0 && w > 0 && w != 2 {
+        if t > 0 && w > 0 && w != 4 {
             return;
         }
         let mut rng = StdRng::seed_from_u64(a as u64);

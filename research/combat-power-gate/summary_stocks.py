@@ -1,7 +1,8 @@
-"""python summary_stocks.py <stocks.jsonl>: what is really paid over the sweep of owned stock, pooled over accounts"""
+"""python summary_stocks.py <stocks.jsonl>...: what is really paid over the sweep of owned stock, pooled over accounts; then
+how much dearer it is planned again by streaks, only after upgrades, after every tap"""
 import json, sys
 
-R = [json.loads(l) for l in open(sys.argv[1]) if l.startswith("{")]
+R = [json.loads(l) for f in sys.argv[1:] for l in open(f) if l.startswith("{")]
 SHAPES = ["nothing", "honing only", "cores only", "balanced", "lopsided", "western", "western rich"]
 
 
@@ -15,11 +16,11 @@ def row(rs, i):
     worse = sum(x["paid"][0] > x["ignored"][0] + 2 * (x["paid"][1] ** 2 + x["ignored"][1] ** 2) ** 0.5 for x in p)
     return (f"{len(p):5} {paid / len(p) / 1e3:8.0f} {100 * se / paid:5.1f}% {pct(total(lambda x: x['planned'])):+7.1f}% "
             f"{pct(total(lambda x: x['bound'])):+7.1f}% {pct(total(lambda x: x['ignored'][0])):+7.1f}%"
-            + "".join(f"{100 * total(lambda x: x[k][0]) / paid:7.2f}%" for k in ("saved", "saved by upgrades", "saved by taps"))
+            + "".join(f"{pct(total(lambda x: x[k][0])):+7.2f}%" for k in ("by streaks", "by upgrades", "by taps"))
             + f" {worse:5}")
 
 
-HEAD = f"{'':34}cases  paid k  noise  planned    bound  ignored  streak upgrade    taps worse"
+HEAD = f"{'':34}cases  paid k  noise  planned    bound  ignored streaks upgrade    taps worse"
 if __name__ == "__main__":
     for i, need in enumerate(p["need"] for p in R[0]["played"]):
         for g in sorted({r["grown"] for r in R}):

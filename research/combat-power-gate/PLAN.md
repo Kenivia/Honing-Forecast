@@ -14,14 +14,15 @@ Settled, don't take up again without a new reason: the rule for buying gems, the
 
 Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets, owned scrolls, manuals and polishing; policies that choose which gems to buy, with fusion and crafting from shards (gap 9b).
 
-Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups split at big steps (gap 6), planning after every tap (gap 7).
+Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows how honing is played (gap 7).
 
-**Nearer bounds** (gap 5; `../theory/README.md`, "Known gaps" 1 and 2), if it matters to know whether stock or gems leave something to gain: the luck of taps in hindsight with honing materials at their real cost, and the best real grid at the fair prices of finished gems in place of the cap.
+**Nearer bounds still** (gap 5; `../theory/README.md`, "Known gaps" 1 and 2): for gems on weak grids, buying as a walk to what a gain costs at least (tried on single targets: 10 to 15% higher); for honing, guesses that depend on the stock left too.
 
 ## How the systems fit together
 
 - **What a system gives is a `Part`,** scored by `cp.rs`. No other CP formula anywhere.
 - **What is still to pay is a curve,** `Need`, by % CP still needed, up to the target. For targets over about 8% use `plan_to`, as percentages of slots don't add up.
+- **Honing with owned stock is played by tables** of weapon with vambrace and of the armour (`groups.rs`, "Honing with owned materials"), after all else. A guess in tables that are played by must be too high, in the bound too low.
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **What the planner does it also notes** (`Luck::done`), so that `game.rs` can play it again: `policies again` after any change to a play, it must come to the same gold. A new rule of the game goes into `game.rs` first.
@@ -32,13 +33,13 @@ Smaller, if they turn out to matter: owned gems cut against what is really still
 
 Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10), but not with owned honing materials; which of the two first is not. What it can matter at most: "How far from the best".
 
-Proved about the game's own rules, at any prices (Propositions 14 and 15): with none or all of the juice on a tap, all of it goes on the first taps and none after, never any where it costs more than the tap; an infusion slot is only left just after a phase or a good roll.
+Proved about the game's own rules, at any prices (Propositions 15 and 16): with none or all of the juice on a tap, all of it goes on the first taps and none after, never any where it costs more than the tap; an infusion slot is only left just after a phase or a good roll.
 
 ## Decided (user)
 
 - **Polishing** is limited by drops and its gold is negligible, so a copy is best used at once (2026-12-24, 12-26). It is in the game; the planner leaves it out.
 - **Owned stock** is swept over a wide range, middling stock the key test (2026-12-24).
-- **Honing by the game's streaks,** planned again when one ends (2026-12-24).
+- **Honing by the game's streaks,** chosen anew only when one ends (2026-12-24).
 - **Constant market prices** for now (2026-12-24).
 - **Buying uncut astrogems** is in scope; a gem may be thrown away, its first options can't be redrawn.
 - **Infusion controllers and reset tickets** are in the game; the planner goes on ignoring them. A week's worth of controllers can be bought at the price in crystals, owned ones are free (2026-12-26).

@@ -6,7 +6,8 @@ use crate::astrogems::run::{RULES, Stretch};
 use crate::character::{ACCESSORIES, ARMOUR, Character, TREASURES};
 use crate::cp::Part;
 use crate::game::Act;
-use crate::honing::Upgrade;
+use crate::groups::{self, Given, Going, Group, Steps};
+use crate::honing::{FULL, Upgrade};
 use crate::infusion::{Action, CORES, Chain, GOLD, Keep, Owned, PHASES, SETS};
 use crate::luck::Luck;
 use crate::parts::{self, Honed};
@@ -24,6 +25,8 @@ use std::sync::LazyLock;
 pub const STEP: f64 = 0.02;
 /// how far in % CP runs of buying gems are kept
 pub const GEMS_FAR: f64 = 30.0;
+/// step in % CP of the least that gains by gems cost
+pub const LEAST: f64 = 0.005;
 /// points an owned material's use is followed on
 const GRID: usize = 64;
 
@@ -169,7 +172,7 @@ pub struct Sure {
     pub tried: Vec<Amounts>,
 }
 
-fn kind(piece: usize) -> Honed {
+pub(crate) fn kind(piece: usize) -> Honed {
     Character::honed(PIECES[piece])
 }
 
@@ -263,7 +266,25 @@ pub enum Within {
     /// owned runs out.
     Streak,
     Tap,
+    /// By tables of the weapon and vambrace, and of the armour, one after the other (`groups.rs`); by streaks where
+    /// nothing is owned or the first plan is clearly cheaper.
+    Groups,
 }
+
+/// how groups are followed: to choose, and to play
+const ROUGH: Steps = [8, 12, 20, 600];
+const PLAYED: Steps = [16, 24, 20, 600];
+/// states that cost over so much of a plan, and what the stock is worth, above the least at one price each aren't solved
+const FAR: f64 = 0.1;
+/// chance of an end under which what comes after it is only guessed
+const RARE: f64 = 0.002;
+/// most prices of fusion tried
+const PRICED: usize = 3;
+/// Tables are played that say they cost up to this part more than the first plan: they come out cheaper than they say, and
+/// streaks can't play every plan.
+const OVER: f64 = 0.02;
+/// gold for what can't be done
+const NEVER: f64 = 1e12;
 
 /// no tap
 const NOTHING: [crate::system::Outcome; 1] = [crate::system::Outcome {
@@ -315,6 +336,25 @@ impl Later {
             _ => 0.0,
         };
         first + self.mean[m] - left + over
+    }
+
+    /// Chance that a material runs out with this much left, and how much is bought then, if another plan uses so much of it
+    /// on average and varies as this one does.
+    fn short(&self, m: usize, mean: f64, left: f64) -> (f64, f64) {
+        let varies = mean > 0.0 && self.mean[m] > 0.0;
+        let Some(over) = self.over[m].as_ref().filter(|_| varies) else {
+            return ((mean >= left) as u8 as f64, (mean - left).max(0.0));
+        };
+        let times = mean / self.mean[m];
+        let unit = self.stock.0[m] / GRID as f64;
+        let x = (left / times / unit).min(GRID as f64);
+        let i = (x as usize).min(GRID - 1);
+        let slope = over[i + 1] - over[i];
+        let spare = over[i] + slope * (x - i as f64);
+        (
+            1.0 - slope / unit,
+            times * (self.mean[m] - x * unit + spare),
+        )
     }
 
     /// and the gold in all if an upgrade goes one of these ways before it
@@ -392,7 +432,7 @@ impl Bench {
         }
     }
 
-    fn gain(&self, amplification: f64) -> f64 {
+    pub(crate) fn gain(&self, amplification: f64) -> f64 {
         let part = Part {
             amplification,
             ..Part::default()
@@ -807,6 +847,189 @@ impl Sure {
         }
     }
 
+    /// Hones by groups for real: levels in the end, gold paid, and how much less than `planned` it was to cost; nothing if
+    /// clearly more. `after` is what is to pay by amplification, all that matters; `plan` what the first plan uses.
+    #[allow(clippy::too_many_arguments)]
+    fn by_groups(
+        &self,
+        start: Levels,
+        after: &[f64],
+        (planned, plan): (f64, &Later),
+        prices: &[Amounts],
+        market: &Market,
+        stock: &Stock,
+        luck: &mut Luck,
+    ) -> Option<(Levels, f64, f64)> {
+        let most = after.len() - 1;
+        let from =
+            |x: usize| -> Vec<f64> { (0..=most).map(|y| after[(x + y).min(most)]).collect() };
+        // by group, what it costs at some prices by amplification, its stock taken off
+        let alone = |price: &Amounts| {
+            [0, 1].map(|g| -> Vec<f64> {
+                let pieces = groups::pieces(g, &start);
+                let costs = groups::costs(&start, &pieces, price, most);
+                let own: f64 = groups::USES[g]
+                    .iter()
+                    .map(|m| price[*m] * stock.0[*m])
+                    .sum();
+                let all = groups::cheapest(&start, &pieces, &costs, most);
+                all.into_iter().map(|x| x.min(NEVER) - own).collect()
+            })
+        };
+        // what it and purchases cost after the other
+        let then = |alone: &[f64]| -> Vec<f64> {
+            let of = |a: usize| {
+                let all = (0..=most).map(|b| alone[b] + after[(a + b).min(most)]);
+                all.fold(NEVER, f64::min)
+            };
+            (0..=most).map(of).collect()
+        };
+        // the prices that say most, at one of fusion
+        let priced = |fusion: f64| {
+            let of = |price: &Amounts| {
+                let mut price = *price;
+                price[FUSION] = fusion;
+                let alone = alone(&price);
+                let armour = then(&alone[1]);
+                let all = alone[0].iter().zip(&armour).map(|(a, b)| a + b);
+                let least = all.fold(f64::INFINITY, f64::min);
+                (least, price, [then(&alone[0]), armour])
+            };
+            let best = prices.iter().map(of).max_by(|a, b| a.0.total_cmp(&b.0));
+            let (_, price, then) = best.unwrap();
+            (price, then)
+        };
+        let make = |g: usize, price: &Amounts, then: &[f64], steps: Steps| {
+            let given = Given {
+                levels: start,
+                market,
+                stock,
+                prices: price,
+            };
+            // the stock may make up for as much as it is worth
+            let worth: f64 = groups::USES[g]
+                .iter()
+                .map(|m| price[*m] * stock.0[*m])
+                .sum();
+            Group::new(g, &given, then, FAR * planned + worth, steps, true)
+        };
+        // Fusion is shared, so it counts at what one more costs on average, which depends on how much is used. What so much
+        // costs for real over that:
+        let dear = market.materials[FUSION];
+        let short = |used: f64, left: f64| plan.short(FUSION, used, left);
+        let own = stock.0[FUSION];
+        let more = |used: f64, fusion: f64| dear * short(used, own).1 - fusion * used;
+        // The first is told what the second really costs after every end that it comes to, with the fusion that is gone by
+        // then. Ends not worked out yet are told too little, so that none is missed; those still left in the end are told
+        // too much. Gold, use of fusion, and what it is told.
+        let order = |first: usize, rough: &[Group; 2], then: &[f64], fusion: f64| {
+            let usual = more(plan.mean[FUSION], fusion);
+            let mut known: Vec<Option<(f64, f64)>> = vec![None; most + 1];
+            // fusion used by the first, by end
+            let mut gone = vec![0.0; most + 1];
+            let cost = |k: (f64, f64), gone: f64| k.0 + more(gone + k.1, fusion) - usual;
+            loop {
+                let mut told = then.to_vec();
+                for x in (0..=most).rev() {
+                    // no less is to pay after less
+                    let after = told.get(x + 1).map_or(told[x], |after| after.max(told[x]));
+                    told[x] = known[x].map_or(after, |k| cost(k, gone[x]));
+                }
+                let mut chance = vec![0.0; most + 1];
+                let used = rough[first].follow(&told, &mut chance).1;
+                for x in (0..=most).filter(|x| chance[*x] > RARE) {
+                    gone[x] = used[x] / chance[x];
+                }
+                let new = (0..=most).filter(|x| chance[*x] > RARE && known[*x].is_none());
+                let new: Vec<usize> = new.collect();
+                if new.is_empty() {
+                    let mut least = f64::INFINITY;
+                    for x in 0..=most {
+                        let bought = least.min(after[x] - usual);
+                        least = known[x].map_or(bought, |k| cost(k, gone[x]));
+                        told[x] = least;
+                    }
+                    chance.fill(0.0);
+                    let (gold, used) = rough[first].follow(&told, &mut chance);
+                    let later = known.iter().zip(&chance);
+                    let later = later.map(|(k, p)| p * k.map_or(0.0, |k| k.1));
+                    let used = used.iter().sum::<f64>() + later.sum::<f64>();
+                    return (gold + usual, used, told);
+                }
+                for x in new {
+                    let (gold, used) = rough[1 - first].follow(&from(x), &mut vec![0.0; most + 1]);
+                    known[x] = Some((gold, used.iter().sum()));
+                }
+            }
+        };
+        let mut fusion = dear * short(plan.mean[FUSION], own).0;
+        let mut best: Option<(f64, usize, Vec<f64>, Amounts, [Vec<f64>; 2], [Group; 2])> = None;
+        for _ in 0..PRICED {
+            let (price, then) = priced(fusion);
+            let rough = [0, 1].map(|g| make(g, &price, &then[1 - g], ROUGH));
+            let [weapons, armour] = [0, 1].map(|g| order(g, &rough, &then[1 - g], fusion));
+            let first = (armour.0 < weapons.0) as usize;
+            let (gold, used, told) = if first == 0 { weapons } else { armour };
+            let next = dear * short(used, own).0;
+            if best.as_ref().is_none_or(|b| gold < b.0) {
+                best = Some((gold, first, told, price, then, rough));
+            }
+            if (next - fusion).abs() < 0.1 * dear {
+                break;
+            }
+            fusion = (fusion + next) / 2.0;
+        }
+        let (_, first, mut told, price, then, rough) = best?;
+        let (mut at, mut own, mut gold) = (start, *stock, 0.0);
+        let (mut gave, mut saved) = (0, 0.0);
+        for g in [first, 1 - first] {
+            let group = if g == first {
+                make(g, &price, &then[1 - g], PLAYED)
+            } else {
+                // with the fusion that is left
+                let used = rough[g].follow(&told, &mut vec![0.0; most + 1]).1;
+                let price = priced(dear * short(used.iter().sum(), own.0[FUSION]).0).0;
+                make(g, &price, &told, PLAYED)
+            };
+            let mut going = Going::new(&group, &told);
+            if g == first {
+                saved = planned - going.gold() - more(plan.mean[FUSION], price[FUSION]);
+                if saved < -OVER * planned {
+                    return None;
+                }
+            }
+            // Artisan's of each piece, and chance that its level had not come by now
+            let (mut artisan, mut kept) = ([0; 8], [1.0; 8]);
+            while let Some(streak) = going.next(&artisan, &own) {
+                let i = streak.piece;
+                let up = Upgrade::new(kind(i), at[i] as usize);
+                for guess in streak.then {
+                    if luck.over() {
+                        return Some((at, gold, saved));
+                    }
+                    let juice = if artisan[i] < FULL { streak.juice } else { 0 };
+                    let plan: &[usize] = if artisan[i] < FULL { &[juice] } else { &[] };
+                    let o = up.step(plan).outcomes[0].clone();
+                    luck.done.push(Act::Tap(i, juice));
+                    gold += o.gold + own.cost(&o.used, &market.materials);
+                    own = own.less(&o.used);
+                    let x = 1.0 - luck.of(i as u64, at[i] as u64) / kept[i];
+                    if luck.pick(x, &[o.p, 1.0 - o.p], &guess) == 0 {
+                        (artisan[i], kept[i]) = (0, 1.0);
+                        at[i] += 1;
+                        going.done(i);
+                        break;
+                    }
+                    kept[i] *= 1.0 - o.p;
+                    artisan[i] += up.unit() * (up.juice + juice);
+                }
+            }
+            gave += going.given();
+            told = from(gave);
+        }
+        Some((at, gold, saved))
+    }
+
     /// Hones and buys what is needed from a state, for real. `again`: how many sets of prices the plan is made by
     /// again after every upgrade, 0 to keep the first; `within` one, its juice is chosen again too and whether to
     /// give it up. Gold paid, and mean gold saved by the changes of plan. What the plan costs from there is the guess
@@ -846,8 +1069,53 @@ impl Sure {
         let first = (self.honing.iter())
             .map(|h| (h, h.gold + buy(now + honed(&h.levels))))
             .min_by(|a, b| a.1.total_cmp(&b.1));
-        let Some((h, _)) = first.filter(|f| f.1.is_finite()) else {
+        let Some((h, planned)) = first.filter(|f| f.1.is_finite()) else {
             return (f64::INFINITY, 0.0);
+        };
+        if within == Within::Groups && groups::USES.concat().iter().any(|m| stock.0[*m] > 0.0) {
+            let more = |i: usize| {
+                let of = |l: usize| parts::honing(kind(i), l).amplification;
+                of(25) - of(start[i] as usize)
+            };
+            let all = (0..8).map(more).sum::<f64>().round() as usize;
+            let with = |x: usize| {
+                let amplification = x as f64;
+                now + Part {
+                    amplification,
+                    ..Part::default()
+                }
+            };
+            let enough = (0..all).find(|x| reached(with(*x)) >= need - 1e-9);
+            let after: Vec<f64> = (0..=enough.unwrap_or(all))
+                .map(|x| buy(with(x)).min(NEVER))
+                .collect();
+            let prices = [vec![self.tried[h.at]], self.prices(need, again)].concat();
+            let ups = (0..8).flat_map(|i| (start[i]..h.levels[i]).map(move |l| (i, l as usize)));
+            let done: Vec<Done> = ups
+                .map(|(i, l)| Done::new(kind(i), l, &prices[0], stock))
+                .collect();
+            let plan = Later::new(&done.iter().collect::<Vec<_>>(), stock);
+            let grouped = self.by_groups(
+                start,
+                &after,
+                (planned, &plan),
+                &prices,
+                market,
+                stock,
+                luck,
+            );
+            if let Some((at, mut gold, saved)) = grouped {
+                if !luck.over() && left(&at) > 0.0 {
+                    let i = place(now + honed(&at));
+                    gold += self.purchases[i].gold;
+                    self.log(i, &mut luck.done);
+                }
+                return (gold, saved);
+            }
+        }
+        let within = match within {
+            Within::Groups => Within::Streak,
+            _ => within,
         };
         let (mut to, mut price) = (h.levels, self.tried[h.at]);
         let prices = self.prices(need, again);
@@ -1303,6 +1571,8 @@ pub struct Runs {
     pub pile: Pile,
     /// the most that gems can save (`Cap::certain`), by rising price of CP
     pub most: Vec<(f64, f64)>,
+    /// curves of the least that a gain by gems costs (`least::curves`), every `LEAST` from 0; each bounds it
+    pub least: Vec<Vec<f64>>,
 }
 
 /// Runs by one rule, until they cost more than is ever worth it.
@@ -1347,7 +1617,7 @@ impl Runs {
         Runs { pile, ..self }
     }
 
-    /// From a file of `gate runs` and `gate caps`, by CP: half the runs to plan by, half to play.
+    /// From a file of `gate runs`, `gate caps` and `gate least`, by CP: half the runs to plan by, half to play.
     pub fn read(file: &str) -> HashMap<i64, Runs> {
         #[derive(Deserialize)]
         struct Line {
@@ -1360,13 +1630,20 @@ impl Runs {
             run: Option<Vec<([f64; 5], usize, Vec<(f64, f64)>, Vec<f64>)>>,
             #[serde(default)]
             most: Vec<(f64, f64)>,
+            #[serde(default)]
+            least: Vec<Vec<f64>>,
         }
-        type Of = ([Vec<(u64, Vec<Stretch>)>; RULES.len()], Vec<(f64, f64)>);
+        type Of = (
+            [Vec<(u64, Vec<Stretch>)>; RULES.len()],
+            Vec<(f64, f64)>,
+            Vec<Vec<f64>>,
+        );
         let mut by: HashMap<i64, Of> = HashMap::new();
         for l in std::fs::read_to_string(file).unwrap().lines() {
             let line: Line = serde_json::from_str(l).unwrap();
             let mine = by.entry(line.cp.round() as i64).or_default();
             mine.1.extend(line.most);
+            mine.2.extend(line.least);
             mine.0[line.rule].extend(line.run.map(|run| {
                 let stretch = |(x, came, mut ways, luck): ([f64; 5], _, Vec<(f64, f64)>, _)| {
                     let sum: f64 = ways.iter().map(|w| w.0).sum();
@@ -1387,7 +1664,7 @@ impl Runs {
                 (line.seed, run.into_iter().map(stretch).collect())
             }));
         }
-        let runs = |(cp, (by, mut most)): (i64, Of)| {
+        let runs = |(cp, (by, mut most, least)): (i64, Of)| {
             most.sort_by(|a, b| a.0.total_cmp(&b.0));
             let by = by.into_iter().filter(|runs| !runs.is_empty());
             let by = by.map(|mut runs| {
@@ -1404,6 +1681,7 @@ impl Runs {
                     by,
                     pile: vec![],
                     most,
+                    least,
                 },
             )
         };
@@ -2477,6 +2755,7 @@ mod tests {
     use super::*;
     use crate::accounts::Account;
     use crate::bound::Bounds;
+    use rayon::prelude::*;
 
     fn account(cp: f64) -> Account {
         let mut all = Account::read().into_iter();
@@ -2680,58 +2959,86 @@ mod tests {
         }
     }
 
-    /// Gold paid, luck taken off, and what planning again says it saved add up to the first plan, so it does save it.
+    /// Gold paid by some plays of honing alone, luck taken off, what they say was saved, and both with its error
+    fn honed(
+        a: &Account,
+        sure: &Sure,
+        need: f64,
+        stock: &Stock,
+        again: (usize, Within),
+        n: u64,
+    ) -> [f64; 4] {
+        let c = &a.character;
+        let start: Levels = PIECES.map(|p| c.slots[p].1 as u8);
+        let play = |k| {
+            let (market, luck) = (&Market::korea(), &mut Luck::new(1, k));
+            let (now, orb) = (c.total(), c.orb());
+            let (gold, saved) = sure.finish(now, orb, start, need, market, stock, again, luck);
+            (gold - luck.off, saved)
+        };
+        let all: Vec<(f64, f64)> = (0..n).into_par_iter().map(play).collect();
+        let mean = |f: &dyn Fn(&(f64, f64)) -> f64| all.iter().map(f).sum::<f64>() / n as f64;
+        let both = mean(&|x| x.0 + x.1);
+        let var = mean(&|x| (x.0 + x.1 - both).powi(2));
+        let error = (var / n as f64).sqrt();
+        [mean(&|x| x.0), mean(&|x| x.1), both, error]
+    }
+
+    fn enough(a: &Account) -> Stock {
+        let mut all = a.stocks.iter();
+        all.find(|s| s.name == "enough").unwrap().stock()
+    }
+
+    /// What planning again says it saved and gold paid add up to the first plan, so it does save it.
     #[test]
     fn planning_again_saves_what_it_says() {
         let market = Market::korea();
         let a = account(5003.0);
-        let c = &a.character;
-        let mut stock = a
-            .stocks
-            .iter()
-            .find(|s| s.name == "enough")
-            .unwrap()
-            .stock();
-        stock.0.iter_mut().for_each(|x| *x *= 0.7);
-        let sure = Sure::new(c, &market, &stock, 4, 8.0);
-        let start: Levels = PIECES.map(|p| c.slots[p].1 as u8);
-        let n = 40;
+        let stock = Stock(enough(&a).0.map(|x| x * 0.7));
+        let sure = Sure::new(&a.character, &market, &stock, 4, 8.0);
         for need in [1.0, 3.0] {
-            let run = |again| {
-                let all: Vec<(f64, f64)> = (0..n)
-                    .map(|k| {
-                        let luck = &mut Luck::new(1, k);
-                        let (gold, saved) = sure.finish(
-                            c.total(),
-                            c.orb(),
-                            start,
-                            need,
-                            &market,
-                            &stock,
-                            again,
-                            luck,
-                        );
-                        (gold - luck.off, saved)
-                    })
-                    .collect();
-                let mean =
-                    |f: &dyn Fn(&(f64, f64)) -> f64| all.iter().map(f).sum::<f64>() / n as f64;
-                let (paid, saved, both) = (mean(&|x| x.0), mean(&|x| x.1), mean(&|x| x.0 + x.1));
-                let var = mean(&|x| (x.0 + x.1 - both).powi(2));
-                (paid, saved, both, (var / n as f64).sqrt())
-            };
             let plan = sure.plan(need).unwrap().2;
             for again in [
                 (0, Within::Never),
                 (4, Within::Never),
                 (4, Within::Streak),
                 (4, Within::Tap),
+                (4, Within::Groups),
             ] {
-                let (paid, saved, both, se) = run(again);
+                let [paid, saved, both, se] = honed(&a, &sure, need, &stock, again, 40);
                 println!(
                     "{need} {again:?}: plan {plan:.0}, paid {paid:.0}, saved {saved:.0}, both {both:.0} +- {se:.0}"
                 );
-                assert!((both - plan).abs() < 4.0 * se + 0.002 * plan);
+                // tables may turn out a little cheaper than they say
+                let under = if again.1 == Within::Groups {
+                    0.025
+                } else {
+                    0.002
+                };
+                assert!(both < plan + 4.0 * se + 0.002 * plan);
+                assert!(both > plan - 4.0 * se - under * plan);
+            }
+        }
+    }
+
+    /// The same by tables where fusion, which both share, is what runs out.
+    #[test]
+    fn tables_keep_their_word_without_fusion() {
+        let market = Market::korea();
+        for (cp, need) in [(2665.0, 3.0), (4519.0, 2.0), (9183.0, 4.0)] {
+            let a = account(cp);
+            for part in [0.0, 0.1, 0.3, 0.6] {
+                let mut stock = Stock(enough(&a).0.map(|x| x * 3.0));
+                stock.0[FUSION] *= part;
+                let sure = Sure::new(&a.character, &market, &stock, 4, 8.0);
+                let plan = sure.plan(need).unwrap().2;
+                let again = (4, Within::Groups);
+                let [paid, saved, both, se] = honed(&a, &sure, need, &stock, again, 48);
+                println!(
+                    "{cp} {part}: plan {plan:.0}, paid {paid:.0}, saved {saved:.0}, both {both:.0} +- {se:.0}"
+                );
+                assert!(both < plan + 4.0 * se + 0.002 * plan);
+                assert!(both > plan - 4.0 * se - 0.025 * plan);
             }
         }
     }

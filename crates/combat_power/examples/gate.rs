@@ -1,6 +1,7 @@
 //! Everything together on the test accounts that are not held out (research/combat-power-gate/README.md).
 //! `gate runs <plays> <most>`: plays buying astrogems up to a price, for all else to use: json lines on stdout; half are
 //! planned by, half played; `FROM=256` adds to those there are. All rules of buying (`run::RULES`), or `RULE=1`. `gate caps` adds the most that gems can save: append it to the same file.
+//! `gate least` adds the least that gains by gems cost, a curve for each of `TARGETS`: append it too.
 //! `gate owned <plays>`: piles of 60 and 12 owned uncut gems cut at several prices of CP: json lines.
 //! `gate after <plays> <most>`: what buying costs after a pile. `gate piles <runs file> <plays>`, with `OWNED=<file of
 //! owned>`: owned gems in the whole plan, cut by the rule and against the real cost of what is left.
@@ -11,6 +12,7 @@
 //! Threads: `THREADS`, all by default. Each job has one thread of its own, the longest first.
 use hf_cp::accounts::{Account, Uncut};
 use hf_cp::astrogems::buy::{self, worn};
+use hf_cp::astrogems::least;
 use hf_cp::astrogems::run::{AHEAD, ASKED, Buyer, RULES, Stretch};
 use hf_cp::astrogems::ways::Book;
 use hf_cp::astrogems::{Core, Gem, Wearer};
@@ -152,6 +154,42 @@ fn caps() {
     });
 }
 
+/// The least that gains by gems cost, for sure: a curve for each of some gains, a line each.
+fn least_curves() {
+    let book = Book::read(concat!(
+        env!("HF_ROOT"),
+        "/research/combat-power-gate/results/ways.bin"
+    ));
+    let prices = buy::prices(&Market::korea());
+    let gains: Vec<f64> = (0..=(LEAST_FAR / LEAST) as usize)
+        .map(|i| i as f64 * LEAST)
+        .collect();
+    let all = accounts();
+    let out = Mutex::new(());
+    work(all.len() * TARGETS.len(), |i| {
+        let (c, target) = (
+            &all[i / TARGETS.len()].character,
+            TARGETS[i % TARGETS.len()],
+        );
+        let (wearer, cores, gems) = worn(c);
+        if cores.iter().all(|c| *c == Core::NONE) {
+            return;
+        }
+        let t = Instant::now();
+        let curve = &least::curves((&wearer, &cores, &gems), prices, &book, &[target], &gains)[0];
+        let curve: Vec<f64> = curve.iter().map(|x| x.floor()).collect();
+        let _lock = out.lock().unwrap();
+        println!(
+            "{}",
+            json!({"cp": c.cp, "at": target, "seconds": t.elapsed().as_secs_f64(), "least": [curve]})
+        );
+    });
+}
+
+/// % CP that prices are made for, longest first, and how far their curves go
+const TARGETS: [f64; 10] = [8.0, 6.0, 4.5, 3.5, 2.5, 1.75, 1.25, 0.8, 0.5, 0.25];
+const LEAST_FAR: f64 = 8.5;
+
 fn key(cp: f64) -> i64 {
     cp.round() as i64
 }
@@ -278,7 +316,7 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
         let without = blind[a * grown.len() + g].get_or_init(|| planned(&Stock::default()));
         let with = planned(&stock);
         let fresh = hf_cp::gate::slots(&c, &market, true);
-        let least = Bounds::new(&c, &with.sure, fresh, &runs, &market, &stock);
+        let mut least = Bounds::new(&c, &with.sure, fresh, &runs, &market, &stock);
         let planning = t.elapsed().as_secs_f64();
         let mean = |v: &[f64]| {
             let n = v.len() as f64;
@@ -308,14 +346,15 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
                     })
                     .collect()
             };
-            // as the game's streaks of taps let a player, only after every upgrade, and after every tap
-            let [counted, upgrades, taps] =
-                [Within::Streak, Within::Never, Within::Tap].map(|w| go(&with, (6, w)));
+            // by groups, planned again after the game's streaks of taps, only after every upgrade, and after every tap
+            let [counted, streaks, upgrades, taps] =
+                [Within::Groups, Within::Streak, Within::Never, Within::Tap]
+                    .map(|w| go(&with, (6, w)));
             let ignored = go(without, (0, Within::Never));
             let first = |v: &[Paid]| v.iter().map(|x| x.score).collect::<Vec<f64>>();
             let saved = |v: &[Paid]| mean(&v.iter().map(|x| x.saved).collect::<Vec<f64>>());
             paid.push(json!({"need": need, "bound": least.by_price(need).0, "planned": with.now.at(need),
-                "paid": mean(&first(&counted)), "by upgrades": mean(&first(&upgrades)), "by taps": mean(&first(&taps)),
+                "paid": mean(&first(&counted)), "by streaks": mean(&first(&streaks)), "by upgrades": mean(&first(&upgrades)), "by taps": mean(&first(&taps)),
                 "saved": saved(&counted), "saved by upgrades": saved(&upgrades), "saved by taps": saved(&taps),
                 "ignored": mean(&first(&ignored))}));
         }
@@ -480,7 +519,7 @@ fn coins(file: &str, parts: usize, plays: usize) {
                                 &mut slots,
                                 &runs,
                                 needs[n],
-                                (6, Within::Streak),
+                                (6, Within::Groups),
                                 &mut Luck::new((i as u64) << 8 | needs[n] as u64, k as u64),
                             )
                             .score
@@ -667,6 +706,7 @@ fn main() {
     match &*args[0] {
         "runs" => runs(number(1) as usize, number(2)),
         "caps" => caps(),
+        "least" => least_curves(),
         "owned" => owned(number(1) as usize),
         "coins" => coins(&args[1], number(2) as usize, number(3) as usize),
         "after" => after(number(1) as usize, number(2)),

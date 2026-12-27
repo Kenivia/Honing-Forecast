@@ -63,7 +63,7 @@ const ORDER: [Turn; 3] = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
 
 /// the planner: how its plan is bent, and how it plans again
 const OURS: [(&str, f64, (usize, Within)); 4] = [
-    ("ours", 1.0, (6, Within::Streak)),
+    ("ours", 1.0, (6, Within::Groups)),
     ("ours, first plan", 1.0, (0, Within::Never)),
     ("ours, rest at 0.3", 0.3, (0, Within::Never)),
     ("ours, rest at 3", 3.0, (0, Within::Never)),

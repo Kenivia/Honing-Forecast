@@ -73,6 +73,10 @@ open CPTheory
 #print axioms foresight_le
 #print axioms certificate_le_play
 #print axioms price_le_play
+#print axioms linked_le
+#print axioms linked_groups_le
+#print axioms Finds.solved
+#print axioms Finds.used_le
 #print axioms Examples.Taps.need_mono
 #print axioms Examples.Taps.juice_first
 #print axioms Examples.Taps.no_juice

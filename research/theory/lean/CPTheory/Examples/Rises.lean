@@ -3,7 +3,7 @@ import CPTheory.Chance
 /-!
 # Progress that is never lost
 
-Section 10.2 of `../../problem.tex`, Proposition 15. A thing has a level, and lines that are rolled anew at every try and saved
+Section 10.2 of `../../problem.tex`, Proposition 16. A thing has a level, and lines that are rolled anew at every try and saved
 if better. A try raises the level by chance, or surely after so many since it last rose. Lines and level are never lost.
 
 * `value_step`, `value_rise`: one more try behind it, or a level more, is never worth less.

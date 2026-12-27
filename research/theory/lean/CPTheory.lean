@@ -17,6 +17,7 @@ import CPTheory.Owned
 import CPTheory.Foresight
 import CPTheory.Places
 import CPTheory.Retries
+import CPTheory.Linked
 import CPTheory.Examples.Attempts
 import CPTheory.Examples.Lumps
 import CPTheory.Examples.Target

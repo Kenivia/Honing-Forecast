@@ -15,7 +15,7 @@ def every():
 def noise():
     import json,sys,numpy as np
     R=[json.loads(l) for l in open(sys.argv[1])]
-    W=["kept","upgrades","streaks","taps"]
+    W=["kept","upgrades","streaks","taps","groups"]
     for need in (1,4,8):
       for w in W:
         rs=[(r,x) for r in R for x in r["rows"] if x["need"]==need and x["way"]==w]
@@ -51,22 +51,22 @@ def saved():
     import json,sys,numpy as np
     R=[json.loads(l) for l in open(sys.argv[1])]
     for need in(1,4,8):
-      for w in("upgrades","streaks","taps"):
+      for w in("upgrades","streaks","taps","groups"):
         out=[]
         for f in (1,0,2):
             d=v=t=0
             for r in R:
                 x={y["way"]:np.array(y["plays"]) for y in r["rows"] if y["need"]==need}
+                if w not in x: continue
                 m=min(len(x["kept"]),len(x[w])); k,p=x["kept"][:m],x[w][:m]
                 if not (np.isfinite(k).all() and np.isfinite(p).all()): continue
                 e=p[:,2] if f==2 else k[:,f]-p[:,f]
                 d+=e.mean(); v+=e.var(ddof=1)/m; t+=k[:,1].mean()
-            out.append("%+.2f%% ±%.2f"%(100*d/t,100*v**.5/t))
+            out.append("%+.2f%% ±%.2f"%(100*d/t,100*v**.5/t) if t else "none")
         print("+%d"%need,w,"| by score",out[0],"| raw, same luck",out[1],"| `saved`",out[2])
-    P=[(r["rows"][i]["planned"],r) for r in R for i in(0,4,8)]
     for part in (0,.3,1,3):
-        for i,need in((0,1),(4,4),(8,8)):
-            a=[(r["rows"][i]["planned"],np.array(r["rows"][i]["plays"])[:,1]) for r in R if r["owned"]==part]
+        for need in(1,4,8):
+            a=[(x["planned"],np.array(x["plays"])[:,1]) for r in R if r["owned"]==part for x in r["rows"] if (x["need"],x["way"])==(need,"kept")]
             s=sum(x.mean() for _,x in a); print("owned",part,"+%d plan over kept policy's cost %+.2f%% ±%.2f"%(need,100*(sum(p for p,_ in a)/s-1),100*sum(x.var(ddof=1)/len(x) for _,x in a)**.5/s),end="; ")
         print()
 def against():

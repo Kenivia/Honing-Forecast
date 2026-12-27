@@ -51,12 +51,13 @@ In `lean/`. Needs [elan](https://github.com/leanprover/elan), which fetches the 
 | `Retries.lean` | 8.2, 8.3 | Actions tried again without end: exact when places are alike (Proposition 9), Proposition 6 for such projects (Proposition 10) |
 | `TwoParts.lean` | 5 | A support's CP: the exact gain, and what adding systems up gets wrong |
 | `Foresight.lean` | 9.1 | Luck drawn beforehand; the best play in hindsight, its luck taken off, is under every policy (Proposition 11) |
+| `Linked.lean` | 9.4, 8.4 | Parts solved alone, the rest in hindsight (Proposition 14); two groups; gems at fair prices as such a part |
 | `Owned.lean` | 9.2 | A target with owned stock: a bound at fixed prices, and what planning again can save (Proposition 12) |
 | `Shared.lean` | 9.3 | Sources that share a percentage, and a plain sum on top (Proposition 13) |
 | `Examples/Attempts.lean` | first example in 3 | The worked example computed exactly; the template for a game system |
 | `Examples/Lumps.lean` | second example in 3 | Three big purchases: the best is picked by no price (`never_picked`); what each target costs |
-| `Examples/Taps.lean` | 10.1 | Honing as the game has it, at any prices: never set back, juice first and then none; a project in stages (Proposition 14) |
-| `Examples/Rises.lean` | 10.2 | Infusion as the game has it: when a slot is left (Proposition 15) |
+| `Examples/Taps.lean` | 10.1 | Honing as the game has it, at any prices: never set back, juice first and then none; a project in stages (Proposition 15) |
+| `Examples/Rises.lean` | 10.2 | Infusion as the game has it: when a slot is left (Proposition 16) |
 | `Examples/Swap.lean` | 9.2 | Why a material needs one price for all sets: with a price for each the "bound" is over the answer |
 | `Examples/Target.lean` | 6.2 | `Gear`: Proposition 5 used on two pieces, the template for a project in stages. `Lucky`: a failure that sets back, where no fixed set is best |
 
@@ -98,6 +99,7 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 - **Luck may be drawn beforehand,** each piece read once in a play: no policy's mean changes (`mean_inWorld`). The scorer relies on this too, where policies meet the same luck.
 - **Who knows it all, scored with the luck taken off, is under every policy on average** (`foresight_le`), by any guess. The guess is what `Measuring.lean` takes off already, so the scorer gives a bound as well as a score.
 - **Never worse than the price bound, exact with the right guess** (`price_le_play`, `certificate_le_play`).
+- **A part that can be solved need not have its luck known** (`linked_le`, `Linked.lean`). Weapon with vambrace and the armour share no stock but fusion, so each is solved with its stock at what it really costs, told any guess of what is to pay after it; what the rest costs over the two guesses in each world is added. Any order of play is covered, changing over between them too. The guesses are tuned like prices (`Linked` in `bound.rs`).
 - On exact small cases it leaves 0.1 to 2% where the price bound leaves 3 to 24%, and on whole characters without stock or bought gems 2% (`../combat-power-gate/README.md`, "How far from the best"). In the literature: information relaxation (Brown, Smith and Sun, Operations Research 58, 2010).
 
 **What the game's own rules give, at any prices:**
@@ -116,6 +118,7 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 **What is proved about gems** (`Places.lean`, `Retries.lean`; used by `Cap` in `crates/combat_power/src/astrogems/cap.rs`). Gems are bought without limit, worked on in any order, several at a time, and compete for places; the state has no bound.
 
 - **Fair prices bound everything** (`Finds.priced_le`): give every gem, at every stage of cutting, a price such that no work and nothing for sale is worth more than it costs. If the grid is worth at most `κ` plus the prices of the gems in it, then no policy is worth more than `κ` plus the prices of what is owned. Uncut owned gems are counted by the same prices. `places_le` gives `κ` core by core; `target_ge_prices` turns it into gold for a target.
+- **A gain costs at least the cheapest real grid at those prices** (`Finds.solved`, `Finds.used_le` in `Linked.lean`): whole gems in real cores, where the bound above fills places by fractions. Nearer for small gains on weak grids (`least.rs`).
 - **Exact when places are alike** (`alike_places`): then the right way is to cut for the grid as it will be in the end, not as it is: a gem that beats what is there now but not the price of a place is worth nothing, as it will be replaced. Real cores are not alike (willpower, steps in points), so there the bound is a ceiling and not a value: cutting by it alone lost gold in plays (`../combat-power-gate/README.md`).
 - **Gems and infusion go first too** (`unsure_first_limit`): Proposition 6 for projects that never have to end. No policy of any length does better, and gems first comes as near as wanted.
 - **A search is one step** (`retry_iff`): trying until something comes of it, at the cost of a try over the chance, is judged the same as one try. So code may treat "buy until one helps" as a single action.
@@ -158,8 +161,8 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 
 By what they matter for the policy (`../combat-power-gate/`):
 
-1. **Owned honing materials in the hindsight bound.** They count at one price, and with one to a few upgrades to do that is most of what is left of the gap. Needed: the luck of taps known in hindsight too, with the stock at its real cost. The theorem covers it; what is missing is a way to pick the best set in each world.
-2. **Gems.** The cap on what bought gems save (Proposition 8) lets places be filled by fractions of gems. In each world a finished gem can be had at its fair price, so the best real grid at those prices would do instead, and is nearer.
+1. **Two groups that don't know of each other** (Proposition 14): what one could do on seeing how the other went is given up. In a small case solved in full (a weapon and an armour piece with stock for some taps) that leaves 0 to 13%. A nearer bound would let the guesses depend on more than the gain, such as the stock left.
+2. **Gems: luck that doesn't even out.** The fair prices are means, but a small gain takes only a few gems. Whoever ends with it owns gems of at least its least cost, so buying is a walk along one line, which can be solved: 10 to 15% higher for one fixed target, tried but not built in (`../combat-power-gate/README.md`, "Buying astrogems"). An owned gem may also be used twice.
 3. **Which of the unsure projects goes first,** gems or a slot, is not proved, and with owned honing materials not even that they go before the sure ones: what a tap leaves of the stock can matter for them. The bound says what all of it can matter at most.
 4. **Rules that skip states** (near sets of lines as one, wide steps of cores) have no bound of their own. Rounding every set down gives what a policy can reach, up what it can't beat; the plan takes means.
 5. **A plan is a mean.** Nothing limits a bad run but the most an upgrade can cost, above.

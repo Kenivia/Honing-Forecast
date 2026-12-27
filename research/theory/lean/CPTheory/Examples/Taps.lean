@@ -3,7 +3,7 @@ import CPTheory.Owned
 /-!
 # Taps with a guarantee
 
-Section 10.1 of `../../problem.tex`, Proposition 14. A tap succeeds with chance `r`; failures add up until the next one is
+Section 10.1 of `../../problem.tex`, Proposition 15. A tap succeeds with chance `r`; failures add up until the next one is
 sure. All the juice of a tap doubles its chance and what its failure adds. `c` is what a tap costs, `p` all its juice.
 
 * `need_mono`: at any prices a failure never sets back.

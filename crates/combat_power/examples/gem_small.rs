@@ -6,6 +6,7 @@ use hf_cp::accounts::Account;
 use hf_cp::astrogems::buy::{Prices, STARTS, UNIT, mean, prices, worn};
 use hf_cp::astrogems::cap::Cap;
 use hf_cp::astrogems::cut::Cutter;
+use hf_cp::astrogems::least::Least;
 use hf_cp::astrogems::packer::Pack;
 use hf_cp::astrogems::run::{Ahead, Buyer, RULES};
 use hf_cp::astrogems::ways::*;
@@ -242,6 +243,29 @@ fn main() {
             })
         })
         .collect();
+    // from nothing, from full cores of the worst kind, and of the best points at the worst willpower
+    let full = |k: usize| std::array::from_fn(|i| if i == k { 4 * count as u8 } else { 0 });
+    let starts: [(&str, State); 3] = [
+        ("none", [0; KINDS]),
+        ("poor", full(0)),
+        ("middling", full(2)),
+    ];
+    // by start and target, the least that every 0.01% CP costs
+    let gains: Vec<f64> = (0..1500).map(|k| k as f64 / 100.0).collect();
+    let least: Vec<Vec<Vec<f64>>> = (starts.par_iter())
+        .map(|(_, from)| {
+            let of = |target: &f64| {
+                let least = Least::new(&w, &cores, &gems(from), sold, &book, None);
+                let (_, tags, _) = least.raise(*target, false);
+                least.gold(&tags, 1.0, &gains)
+            };
+            [0.1, 0.2, 0.4, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0]
+                .par_iter()
+                .map(of)
+                .collect()
+        })
+        .collect();
+    eprintln!("least costs known");
     for &g in &args[1..] {
         let t = Instant::now();
         // gold that CP is worth less what is paid, at best: from stopping everywhere upwards
@@ -303,13 +327,13 @@ fn main() {
             }
         }
         let solving = t.elapsed().as_secs_f64();
-        // from nothing, from full cores of the worst kind, and of the best points at the worst willpower
-        let full = |k: usize| std::array::from_fn(|i| if i == k { 4 * count as u8 } else { 0 });
-        for (name, from) in [
-            ("none", [0; KINDS]),
-            ("poor", full(0)),
-            ("middling", full(2)),
-        ] {
+        for ((name, from), least) in starts.into_iter().zip(&least) {
+            // what CP is worth less what it costs at least, wherever one stops
+            let saved = |c: &Vec<f64>| {
+                let all = c.iter().zip(&gains).filter(|x| *x.0 < 1e11);
+                all.map(|(gold, x)| g * x - gold).fold(0.0, f64::max)
+            };
+            let least = least.iter().map(saved).fold(f64::INFINITY, f64::min);
             let own = gems(&from);
             let start = place[&from];
             let best = at(start) - g * ln[&from];
@@ -350,7 +374,7 @@ fn main() {
             let rules: Vec<_> = rules.into_iter().map(rule).collect();
             println!(
                 "{}",
-                json!({"cores": count, "states": states.len(), "g": g, "from": name, "best": best, "cap": cap,
+                json!({"cores": count, "states": states.len(), "g": g, "from": name, "best": best, "cap": cap, "least": least,
                 "book short": short, "rules": rules, "passes": passes, "solving": solving, "seconds": t.elapsed().as_secs_f64()})
             );
         }

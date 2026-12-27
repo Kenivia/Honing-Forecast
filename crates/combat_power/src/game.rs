@@ -1294,12 +1294,13 @@ mod tests {
             ..Owned::default()
         };
         let mut game = Game::new(&c, owned, &market, &runs, 4.0, Guess::sure(&sure));
-        for (k, again) in (0..30).map(|k| {
+        for (k, within) in (0..32).map(|k| {
             (
                 k,
-                [(0, Within::Never), (4, Within::Streak), (4, Within::Tap)][k as usize % 3],
+                [Within::Never, Within::Streak, Within::Tap, Within::Groups][k as usize % 4],
             )
         }) {
+            let again = (4 * (within != Within::Never) as usize, within);
             let mut luck = Luck::new(5, k);
             let first = crate::gate::play(
                 &c, &market, &stock, &stages, &sure, &mut slots, &runs, 4.0, again, &mut luck,
