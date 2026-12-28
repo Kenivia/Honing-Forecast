@@ -78,6 +78,7 @@ Honing by tables, 200 plays: `CP=1979,3590,5003,7550,11227,13195 ONLY=21 GROWN=1
 **Gaps in the model of the game:**
 
 9. **Not modelled.** By the planner: reset tickets for astrogems, infusion controllers, owned scrolls (seal scrolls among them), engraving slot levels, polishing; `game.rs` has them all ("The game apart from the policies"). By neither: Esther weapons in CP (known, not built in) and their polishing, Consecration (not released), cards below a full set, companions, character levels but 70.
+   - **9a. Three rules of polishing,** by neither: spare ancient copies dismantled for a tuning stone each (`game.rs` takes them as worthless), special ancient gear (+3 / 6 / 10% of a piece's base effect, passed on by using it as a copy; in CP it lands in the leftover attack %), and a drop of a better grade worn at once, which skips the steps between. `tables.json`, `polishing`. All small next to the rest.
    - **9b. Astrogem fusion and crafting from shards,** by neither (user, 2026-12-26: noted, for later, with the choice of gems). Three gems make one: uncut or finished ones, never mixed, whatever their kind and rarity; odds in the client (`ArkGridGemFusionTable`, `...MaterialFusionTable`, `...FusionLevelPointTable`) and on the official page (`ignored/part2_kr/txt/p_젬_가공_젬_융합.txt`). How a fused gem's points split over its four options and what fusing costs were not looked up. A dismantled gem gives shards: 2 uncut or legendary, 15 relic, 50 ancient; they buy random gems, at a price not looked up. So finished gems nobody wears are worth a little, and the planner throws them away.
 10. **Coins and chests** are partly covered ("Growth coins"): the split is made by `gate coins` only, plans take plain stock. No other chest is defined. The rate of loose Destiny Shards is assumed (3 per 1,000); what karma and quality give is not known in full, and the test accounts own none of it, though it may be the most.
 11. **The West** may have other cutting odds and prices; everything here is Korea's first day. Every scroll of a grade is taken to hold the same.
@@ -132,7 +133,7 @@ Characters off public pages of the first day, from what they wear to the CP show
 - **Most pages that are off show stats or a base attack that the CP shown was not worked out from:** about 1.8% lower is a temporary 2% base attack; about 3.5% higher is mostly combat stats 160 points short of the usual 3,667. The same character moves between exact and off from one day to the next.
 - **The rest is unexplained** (about ten characters, the worst Destroyers). The user takes characters far off the model for errors of the website.
 - **"Exact" is given the base attack shown:** `Character::total` puts what gear and gems don't explain into attack %. So the factors are tested exactly, the base attack only as far as that remainder is small (0.24 to 4.1% for nine in ten DPS).
-- **Special polishing lines** are exact on the one steady page with them (105 points, 2026-12-25).
+- **Special polishing lines** are exact on the one steady page with them (105 points, 2026-12-25). In game one line of an earring went from no CP to 15 mastery with all else the same: 11,829.75 to 11,864.78, +0.296%, where 2 a point gives 0.300% less what other special points dilute (Memorizer, 2026-12-28).
 - **Esther weapons: a factor of their own** (type 13), 400 / 600 / 800 bp for Neo / Giga / Tera, none for the first stage; its rows for higher B are 0. The crate leaves it out. The one character with one is 0.2% off with it, 7.5% without (second page).
 - **The season 5 orb (뇌운의 보주) has no CP of its own,** but gives about 4,300 flat attack (4,100 to 4,400 on five characters), 1.2 to 1.9% CP, whatever its power. It lands in the leftover attack %. Where the client says so was not found.
 
@@ -167,7 +168,7 @@ The user wants the CP model on game file data checked again. What stands on what
 | The 60 test accounts, to 0.0005% | The same run |
 | Formula, factor table and orb here match `cp.rs`, `parts.rs` and `weights.json`; the type table matches `weights.py` | Read side by side |
 | `weights.json` is what `weights.py` makes of client `kr-2026-12-23` | Made again, identical. The script itself asserts that engravings of a kind, and Order cores of a place and grade, are worth the same; no core or engraving id is left out |
-| `tables.json` against that client: honing, infusion, scrolls, polishing, engraving slots, companions; the cutting odds in `cut.rs`; 2,175 numbers | `ignored/part2_kr/scripts/check_tables.py`: all the same |
+| `tables.json` against that client: honing, infusion, scrolls, polishing, engraving slots, companions; the cutting odds in `cut.rs`; 2,206 numbers | `ignored/part2_kr/scripts/check_tables.py`: all the same |
 | What an upgrade adds | Below |
 | Exact packer against brute force (30 grids); polishing against the exact best (2-3 lines); sure sets and replanning against brute force | Tests of the same run |
 | Tables of "Everything together", uncut astrogems, coins and "Judging a policy" | Their summary scripts, run again on the files in `results/` |
@@ -746,7 +747,7 @@ To redo, with `check` = `cargo run --release -p hf-cp --example play_check --`, 
 - **A roll waits unsaved** until the next infusion, and through a scroll. A scroll sets phase and lines and clears the xp.
 - **The grade of a line without CP** is drawn too, as its kind can be altered.
 - **Buying runs keep no gems on file,** so after one no gem can be cut by hand in the same play.
-- **Taken on trust:** a flashed polishing line can't be rerolled if it is of the best kind of its place; that this is the rarest kind is read into the notice's words.
+- **A flashed polishing line can't be rerolled if it is of the best kind of its place,** the rarest one: seen in game on a normal and a special line (2026-12-28).
 
 **The score** is taken by one guess for all policies: what the cheapest sure upgrades would cost for the CP still needed (`Guess::Sure`), for a tap what the rest of the level costs. Luck is kept by kind (taps, materials, phases, lines, gems), and how much of each to take off is fitted on the other half of the plays (`scores`), between 0 and 2 times: without those ends a few odd plays blew it up. So a policy needs no guess of its own.
 
@@ -931,7 +932,7 @@ To redo: `cargo run --release -p hf-cp --example gate_small -- 2` (2 minutes on 
 | --- | --- |
 | `tables.json` | Every number of the systems, each part marked client, official, datamined, derived or community |
 | `weights.json` | The CP weights, written by `weights.py [tag]` from a client in the game files' history (`AI notes/Game/Game files.md`). Run it again after a patch |
-| `sources.json` | What requests, compass, Paradise, Guardian Frontier, Ark Booster and the shops give, written by `sources.py [tag]` from a client. Run it again after a patch |
+| `sources.json` | What requests, compass, Paradise, Guardian Frontier, companion expedition, Ark Booster and the shops give, written by `sources.py [tag]` from a client. Run it again after a patch |
 | `prices.json` | Korean prices, written by `prices.py` from what the site's collector stored in D1 (read only; needs wrangler signed in). First-day prices: they still move a lot |
 | `characters.json` | 381 characters without names, with every infusion and polishing line by slot and every astrogem worn, written by `profiles.py` from `ignored/part2_kr/chars` |
 | `accounts.json` | The test accounts, written by `accounts.py`, read by `accounts.rs` (below) |

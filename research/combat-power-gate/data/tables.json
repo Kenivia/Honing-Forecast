@@ -52,7 +52,7 @@
       "ring": 73500,
       "chest": 72450
     },
-    "esther": "weapon power 187707 at 1865, and a +10% that its tooltip does not show"
+    "esther": "weapon power 187707 at 1865, before the +10% of the piece's base effect that every Esther weapon has (client; polishing.special_gear)"
   },
   "polishing": {
     "status": "client (ItemEnhanceSecond and its Option, EstherMaterial)",
@@ -79,7 +79,14 @@
       "other": {"special": [5, 10, 15], "weapon_power_pct": [0.13, 0.26, 0.4], "flat_attack": [200, 400, 600]}
     },
     "values": "[low, high, flash]; the 6 even values are cut off to whole numbers, or 0.01 for percentages (official)",
-    "special_ancient_gear": "+3 / 7 / 10% of the piece's base effect, from nightmare extra chests at 2.4 / 0.5 / 0.1% and the golden compass"
+    "special_gear": {
+      "status": "client (Item.StaticOptionId0, ItemGradeOptionStatic 10144501-10144503) and character pages; chances official",
+      "base_effect_pct": [3, 6, 10],
+      "nightmare_extra_chest_pct": [2.4, 0.5, 0.1],
+      "golden_compass_pct_at_1825": {"character normal": 1, "character special": 5, "which": "+3% only"},
+      "note": "ancient pieces whose main stat or weapon power is raised; the tooltip lists the base without it. Used as a copy it passes the bonus on, the higher of the two stays, also onto a piece with 5 polishes (no item level then). The official odds page says 7% for the middle one: wrong"
+    },
+    "dismantling": {"status": "client (ItemDisassembly 66300006, 012, 018, 024)", "tuning_stones": [1, 2, 3, 4, 5, 6], "note": "of its own kind, character bound, by polishes done 0-5 on an ancient piece; lower grades give silver"}
   },
   "infusion": {
     "status": "client (ItemEquipSlotEnchant and its Option, GradeGroup, OptionGroup)",
@@ -259,6 +266,7 @@
     "status": "official",
     "columns": ["raid", "mode", "difficulty", "item level", "combat power", "gold", "of it bound"],
     "limits": "2 gold raids a week per character, on 6 characters",
+    "item_level_note": "the item level requirement goes with Korea's update of the week after 2026-12-25 (director's letter, notice 13633), combat power stays",
     "rows": [
       ["Cathedral", "companion", "normal", 1700, 1000, 30000, 30000],
       ["Cathedral", "any", "hard", 1715, 2350, 40000, 40000],

@@ -12,7 +12,7 @@ The Korean live game since 2026-12-23. The site models Part 1, which is what the
 ## Gear and growth
 
 - **16 slots, no quality, nothing tradable.** Weapon power: weapon, vambrace, relic (성물), seal (인장). Main stat: helmet, pauldrons, chest, pants, gloves, belt (new), necklace, 2 earrings, 2 rings, bracelet.
-- **Item level comes from grade and polishing (연마, "Refine" in the West) only.** 25 a grade (uncommon 1675 to ancient 1800), 5 a polish, 5 polishes, always succeeds, costs an unpolished copy and gold (silver for uncommon and rare). Ancient gear opens a random line per polish, rerolled for a tuning stone and gold; 5% of rolls are a flash, the best value, kept for good.
+- **Item level comes from grade and polishing (연마, "Refine" in the West) only:** 25 a grade (uncommon 1675 to ancient 1800), 5 a polish. See "Polishing" below.
 - **Honing (재련) is per slot:** weapon, vambrace and the 6 armour slots, 0-25. It gives attack amplification, no item level, and stays when gear is swapped.
   - The rate is fixed: no bonus after a failure. Artisan's rises by rate / 2.15 (as before) and the tap after it fills succeeds.
   - All the juice doubles the rate (an amount that differs by level; each unit adds its share).
@@ -28,16 +28,40 @@ The Korean live game since 2026-12-23. The site models Part 1, which is what the
 - **Companions** (동료) add base attack: 0.04-0.5% each, by group and level.
 - **Esther weapons** stay, polished with Esther energy, romantic kits and gold.
 - **Gone:** accessory polishing, bracelets as random items, ability stones, card sets (now a passive), karma, evolution, leap, runes, the auction house (gems, accessory infusion scrolls and uncut astrogems are on the market).
-- **CP gates content.** Raids need item level and CP. Hourly and daily income goes by a "reward CP" in 9 tiers, 0 to 16,100. Gold comes from 2 raids a week per character, on 6 characters.
+- **CP gates content.** Raids needed item level and CP at launch; **from the update of the week after 2026-12-25 only CP** (director's letter /13633; the weekly update falls on 12-30). Hourly and daily income goes by a "reward CP" in 9 tiers, 0 to 16,100; in the top one request rewards are roster bound instead of character bound (manuals and tuning stones looked up in the client). Gold comes from 2 raids a week per character, on 6 characters.
+
+### Polishing
+
+Checked against the client, the official odds page and gameplay of 2026-12-26 to 28 (Memorizer, Portia (포셔), Riyeon; "Sources").
+
+- **A step** (연마): wear the piece, spend one unpolished copy of the same slot, tier and grade, and gold (silver for uncommon and rare). Always succeeds, +5 item level, 5 at most. A piece polished once or more can't be a copy.
+  - 15,000 gold on ancient weapon, vambrace, relic and seal, 4,500 on the other 12; a third of that on relic grade.
+  - The base stat grows by 2.83% a step whatever the grade, so relic with 5 polishes equals ancient with none. Worth 0.36% CP on a weapon power piece, 0.12% on another.
+  - **A better piece skips steps:** an ancient drop is worn at once at 1800, whatever the old one was. The old piece's polishes are lost, the slot's honing and infusion are not.
+- **Lines:** on ancient gear (and Esther weapons) each step opens one line, in order. Below ancient only item level rises. Lines 1, 2, 4 are normal, 3 and 5 special.
+- **A reroll** (효과 변환) draws one line's kind and value anew for 1 tuning stone (조율석) of the piece's kind and 1,000 gold (weapon power pieces) or 300 (others). No limit. The old line is gone at once: there is no choosing between old and new, so a middling line is risked.
+- **Flash** (번뜩임): 5% of openings and rerolls. From then on that line always has its highest value, whatever kind comes up.
+- **Best kinds, 5% each:** weapon power % on 1, 2, 4; on 3 and 5 extreme (극대화; weapon and armour) or mastery (숙련도; relic, seal, accessories), for supports blessing (가호) and stigma (성흔). A flash of the best kind ends the line: its reroll button goes. Seen on a normal line of a vambrace and on line 3 of an earring.
+- **75% of rolls give no CP** (mana, HP, stagger).
+- **To finish a line takes 38 rerolls on average** after the opening one: 380 weapon stones for weapon and vambrace, 1,140 for the armour, the same again for treasures and accessories. A finished special line on a weapon power piece is +0.9% CP for about 38k gold, by far the cheapest CP there is: stones are the limit, not gold.
+- **Players' advice:** lines 3 and 5 first. Take any line with CP on every piece before chasing flashes. With few stones don't reroll a line that has CP. Weapon power pieces give three times as much a stone, but their stones drop a third as often.
+- **Special ancient gear** (특수 고대 장비, purple flower on the icon): its base effect (main stat, weapon power, defence, HP) is 3, 6 or 10% higher. The tooltip lists the base without it.
+  - **The middle one is +6%** (client, and three characters' pages). The official odds page says +7%.
+  - From Nightmare extra chests of Serca (accessories) and Belgardin (gear) at 2.4 / 0.5 / 0.1% a piece, 3 pieces a gate; +3% also from the Golden Compass with an average of 1825 (1% normal, 5% special).
+  - **Use it as a copy, don't start it over:** the worn piece takes over the bonus and keeps its polishes and lines. Of two bonuses the higher stays. It works on a piece with 5 polishes too, without item level (patch notes; the odds page's "more than 5 times").
+  - Worth 0.4 / 0.8 / 1.3% CP on a weapon power piece, 0.1-0.15 / 0.2-0.3 / 0.35-0.5% on others.
+- **Dismantling** (분해): an ancient piece gives tuning stones of its kind, as many as its polishes plus one, character bound. Lower grades give silver. So a spare ancient copy is one stone.
+- **How long it lasts:** the lines and polishes stay with the piece, so a new tier resets them. Tier 5 accessories are expected with the raid of 2027-01-20, and tier 4 treasure and accessory stones won't work on them (patch notes); gear is expected to last to summer 2027 or longer (players' guess).
 
 ## Income, events and shops
 
 Amounts: `research/combat-power-gate/data/sources.json` (from the client; lists run over the reward CP tiers). Rewards go by the CP at the time of claiming, so upgrade before claiming.
 
-- **Adventurer requests** (모험가 의뢰): 5 a day per character, 0.5 rest bonus per one missed. 6 on offer; each gives gear 4% of the time (0.25% per slot), else one of 12 rewards at 8% each: bound gold, destruction, guardian, either core, the 4 tuning stones, engraving manuals, astrogems, cards (official odds). Gear grade goes by average item level: rare, epic from 1725, legendary 1750, relic 1775, ancient 1800.
+- **Adventurer requests** (모험가 의뢰): 5 a day per character, 0.5 rest bonus per one missed. 6 on offer; each gives gear 4% of the time (0.25% per slot), else one of 12 rewards at 8% each: bound gold, destruction, guardian, either core, the 4 tuning stones, engraving manuals, astrogems, cards (official odds). Gear grade goes by average item level, the 8 gear and the 8 accessory slots each by their own: rare, epic from 1725, legendary 1750, relic 1775, ancient 1800. So polishing still brings better drops. Tuning stones: 1 to 3 weapon or treasure ones by tier, three times that for armour and accessories.
 - **Golden Compass** (황금 나침반): weekly, one for the character and one for the roster. Each 100 XP from other content opens a slot (up to 6 and 4), the player takes one.
-- **Guardian Frontier** (solo with companions, 15 stages): first-clear rewards per guardian and stage; weekly level 1 gems (41 at stage 1, 149 at 12, 208 at 15) and a gear pick, legendary from stage 6, ancient from 11. The patch notes pay only the best guardian a week, the official guide says all three.
-- **Polishing:** copies come from requests, compass, raids and Frontier. Tuning stones from requests, Frontier first clears, the last gate of the hardest raid modes' extra chests, and the growth material shop (weekly 5 weapon, 5 treasure, 15 armour, 15 accessory, for 1,000 stones each).
+- **Guardian Frontier** (solo with companions, 15 stages): first-clear rewards per guardian and stage; weekly level 1 gems (41 at stage 1, 149 at 12, 208 at 15), a gear pick, legendary from stage 6, ancient from 11, and a support box for gear or accessories: stones or cores, from stage 5 with tuning stones (3 weapon and 9 armour, or 3 treasure and 9 accessory; 4 and 12 from stage 8, 7 and 21 at 15). Only the best stage of any one guardian pays a week (director's letter /13633; the official guide's "all three" is wrong). Since 12-25 a character can start near the stage its CP allows.
+- **Polishing:** copies come from requests, compass, raids and Frontier. Tuning stones from requests, Frontier (first clears and weekly), dismantled ancient pieces, the last gate of the hardest raid modes' extra chests, and the growth material shop (weekly 5 weapon, 5 treasure, 15 armour, 15 accessory, for 1,000 stones each).
+- **Companion expedition** (동료 원정대), mines (탐사): shards every minute for the roster, by its highest reward CP, once expedition stage 400 to 2,000 is cleared. 1,000 shards make a stone or fusion, 2,000 a core, roster bound. A day in tier 9 without companions placed (they add to it): 52 destruction, 156 guardian, 26 fusion, 2 treasure and 6 accessory cores (`sources.json`, `companion_expedition`). How much companions and boosters add was not looked up.
 - **Infusion:** cores are daily income. Controllers (마력 제어기, the line rerolls) are not: 3 of each kind a week per roster for crystals (35 accessory, 100 treasure), a few from events, the rest for cash or mileage (`tables.json`, `controllers`). Untradable. Players hold a good roll unsaved until they have controllers, since saved lines can't be altered.
 - **Coin shop** (성장 이관 상점), no limits, everything bought is character bound whichever coins pay (the items' binding in the client):
   - Coin I (10 each): 3 destruction or 30 guardian. 20: 1 fusion. 125: 1 accessory core. 375: 1 treasure core. Two character-bound coins make a roster-bound one from 1790.
@@ -94,8 +118,13 @@ Decided by the user: honing only, all regions at once, released together with cl
 Left open on purpose (user): don't chase them unasked. Before researching any gap again, look for new pages on SekwahAR's site (Sources).
 
 1. **Esther weapons:** nothing left. They multiply CP by 1.04 / 1.06 / 1.08 for Neo / Giga / Tera (`research/combat-power-gate/README.md`, "How good it is").
-2. **Consecration:** everything; not released yet.
+2. **Consecration:** everything; not released yet. By a streamer's summary of the December broadcast (Riyeon, 12-21): a try lights up marks, three tries in a row without all of them destroy the item, and from a higher stage it can be traded.
 3. **Coins from quality and karma.** What coins buy and how to spend them is covered (`research/combat-power-gate/README.md`, "Growth coins and selection chests"); what a character starts with is not: how many Growth Coin II the quality of worn gear and karma levels give (not in the client). Seen in streamers' mail on 2026-12-23: karma 27 / 29 / 28 (levels read on 12-18) gave 48,000, unknown levels gave 122,800, a low-level character got none. Quality gave 183 to 7,500 per armour piece and 2,093 or 22,500 per weapon; the same amounts recur across characters, so it looks like a table by quality, with weapons at 3x armour, but which quality gives which amount is unknown. Karma could follow the level or a hidden count of Destiny Stones used (48,000 is 480 at 100 each); one known character cannot tell them apart. Leftover materials arrive in separate mail lines, so they do not blur these.
+
+4. **After item level goes as a raid requirement:** whether the grade of requested gear, the compass and the coin exchange (1790) still go by it, and how much more often good gear drops, is known only with the update. Look at its patch notes.
+5. **Polishing, small things not seen:** what a special piece costs to put on one with 5 polishes (the step's gold is likely), and whether it was tried by anyone; Memorizer had only heard of it after starting his flower piece over.
+
+**Coming in Korea:** 2027-01-06 easier repeated rerolls and infusions, and a balance patch (/13633); run `check_tables.py` and `weights.py` on that client.
 
 That the West will match Korea is assumed, not known.
 
@@ -103,8 +132,8 @@ That the West will match Korea is assumed, not known.
 
 - **The Korean client of 2026-12-23:** `kr-2026-12-23` in the game files' history (`Game/Game files.md`, "The history"), from a community member. Which tables hold what: `Game/Game files.md`, "Part 2 tables".
 - **Raw copies:** `ignored/part2_kr/` (gitignored): notices, guides and probability pages as text (`txt/`; `gear.txt` has the full gear and Esther tables, `acc.txt` the accessory ones), character pages (`chars/`), datamined pages (`datamine/`).
-- **Players' guides and streams:** transcripts in `ignored/part2_vods/transcripts/` (gitignored; first line has date, channel and link, then timestamps). Machine-made, so Korean game terms are often garbled.
-- Official Korean: patch notes https://m-lostark.game.onstove.com/News/Notice/Views/13623 , conversions and shop /13608 and /13625, maintenance of 12/24 /13630.
+- **Players' guides and streams:** transcripts in `ignored/part2_vods/transcripts/` (gitignored; first line has date, channel and link, then timestamps). The videos of 2026-12-25 to 28 are in `video/`, frames used for polishing in `polish_frames/`. Best on polishing: `memorizer_progression_guide`, `posh_raid_parking_polish`, `riyeon_all_stage_specup` (with a table of gold per % CP). Machine-made, so Korean game terms are often garbled.
+- Official Korean: patch notes https://m-lostark.game.onstove.com/News/Notice/Views/13623 , conversions and shop /13608 and /13625, maintenance of 12/24 /13630 and /13631, 12/25 /13634, director's letter of 12/25 /13633, known bugs /13624 (the honing window cuts off the last digit of amounts from 1,000).
 - Official West: https://www.playlostark.com/en-gb/news/articles/transition-key-dates , .../part-2-changes-gear-growth-systems , .../part-2-services-and-shop-changes
 - **Datamined by the community (SekwahAR):** https://sekwahar.github.io/loa_datamining/ : slot honing, item conversions, reward CP tables of Paradise, class and engraving changes. Updated within hours of a Korean patch, so look here first after one. Another datamine: https://www.inven.co.kr/board/webzine/6271/4404884
 - Roadmap: https://www.invenglobal.com/articles/30247/from-female-hawkeye-tracer-to-god-raids-lost-ark-winter-showcase

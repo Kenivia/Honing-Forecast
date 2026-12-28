@@ -1947,6 +1947,263 @@
   166,
   208
  ],
+ "frontier_weekly_support": {
+  "gear": [
+   {
+    "destruction stone": 51,
+    "guardian stone": 153
+   },
+   {
+    "destruction stone": 60,
+    "guardian stone": 180
+   },
+   {
+    "destruction stone": 69,
+    "guardian stone": 207
+   },
+   {
+    "destruction stone": 78,
+    "guardian stone": 234
+   },
+   {
+    "weapon tuning stone": 3,
+    "armour tuning stone": 9,
+    "destruction stone": 87,
+    "guardian stone": 261
+   },
+   {
+    "weapon tuning stone": 3,
+    "armour tuning stone": 9,
+    "destruction stone": 96,
+    "guardian stone": 288
+   },
+   {
+    "weapon tuning stone": 3,
+    "armour tuning stone": 9,
+    "destruction stone": 105,
+    "guardian stone": 315
+   },
+   {
+    "weapon tuning stone": 4,
+    "armour tuning stone": 12,
+    "destruction stone": 114,
+    "guardian stone": 342
+   },
+   {
+    "weapon tuning stone": 4,
+    "armour tuning stone": 12,
+    "destruction stone": 123,
+    "guardian stone": 369
+   },
+   {
+    "weapon tuning stone": 4,
+    "armour tuning stone": 12,
+    "destruction stone": 132,
+    "guardian stone": 396
+   },
+   {
+    "weapon tuning stone": 4,
+    "armour tuning stone": 12,
+    "destruction stone": 141,
+    "guardian stone": 423
+   },
+   {
+    "weapon tuning stone": 4,
+    "armour tuning stone": 12,
+    "destruction stone": 150,
+    "guardian stone": 450
+   },
+   {
+    "weapon tuning stone": 5,
+    "armour tuning stone": 15,
+    "destruction stone": 159,
+    "guardian stone": 477
+   },
+   {
+    "weapon tuning stone": 6,
+    "armour tuning stone": 18,
+    "destruction stone": 168,
+    "guardian stone": 504
+   },
+   {
+    "weapon tuning stone": 7,
+    "armour tuning stone": 21,
+    "destruction stone": 211,
+    "guardian stone": 633
+   }
+  ],
+  "accessory": [
+   {
+    "treasure core": 7,
+    "accessory core": 21
+   },
+   {
+    "treasure core": 8,
+    "accessory core": 24
+   },
+   {
+    "treasure core": 9,
+    "accessory core": 27
+   },
+   {
+    "treasure core": 10,
+    "accessory core": 30
+   },
+   {
+    "treasure tuning stone": 3,
+    "accessory tuning stone": 9,
+    "treasure core": 11,
+    "accessory core": 33
+   },
+   {
+    "treasure tuning stone": 3,
+    "accessory tuning stone": 9,
+    "treasure core": 11,
+    "accessory core": 33
+   },
+   {
+    "treasure tuning stone": 3,
+    "accessory tuning stone": 9,
+    "treasure core": 12,
+    "accessory core": 36
+   },
+   {
+    "treasure tuning stone": 4,
+    "accessory tuning stone": 12,
+    "treasure core": 13,
+    "accessory core": 39
+   },
+   {
+    "treasure tuning stone": 4,
+    "accessory tuning stone": 12,
+    "treasure core": 15,
+    "accessory core": 45
+   },
+   {
+    "treasure tuning stone": 4,
+    "accessory tuning stone": 12,
+    "treasure core": 16,
+    "accessory core": 48
+   },
+   {
+    "treasure tuning stone": 4,
+    "accessory tuning stone": 12,
+    "treasure core": 17,
+    "accessory core": 51
+   },
+   {
+    "treasure tuning stone": 4,
+    "accessory tuning stone": 12,
+    "treasure core": 18,
+    "accessory core": 54
+   },
+   {
+    "treasure tuning stone": 5,
+    "accessory tuning stone": 15,
+    "treasure core": 20,
+    "accessory core": 60
+   },
+   {
+    "treasure tuning stone": 6,
+    "accessory tuning stone": 18,
+    "treasure core": 22,
+    "accessory core": 66
+   },
+   {
+    "treasure tuning stone": 7,
+    "accessory tuning stone": 21,
+    "treasure core": 28,
+    "accessory core": 84
+   }
+  ]
+ },
+ "companion_expedition": {
+  "destruction stone shard": {
+   "from_stage": 400,
+   "a_minute": [
+    11,
+    12,
+    13,
+    17,
+    22,
+    25,
+    28,
+    31,
+    36,
+    41,
+    46,
+    52
+   ]
+  },
+  "guardian stone shard": {
+   "from_stage": 700,
+   "a_minute": [
+    33,
+    36,
+    39,
+    51,
+    66,
+    75,
+    84,
+    93,
+    108,
+    123,
+    138,
+    156
+   ]
+  },
+  "fusion shard": {
+   "from_stage": 1000,
+   "a_minute": [
+    5,
+    6,
+    7,
+    8,
+    11,
+    13,
+    14,
+    16,
+    18,
+    21,
+    24,
+    26
+   ]
+  },
+  "treasure core shard": {
+   "from_stage": 1500,
+   "a_minute": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    4,
+    4,
+    5
+   ]
+  },
+  "accessory core shard": {
+   "from_stage": 2000,
+   "a_minute": [
+    3,
+    3,
+    3,
+    6,
+    6,
+    6,
+    9,
+    9,
+    9,
+    12,
+    12,
+    15
+   ]
+  }
+ },
  "coin_shop": [
   {
    "item": "destruction stone",
@@ -2045,35 +2302,35 @@
    "item": "destruction stone",
    "count": 1,
    "cost": 1000,
-   "with": "생명의 파괴석 조각",
+   "with": "destruction stone shard",
    "limit": null
   },
   {
    "item": "guardian stone",
    "count": 1,
    "cost": 1000,
-   "with": "생명의 수호석 조각",
+   "with": "guardian stone shard",
    "limit": null
   },
   {
    "item": "fusion",
    "count": 1,
    "cost": 1000,
-   "with": "루멘테르 융화 재료 조각",
+   "with": "fusion shard",
    "limit": null
   },
   {
    "item": "accessory core",
    "count": 1,
    "cost": 2000,
-   "with": "장신구 마력핵 조각",
+   "with": "accessory core shard",
    "limit": null
   },
   {
    "item": "treasure core",
    "count": 1,
    "cost": 2000,
-   "with": "보구 마력핵 조각",
+   "with": "treasure core shard",
    "limit": null
   }
  ],

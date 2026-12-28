@@ -201,8 +201,7 @@ pub fn reroll_gold(slot: &str) -> f64 {
     FILE.polishing.reroll.gold[side(slot)]
 }
 
-/// Whether a line can't be rerolled any more: a flash of the best kind its place has. That the best kind is the
-/// rarest is taken from the notice's words, not checked.
+/// Whether a line can't be rerolled any more: a flash of the best kind its place has, which is the rarest.
 pub fn is_best(line: &Opened) -> bool {
     let best = match line.place {
         3 | 5 => Kind::Special,

@@ -15,6 +15,8 @@ sys.path.insert(0, str(ROOT / "scanner_setup/game_files"))
 import history  # noqa: E402
 
 NAMES = {
+    "생명의 파괴석 조각": "destruction stone shard", "생명의 수호석 조각": "guardian stone shard", "루멘테르 융화 재료 조각": "fusion shard",
+    "보구 마력핵 조각": "treasure core shard", "장신구 마력핵 조각": "accessory core shard",
     "생명의 파괴석": "destruction stone", "생명의 수호석": "guardian stone", "루멘테르 융화 재료": "fusion", "장신구 마력핵": "accessory core",
     "보구 마력핵": "treasure core", "장신구 마력 제어기": "accessory line reroll", "보구 마력 제어기": "treasure line reroll",
     "고대 무기 조율석": "weapon tuning stone", "고대 방어구 조율석": "armour tuning stone", "고대 보구 조율석": "treasure tuning stone",
@@ -100,6 +102,11 @@ out = {
                           for r in rows("TrinityInfernoReward", "WHERE PrimaryKey = 1200")},
     "frontier_first_clear": [total(BOX[76100000 + i]["DropIndex"]) for i in range(15)],
     "frontier_weekly_level_1_gems": [sum(total(BOX[76101090 + i]["DropIndex"]).values()) for i in range(15)],
+    # one of the two a week, by the best stage
+    "frontier_weekly_support": {side: [total(BOX[76101060 + 2 * i + k]["DropIndex"]) for i in range(15)] for k, side in enumerate(("gear", "accessory"))},
+    # shards a minute for the roster; 1,000 make a stone or fusion, 2,000 a core
+    "companion_expedition": {name(r["RewardItemID"]): {"from_stage": r["UnlockStage"], "a_minute": [r[f"RewardAmountGrade{g:02}"] for g in range(1, 13)]}
+                             for r in rows("CompanionIdleGameMine") if r.get("RewardItemID")},
     "coin_shop": offers(2400), "growth_material_shop": offers(2000), "snow_festival_shop": offers(9999),
 }
 (Path(__file__).parent / "sources.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
