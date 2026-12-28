@@ -143,9 +143,19 @@ impl Character {
         });
         self.infusion.insert(slot.to_string(), shown.collect());
         self.slots.get_mut(slot).unwrap().2 = phase;
-        let now = before - old + self.infusions();
-        self.base_attack = now.base_attack();
-        self.cp = now.cp(self.orb());
+        self.now(before - old + self.infusions());
+    }
+
+    /// the same for a piece honed to a level
+    pub fn hone(&mut self, piece: &str, level: usize) {
+        let (before, old) = (self.total(), self.honing());
+        self.slots.get_mut(piece).unwrap().1 = level;
+        self.now(before - old + self.honing());
+    }
+
+    fn now(&mut self, total: Part) {
+        self.base_attack = total.base_attack();
+        self.cp = total.cp(self.orb());
     }
 
     pub fn honing(&self) -> Part {

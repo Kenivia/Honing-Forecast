@@ -708,9 +708,10 @@ pub struct Stats {
     pub scrolls: Vec<f64>,
     /// chance to end at each phase from 1
     pub phase: Vec<f64>,
-    /// mean `Chain::worth` and `Chain::stop` at the end
+    /// mean `Chain::worth` and `Chain::stop` at the end, and the mean square of the first
     pub worth: f64,
     pub stop: f64,
+    pub square: f64,
     /// mean scrolls used after at least one infusion, by the phase from 1 they are used at
     pub late_scrolls: Vec<f64>,
 }
@@ -730,6 +731,7 @@ impl Solved<'_> {
             phase: vec![0.0; top + 1],
             worth: 0.0,
             stop: 0.0,
+            square: 0.0,
             late_scrolls: vec![0.0; top + 1],
         };
         let start = (self.first[phase - 1] + count) * n + set;
@@ -758,6 +760,7 @@ impl Solved<'_> {
                             Action::Stop => {
                                 out.phase[p] += m;
                                 out.worth += m * chain.worth[p][s];
+                                out.square += m * chain.worth[p][s].powi(2);
                                 out.stop += m * chain.stop[p][s];
                             }
                             Action::Scroll(k) => {

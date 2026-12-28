@@ -241,12 +241,10 @@ fn sweep(a: &Account, seed: u64) -> Vec<(String, f64, Stock)> {
 /// everything planned for one stock
 struct Planned {
     sure: Sure,
-    now: Need,
-    stages: Vec<Stage>,
+    plans: Vec<(Need, Vec<Stage>)>,
 }
 
 fn stocks(file: &str, rounds: usize, plays: usize) {
-    use Turn::*;
     let accounts = accounts();
     let market = Market::korea();
     // the same characters and stocks whichever accounts are picked
@@ -258,7 +256,6 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
     let gems = Runs::read(file);
     let piles = read_piles();
     let uncut = std::env::var("PILE").map_or(0, |x| x.parse().unwrap());
-    let order = [Gems, Slots(true), Slots(false)];
     // infused as they are, and up to a price
     let grown = [0.0, 1e6, 3e6];
     let count = sweep(&accounts[0], 0).len();
@@ -308,13 +305,17 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
         let mine = gems.get(&key(account.character.cp)).cloned();
         let runs = mine.unwrap_or_default().with(pile);
         let mut slots = slots(&c, &market, true);
-        let mut planned = |stock: &Stock| {
-            let sure = Sure::new(&c, &market, stock, rounds, 8.0);
-            let (now, stages) = plan(&order, &sure.need, &mut slots, &runs, &market, stock);
-            Planned { sure, now, stages }
+        let mut planned = |stock: &Stock, tables: bool| {
+            let mut sure = Sure::new(&c, &market, stock, rounds, 8.0);
+            if tables {
+                sure = sure.tabled(&c, &market, stock, rounds);
+            }
+            let plans = plans(&sure, &mut slots, &runs, &market, stock);
+            Planned { sure, plans }
         };
-        let without = blind[a * grown.len() + g].get_or_init(|| planned(&Stock::default()));
-        let with = planned(&stock);
+        let without = blind[a * grown.len() + g].get_or_init(|| planned(&Stock::default(), true));
+        // honing by groups has a plan of its own
+        let (with, by_sets) = (planned(&stock, true), planned(&stock, false));
         let fresh = hf_cp::gate::slots(&c, &market, true);
         let mut least = Bounds::new(&c, &with.sure, fresh, &runs, &market, &stock);
         let planning = t.elapsed().as_secs_f64();
@@ -329,13 +330,15 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
             // policies share their luck, cases don't
             let case = (number as u64) << 8 | need as u64;
             let mut go = |p: &Planned, again: (usize, Within)| -> Vec<Paid> {
+                let (all, own) = (&p.plans, &mut slots);
+                let stages = chosen(&c, &market, &stock, all, &p.sure, own, &runs, need, again).1;
                 (0..plays)
                     .map(|k| {
                         play(
                             &c,
                             &market,
                             &stock,
-                            &p.stages,
+                            stages,
                             &p.sure,
                             &mut slots,
                             &runs,
@@ -347,13 +350,15 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
                     .collect()
             };
             // by groups, planned again after the game's streaks of taps, only after every upgrade, and after every tap
-            let [counted, streaks, upgrades, taps] =
-                [Within::Groups, Within::Streak, Within::Never, Within::Tap]
-                    .map(|w| go(&with, (6, w)));
+            let counted = go(&with, (6, Within::Groups));
+            let [streaks, upgrades, taps] =
+                [Within::Streak, Within::Never, Within::Tap].map(|w| go(&by_sets, (6, w)));
             let ignored = go(without, (0, Within::Never));
             let first = |v: &[Paid]| v.iter().map(|x| x.score).collect::<Vec<f64>>();
             let saved = |v: &[Paid]| mean(&v.iter().map(|x| x.saved).collect::<Vec<f64>>());
-            paid.push(json!({"need": need, "bound": least.by_price(need).0, "planned": with.now.at(need),
+            let planned = with.plans.iter().map(|p| p.0.at(need));
+            let planned = planned.fold(f64::INFINITY, f64::min);
+            paid.push(json!({"need": need, "bound": least.by_price(need).0, "planned": planned,
                 "paid": mean(&first(&counted)), "by streaks": mean(&first(&streaks)), "by upgrades": mean(&first(&upgrades)), "by taps": mean(&first(&taps)),
                 "saved": saved(&counted), "saved by upgrades": saved(&upgrades), "saved by taps": saved(&taps),
                 "ignored": mean(&first(&ignored))}));
@@ -380,7 +385,6 @@ fn coins(file: &str, parts: usize, plays: usize) {
         _ => COIN_1,
     };
     let gems = Runs::read(file);
-    let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
     // nothing, balanced 0.3, 1 and 3, the two real ones
     let sizes = [0.0, 3e3, 3e4, 1e5];
     // the states' own coins are of the first kind
@@ -443,7 +447,15 @@ fn coins(file: &str, parts: usize, plays: usize) {
                     sures.push((honed, Sure::more(&c, &market, &honed, 6, 8.0, &also)));
                     sures.len() - 1
                 });
-            let now = plan(&order, &sures[k].1.need, &mut slots, &runs, &market, &stock).0;
+            let now = plan(
+                &ORDERS[0][1..],
+                &sures[k].1,
+                &mut slots,
+                &runs,
+                &market,
+                &stock,
+            )
+            .0;
             (needs.map(|n| now.at(n)), k)
         };
         let (none, first) = planned(&Split::default(), &mut sures);
@@ -506,21 +518,26 @@ fn coins(file: &str, parts: usize, plays: usize) {
                     let stock = opened(&own, &chest, &split);
                     let k = planned(&split, &mut sures).1;
                     let sure = Sure::more(&c, &market, &stock, 6, 8.0, &by(&sures[k].1));
+                    let sure = sure.tabled(&c, &market, &stock, 6);
                     let mut slots = self::slots(&c, &market, true);
-                    let stages = plan(&order, &sure.need, &mut slots, &runs, &market, &stock).1;
+                    let all = plans(&sure, &mut slots, &runs, &market, &stock);
+                    let again = (6, Within::Groups);
+                    let (own, need) = (&mut slots, needs[n]);
+                    let stages =
+                        chosen(&c, &market, &stock, &all, &sure, own, &runs, need, again).1;
                     let gold: Vec<f64> = (0..plays)
                         .map(|k| {
                             play(
                                 &c,
                                 &market,
                                 &stock,
-                                &stages,
+                                stages,
                                 &sure,
                                 &mut slots,
                                 &runs,
-                                needs[n],
-                                (6, Within::Groups),
-                                &mut Luck::new((i as u64) << 8 | needs[n] as u64, k as u64),
+                                need,
+                                again,
+                                &mut Luck::new((i as u64) << 8 | need as u64, k as u64),
                             )
                             .score
                         })
@@ -650,7 +667,7 @@ fn piles_of(file: &str, plays: usize, all: &[(Account, Worn)], buyers: &[Buyer])
         let order = [Turn::Slots(true), Turn::Slots(false)];
         let none = Runs::default();
         let mut slots = slots(&c, &market, true);
-        let after = plan(&order, &sure.need, &mut slots, &none, &market, &stock).0;
+        let after = plan(&order, &sure, &mut slots, &none, &market, &stock).0;
         let runs = gems[&key(cp)]
             .clone()
             .with(piles[&(count, key(cp))].clone());

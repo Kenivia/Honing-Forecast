@@ -61,11 +61,12 @@ fn small(file: &str) {
     let accounts: Vec<Account> = Account::read().into_iter().filter(|a| !a.held).collect();
     let (market, gems) = (Market::korea(), Runs::read(file));
     // what is played, % CP, part of "enough" owned
-    let turns: [(&str, &[Turn]); 4] = [
+    let turns: [(&str, &[Turn]); 5] = [
         ("honing", &[]),
         ("accessories", &[Turn::Slots(false)]),
         ("relic, seal", &[Turn::Slots(true)]),
         ("gems", &[Turn::Gems, Turn::Slots(false)]),
+        ("honing first", &[Turn::Honing, Turn::Slots(false)]),
     ];
     let mut jobs = vec![];
     for a in (0..accounts.len()).step_by(4) {
@@ -83,14 +84,17 @@ fn small(file: &str) {
     let out = Mutex::new(());
     work(jobs.len(), |i| {
         let (a, t, part, w) = jobs[i];
-        // the replanning is the honing's
-        if t > 0 && w > 0 && w != 4 {
+        // the replanning is the honing's, and only groups can go first
+        if t > 0 && w > 0 && w != 4 || t == 4 && w == 0 {
             return;
         }
         let mut rng = StdRng::seed_from_u64(a as u64);
         let c = infused(&accounts[a].character, &market, 3e6, &mut rng);
         let stock = owned(&accounts[a], part);
-        let sure = Sure::new(&c, &market, &stock, 2, 8.0);
+        let mut sure = Sure::new(&c, &market, &stock, 2, 8.0);
+        if w == 4 {
+            sure = sure.tabled(&c, &market, &stock, 2);
+        }
         let mut slots = slots(&c, &market, true);
         let runs = match t {
             3 => gems
@@ -99,7 +103,7 @@ fn small(file: &str) {
                 .unwrap_or_default(),
             _ => Runs::default(),
         };
-        let stages = plan(turns[t].1, &sure.need, &mut slots, &runs, &market, &stock).1;
+        let stages = plan(turns[t].1, &sure, &mut slots, &runs, &market, &stock).1;
         for need in [0.3, 1.0] {
             let start = Instant::now();
             // ever longer plays, as far as there is time
@@ -153,7 +157,6 @@ fn noise(file: &str, count: u64) {
     let only = |k: &str, v: &str| std::env::var(k).map_or(true, |x| x == v);
     let accounts: Vec<Account> = Account::read().into_iter().filter(|a| !a.held).collect();
     let (market, gems) = (Market::korea(), Runs::read(file));
-    let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
     let every: usize = std::env::var("EVERY").map_or(1, |x| x.parse().unwrap());
     let mut jobs = vec![];
     for (s, part) in [0.0, 0.3, 1.0, 3.0].into_iter().enumerate() {
@@ -184,15 +187,20 @@ fn noise(file: &str, count: u64) {
             .cloned()
             .unwrap_or_default();
         let mut slots = slots(&c, &market, true);
+        // honing by groups has a plan of its own
         let sure = Sure::new(&c, &market, &stock, 6, 8.0);
-        let (now, stages) = plan(&order, &sure.need, &mut slots, &runs, &market, &stock);
+        let sures = [sure.clone(), sure.tabled(&c, &market, &stock, 6)];
+        let all = [0, 1].map(|k| plans(&sures[k], &mut slots, &runs, &market, &stock));
         let mut rows = vec![];
         let names: Vec<_> = (slots.iter()).map(|s| (s.name, s.treasure)).collect();
-        let turns: Vec<&str> = ["gems"]
-            .into_iter()
-            .chain(names.iter().filter(|n| n.1).map(|n| n.0))
-            .chain(names.iter().filter(|n| !n.1).map(|n| n.0))
-            .collect();
+        // what `along` goes by
+        let turns = |s: &Stage| -> Vec<&str> {
+            match s.turn {
+                Turn::Honing => vec![],
+                Turn::Gems => vec!["gems"],
+                Turn::Slots(t) => (names.iter().filter(|n| n.1 == t).map(|n| n.0)).collect(),
+            }
+        };
         for need in [1.0, 4.0, 8.0] {
             if !only("NEED", &need.to_string()) {
                 continue;
@@ -203,26 +211,31 @@ fn noise(file: &str, count: u64) {
                     continue;
                 }
                 let t = Instant::now();
+                let by = (again.1 == Within::Groups) as usize;
+                let (sure, own) = (&sures[by], &mut slots);
+                let (planned, stages) =
+                    chosen(&c, &market, &stock, &all[by], sure, own, &runs, need, again);
                 let mut plays = vec![];
                 let mut along: Vec<Vec<f64>> = vec![];
                 let mut back = vec![];
                 for k in 0..count {
                     let luck = &mut Luck::new(case, k);
                     let p = play(
-                        &c, &market, &stock, &stages, &sure, &mut slots, &runs, need, again, luck,
+                        &c, &market, &stock, stages, sure, &mut slots, &runs, need, again, luck,
                     );
                     plays.push([p.gold, p.score, p.saved]);
                     along.push(p.along);
                     back.push(p.back);
                 }
-                rows.push(json!({"need": need, "way": name, "planned": now.at(need),
+                let turns: Vec<&str> = stages.iter().flat_map(turns).collect();
+                rows.push(json!({"need": need, "way": name, "planned": planned, "turns": turns,
                     "seconds": t.elapsed().as_secs_f64(), "plays": plays, "along": along, "back": back}));
             }
         }
         let _lock = out.lock().unwrap();
         println!(
             "{}",
-            json!({"cp": accounts[a].character.cp, "owned": part, "turns": turns, "rows": rows})
+            json!({"cp": accounts[a].character.cp, "owned": part, "rows": rows})
         );
     });
 }
@@ -251,10 +264,9 @@ fn error(file: &str) {
             ..Default::default()
         };
         let sure = Sure::new(&c, &market, &stock, 6, 8.0);
-        let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
         let mut slots = slots(&c, &market, true);
         let [x, y] =
-            [one, &other].map(|r| plan(&order, &sure.need, &mut slots, r, &market, &stock).0);
+            [one, &other].map(|r| plan(&ORDERS[0], &sure, &mut slots, r, &market, &stock).0);
         let of = |need: f64| 100.0 * (x.at(need) / y.at(need) - 1.0) / 2f64.sqrt();
         out.lock().unwrap().push([1.0, 4.0, 8.0].map(of));
     });

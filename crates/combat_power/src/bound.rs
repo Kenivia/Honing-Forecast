@@ -16,7 +16,9 @@
 //! honing with owned materials: none or all of the juice on a tap, as the game's streaks have it, and an armour piece
 //! given up halfway begins anew (against small cases solved in full that is worth nothing).
 use crate::character::Character;
-use crate::gate::{Bench, FINE, LEAST, Levels, PARTS, PIECES, Runs, Slot, Sure, core};
+use crate::gate::{
+    Bench, FINE, GEMS_FAR, LEAST, Levels, Need, PARTS, PIECES, Runs, STEP, Slot, Sure, core,
+};
 use crate::groups::{self, Given, Group, Steps};
 use crate::infusion::{CORES, Keep, Solved};
 use crate::luck::Luck;
@@ -94,6 +96,9 @@ pub struct Bounds<'a> {
     runs: &'a Runs,
     market: &'a Market,
     stock: &'a Stock,
+    /// Only gems bought by the rules: their runs are known in hindsight like slots, in place of `gems`, which are left for
+    /// `by_price`.
+    rules: bool,
     /// by price of CP: the most that slots save, and the parts of core prices for it
     slots_save: Vec<(f64, [f64; 2])>,
     /// by need, what `by_price` found
@@ -128,6 +133,7 @@ impl<'a> Bounds<'a> {
             curves: vec![],
             gems: vec![],
             slots,
+            rules: false,
             runs,
             market,
             stock,
@@ -161,6 +167,49 @@ impl<'a> Bounds<'a> {
         }
         all.slots_save = (0..PRICES).map(|k| all.slots_at(price(k))).collect();
         all
+    }
+
+    /// The same where gems are only bought by a rule of `run::RULES`, picked at any time: what no order of play can beat.
+    pub fn by_rules(mut self) -> Bounds<'a> {
+        assert!(self.runs.pile.is_empty());
+        self.rules = true;
+        self
+    }
+
+    /// the curves to choose from in hindsight
+    fn gem_curves(&self) -> std::ops::Range<usize> {
+        0..if self.rules { 0 } else { self.gems.len() }
+    }
+
+    /// By play, each stop of a run of gems: % CP and gold, its luck taken off by what gems are worth at a price of CP.
+    fn walks(&self, rule: usize, cp: f64, (plays, case): (usize, u64)) -> Vec<Vec<(f64, f64)>> {
+        let far = GEMS_FAR - 1.0;
+        let line = (0..Need::len(far)).map(|i| cp * i as f64 * STEP);
+        let runs = &self.runs.by[rule];
+        let on = runs.left(0, &Need(line.collect(), vec![]), far).on;
+        // the pilot (`!case`) picks prices, so it has runs that nothing is judged by
+        let runs = if case > u64::MAX / 2 {
+            &runs.plan
+        } else {
+            &runs.play
+        };
+        let worth = |gained: f64| {
+            let x = (gained / STEP).min(on.len() as f64 - 1.001);
+            on[x as usize] * (1.0 - x.fract()) + on[x as usize + 1] * x.fract()
+        };
+        let walk = |play: usize| {
+            let k = Luck::new(case, play as u64).nth(runs.len()).unwrap();
+            let (mut gold, mut gained) = (0.0, 0.0);
+            let mut out = vec![(0.0, 0.0)];
+            for s in &runs[k] {
+                let mean: f64 = s.ways.iter().map(|w| w.0 * worth(gained + w.1)).sum();
+                gold += s.gold - (worth(gained + s.ways[s.came].1) - mean);
+                gained += s.gain;
+                out.push((gained, gold));
+            }
+            out
+        };
+        (0..plays).map(walk).collect()
     }
 
     fn curve(&self, prices: &Amounts) -> Curve {
@@ -342,7 +391,7 @@ impl<'a> Bounds<'a> {
         // its step.
         let n = last.len() - 1;
         let mut last = last.to_vec();
-        if let Some(curve) = self.gems.get(at.gems) {
+        if let Some(curve) = self.gems.get(at.gems).filter(|_| !self.rules) {
             let (old, wide) = (last.clone(), (LEAST / FINE).round() as usize);
             for (i, gold) in curve.iter().enumerate().skip(1) {
                 let by = i * wide + wide / 2;
@@ -377,6 +426,22 @@ impl<'a> Bounds<'a> {
         let last: Vec<f64> = (0..=cells)
             .map(|i| last[((i as f64 * cell / FINE + 1e-9) as usize).min(n)])
             .collect();
+        // after a known run of gems, by whichever rule is the best in that world
+        let walks = |rule| self.walks(rule, at.cp, (plays, case));
+        let walks: Vec<Vec<Vec<(f64, f64)>>> = match self.rules {
+            true => (0..self.runs.by.len()).map(walks).collect(),
+            false => vec![],
+        };
+        let after = |play: usize| {
+            let mut out = last.clone();
+            for (gain, gold) in walks.iter().flat_map(|w| &w[play][1..]) {
+                let by = ((gain / cell).ceil() as usize).min(cells);
+                for k in 0..=cells {
+                    out[k] = out[k].min(gold + last[k.saturating_sub(by)]);
+                }
+            }
+            out
+        };
         // What costs more than the best play can't be in it, so a slot's luck is only followed as far. That is known
         // once it is found: tried with a likely figure first.
         let paid_out = self.curves[at.curve].owned + self.owned_cores(at);
@@ -389,8 +454,11 @@ impl<'a> Bounds<'a> {
         (0..plays)
             .map(|play| {
                 let luck = Luck::new(case, play as u64);
-                let by =
-                    |gold: f64| hindsight(&roads, &kinds, &last, cell, gold, most.is_some(), &luck);
+                let last = after(play);
+                // bad luck with gems comes out under nothing, and slots may cost as much more
+                let low = last.iter().fold(0.0f64, |a, b| a.min(*b));
+                let all = most.is_some();
+                let by = |gold: f64| hindsight(&roads, &kinds, &last, cell, gold - low, all, &luck);
                 match most {
                     Some(most) => by(most).into_iter().map(|x| x.min(most)).collect(),
                     None => {
@@ -421,15 +489,16 @@ impl<'a> Bounds<'a> {
         ((gold - paid_out).max(0.0), error)
     }
 
-    /// The same with owned stones and juice at what they really cost.
+    /// The same with owned stones and juice at what they really cost. `gold` is about what comes out, the scale to tune by:
+    /// not by `by_price`, which is next to 0 where gems are cheap.
     fn judge_honed(
         &mut self,
         need: f64,
         at: At,
         (plays, case): (usize, u64),
         real: bool,
+        gold: f64,
     ) -> (f64, f64) {
-        let gold = self.by_price(need).0.max(1.0);
         let need = sum_for(&self.character, need);
         let mut last = vec![NEVER; (need / FINE) as usize + 1];
         for p in &self.purchases {
@@ -490,7 +559,7 @@ impl<'a> Bounds<'a> {
                     ..best
                 });
             }
-            tried.extend((0..self.gems.len()).map(|gems| At { gems, ..best }));
+            tried.extend(self.gem_curves().map(|gems| At { gems, ..best }));
             tried.extend(curves.iter().map(|&curve| At { curve, ..best }));
             for treasure in [false, true] {
                 for part in self.parts(treasure) {
@@ -512,7 +581,7 @@ impl<'a> Bounds<'a> {
         }
         // between two curves for gems is one too
         for part in [0.5, 0.25] {
-            for other in 0..self.gems.len() {
+            for other in self.gem_curves() {
                 let mix = |(a, b): (&f64, &f64)| (1.0 - part) * a + part * b;
                 let both = self.gems[best.gems].iter().zip(&self.gems[other]);
                 let curve = both.map(mix).collect();
@@ -544,9 +613,12 @@ impl<'a> Bounds<'a> {
                 }
             }
         }
+        // no run of gems twice
+        let runs = self.runs.by.iter().filter(|_| self.rules);
+        let plays = runs.map(|r| r.play.len()).fold(plays, usize::min);
         let (of, real) = ((plays, case), real.contains(&true));
         let (gold, error) = match self.stock.0[..HONED].iter().any(|x| *x > 0.0) {
-            true => self.judge_honed(need, best, of, real),
+            true => self.judge_honed(need, best, of, real, most.max(1.0)),
             false => self.judge(need, best, of, real),
         };
         (gold, error, best)

@@ -24,7 +24,7 @@
 
 \title{Spending gold on combat power:\\ statement of the problem}
 \author{}
-\date{26 December 2026}
+\date{27 December 2026}
 
 \begin{document}
 \maketitle
@@ -860,6 +860,112 @@ Play both with the same luck: the one ahead stays ahead. If neither rises it kee
 \end{proof}
 
 So such a thing is left just after its level rose or a good roll came, never just before a level that is sure to come. For each level and lines the policy is one number: how many tries since the last rise it takes for going on to be right.
+
+\section{In which order}\label{sec:order}
+
+Proposition~\ref{prop:first} puts the projects in stages after all others, whatever stats they share. It leaves open the order among projects whose gain is luck, and every order where stock is owned.
+Take two systems $A$ and $B$, each a project or a group of them, with luck of their own. What is paid and still to pay once they have ended in $a$ and $b$ is $J(a, b)$, any function: they may share a target, a stat or a stock.
+\emph{$A$ first} means that $A$ is finished before $B$ begins, with no way back.
+
+\subsection{Only what is known matters}
+
+Let $T_{AB}$ be the least mean cost with $A$ first, $T_{BA}$ with $B$ first, $T$ if the player may change over at any time, and $T_0$ if neither may look at how the other went. Knowing more never costs, so $T \le T_{AB},\, T_{BA} \le T_0$. And
+\[
+  T_{BA} - T_{AB} \;=\; (T_0 - T_{AB}) - (T_0 - T_{BA}) :
+\]
+$A$ goes first just if its luck is worth more to $B$ than the luck of $B$ is to $A$. An order does nothing else.
+
+\begin{proposition}\label{prop:order}
+Let $f$ and $g$ be any functions with $J(a, b) \ge f(a) + g(b)$ for all ends. Let $a$ be where $A$ ends if it is played the best way for an end that costs $f$, alone, and $b$ the same for $B$ and $g$. Then
+\[
+  T_{AB} - T \;\le\; \E\bigl[\, J(a, b) - f(a) - g(b) \,\bigr] ,
+\]
+and the same for $T_{BA}$.
+\end{proposition}
+
+\begin{proof}
+If the ends cost $f(a) + g(b)$, the two are solved apart (Proposition~\ref{prop:separate}), for some $T_f + T_g$ in any order. As $J$ is no less, $T_f + T_g \le T$. Playing those two policies one after the other costs $T_f + T_g$ and the right-hand side, and $T_{AB}$ is no more than that.
+\end{proof}
+
+With one price of CP for $f$ and $g$ this says:
+\begin{itemize}
+  \item \textbf{Where CP costs the same everywhere and no end passes the target, no order is better than another.} What is left to pay is then a sum, and the right-hand side is $0$. Passing the target is worth nothing, which is reason enough for an order: let 1 be missing at a price of 1, let $A$ cost $0.3$ and give 1 half the time, and $B$ cost $0.6$ and give 1 three times in four. $A$ first costs $0.725$, $B$ first $0.8$.
+  \item \textbf{Otherwise an order loses at most how far the real cost lies over a line of one price,} on average where the two end.
+  \item \textbf{A shared stat is part of $J$.} It adds what the sum gets wrong (Section~\ref{sec:adding}), no more.
+\end{itemize}
+
+\subsection{What is done in any case}
+
+\begin{proposition}\label{prop:sure}
+Let a policy take $x$ as its first action on $A$, however $B$ goes and at whatever time. Then there is a policy that begins with $x$ and costs the same on average. This holds for any $J$.
+\end{proposition}
+
+\begin{proof}
+Draw what comes of $x$ at the start, and go on as before without looking at it until the old policy takes $x$. As $A$ does not move before that and $B$ knows nothing of it, all chances are the same.
+\end{proof}
+
+So what is done in any case may be done first, and then it pays to look:
+\begin{itemize}
+  \item \textbf{Two systems differ only in what is in doubt.} The part of each that is done in any case can be done at once, in any order.
+  \item \textbf{What teaches nothing can wait.} If nothing depends on how $y$ comes out until $x$ is done, then $x$ is done in any case, and goes before $y$.
+  \item \textbf{With owned stock honing teaches something:} how much of the stock is left, and so what honing on costs. Then it need not go last. Without any, all that is learnt is gold already spent.
+  \item \textbf{Once all of the stock is used up it goes last again.} From there on every unit costs the market price, so Proposition~\ref{prop:first} holds as it stands. What owned stock leaves open is when that stock is used.
+\end{itemize}
+
+\subsection{Which of two goes first}\label{sec:rule}
+
+``The less random goes last'' is true where one is not random at all (Proposition~\ref{prop:first}). In between it is not.
+
+\begin{example}
+A gain of 3 is missing, and 1 costs $\frac98$ for sure. $A$ can be tried once for $1$ and gives 1 or 3, evenly. $B$ can be tried once for $1$ and gives 0, 2 or 4 with chances $\frac14, \frac12, \frac14$: the same mean, more spread. $A$ first costs $\frac{57}{32}$, $B$ first $\frac{65}{32}$, as $A$ is there after one try twice as often.
+\end{example}
+
+Where everything curves evenly there is an exact answer. Around the plan that is best on average, let each system give $m$ more for $m^2 / (2 f)$ gold over the going price. So $f$ is how much more gain it yields per rise of the price: its \emph{flexibility}. Let its \emph{luck} $v$ be the variance of what it gives. The luck of the two is independent, does not depend on how much is asked for, and is all out before the system has to answer. Real systems draw new luck with every step, so this is a picture of them and not a bound. Let $J$ curve by $k_A$ and $k_B$ in what each gives, and by $h$ in both together.
+
+\begin{proposition}\label{prop:two}
+Let $1 + k_A f_A$, $1 + k_B f_B$ and $D = (1 + k_A f_A)(1 + k_B f_B) - h^2 f_A f_B$ be above $0$. Then
+\[
+  T_{BA} - T_{AB} \;=\; \frac{h^2 f_A f_B}{2 D} \left( \frac{v_A}{f_A (1 + k_A f_A)} - \frac{v_B}{f_B (1 + k_B f_B)} \right) ,
+  \qquad
+  T_{AB} - T \;=\; T_0 - T_{BA} .
+\]
+\end{proposition}
+
+\begin{proof}
+Whoever comes second knows both. Completing the square in its answer leaves what the first has given at a curvature lower by what the second can take up. Completing the square again gives
+\[
+  T_{AB} \;=\; \frac{v_A \bigl( k_A (1 + k_B f_B) - h^2 f_B \bigr)}{2 D} + \frac{v_B\, k_B}{2 (1 + k_B f_B)} ,
+\]
+and $T$ and $T_0$ in the same way, each with both terms of the first or both of the second kind.
+\end{proof}
+
+\begin{itemize}
+  \item \textbf{Much luck and little flexibility goes first.} The later system can take up the luck of the earlier one, not the other way round.
+  \item \textbf{A stronger tie $h$ alone does not change who goes first,} only how much is at stake. With a shared target the curvatures are one number, $k_A = k_B = h$, and then it does: as the price goes from flat to steep, the number to compare goes from $v / f$ to $v / f^2$, so flexibility counts for more.
+  \item \textbf{What no way back loses in one order is what the luck of the second would tell the first in the other.}
+  \item \textbf{Two ties.} With $R(d)$ to pay for a missing gain $d$ and gains $F(a, b)$, $h = R''\, F_a F_b - R'\, F_{ab}$. The first term is the shared target. The second is a shared stat: for sources of one percentage $F_{ab} = - F_a F_b / 100$ in \%CP. So in $h$ \emph{sharing a percentage is as if CP got 1\,\% dearer with every 1\,\%CP}, on top of how fast it does so anyway.
+\end{itemize}
+
+\begin{proposition}\label{prop:queue}
+Let systems $1, \dots, K$ with one target be played in this order, and let what comes last have the flexibility $\rho$ and no luck. Then luck costs
+\[
+  \sum_{i=1}^{K} \frac{v_i}{2 F_i} , \qquad F_i = f_i + \dots + f_K + \rho ,
+\]
+and no answers to it cost less. If all luck were known first it would cost $\sum_i v_i / (2 F_1)$. Of two neighbours with the flexibility $F$ after them, $i$ goes before $j$ just if
+\[
+  \frac{v_i}{f_i (f_i + F)} \;\ge\; \frac{v_j}{f_j (f_j + F)} .
+\]
+\end{proposition}
+
+\begin{proof}
+Of what is missing, $x$, a system takes the part $f / (f + F)$, which leaves $x^2 / (2 (f + F))$. Its luck adds $v$ to the mean of $x^2$. The rest is induction and the difference of two sums.
+\end{proof}
+
+\begin{itemize}
+  \item \textbf{A system without luck goes last,} and any order of such systems is as good as another.
+  \item \textbf{With three or more there is no number to sort by,} as the comparison depends on what comes after both. It is a scheduling problem with the cost $1/F$, and only linear and exponential costs have such a number (Rothkopf and Smith, Operations Research 32, 1984).
+  \item \textbf{Real costs go in steps.} A system often stands where its next stretch is much dearer than the last, so that a small change of the price moves nothing. Then less can be taken up than $f$ says, and less is lost by no way back. How well the rule does on real systems has to be measured.
+\end{itemize}
 
 \section{Adding a system}
 

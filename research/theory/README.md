@@ -4,6 +4,7 @@ The combat power (CP) problem stated mathematically, and its proofs in Lean. The
 
 - **`problem.tex`** (and `problem.pdf`, not in git): the statement to read. `latexmk -pdf problem.tex`, then `latexmk -c`.
 - **`lean/`**: the same definitions and propositions, checked. Follows the statement: change both together.
+- **`pairs.py`**: two made-up systems and a sure one, solved exactly, for what isn't proved about the order.
 
 Current work on the policy is `../combat-power-gate/README.md` (Part 2). Measured Part 1 results and policies are in `../experiments/combat power/README.md`, `../experiments/combat_power_hard_budget/README.md` and `../experiments/combat_power_target/README.md`.
 
@@ -52,8 +53,11 @@ In `lean/`. Needs [elan](https://github.com/leanprover/elan), which fetches the 
 | `TwoParts.lean` | 5 | A support's CP: the exact gain, and what adding systems up gets wrong |
 | `Foresight.lean` | 9.1 | Luck drawn beforehand; the best play in hindsight, its luck taken off, is under every policy (Proposition 11) |
 | `Linked.lean` | 9.4, 8.4 | Parts solved alone, the rest in hindsight (Proposition 14); two groups; gems at fair prices as such a part |
-| `Owned.lean` | 9.2 | A target with owned stock: a bound at fixed prices, and what planning again can save (Proposition 12) |
+| `Owned.lean` | 9.2, 11.2 | A target with owned stock: a bound at fixed prices, and what planning again can save (Proposition 12); once the stock is used up Proposition 6 holds again (`unsure_first_used_up`) |
 | `Shared.lean` | 9.3 | Sources that share a percentage, and a plain sum on top (Proposition 13) |
+| `Order.lean` | 11.1, 11.2 | One system finished before the other begins: what that can lose (Proposition 17); what is done in any case may be done first (Proposition 18) |
+| `OrderRule.lean` | 11.3 | Which of two goes first where costs curve evenly: the exact costs of both orders, of changing over at will and of neither seeing the other (Proposition 19) |
+| `OrderQueue.lean` | 11.3 | Any number of systems with one target in a row (Proposition 20) |
 | `Examples/Attempts.lean` | first example in 3 | The worked example computed exactly; the template for a game system |
 | `Examples/Lumps.lean` | second example in 3 | Three big purchases: the best is picked by no price (`never_picked`); what each target costs |
 | `Examples/Taps.lean` | 10.1 | Honing as the game has it, at any prices: never set back, juice first and then none; a project in stages (Proposition 15) |
@@ -101,6 +105,17 @@ The proof of Proposition 1 is our own (`Line.lean`), as there is one constraint 
 - **Never worse than the price bound, exact with the right guess** (`price_le_play`, `certificate_le_play`).
 - **A part that can be solved need not have its luck known** (`linked_le`, `Linked.lean`). Weapon with vambrace and the armour share no stock but fusion, so each is solved with its stock at what it really costs, told any guess of what is to pay after it; what the rest costs over the two guesses in each world is added. Any order of play is covered, changing over between them too. The guesses are tuned like prices (`Linked` in `bound.rs`).
 - On exact small cases it leaves 0.1 to 2% where the price bound leaves 3 to 24%, and on whole characters without stock or bought gems 2% (`../combat-power-gate/README.md`, "How far from the best"). In the literature: information relaxation (Brown, Smith and Sun, Operations Research 58, 2010).
+
+**What is proved about the order** in which whole systems are done (section 11; measured on real accounts in `../combat-power-gate/README.md`, "In which order"):
+
+- **An order only decides who sees whose luck.** Seeing more never costs (`blind_le_clumped`, `clumped_le_free`), so A goes before B just if A's luck is worth more to B than B's to A.
+- **What is done in any case may be done first,** at the same mean cost, whatever is shared (`sure_first`). So two systems differ only in what is in doubt, and what teaches nothing about the rest can wait.
+- **Without owned stock honing and purchases go last,** exactly, whatever stats are shared (Proposition 6). With some, how much is left after honing is luck that the others need to know. Once all of it is used up they go last again (`unsure_first_used_up`).
+- **Finishing one system before the next begins loses at most** how far the real cost lies over a line of one price of CP, on average where the two end (`free_le_clumped_add`). So no order matters where CP costs the same everywhere and nothing overshoots the target.
+- **"The less random goes last" is false in general:** with equal means and more spread, B first costs 65/32 and A first 57/32 in the example of the statement. Where costs curve evenly the number to compare is luck / (flexibility × (1 + curvature × flexibility)), luck being the variance of the gain, flexibility how much more a system gives per rise of the price (`Pair.goes_first`).
+- **How much it is, on 1,500 random pairs** (`python -X utf8 pairs.py apart 1500`, 40 seconds): the better order costs 0.13% more than changing over at will (2.6% at worst), the worse one 0.87% (12.4%). More luck first is right in 80%, more luck by flexibility in 89%; following either costs 0.2%.
+- **With three or more systems there is no number to sort by** (`swap_iff`): it depends on what comes after both. Nor is one known in the literature: it is a scheduling problem with a cost in 1/F, and only linear and exponential costs have such a number (Rothkopf and Smith, Operations Research 32, 1984). Gittins' and other indices are for the first success, not for sums. The Pandora's box literature ("riskier first") doesn't carry over either.
+- **A shared stat** changes how much an order matters, hardly which. Sharing a percentage acts as if CP got 1% dearer for every 1% CP gained; it gets 13 to 20% dearer by itself. At 4 and 8 times what two systems that only add to one percentage do to each other, the best order stayed the same in 95 to 99% of 700 random pairs (`pairs.py shared 700`).
 
 **What the game's own rules give, at any prices:**
 
@@ -163,7 +178,7 @@ By what they matter for the policy (`../combat-power-gate/`):
 
 1. **Two groups that don't know of each other** (Proposition 14): what one could do on seeing how the other went is given up. In a small case solved in full (a weapon and an armour piece with stock for some taps) that leaves 0 to 13%. A nearer bound would let the guesses depend on more than the gain, such as the stock left.
 2. **Gems: luck that doesn't even out.** The fair prices are means, but a small gain takes only a few gems. Whoever ends with it owns gems of at least its least cost, so buying is a walk along one line, which can be solved: 10 to 15% higher for one fixed target, tried but not built in (`../combat-power-gate/README.md`, "Buying astrogems"). An owned gem may also be used twice.
-3. **Which of the unsure projects goes first,** gems or a slot, is not proved, and with owned honing materials not even that they go before the sure ones: what a tap leaves of the stock can matter for them. The bound says what all of it can matter at most.
+3. **Which of the unsure projects goes first,** gems or a slot, is proved for evenly curved costs only (Proposition 19), and how much honing on owned stock goes before the rest not at all. Both are measured: 0.05% and 0.00% lost on exact cases by the order used (`../combat-power-gate/README.md`, "In which order"). A bound on finishing one system before the next, better than Proposition 17, is missing: that what no way back loses is at most what the second system's luck is worth to the first held in 78% of 1,500 random pairs and was broken by up to 1.2% (`pairs.py apart`).
 4. **Rules that skip states** (near sets of lines as one, wide steps of cores) have no bound of their own. Rounding every set down gives what a policy can reach, up what it can't beat; the plan takes means.
 5. **A plan is a mean.** Nothing limits a bad run but the most an upgrade can cost, above.
 6. **The hard budget** (section 3) has the price bound only. The hindsight bound works there too and was not tried.

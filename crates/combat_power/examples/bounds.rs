@@ -1,7 +1,8 @@
 //! What no policy can beat, on whole characters (`bound.rs`; research/combat-power-gate/README.md, "How far from the best").
 //! `bounds whole <runs file> <plays> <plays in hindsight>`: the plan, what is paid with its luck taken off, and
 //! both bounds (0 leaves the one in hindsight out): json lines on stdout. An empty file buys no gems. `EVERY=20` takes every 20th case from `FIRST` on,
-//! `GROWN=3e6` how far accounts are infused (1e6), `CP` some accounts.
+//! `GROWN=3e6` how far accounts are infused (1e6), `CP` some accounts. `RULES=1`: in hindsight, what no order of play can beat
+//! as long as gems are bought by the present rules.
 //! `bounds sums <ends>`: how far % CP added up over systems is from the truth, over random ends of a plan.
 use hf_cp::accounts::Account;
 use hf_cp::bound::{Bounds, sum_for};
@@ -77,24 +78,31 @@ fn whole(file: &str, plays: u64, hindsight: usize) {
         let runs = gems.get(&(account.character.cp.round() as i64)).cloned();
         let runs = runs.unwrap_or_default();
         let mut own = slots(&c, &market, true);
-        let sure = Sure::new(&c, &market, &stock, 6, 8.0);
-        let order = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
-        let (now, stages) = plan(&order, &sure.need, &mut own, &runs, &market, &stock);
-        let fresh = slots(&c, &market, true);
-        let mut under = Bounds::new(&c, &sure, fresh, &runs, &market, &stock);
+        let sure = Sure::new(&c, &market, &stock, 6, 8.0).tabled(&c, &market, &stock, 6);
+        let all = plans(&sure, &mut own, &runs, &market, &stock);
+        let under = || {
+            let fresh = slots(&c, &market, true);
+            Bounds::new(&c, &sure, fresh, &runs, &market, &stock)
+        };
+        let (mut under, mut known) = (under(), under());
+        if env("RULES", 0.0) > 0.0 {
+            known = known.by_rules();
+        }
         let needs = [1.0, 4.0, 8.0].map(|need| {
             let case = ((place * 10 + s) * 10) as u64 + need as u64;
+            let again = (6, Within::Groups);
+            let (planned, stages) =
+                chosen(&c, &market, &stock, &all, &sure, &mut own, &runs, need, again);
             let mut one = |k| {
-                let (stages, luck) = (&stages, &mut Luck::new(case, k));
-                let again = (6, Within::Groups);
+                let luck = &mut Luck::new(case, k);
                 play(&c, &market, &stock, stages, &sure, &mut own, &runs, need, again, luck).score
             };
             let paid: Vec<f64> = (0..plays).map(&mut one).collect();
             let began = Instant::now();
-            let mut row = json!({"need": need, "planned": now.at(need), "paid": mean(&paid), "by price": under.by_price(need).0,
+            let mut row = json!({"need": need, "planned": planned, "paid": mean(&paid), "by price": under.by_price(need).0,
                 "sure": [sure.need.at(need), sure.bound.at(need)]});
             if hindsight > 0 {
-                let (gold, error, at) = under.foresight(need, hindsight, 1_000_000 + case);
+                let (gold, error, at) = known.foresight(need, hindsight, 1_000_000 + case);
                 row["hindsight"] = json!([gold, error]);
                 row["at"] = json!({"cp": at.cp, "gem curve": at.gems, "cores": at.cores});
             }

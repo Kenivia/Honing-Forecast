@@ -7,7 +7,7 @@
 //! `EVERY=4` for a part of the cases, `ONLY=greedy,random` for some policies, `CP` for one account.
 use hf_cp::accounts::Account;
 use hf_cp::game::{Game, Guess, Owned, Paid, coins, scores};
-use hf_cp::gate::{Need, Runs, Slot, Stage, Sure, Turn, Within, infused, plan, slots};
+use hf_cp::gate::{Need, Runs, Slot, Stage, Sure, Within, chosen, infused, plans, slots};
 use hf_cp::luck::{Luck, Spoil, every};
 use hf_cp::policies::{Again, SIMPLE, play, simple};
 use hf_cp::system::{Market, Stock};
@@ -59,8 +59,6 @@ fn runs_of(gems: &HashMap<i64, Runs>, a: &Account) -> Runs {
     gems.get(&key).cloned().unwrap_or_default()
 }
 
-const ORDER: [Turn; 3] = [Turn::Gems, Turn::Slots(true), Turn::Slots(false)];
-
 /// the planner: how its plan is bent, and how it plans again
 const OURS: [(&str, f64, (usize, Within)); 4] = [
     ("ours", 1.0, (6, Within::Groups)),
@@ -69,7 +67,7 @@ const OURS: [(&str, f64, (usize, Within)); 4] = [
     ("ours, rest at 3", 3.0, (0, Within::Never)),
 ];
 
-/// the stages if all sure upgrades cost so many times as much as they do
+/// the plans if all sure upgrades cost so many times as much as they do
 fn bent(
     sure: &Sure,
     by: f64,
@@ -77,10 +75,11 @@ fn bent(
     runs: &Runs,
     m: &Market,
     s: &Stock,
-) -> Vec<Stage> {
+) -> Vec<(Need, Vec<Stage>)> {
     let more = |v: &Vec<f64>| v.iter().map(|x| by * x).collect();
-    let last = Need(more(&sure.need.0), more(&sure.need.1));
-    plan(&ORDER, &last, slots, runs, m, s).1
+    let mut bent = sure.clone();
+    bent.need = Need(more(&sure.need.0), more(&sure.need.1));
+    plans(&bent, slots, runs, m, s)
 }
 
 fn small(file: &str) {
@@ -177,6 +176,7 @@ fn whole(file: &str, count: u64, again: bool) {
         let c = infused(&all[a].character, &market, 1e6, &mut rng);
         let (stock, runs) = (part_of(&all[a], part), runs_of(&gems, &all[a]));
         let sure = Sure::new(&c, &market, &stock, 6, 8.0);
+        let tabled = sure.clone().tabled(&c, &market, &stock, 6);
         let mut slots = slots(&c, &market, true);
         let owned = || Owned {
             stock,
@@ -202,13 +202,20 @@ fn whole(file: &str, count: u64, again: bool) {
                     continue;
                 }
                 let t = Instant::now();
-                let stages = bent(&sure, by, &mut slots, &runs, &market, &stock);
+                let sure = match ways.1 {
+                    Within::Groups => &tabled,
+                    _ => &sure,
+                };
+                let (all, own) = (
+                    bent(sure, by, &mut slots, &runs, &market, &stock),
+                    &mut slots,
+                );
+                let stages = chosen(&c, &market, &stock, &all, sure, own, &runs, need, ways).1;
                 let (mut plays, mut own) = ([vec![], vec![]], vec![]);
                 for k in 0..count {
                     let mut luck = Luck::new(case, k);
                     let first = hf_cp::gate::play(
-                        &c, &market, &stock, &stages, &sure, &mut slots, &runs, need, ways,
-                        &mut luck,
+                        &c, &market, &stock, stages, sure, &mut slots, &runs, need, ways, &mut luck,
                     );
                     own.push(first.score);
                     for (g, plays) in games.iter_mut().zip(&mut plays) {

@@ -18,6 +18,9 @@ import CPTheory.Foresight
 import CPTheory.Places
 import CPTheory.Retries
 import CPTheory.Linked
+import CPTheory.Order
+import CPTheory.OrderRule
+import CPTheory.OrderQueue
 import CPTheory.Examples.Attempts
 import CPTheory.Examples.Lumps
 import CPTheory.Examples.Target

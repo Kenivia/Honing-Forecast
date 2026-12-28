@@ -13,6 +13,7 @@ price, everything costs less than it does. That gives a bound, and says how much
   prices, less what the stock is worth at them.
 * `owned_loss_le`: following that set loses at most the spare, on average. `spare_eq`, `spare_le_spread`: that is the
   market price times half the spread of a material's use, if on average just what is owned is used.
+* `unsure_first_used_up`: from where the stock is used up on, prices are fixed and Proposition 6 holds again.
 * `Examples/Swap.lean`: the prices have to be the same for all sets. Picked for each set by itself they give no bound.
 -/
 
@@ -48,6 +49,13 @@ theorem le_cost (m : Stock W) {p : W} (h0 : 0 ≤ p) (h1 : p ≤ m.buy) (u : W) 
 
 theorem spare_nonneg (m : Stock W) {p : W} (h0 : 0 ≤ p) (h1 : p ≤ m.buy) (u : W) : 0 ≤ m.spare p u :=
   sub_nonneg.2 (m.le_cost h0 h1 u)
+
+/-- Past what is owned every unit costs the market price. -/
+theorem cost_used_up (m : Stock W) {u d : W} (hu : m.bound + m.tradable ≤ u) (hd : 0 ≤ d) :
+    m.cost (u + d) = m.cost u + m.buy * d := by
+  have ht := m.tradable_nonneg
+  rw [cost_eq, cost_eq, max_eq_left (by linarith), max_eq_left (by linarith), max_eq_left (by linarith), max_eq_left (by linarith)]
+  ring
 
 /-- With nothing that can be sold: all bought units at the market price, less `p` for each over what is owned. -/
 theorem spare_eq (m : Stock W) (ht : m.tradable = 0) (p u : W) :
@@ -87,6 +95,24 @@ def costAt (p : K → Project W M) (q : M → W) (k : K) (x : (p k).X) (a : (p k
 theorem flat_atPrices : Flat p (costAt p q) (atPrices q) Set.univ where
   stays _ _ _ _ _ := Set.mem_univ _
   adds u _ k x a := by simp [atPrices, costAt, mul_add, Finset.sum_add_distrib]
+
+/-- The same for real prices, from where the stock is used up on. -/
+theorem flat_used_up (stock : M → Stock W) : Flat p (costAt p fun m => (stock m).buy) (totalCost stock)
+    {u | ∀ m, (stock m).bound + (stock m).tradable ≤ u m} where
+  stays u hu k x a m := (hu m).trans (le_add_of_nonneg_right ((p k).use_nonneg x a m))
+  adds u hu k x a := by
+    simp only [totalCost, costAt, atPrices, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun m _ => (stock m).cost_used_up (hu m) ((p k).use_nonneg x a m)
+
+/-- **So from there on projects of any other kind go first again,** as with nothing owned (Proposition 6). -/
+theorem unsure_first_used_up (stock : M → Stock W) {S : ∀ k, Stages (p k) (costAt p (fun m => (stock m).buy) k)} {T B : Type}
+    {Q : Process W T B} {D : T → W} {g : T → (K → ℕ) → W} {t : W} {h : ∀ y, (reaching S (g y) t).Nonempty}
+    {x : ∀ k, (p k).X} {y : T} {rank : ∀ k, (p k).X → ℕ} (hE : ∀ k, (p k).Ends (rank k)) (hg : ∀ y, Monotone (g y))
+    {r : T → ℕ} (hQ : Q.Ends r) {u : M → W} (hu : ∀ m, (stock m).bound + (stock m).tradable ≤ u m) {n : ℕ}
+    (hn : ∑ k, rank k (x k) + r y ≤ n) :
+    IsTarget (Q.prod (combine p)) (fun s => g s.1 (levels S s.2.1)) (fun s => D s.1 + totalCost stock s.2.2) t n
+      (y, (x, u)) (totalCost stock u + firstCost Q D S g t h x (r y) y) :=
+  unsure_first (flat_used_up stock) hE hg hQ hu hn
 
 variable {stock : M → Stock W} (hq : ∀ m, 0 ≤ q m ∧ q m ≤ (stock m).buy) {S : ∀ k, Stages (p k) (costAt p q k)}
   {f : (K → ℕ) → W} {t : W} {n : ℕ} {x : ∀ k, (p k).X} {v : W}

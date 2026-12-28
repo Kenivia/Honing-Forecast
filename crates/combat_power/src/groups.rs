@@ -25,6 +25,11 @@ const PIECES: [std::ops::Range<usize>; 2] = [0..2, 2..8];
 /// stones and juice of each
 pub const USES: [[usize; 2]; 2] = [[WEAPON_STONE, EMBER], [ARMOUR_STONE, NEEDLE]];
 
+/// whether any stones or juice are owned
+pub fn owned(stock: &Stock) -> bool {
+    USES.concat().iter().any(|m| stock.0[*m] > 0.0)
+}
+
 /// some taps' use of the stock, on the grid
 struct Shift {
     gold: f32,

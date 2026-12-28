@@ -9,9 +9,10 @@ Reach a target combat power (CP) for the least gold on average, for a DPS or a s
   - **The CP model, costs and odds,** checked against the client and on characters before and after upgrades ("To recheck").
   - **The score,** for comparing policies within this model: any policy, not only the planner's ("The game apart from the policies").
   - **The planner's figure** to under a percent: right on average at +1% CP, 0.6 to 0.7% too cheap at +4 and +8%, more next to a big step of cost; 1% too dear on average where something is owned (gap 7), up to 10% with very many owned cores (gap 5b); 0 to 2% too dear for large targets.
-  - **How near it is to the best any policy can do:** within 2% with nothing owned and no gems bought, proved. Over six stocks 7 / 5 / 4% are open at most at +1 / 4 / 8% CP without gems, 20 / 12 / 8% with ("How far from the best").
+  - **How near it is to the best any policy can do:** within 2% with nothing owned and no gems bought, proved. Over six stocks 6 / 5 / 3% are open at most at +1 / 4 / 8% CP without gems, 8 / 6 / 4% with gems bought by the rules there are, 20 / 11 / 7% by any ("How far from the best").
+  - **The order of play:** one category after another costs next to nothing, if honing on owned stones may go first ("In which order").
   - **What bought astrogems save:** each play has a gem run of its own, and a proved cap says how much more there could be ("Buying astrogems").
-  - **Owned stock has to be counted,** cores as part of the state; one order of turns does. Honing with owned materials is played by tables of its own, which saves 0.5% over replanning by streaks on average, 1 to 2% where the materials about cover the need, up to 15% on single accounts, more where juice is dear ("Honing with owned materials").
+  - **Owned stock has to be counted,** cores as part of the state. Honing with owned materials is played by tables of its own, which saves 0.5% over replanning by streaks on average, 1 to 2% where the materials about cover the need, up to 15% on single accounts, more where juice is dear ("Honing with owned materials").
   - **All this at other prices too:** those of 2026-12-25 and four shuffled sets ("Other prices").
 - **Recheck before building on it:** every section marked "Older code", and anything resting on first-day prices.
 - **Several sessions may work here:** re-read this file before writing, and check a claim against the code or data before relying on it.
@@ -37,7 +38,7 @@ Reach a target combat power (CP) for the least gold on average, for a DPS or a s
 
 ## State and gaps (2026-12-25)
 
-**What there is:** a planner for one account, a target and owned stock (`Sure`, `plan`), the policy it stands for played for real (`play`), and a scorer proved unbiased that tells two policies apart in tens of plays (`Luck`, `Paid::score`). Charts of the results for the user: https://claude.ai/artifact/AeN6sbqHTPWcWijdTjtvvZ (made by a script that is not in the repo). How a play decides and is scored, explained on one recorded play: https://claude.ai/artifact/7nruQmG4EnscB4ZkJdk6Re (its source is only there; the play was recorded with logging that is not in the repo).
+**What there is:** a planner for one account, a target and owned stock (`Sure`, `plan`), the policy it stands for played for real (`play`), and a scorer proved unbiased that tells two policies apart in tens of plays (`Luck`, `Paid::score`). Charts of the results for the user: https://claude.ai/artifact/AeN6sbqHTPWcWijdTjtvvZ (made by a script that is not in the repo). The policy as a whole for the user, on four recorded plays: https://claude.ai/artifact/Ktq56i3BVSqJNdL3j46gpc (2026-12-28). How a play is scored: https://claude.ai/artifact/7nruQmG4EnscB4ZkJdk6Re (its order of play and its honing are those before 2026-12-27). The sources of both are only there; the plays were recorded with logging that is not in the repo.
 
 Average gold for the full plan, with the stock of a Western account like it, cheap infusions (1M a % CP) done first:
 
@@ -61,10 +62,10 @@ Honing by tables, 200 plays: `CP=1979,3590,5003,7550,11227,13195 ONLY=21 GROWN=1
 
 **Gaps in the planner:**
 
-5. **How far from the best** is known to 2% only with nothing owned and no gems bought ("How far from the best"). With materials owned 5 to 10% are open at +4% and 3 to 9% at +8%, with gems bought and nothing owned 8 and 5%; much of that is the bound's own looseness. For bought gems alone the rule gets about 90 / 94 / 98% of the best at 300k / 1M / 3M a % in an exact game with two real cores ("Buying astrogems"): under 1% of a whole plan from 1M a % on, as gems save about 14% of one.
+5. **How far from the best** is known to 2% only with nothing owned and no gems bought ("How far from the best"). With materials owned 4 to 10% are open at +4% and 3 to 8% at +8%; with gems bought and nothing owned 3 and 2% by the two rules there are, 8 and 5% by any. Much of that is the bound's own looseness. For bought gems alone the rule gets about 90 / 94 / 98% of the best at 300k / 1M / 3M a % in an exact game with two real cores ("Buying astrogems"): under 1% of a whole plan from 1M a % on, as gems save about 14% of one.
    - **5b. With 10 times the cores and more the plan's figure is too dear,** by 2 to 10%: it follows cores in too few steps ("Owned materials"). What is paid is not touched.
 6. **Just short of a big step:** about 2% of plays at +4% still pay over 5% of the plan more at the last slot (0.24% of the plan on average, 0.56 before). The plan prices near sets of lines as one group.
-7. **No plan knows that honing is played by tables** ("Honing with owned materials"), so with honing materials for 1 to 3 times the need it is 1 to 5% too dear. What infusion and gems are told is still to pay is too much by as much.
+7. **No plan knows of honing first** ("In which order"), so where it is chosen the plan is as much too dear as it saves: 2.8 / 1.5 / 0.7% at +1 / 4 / 8% CP. The plan made anew after it doesn't know that honing is played by tables, as the first one does (`Sure::tabled`). The choice itself takes 16 to 80 plays, about 40 s of an Avon core in the median case, up to 10 minutes.
 8. **When to open a chest** is not looked at. Going back to slots and gems is part of a play ("Going back"), but no plan knows of it.
    - **8b. Next to the most CP there is, a plan can still pass where a play in a hundred ends short:** the last plan is checked by 64 plays there (over 0.8 of the most), 12 elsewhere. Seen at 1 in 128 for 6,326 CP at +70%.
    - **8c. An owned pile of gems is cut by a rule that is known to be worse** for small targets: 60 gems save 4 to 6 points less at +1% than when each is cut against what is really still to pay ("Owned uncut astrogems"). Not built into `play`.
@@ -83,7 +84,7 @@ Honing by tables, 200 plays: `CP=1979,3590,5003,7550,11227,13195 ONLY=21 GROWN=1
 
 13. **Gem runs take too long:** 10 to 40 minutes of a core for an account's 512, and they hold for one grid and one set of prices only. How much worse plans get with fewer is not measured. In 41 to 84% of cases gems hardly matter, so those could go without.
 14. **`ways.bin` is 64 MB,** too much for a page. How far it can shrink is not looked at.
-15. **All else is quick enough:** honing by tables 1 to 3 s a play, 9 at worst, a plan 1 to 5 s (20 at worst, up to a minute for a large target), a slot 1 to 13 ms, more with owned cores, an epic cut from scratch 0.3 to 0.5 s.
+15. **All else is quick enough** but the trial of honing first, 16 to 80 plays (about 40 s of an Avon core in the median case, up to 10 minutes), which a rule gets most of ("In which order"): honing by tables 1 to 3 s a play, 9 at worst, a plan 1 to 5 s (20 at worst, up to a minute for a large target), a slot 1 to 13 ms, more with owned cores, an epic cut from scratch 0.3 to 0.5 s.
 16. **The state has to be typed in or scanned:** saved lines, infusions since the phase rose, every gem, the stock. Current prices too.
 
 ## The CP model
@@ -364,7 +365,7 @@ To redo, with `buy` = `cargo run --release -p hf-cp --example astrogem_buy --`; 
 - **`Sure`** makes the first one, from honing, skill gems and books with owned stock: exact sets at material prices tuned to the stock, each scored at its real mean cost. Honing only adds up amplification, so this takes about 1.4 s with stock. It is the brute-force best with nothing owned.
 - **A system of luck turns one `Need` into the next** (`Slot::over` for an infusion slot with its scrolls, `Runs::over` for buying astrogems); the last applied is played first. Gems use played runs of buying by both rules (`Played`), half of them to plan by and half to be played, and the cheaper rule for each need. When to stop comes from other runs than the one followed, so never from its own luck.
 - **`bound.rs`** says what no policy can beat ("How far from the best"). Bounds in tables of 2026-12-25 and before are by an older rule, a little too high with owned stock: it picked the best material prices for each amount of honing by itself, which bounds nothing (`../theory/`, Proposition 12), and rounded gains down.
-- **`play`** pays for it on the whole character. Honing comes last and is played by tables where stock is owned ("Honing with owned materials"). The plan doesn't know that, so it is a little too dear there.
+- **`play`** pays for it on the whole character, in the order of "In which order". Honing is played by tables where stock is owned ("Honing with owned materials"). The plan knows by what part that is cheaper than sets, from asking the tables at six needs (`Sure::tabled`, 1 to 5 s).
 
 **Gains of gems come in jumps:** 0 to 0.5% CP, or about 2.7% when a core reaches its next step. So what a run could have gained is kept in groups that never straddle a jump, and few runs are found at some gains (`Played::ahead` then takes the nearest). Averages over a jump doubled the noise of the score on one account (3395).
 
@@ -380,14 +381,88 @@ Mean gold over the 200 cases of each, and how much dearer it gets when something
 | No accessories | +21 / 27 / 39% | +5 / 9 / 40% | +11 / 14 / 11% |
 | No scrolls | +12 / 14 / 17% | +1 / 1 / 1% | 0 / 1 / 4% |
 | No astrogems bought | +1 / 3 / 5% | +13 / 11 / 13% | +21 / 14 / 15% |
-| Gems last, or between relic/seal and accessories | within 0.3% | within 0.2% | within 1% |
-| Infusion slots the other way round | +3 / 2 / 1% | +1 / 1 / 1% | 0 / 0 / 1% |
 | The bound is under it by | 30 / 11 / 8% | 23 / 11 / 8% | 24 / 12 / 9% |
 
 - **Infusion comes first in worth, not in time.** On first-day characters it is most of the plan, for supports even more than for DPS. Once done up to 3M a %, only four accounts over 10,000 CP, where 1% costs more than that, still use it when no cores are owned.
-- **The order hardly matters,** gems included. A fixed one will do: gems, relic and seal, then the accessories. Treasures before accessories is the only part worth keeping.
 - **Astrogems matter a lot on weak grids and little elsewhere.** With the present code, infused to 1M, plans without buying any are 14 / 14 / 15% dearer at +1 / 4 / 8% (±0.2; `play_check noise`, 40 accounts by 4 stocks; 20 / 17 / 15% with nothing owned). 84 / 56 / 41% of the cases hardly need them (under 0.5%), the worst tenth is over 32 / 113 / 98% dearer, the worst 8 times as dear (3395, at +8%).
 - **Little is left to gain with nothing owned** ("How far from the best").
+
+### In which order
+
+2026-12-27. Theory: `../theory/problem.tex`, section 11. A **category** is one kind of upgrade: honing, relic and seal (their infusion), astrogems, accessories (infusion and scrolls), and purchases (skill gems, relic books). A play does one after the other; what does that lose against changing over whenever it pays, and what does one order for everybody lose?
+
+**The order** (`ORDERS` and `chosen` in `gate.rs`):
+
+1. **Honing, until it would begin a level on bought stones,** if trial plays of both ways say that this is cheaper. Solved as if all honing came now, then stopped there, and all else is planned anew. Never with nothing owned.
+2. **Relic and seal, astrogems, accessories.** Gems go between, first or last, whichever of the three the plan says is cheapest for the target. Relic and seal always before the accessories.
+3. **The rest of honing, and purchases.**
+
+**Why.** All that an order does is decide who sees whose luck: what comes later can answer it.
+
+- **What is needed in any case can be done first, at no loss,** and what teaches nothing can wait. Honing and purchases only ever cost more or less gold than expected, so with nothing owned they go last, proved, whatever stats are shared.
+- **With owned stones honing does teach something:** how many are left, and so what more of it costs. Once they are used up the rest goes last again, proved too.
+- **Of relic, gems and bracelet the one with the more uncertain gain goes first.** That is the best order within 0.05% in 95% of 306 exact cases. "The less random goes last" is no law: there are counterexamples, and a system that can easily be turned up or down should wait.
+- **Shared stats hardly matter** (attack % comes from skill gems and infusion phases, skill power and damage lines from all slots): two systems that only add to one percentage act as if CP got 1% dearer with every 1% gained, against 13 to 20% that it does by itself. In made-up cases with 4 to 8 times that the best order still stayed the same in 95 to 99%.
+
+**What doing one category after the other costs, and what this order costs.** In % of the gold of the best play that may change over at any time; worst case in brackets:
+
+| Solved exactly | Best order of each case | One order for all | Others |
+| --- | --- | --- | --- |
+| **Nothing owned:** gems, relic, bracelet of 34 real accounts, all else after them; 306 cases at +1 to +4% | 0.03 (0.5) | Relic, gems, bracelet: 0.05 (2.4) | Gems, relic, bracelet (until 2026-12-27): 0.10 (4.9). Bracelet before either: 0.15 to 0.30 (10) |
+| **Owned stones for 0.25 to 1.5 times the need:** a weapon, an armour piece, one slot, purchases; 1,920 cases | 0.00 (0.3), honing in two parts. In one: 0.20 (18) | Owned stones, slot, the rest: 0.00 (0.3) | Infusion, then honing: 0.46 (37), at 0.5 times the need 0.78, over 10 in every tenth case. All honing first: 1.9 (27) |
+
+- **So categories may be done one after the other.** With owned stones honing has to be split in two, or a single case can lose 18%.
+- **On whole characters with nothing owned no order can save more than** 4 / 3 / 2% at +1 / 4 / 8% CP (a bound, for gems bought by the present rules: "How far from the best"). First-day characters: 9 / 4 / 3%. Over six stocks, from nothing to 3 times the need: 8 / 6 / 4%.
+- **Three of the six orders of relic and seal, gems, accessories are enough:** by the plans the best of those three is within 0.00 to 0.07% of the best of all six (120 cases a target). Always the usual one, relic and seal, gems, accessories, loses 0.03 to 0.25%, up to 8% on an account; gems first of all 0.04 to 0.5%, accessories before relic and seal 0.1 to 4.4%, up to 25%.
+
+**Real plays on the same luck,** 48 to 96 a case, what they save, all gold pooled:
+
+| | +1% | +4% | +8% |
+| --- | --- | --- | --- |
+| **Gems where the plan says,** against always relic and seal, gems, accessories; nothing owned, 360 cases | 0.13 ±0.16% | 0.10 ±0.02% | 0.05 ±0.02% |
+| Only infusion cores owned, 300 to 3,000 of each kind, 1,080 cases | 0.32 ±0.09% | 0.19 ±0.02% | 0.11 ±0.02% |
+| **Honing first where the trial says so,** stones for 0.3, 1 and 3 times the need, 1,080 cases | 0.88 ±0.07% | 0.77 ±0.22% | 0.43 ±0.02% |
+| The mean case | 0.31% | 0.51% | 0.44% |
+
+- **Honing first in all:** 0.51 ±0.05% of the gold and 0.42% in the mean case. It is chosen in 377 of the 1,080 cases; 131 come out clearly cheaper, by up to 10%, 1 clearly dearer.
+- **With all that changed on 2026-12-27** (a plan that knows the tables, gems where it says, honing first): 0.60 ±0.06% and 0.58%, 175 clearly cheaper, 2 dearer. Over a wider sweep of stocks: "Owned materials". At other prices: "Other prices".
+
+**Where do gems go?** Ask the plan: where it says that two orders are over 1% apart, plays agree which is better in 157 of 168 cases, and by how much (correlation 0.8 to 0.9). So taking the cheapest plan is clearly cheaper in 41 of 1,440 cases, by up to 9.5%, and never clearly dearer. It puts gems last in 38% of cases, first in 3%.
+
+**When does honing go first?** Trial plays decide (`chosen`): 8 of each way on the same luck, 8 more until the two are 2 standard errors apart, 40 at most. What it depends on, over the 1,080 cases with some stones owned: how much dearer honing first is in the mean case, and in brackets how often it is clearly cheaper / dearer:
+
+| The first 1% CP by infusion and gems costs | Plays leave honing the same need, within 20% of all | They differ by more |
+| --- | --- | --- |
+| Under 50k | +0.5% (12 / 19%) | +6.6% (2 / 70%) |
+| 50 to 200k | +0.5% (11 / 19%) | +5.2% (4 / 59%) |
+| 200 to 500k | **-0.2%** (13 / 5%) | +1.8% (18 / 29%) |
+| 500k to 1M | **-1.0%** (24 / 2%) | +0.8% (26 / 30%) |
+| Over 1M | **-0.5%** (15 / 5%) | +1.6% (18 / 35%) |
+
+- **Infuse first if it is cheap, or a gamble that settles how much honing is needed** (the 5th and 95th percentile of plays are over 20% of the need apart). First-day characters nearly always.
+- **Hone first if infusing is dear, its result hardly in doubt, and the owned stones pay for about what is left to honing, or more.** If they pay for less, those levels are done in any case and the order makes no difference, as the theory says (under 0.8 of what is left: 1% of cases clearly cheaper, 2% dearer; at 0.8 to 1.25: 28% cheaper, 11% dearer).
+- **As a rule without trial plays:** over 200k, within 20%, stones for 0.8 of what is left. That saves 0.42 ±0.04% of all gold and 0.21% in the mean case; with limits picked on other accounts than it is judged on 0.40 and 0.19%. The trial saves 0.51 ±0.05% and 0.42%.
+
+**Tried, don't redo:**
+
+- **Always honing first:** 1.4% dearer in the mean case, up to 36%.
+- **Tables that may only begin levels on owned stones, told what more honing costs after that** (the first version): 0.43% dearer if honing always goes first, up to 4% where the levels are needed in any case. What the rest of honing costs depends on which levels are done, and one curve by need can't tell. Trying all three ways would save 0.02% more, for half as many trial plays again.
+- **Telling these tables that something can't be done** (a trillion gold), as when gems come last and all else alone may not get there: one chance in 10,000 of it outweighs everything else, in the choice and in the score. They are always told the usual order's cost, which can end by infusing on.
+- **Stopping sooner,** before a level that owned stones don't cover to half or in full: no better.
+- **Trusting any figure of a plan for honing first.** The two ways differ by a percent or two, and the tables are off by more. A margin doesn't mend it.
+- **A fixed number of trial plays:** 12 save 0.38% where going on until it is clear saves 0.45% (first version). On the dearest accounts the two ways can differ by 5 to 10% from play to play.
+- **Trial plays with the gem runs of the plays to be judged:** they flatter the choice. They take runs to plan by.
+- **Choosing again after every level:** 850 cases, 0.03 ±0.03% dearer.
+- **The bracelet before the other accessories:** nothing in real plays, though the plans say 0.1%. A plan's figure is good for telling orders of whole categories apart, not for a tenth of a percent.
+- **Accessories, relic and seal, gems as a fourth order to plan:** no gain (0.01%).
+
+To redo, with `order` = `cargo run --release -p hf-cp --example order --` and `s` = `python -X utf8 summary_turns.py`; one 48-core node:
+
+- `order_small > small.jsonl` (example, 80 seconds on 16 threads), `s small small.jsonl`; `order_small results/runs.jsonl > three.jsonl` (5 minutes), `GROWN=0,1e6,3e6 order measure results/runs.jsonl > measure.jsonl`, `s three three.jsonl measure.jsonl`
+- `OWNED=1,0.3,3 NEED=8,4,1 GROWN=1e6,0,3e6 LUCK=1 TRY='tga,*,h*,Htga' order played results/runs.jsonl 48 > played.jsonl` (`EVERY=8 FIRST=0` to `7` for an eighth each, 15 to 30 minutes), `BASE='*' s played <files>`; `OWNED=0.3,1,3 order prices results/runs.jsonl > prices.jsonl` (6 minutes), `s when <files> prices.jsonl measure.jsonl`
+- `OWNED=0 LUCK=3 TRY=gta,tga,tag order played results/runs.jsonl 96` and `CORES=1 OWNED=1,3,10 LUCK=3 .. 48` for where gems go (5 minutes for a half and a quarter), `s by <files>`
+- `TRY=grsnefijb,rsgnefijb,.. order planned results/runs.jsonl` for orders of single slots, `s planned <file>`
+- What came out is in `avon-run/order_2026-12-27/`.
 
 ### Large targets
 
@@ -402,7 +477,7 @@ Mean gold over the 200 cases of each, and how much dearer it gets when something
 
 **It says so if it can't be done:** over the most there is (`most_cp`: everything at 25, best lines at phase 11, all purchases, the best gem run), or so near it that plays need over 100,000 infusions in a slot or fall short. For the DPS of 1,979 CP the most is about 9,050 without gems, and 8,000 is already too near.
 
-**Checked** (2026-12-26, gem runs to 20M a % CP, 128 plays; 40 accounts, each with nothing owned and with a Western stock; seconds to a minute to plan):
+**Checked** (2026-12-26, older code: gems before relic and seal; gem runs to 20M a % CP, 128 plays; 40 accounts, each with nothing owned and with a Western stock; seconds to a minute to plan):
 
 | Target | Planned / can't be done | Plan against paid, pooled, nothing owned / Western | Median gold paid |
 | --- | --- | --- | --- |
@@ -441,7 +516,7 @@ At the end of a play, before the sure upgrades, every slot left and the run of g
 | +1 / 4 / 8%, 160 cases infused to 1M | 0.14 / 0.11 / 0.08% (±0.02) | 1.5 / 11 / 18% |
 | Large targets, 271 cases with nothing owned | 0 to 0.17% by target | 12 to 28% |
 
-- **Over 1% in 7 of 480 cases, 2.2% at most;** never clearly dearer. So don't look for a better order: what it could still give is no more.
+- **Over 1% in 7 of 480 cases, 2.2% at most;** never clearly dearer. That doesn't mean that no order is better, as was concluded here until 2026-12-27: going back only mends what was left too early, not what was done too soon ("In which order").
 - **What it is good for is the end of the range:** the plays of 9,183 CP at +50% that ended short no longer do, and two targets that were refused can be planned (5,003 to 12,000 CP, 6,326 at +70%).
 - Gems and accessories are gone back to about equally often, relic and seal a third as often. It adds 0.06 s to a play of 0.07 s.
 - **The score stays unbiased:** 612 small cases walked in full, and going on with a gem run against the exact cost (`runs_are_worth_what_they_are`).
@@ -460,27 +535,30 @@ Both count owned honing materials and gems like this:
 - **Honing materials** in the bound in hindsight at what they really cost: weapon with vambrace and the armour are each solved with their own stock, as in "Honing with owned materials", but so that it can't be beaten (`../theory/`, Proposition 14). By price they still count at one price each.
 - **Gems** at the least that a gain costs ("Buying astrogems"), or by the cap, whichever is more.
 
-What is paid (64 plays, honing by tables) against them, pooled over the 40 accounts infused to 1M a % CP; the median is over accounts:
+What is paid (64 plays, honing by tables, the order of "In which order") against them, pooled over the 40 accounts infused to 1M a % CP; the median is over accounts:
 
 | Owned, no gems bought | Under what is paid in hindsight, +1 / 4 / 8% | Median account | By price |
 | --- | --- | --- | --- |
 | Nothing | **1.9 / 1.5 / 1.7%** | 0.3 / 0.1 / 0.5% | 7 / 3 / 3% |
-| Both, 0.3 times the need | 15 / 5 / 3% | 10 / 3 / 1% | 34 / 10 / 5% |
-| Both, 1 | 16 / 10 / 6% | 3 / 10 / 3% | 30 / 19 / 9% |
-| Both, 3 | 7 / 10 / 9% | 0 / 6 / 8% | 15 / 17 / 14% |
-| Western | 7 / 5 / 3% | 0 / 4 / 3% | 17 / 10 / 6% |
-| Western rich | 4 / 5 / 6% | 0 / 1 / 4% | 13 / 9 / 9% |
-| All stocks | 7 / 5 / 4% | 0 / 3 / 3% | 17 / 10 / 6% |
-| **With gems bought:** nothing | 17 / 8 / 5% | 12 / 7 / 5% | 20 / 9 / 6% |
-| All stocks | 20 / 12 / 8% | 10 / 11 / 8% | 28 / 15 / 10% |
+| Both, 0.3 times the need | 13 / 4 / 3% | 8 / 3 / 1.3% | 33 / 9 / 4% |
+| Both, 1 | 16 / 9 / 5% | 2 / 9 / 3% | 30 / 18 / 8% |
+| Both, 3 | 7 / 10 / 8% | 0.1 / 6 / 8% | 14 / 16 / 13% |
+| Western | 5 / 5 / 3% | 0 / 3 / 3% | 15 / 9 / 5% |
+| Western rich | 3 / 4 / 4% | 0 / 0.7 / 4% | 12 / 8 / 8% |
+| All stocks | 6 / 5 / 3% | 0.3 / 3 / 3% | 16 / 9 / 6% |
+| **With gems bought, by any rule:** nothing | 17 / 8 / 5% | 12 / 7 / 5% | 20 / 9 / 6% |
+| All stocks | 20 / 11 / 7% | 10 / 11 / 7% | 27 / 14 / 10% |
+| **With gems bought by the two rules:** nothing | 4 / 3 / 2% | 0.5 / 3 / 1.7% | |
+| All stocks | 8 / 6 / 4% | 0.7 / 5 / 4% | |
 
 - **With nothing owned and no gems there is no better policy to look for:** 2% at most are left, for any order, any replanning, any rule for slots and scrolls. The median account has 0.1 to 0.5%.
 - **With owned honing materials** what is left is mostly the bound's: its two groups don't know of each other, nor do infusion and honing. Played group by group honing is within 1.5% of the best on small exact cases. Infusion cores count at their real cost and leave little: 0.3 to 1.4% on exact cases of two slots.
-- **With bought gems it is luck that doesn't even out:** a small target takes a few gems, and the bound counts them at their mean. On two supports (2,399 and 3,939 CP) it says nothing at +1%, as an owned gem may be used twice in it. In the exact games the rules save 88 to 94% of what can be saved at 1M a %, so little of this gap is to be had.
+- **Gems by the two rules** (`RULES=1`) means one run of buying by either, stopped at any time, all of its luck known beforehand. So it is what any order, any planning again and any rule for slots could still save while gems are bought as they are; the rest of the gap above is about other ways to buy them. In a made-up market with one real slot it is 1 to 10% under the better of both orders (`known_runs_are_under_any_order`).
+- **By any rule it is luck that doesn't even out:** a small target takes a few gems, and the bound counts them at their mean. On two supports (2,399 and 3,939 CP) it says nothing at +1%, as an owned gem may be used twice in it. In the exact games the rules save 88 to 94% of what can be saved at 1M a %, so little of this gap is to be had.
 - **Checked on small cases with the answer known** (`gate_small`, 957 cases, no cores): under it by 1.4 / 0.9 / 0.2 / 0.1% pooled at +0.5 / 1 / 2 / 4% for two slots and 0.4 to 2% for three, where the price bound is under by 3 to 24%. Never over it by more than 1.4 errors.
 - **What isn't proved:** % CP is added up over systems. Where that is too much, the bounds only get lower; for the orb's plain sum they are taken lower (`sum_for`); a roll that trades one kind of line for another can still make the sum too low, by 0.002 to 0.02% CP on the median account and 0.12 at worst (`bounds sums`). Near sets of lines count as one, a slot takes one scroll at most, and an owned pile of gems gives what the rule makes of it.
 
-To redo: `GROWN=1e6 cargo run --release -p hf-cp --example bounds -- whole <runs file> 64 200 > <file>` (an empty file buys no gems; `EVERY`, `FIRST`, `CP`; 45 to 50 minutes on 32 cores for 240 cases), `python -X utf8 summary_bounds.py <file>`; `bounds sums 20000` (seconds); `gate_small` as under "Middling stocks". The runs file needs the lines of `gate least` too. The results are in `avon-run/groups_2026-12-26/`. Infused to 3M a %, gems leave 19 / 11 / 10% with nothing owned.
+To redo: `GROWN=1e6 cargo run --release -p hf-cp --example bounds -- whole <runs file> 64 200 > <file>` (an empty file buys no gems; `EVERY`, `FIRST`, `CP`; 45 to 50 minutes on 32 cores for 240 cases), `python -X utf8 summary_bounds.py <file>`; `bounds sums 20000` (seconds); `gate_small` as under "Middling stocks". The runs file needs the lines of `gate least` too. The results are in `avon-run/order_2026-12-27/`, older ones in `avon-run/groups_2026-12-26/`. With gems by the two rules and nothing owned, 5 / 2 / 2% are left infused to 3M a %, 9 / 4 / 3% on first-day characters.
 
 ### Owned materials
 
@@ -490,32 +568,33 @@ To redo: `GROWN=1e6 cargo run --release -p hf-cp --example bounds -- whole <runs
 - **Owned infusion cores are part of the state** (`Chain::owned`): an infusion is cheap while cores last and dear after, so each slot is solved for every number of cores left, exactly. They are followed in at most 48 steps, wider ones only when that many don't cover what is used.
 - **Never count them at one price,** not even a tuned one that is set again as they run down: that is right with few or many cores and wrong between (below).
 
-**Test** (`GROWN=1e6 gate stocks`, 2026-12-27; 40 accounts infused to 1M a % CP, 64 plays each, 920 cases at 3 targets). 23 stocks, from nothing to 30 times a need of about 6 honing levels and 300 cores of each kind: honing materials only, cores only, both, lopsided, and the saved states of Western accounts. Gold is the score, honing played by tables; its noise is 0.1 to 2% a cell.
+**Test** (`GROWN=1e6 gate stocks`, 2026-12-27; 40 accounts infused to 1M a % CP, 64 plays each, 920 cases at 3 targets). 23 stocks, from nothing to 30 times a need of about 6 honing levels and 300 cores of each kind: honing materials only, cores only, both, lopsided, and the saved states of Western accounts. Gold is the score, in the order of "In which order", honing played by tables; its noise is 0.1 to 2% a cell.
 
-| Owned | Gold paid, +1 / 4 / 8% CP | Dearer when the stock is ignored | Plan against paid | Dearer with honing by streaks |
+| Owned | Gold paid, +1 / 4 / 8% CP | Dearer when the stock is ignored | Plan against paid | Dearer with all honing last, by streaks |
 | --- | --- | --- | --- | --- |
-| Nothing | 306k / 1.86M / 4.86M | | 0 / 0 / -1% | 0 |
-| Both, 0.3 times the need | 143k / 1.43M / 4.27M | +46 / 10 / 4% | +2 / 0 / -1% | 2.3 / 0.5 / 0.1% |
-| Both, 1 | 86k / 910k / 3.24M | +119 / 51 / 19% | +4 / +3 / +1% | 1.6 / 1.6 / 0.7% |
-| Both, 3 | 64k / 535k / 2.00M | +159 / 115 / 64% | +1 / +3 / +3% | 0.1 / 1.3 / 1.6% |
-| Both, 10 | 59k / 372k / 1.22M | +155 / 150 / 115% | +1 / +2 / +2% | 0 / 0.1 / 0.4% |
-| Both, 30 | 59k / 356k / 927k | +160 / 147 / 144% | +2 / +2 / +7% | 0 |
-| Honing materials only, 1 | 103k / 1.01M / 3.46M | +97 / 46 / 17% | +3 / +3 / 0% | 1.4 / 1.4 / 0.7% |
-| Honing materials only, 3 | 89k / 662k / 2.39M | +122 / 111 / 56% | +1 / +5 / +3% | 0.1 / 2.1 / 1.8% |
-| Honing materials only, 10 | 87k / 560k / 1.71M | +128 / 147 / 109% | 0 / +2 / +2% | 0 / 0.2 / 0.8% |
-| Cores only, 10 | 162k / 850k / 2.89M | +17 / 26 / 8% | +3 / +4 / +2% | 0 |
-| Cores only, 30 | 161k / 772k / 1.94M | +20 / 29 / 30% | +3 / +6 / +9% | 0 |
-| Western | 137k / 1.11M / 3.47M | +53 / 36 / 15% | 0 / +1 / 0% | 0.5 / 0.8 / 0.5% |
-| Western rich | 101k / 789k / 2.64M | +96 / 79 / 41% | +1 / +2 / +1% | 0.8 / 0.7 / 0.8% |
+| Nothing | 306k / 1.86M / 4.86M |  | 0 / 0 / -1% | 0 |
+| Both, 0.3 times the need | 140k / 1.41M / 4.25M | +50 / 12 / 4% | +2 / +1 / 0% | 4.8 / 1.9 / 0.5% |
+| Both, 1 | 86k / 898k / 3.21M | +121 / 53 / 20% | +1 / +3 / +1% | 1.8 / 2.6 / 1.6% |
+| Both, 3 | 64k / 533k / 1.98M | +161 / 116 / 66% | 0 / +1 / +2% | -0.1 / 1.6 / 2.6% |
+| Both, 10 | 60k / 371k / 1.22M | +154 / 151 / 116% | 0 / +2 / +1% | -0.3 / 0.2 / 0.5% |
+| Both, 30 | 59k / 356k / 933k | +160 / 148 / 143% | +2 / +3 / +6% | -0.2 / 0 / 0% |
+| Honing materials only, 1 | 101k / 987k / 3.41M | +99 / 49 / 18% | +2 / +3 / +1% | 2.7 / 3.2 / 1.9% |
+| Honing materials only, 3 | 89k / 654k / 2.34M | +122 / 113 / 59% | +1 / +4 / +3% | 0 / 3.2 / 3.7% |
+| Honing materials only, 10 | 87k / 567k / 1.72M | +128 / 144 / 107% | +1 / 0 / 0% | 0 / 0.3 / 0.7% |
+| Cores only, 10 | 162k / 846k / 2.88M | +18 / 26 / 9% | +3 / +4 / +2% | 0 |
+| Cores only, 30 | 161k / 771k / 1.94M | +20 / 30 / 31% | +3 / +6 / +10% | 0 |
+| Western | 134k / 1.09M / 3.45M | +57 / 37 / 15% | +2 / +2 / 0% | 2.7 / 2.3 / 1.1% |
+| Western rich | 100k / 784k / 2.59M | +98 / 80 / 43% | 0 / +1 / +2% | 1.5 / 1.3 / 2.6% |
 
 - **The stock must be counted,** at every size. Counting it is clearly dearer than ignoring it by over 1% in 3 of 2,760 plans, 1.6% at most; by less in 101, mostly where the stock changes nothing: a streak has one setting, the ignoring plan picks juice tap by tap.
 - **Ignored cores cost less than ignored honing materials,** as a play goes back to its slots at the end and uses them then ("Going back"). Without that, ignoring 10 times the cores costs 57 / 65 / 34%.
 - **Honing materials matter for everyone, cores only early on.** Infused to 3M, 30 times the cores saves 19% at +4%, 10 times the honing materials 62% (2026-12-25, honing by streaks).
-- **Honing by tables saves** 0.5 / 0.5 / 0.4% over streaks, all cases pooled, and 1.8 / 1.5 / 0.9% in the mean case with honing materials for 0.3 to 3 times the need. Clearly cheaper in 437 of 2,760, by up to 15%; dearer beyond 2 errors by over 0.5% in 3, by 1 to 3%, no more than chance gives.
-- **The plan's figure is 1.4 / 1.2 / 0.9% too dear pooled:** it doesn't know how honing is played (gap 7), and with 10 times the cores and more it is up to 10% too dear, as it follows cores in 48 steps (`STEPS`), so many infusions become one. With 192 it is within 1.3% on 4 accounts, for 5 times the planning time. What is paid stays the same, as `play` solves each slot anew.
+- **Honing by tables saves** 0.5 / 0.5 / 0.4% over streaks, all cases pooled and all honing last, and 1.8 / 1.5 / 0.9% in the mean case with honing materials for 0.3 to 3 times the need. Clearly cheaper in 437 of 2,760, by up to 15%; dearer beyond 2 errors by over 0.5% in 3, by 1 to 3%, no more than chance gives.
+- **The order of "In which order" and a plan that knows the tables** save 1.0 / 0.9 / 0.5% on top, on the same cases and luck: 1.7 / 1.5 / 0.7% where honing materials cover 0.3 to 3 times the need, clearly cheaper in 243 of 2,760 plans and clearly dearer in 1.
+- **The plan's figure is 1.2 / 1.2 / 0.8% too dear pooled:** it doesn't know of honing first (gap 7), and with 10 times the cores and more it is up to 10% too dear, as it follows cores in 48 steps (`STEPS`), so many infusions become one. With 192 it is within 1.3% on 4 accounts, for 5 times the planning time. What is paid stays the same, as `play` solves each slot anew.
 - **How much of it could still be saved:** "How far from the best".
 
-To redo: that command with `results/runs.jsonl 8 64` (`EVERY=6 FIRST=0` to `5` for a sixth each, 45 minutes on 24 cores), `python -X utf8 summary_stocks.py <files>`. The results are in `avon-run/groups_2026-12-26/`.
+To redo: that command with `results/runs.jsonl 8 64` (`EVERY=8 FIRST=0` to `7` for an eighth each, 30 to 50 minutes on 48 cores), `python -X utf8 summary_stocks.py <files>`. The results are in `avon-run/order_2026-12-27/`, with all honing last in `avon-run/groups_2026-12-26/`.
 
 ### Other prices
 
@@ -532,6 +611,7 @@ The test of "Owned materials" with new gem runs at prices of 2026-12-25 and at f
 
 - **Nothing said about owned stock changes.** Counting it is clearly dearer than ignoring it by over 1% in 0 to 94 of 8,280 plans a set, nearly always by under 3% (7 and 55% in two cases with few, noisy plays).
 - **Where juice is dear, planning again is worth more:** set 2 has embers at 2.5 times, needles at 1.9 and weapon stones at 3.5. With 1 to 3 times the need owned, streaks save 2 to 7% there at +4 and +8% and the plan is as much too dear, as it doesn't know that it will be planned again. Honing by tables saves 2 to 7% more at such prices ("Honing with owned materials").
+- **Honing first where a trial says so saves there too** (2026-12-27; honing materials for 0.3, 1 and 3 times the need, gems only at the prices of 2026-12-25): 0.9% of the gold at the prices of 2026-12-25 and 1.3 / 0.9 / 0.3 / 0.1% at the four shuffled sets, clearly dearer in 1 of 1,800 cases.
 - Accounts were infused by the prices of each set, so gold isn't compared on the same characters.
 
 ### Honing with owned materials
@@ -541,6 +621,7 @@ The test of "Owned materials" with new gem runs at prices of 2026-12-25 and at f
 - **Each is solved with its own stones and juice in the state,** told what is to pay after it by the amplification it gives. The state is the levels of its pieces (armour in order of level, as it doesn't matter which piece has which), Artisan's of the upgrade under way, stones left on a grid, and juice left in steps that fit every tap.
 - **Played one after the other,** the first told what the second really costs from every end the first comes to with a chance over 0.2%. Both orders are worked out and the cheaper is taken. Where they say it costs over 2% more than the first plan, honing goes by streaks as before.
 - **Fusion counts at the market's price times the chance that it runs out,** by how much the tables themselves use, set again up to three times. What the first group is told after an end includes the fusion that is gone by then.
+- **Some of it may go first of all** ("In which order"): the same tables, told what everything else costs by need, played until they would begin a level on bought stones.
 - **By the game's streaks** (user's rule): one piece, no juice or all of it, until it succeeds or something owned runs out; only then is anything chosen. The tables are solved under that rule too.
 
 **What it saves over planning again by streaks,** honing alone, all 40 accounts, 32 plays each on the same luck (% of the gold paid, mean over accounts; best account in brackets):
@@ -614,8 +695,9 @@ To redo, with `gate` = `cargo run --release -p hf-cp --example gate --`, times o
 - **Luck is by what it is for** (a piece's level, a slot's nth infusion), not by when it is drawn, so policies compared on one case meet the same luck.
 - **Every case has its own luck** (`Luck::new(case, play)`), so errors of cases add up as independent.
 - **A gem run is played beforehand** (`gate runs`), so its luck is taken off gem by gem along it, told in two ways: by what the gain does to what is still to pay, and by the price in the end of the gem that came against the others that could have. Both are 0 on average whatever the weights (Proposition 7), so each is weighted for the least noise, fitted on the runs planned by only (`Played::weights`). `Luck::nth` gives every play of a case another run.
+- **Luck of less than one gold gets no weight:** it is rounding, as where what comes after the gems costs the same whatever they gain. A weight fitted to it put what was still to pay trillions below zero in the middle of one play, which then never ended (2026-12-27; none of 2,880 plans made before a play had such a figure).
 
-**Checks** (`play_check every`: every way a play of some steps can go, up to 7,056 ways; honing by all four ways of planning again, infusion of both kinds and gems, 10 accounts):
+**Checks** (`play_check every`: every way a play of some steps can go, up to 7,056 ways; honing by all four ways of planning again, infusion of both kinds, gems, and honing first of all, 10 accounts; last on 2026-12-27, 1,853 walks):
 
 - The mean score is the mean gold to rounding (1e-10 at worst), with the plan's guesses and with senseless ones.
 - Chances wrong by 2% in the mean are caught, except in 77 gem cases where the first and last result have the same guess, which is what that test shifts by.
@@ -662,7 +744,7 @@ To redo, with `check` = `cargo run --release -p hf-cp --example play_check --`, 
 
 **The score** is taken by one guess for all policies: what the cheapest sure upgrades would cost for the CP still needed (`Guess::Sure`), for a tap what the rest of the level costs. Luck is kept by kind (taps, materials, phases, lines, gems), and how much of each to take off is fitted on the other half of the plays (`scores`), between 0 and 2 times: without those ends a few odd plays blew it up. So a policy needs no guess of its own.
 
-**The planner is played again in it:** `gate::play` notes every act (`Luck::done`), and the game has to come to the same gold on the same luck. It did in all of 30,720 plays (40 cases, 3 targets, 4 ways of planning), gem runs and all. Doing so showed two small faults of the planner, both mended: going back to buying astrogems could pay twice for a stretch that gained nothing (3% of stretches), and a level more than needed was honed where the first plan had one.
+**The planner is played again in it:** `gate::play` notes every act (`Luck::done`), and the game has to come to the same gold on the same luck. It did in all of 30,720 plays (40 cases, 3 targets, 4 ways of planning), gem runs and all. So did 2,880 plays in the order of 2026-12-27, honing first among them. Doing so showed two small faults of the planner, both mended: going back to buying astrogems could pay twice for a stretch that gained nothing (3% of stretches), and a level more than needed was honed where the first plan had one.
 
 **Checks** (tests in `game.rs`, half a minute; `policies every`):
 
