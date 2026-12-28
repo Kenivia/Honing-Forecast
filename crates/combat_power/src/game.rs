@@ -1007,7 +1007,7 @@ pub fn scores(plays: &[Paid]) -> Vec<f64> {
 mod tests {
     use super::*;
     use crate::astrogems::cut::{Cutter, gem_at};
-    use crate::gate::{ORDERS, Slot, Within, infused, plan};
+    use crate::gate::{Rule, Slot, Within, infused};
     use crate::infusion::Keep;
     use crate::policies::{Again, Cheapest, Greedy, Mistaken, Policy, mean, play};
     use rand::SeedableRng;
@@ -1284,7 +1284,8 @@ mod tests {
         let stock = Stock(a.stocks[3].stock().0.map(|x| 0.5 * x));
         let sure = Sure::new(&c, &market, &stock, 4, 8.0).tabled(&c, &market, &stock, 4);
         let mut slots = crate::gate::slots(&c, &market, true);
-        let stages = plan(&ORDERS[0], &sure, &mut slots, &runs, &market, &stock).1;
+        let with = (&sure, &runs, &market, &stock);
+        let rule = Rule::new(&c, &mut slots, with);
         let owned = Owned {
             stock,
             ..Owned::default()
@@ -1297,12 +1298,8 @@ mod tests {
             )
         }) {
             let again = (4 * (within != Within::Never) as usize, within);
-            // honing first is by tables
-            let stages = &stages[(within != Within::Groups) as usize..];
             let mut luck = Luck::new(5, k);
-            let first = crate::gate::play(
-                &c, &market, &stock, stages, &sure, &mut slots, &runs, 4.0, again, &mut luck,
-            );
+            let first = crate::gate::play(&c, &rule, &mut slots, with, 4.0, again, &mut luck);
             let paid = play(&mut game, &mut Again(luck.done.iter()), Luck::new(5, k));
             assert!(paid.reached && paid.acts == luck.done.len());
             assert!((paid.gold / first.gold - 1.0).abs() < 1e-9);

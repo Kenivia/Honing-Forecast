@@ -4,9 +4,9 @@ use super::cap::{Cap, Rates};
 use super::packer::Pack;
 use super::ways::*;
 use super::*;
-use crate::accounts::Uncut;
 use rand::distr::Distribution;
 use rand::distr::weighted::WeightedIndex;
+use rayon::prelude::*;
 
 /// What an account buys gems for, and by.
 pub struct Buyer<'a> {
@@ -16,30 +16,20 @@ pub struct Buyer<'a> {
     pub book: &'a Book,
     /// by rising price of CP
     pub caps: Vec<Cap>,
-    pub ahead: Ahead,
 }
 
-/// How a gem counts while buying: `part` of it by its price in the end, if 1% CP were worth `times` what it costs now
-/// (`Cap`), the rest by what it adds now. A part of 0 is cutting at the break-even price.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Ahead {
-    pub part: f64,
-    pub times: f64,
+/// Owned gems, unopened, by kind as `Prices`: those cut for gold, and those cut for silver, which isn't counted.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Own {
+    pub gold: [[[usize; 3]; 3]; 2],
+    pub free: [[[usize; 3]; 3]; 2],
 }
 
-/// Found by plays (research/combat-power-gate/README.md, "Buying astrogems").
-pub const AHEAD: Ahead = Ahead {
-    part: 0.85,
-    times: 1.5,
-};
-const EVEN: Ahead = Ahead {
-    part: 0.0,
-    times: 1.0,
-};
-
-/// Neither is best for all: looking ahead saves more where buying goes on for long, but not where it ends soon. A plan
-/// takes the better one for its target.
-pub const RULES: [Ahead; 2] = [AHEAD, EVEN];
+impl Own {
+    pub fn count(&self) -> usize {
+        self.gold.iter().chain(&self.free).flatten().flatten().sum()
+    }
+}
 
 /// Buying until a gem is kept.
 #[derive(Clone, Debug, Default)]
@@ -62,6 +52,8 @@ pub struct Stretch {
     pub asked: Vec<Vec<f64>>,
     /// `luck` at `ASKED`, for one read from a file
     pub lucky: Vec<f64>,
+    /// One owned gem cut, whatever comes of it. These come first, before any is bought.
+    pub owned: bool,
 }
 
 /// ways kept of a stretch on file, and % CP between two gains that are never taken as one
@@ -124,14 +116,11 @@ impl Stretch {
     }
 }
 
-/// What a rule buys next: the gems it still keeps, the gains of others, the buy at the break-even price and the one it
-/// makes, and what gems count for.
+/// What is bought next: the gems still kept, what others would add, and the buy that gives most for its gold.
 pub struct Next {
     pub gems: [Vec<Gem>; 2],
     pub gains: Gains,
-    pub even: Buy,
-    pub best: Buy,
-    pub worth: Gains,
+    pub buy: Buy,
 }
 
 /// Spares kept a side. None loses a tenth and more of what gems save near the end, 2 to 6 are alike; more are slow to pack.
@@ -147,7 +136,6 @@ impl<'a> Buyer<'a> {
         own: &[Vec<Gem>; 2],
         prices: Prices,
         book: &'a Book,
-        ahead: Ahead,
     ) -> Buyer<'a> {
         let (low, high, step) = PRICES;
         let at = std::iter::successors(Some(low), |g| Some(g * step)).take_while(|g| *g < high);
@@ -160,7 +148,6 @@ impl<'a> Buyer<'a> {
             prices,
             book,
             caps,
-            ahead,
         }
     }
 
@@ -172,17 +159,8 @@ impl<'a> Buyer<'a> {
             .unwrap()
     }
 
-    /// By side, base and type: gold a gem is worth, `part` of it by its price in the end. One that adds nothing now has to
-    /// fetch more than `least`, or it would be dropped.
-    fn worth(
-        &self,
-        gains: &Gains,
-        cap: &Cap,
-        rates: &[Rates; 2],
-        least: [f64; 2],
-        g: f64,
-        part: f64,
-    ) -> Gains {
+    /// By side, base and type: gold a gem is worth, `part` of it by its price in the end, the rest by what it adds now.
+    fn worth(&self, gains: &Gains, cap: &Cap, rates: &[Rates; 2], g: f64, part: f64) -> Gains {
         let scale = g / cap.g;
         [0, 1].map(|h| {
             let any = self.cores[3 * h..3 * h + 3]
@@ -192,7 +170,7 @@ impl<'a> Buyer<'a> {
                 let all = types(b).gems.iter().zip(&gains[h][b]);
                 all.map(|(gem, now)| {
                     let last = cap.worth(h, &rates[h], gem);
-                    match any && (*now > 0.0 || last > least[h]) {
+                    match any && (*now > 0.0 || last > 0.0) {
                         true => ((1.0 - part) * g * *now as f64 + part * scale * last) as f32,
                         false => 0.0,
                     }
@@ -207,52 +185,22 @@ impl<'a> Buyer<'a> {
         self.run_seen(start, most, seed, ask, &mut |_, _| ())
     }
 
-    /// What the rule buys next with these gems, if any gem gains something. `price`: what 1% CP came to before.
+    /// What is bought next with these gems, if any gem gains something: the kind that gives most for its gold, cut for what
+    /// finished gems add now. `price`: what 1% CP came to before.
     pub fn next(&self, mut gems: [Vec<Gem>; 2], mut pack: Pack<'a>, price: f64) -> Option<Next> {
         // gains must be those with the spares really kept
-        let cap = self.cap(price * self.ahead.times);
+        let cap = self.cap(price);
         let count = gems[0].len() + gems[1].len();
         gems = kept_of(&pack, &gems, cap, &cap.rates(&gems));
         if gems[0].len() + gems[1].len() < count {
             pack = Pack::new(self.wearer, &self.cores, &gems);
         }
         let gains = gains(&pack);
-        let even = self.book.even(&gains, &self.prices)?;
-        let price = even.price;
-        let cap = self.cap(price * self.ahead.times);
-        let rates = cap.rates(&gems);
-        // the least that a spare fetches, if there are as many as are kept
-        let least = [0, 1].map(|h| {
-            let spares = &gems[h][pack.used()[h].len()..];
-            let price = |g: &Gem| cap.price(h, &rates[h], g);
-            let least = spares.iter().map(price).fold(f64::MAX, f64::min);
-            if spares.len() < SPARE {
-                0.0
-            } else {
-                least.max(0.0)
-            }
-        });
-        let (best, worth) = match self.ahead.part {
-            0.0 => (even, gains.clone()),
-            part => {
-                let worth = self.worth(&gains, cap, &rates, least, cap.g, part);
-                // none may be worth anything in the end
-                match self.book.even(&worth, &self.prices) {
-                    Some(best) => (best, worth),
-                    _ => (even, gains.clone()),
-                }
-            }
-        };
-        Some(Next {
-            gems,
-            gains,
-            even,
-            best,
-            worth,
-        })
+        let buy = self.book.even(&gains, &self.prices)?;
+        Some(Next { gems, gains, buy })
     }
 
-    /// `look` gets what gems count for at every step, and how many times that a gem takes in gold that is bought for it.
+    /// `look` gets what gems add at every step, and the price of CP that the next buy comes to.
     pub fn run_seen(
         &self,
         start: &[Vec<Gem>; 2],
@@ -273,22 +221,16 @@ impl<'a> Buyer<'a> {
             let Some(next) = self.next(gems, pack, price) else {
                 return out;
             };
-            if next.even.price >= most {
+            if next.buy.price >= most {
                 return out;
             }
-            let Next {
-                gems: kept_gems,
-                gains,
-                even,
-                best,
-                worth,
-            } = next;
-            (gems, price) = (kept_gems, even.price);
-            look(&worth, best.price);
-            let w = &self.book.0[best.way];
-            let (h, all) = (best.side, &types(w.base).gems);
+            let gains = next.gains;
+            (gems, price) = (next.gems, next.buy.price);
+            look(&gains, price);
+            let w = &self.book.0[next.buy.way];
+            let (h, all) = (next.buy.side, &types(w.base).gems);
             let kept: Vec<usize> = (0..all.len())
-                .filter(|&i| w.law[BOUGHT][i] > 0.0 && worth[h][w.base][i] > 0.0)
+                .filter(|&i| w.law[BOUGHT][i] > 0.0 && gains[h][w.base][i] > 0.0)
                 .collect();
             let p: Vec<f64> = kept.iter().map(|&i| w.law[BOUGHT][i] as f64).collect();
             let used: f64 = p.iter().sum();
@@ -299,13 +241,13 @@ impl<'a> Buyer<'a> {
                     // what is still to be saved, in % CP: prices in the end count the less, the nearer that is
                     let left = cap.most(&gems) / cap.g - from;
                     let part = 1.0 - (-left.max(0.0) / 0.3).exp();
-                    self.worth(&gains, cap, &cap.rates(&gems), [0.0; 2], *g, part)
+                    self.worth(&gains, cap, &cap.rates(&gems), *g, part)
                 })
                 .collect();
             let way = |(&i, p): (&usize, &f64)| (p / used, gains[h][w.base][i] as f64);
             let by = |&i: &usize| asked.iter().map(|a| a[h][w.base][i] as f64).collect();
             out.push(Stretch {
-                price: even.price,
+                price,
                 from,
                 gain: 0.0,
                 gems: 1.0 / used,
@@ -316,6 +258,7 @@ impl<'a> Buyer<'a> {
                 ways: kept.iter().zip(&p).map(way).collect(),
                 came,
                 lucky: vec![],
+                owned: false,
                 asked: if ask.is_empty() {
                     vec![]
                 } else {
@@ -326,53 +269,133 @@ impl<'a> Buyer<'a> {
         }
     }
 
-    /// Cuts owned uncut gems in this order, each by what a gain is worth in gold (gems cut, % CP gained so far, % CP more),
-    /// and drops those that add nothing. Mean gold, the gems then, and % CP gained after each.
+    /// Cuts all owned gems, each time the one that brings most if 1% CP is worth so much, and drops those that add nothing.
+    /// As many stretches as there are gems, however few are worth a cut, and the gems then.
     pub fn cut(
         &self,
         start: &[Vec<Gem>; 2],
-        pile: &[Uncut],
-        worth: &dyn Fn(usize, f64, f64) -> f64,
-        seed: u64,
-    ) -> (f64, [Vec<Gem>; 2], Vec<f64>) {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let cap = &self.caps[self.caps.len() / 2];
-        let (mut gems, mut gold, mut gained) = (start.clone(), 0.0, vec![]);
+        mut own: Own,
+        price: f64,
+        rng: &mut StdRng,
+    ) -> (Vec<Stretch>, [Vec<Gem>; 2]) {
+        let cap = self.cap(price);
+        let (mut gems, mut out) = (start.clone(), vec![]);
         let mut pack = Pack::new(self.wearer, &self.cores, &gems);
-        let first = pack.ln_cp();
-        for (i, u) in pile.iter().enumerate() {
-            let now = 100.0 * (pack.ln_cp() - first);
-            let all = &types(u.base).gems;
-            let gains = pack.quick_gains(all, u.side);
-            let by: Vec<f32> = gains
-                .iter()
-                .map(|x| {
-                    if *x > 1e-9 {
-                        worth(i, now, *x) as f32
-                    } else {
-                        0.0
+        let (first, count) = (pack.ln_cp(), own.count());
+        while out.len() < count {
+            let gains = gains(&pack);
+            let from = 100.0 * (pack.ln_cp() - first);
+            // gold it brings, side, way, and whether it is free
+            let mut best = (0.0, None);
+            for (free, kinds) in [(true, &own.free), (false, &own.gold)] {
+                for h in 0..2 {
+                    for (i, w) in self.book.0.iter().enumerate() {
+                        if kinds[h][w.base][w.rarity] > 0 {
+                            let gold = if free { 0.0 } else { w.gold[BOUGHT] };
+                            let net = price * w.mean(BOUGHT, &gains[h][w.base]) - gold;
+                            if net > best.0 {
+                                best = (net, Some((h, i, free, gold)));
+                            }
+                        }
                     }
-                })
-                .collect();
-            let from = start_of(u.effects);
-            if let (_, Some(way)) = self.book.worth(u.base, u.rarity, from, &by) {
-                let w = &self.book.0[way];
-                gold += w.gold[from];
-                let mut x = rng.random::<f64>();
-                let got = w.law[from].iter().position(|p| {
-                    x -= *p as f64;
-                    x < 0.0
-                });
-                if let Some(got) = got.filter(|got| by[*got] > 0.0) {
-                    gems[u.side].push(all[got]);
-                    pack = Pack::new(self.wearer, &self.cores, &gems);
-                    gems = kept_of(&pack, &gems, cap, &cap.rates(&gems));
-                    pack = Pack::new(self.wearer, &self.cores, &gems);
                 }
             }
-            gained.push(100.0 * (pack.ln_cp() - first));
+            let nothing = Stretch {
+                from,
+                gems: 1.0,
+                ways: vec![(1.0, 0.0)],
+                owned: true,
+                ..Default::default()
+            };
+            let Some((h, i, free, gold)) = best.1 else {
+                out.resize(count, nothing);
+                break;
+            };
+            let w = &self.book.0[i];
+            let kinds = if free { &mut own.free } else { &mut own.gold };
+            kinds[h][w.base][w.rarity] -= 1;
+            let (all, by) = (&types(w.base).gems, &gains[h][w.base]);
+            let kept: Vec<usize> = (0..all.len())
+                .filter(|&i| w.law[BOUGHT][i] > 0.0 && by[i] > 0.0)
+                .collect();
+            let mut ways: Vec<(f64, f64)> = kept
+                .iter()
+                .map(|&i| (w.law[BOUGHT][i] as f64, by[i] as f64))
+                .collect();
+            ways.push((1.0 - ways.iter().map(|w| w.0).sum::<f64>(), 0.0));
+            let mut x: f64 = rng.random();
+            let came = ways.iter().position(|w| {
+                x -= w.0;
+                x < 0.0
+            });
+            let came = came.unwrap_or(ways.len() - 1);
+            let mut stretch = Stretch {
+                price,
+                gold,
+                ways,
+                came,
+                base: w.base,
+                rarity: w.rarity,
+                side: h,
+                ..nothing
+            };
+            if came < kept.len() {
+                gems[h].push(all[kept[came]]);
+                pack = Pack::new(self.wearer, &self.cores, &gems);
+                gems = kept_of(&pack, &gems, cap, &cap.rates(&gems));
+                pack = Pack::new(self.wearer, &self.cores, &gems);
+                stretch.gain = 100.0 * (pack.ln_cp() - first) - from;
+            }
+            out.push(stretch);
         }
-        (gold, gems, gained)
+        (out, gems)
+    }
+
+    /// A run that cuts what is owned first, at a price of CP, and then buys.
+    pub fn run_owned(
+        &self,
+        start: &[Vec<Gem>; 2],
+        own: Own,
+        price: f64,
+        most: f64,
+        seed: u64,
+    ) -> Vec<Stretch> {
+        let (mut out, gems) = self.cut(start, own, price, &mut StdRng::seed_from_u64(!seed));
+        let gained = out.last().map_or(0.0, |s| s.from + s.gain);
+        let mut on = self.run(&gems, most, seed, &ASKED);
+        on.iter_mut().for_each(|s| s.from += gained);
+        out.extend(on);
+        out
+    }
+
+    /// Runs to plan by and to play, as many of each: a set for each price that owned gems can be cut at, one if none of
+    /// them costs gold to cut.
+    pub fn played(
+        &self,
+        start: &[Vec<Gem>; 2],
+        own: Own,
+        most: f64,
+        count: u64,
+        seed: u64,
+    ) -> Vec<[Vec<Vec<Stretch>>; 2]> {
+        let set = |(k, price): (usize, &f64)| {
+            let run = |i: u64| {
+                let luck = seed << 20 | (k as u64) << 16 | i;
+                let mut run = self.run_owned(start, own, *price, most, luck);
+                for s in run.iter_mut() {
+                    let lucky = s.luck();
+                    *s = s.merged();
+                    s.lucky = lucky;
+                }
+                run
+            };
+            [0, count].map(|from| (from..from + count).into_par_iter().map(run).collect())
+        };
+        let prices: &[f64] = match own.gold == [[[0; 3]; 3]; 2] {
+            true => &[1e6],
+            false => &[1e5, 3e5, 1e6, 3e6],
+        };
+        prices.iter().enumerate().map(set).collect()
     }
 }
 
@@ -398,7 +421,6 @@ mod tests {
     use super::*;
     use crate::astrogems::tests::wearer;
     use crate::system::Market;
-    use rayon::prelude::*;
 
     // The small game: one core, and a finished gem turns into one of a chain, by the sum of its levels, each better in
     // all than the last. Then the best 4 are always worn and what falls out is never missed, so the worn gems are the
@@ -406,6 +428,9 @@ mod tests {
     const CHAIN: [(u32, [u32; 3]); 3] = [(7, [4, 3, 1]), (9, [4, 4, 3]), (12, [4, 5, 5])];
     const BASE: usize = 1;
     const RARITY: usize = 2;
+
+    /// share of the best saving that buying as it is done here has to get
+    const LEFT: f64 = 0.9;
 
     /// 0 is none
     type State = [usize; 4];
@@ -539,40 +564,24 @@ mod tests {
                 assert!(most > best[s] - 50.0, "{g} {s:?}: {most} under {}", best[s]);
             }
             let saved = best[&[0; 4]] - first;
-            let buyer = Buyer::new(&w, cores, &none, sold, &book, AHEAD);
-            let by = |ahead: Ahead| -> (f64, f64) {
-                let buyer = Buyer {
-                    ahead,
-                    caps: buyer.caps.clone(),
-                    ..buyer
+            let buyer = Buyer::new(&w, cores, &none, sold, &book);
+            let play = |seed: u64| {
+                let run = buyer.run(&none, g, seed, &[g]);
+                let of = |s: &Stretch| {
+                    let mean: f64 = s.ways.iter().zip(&s.asked).map(|(w, a)| w.0 * a[0]).sum();
+                    g * s.gain - s.gold - s.asked[s.came][0] + mean
                 };
-                let play = |seed: u64| {
-                    let run = buyer.run(&none, g, seed, &[g]);
-                    run.iter()
-                        .map(|s| {
-                            let mean: f64 =
-                                s.ways.iter().zip(&s.asked).map(|(w, a)| w.0 * a[0]).sum();
-                            g * s.gain - s.gold - s.asked[s.came][0] + mean
-                        })
-                        .sum::<f64>()
-                };
-                let all: Vec<f64> = (0..400).into_par_iter().map(play).collect();
-                let m = all.iter().sum::<f64>() / 400.0;
-                (
-                    m,
-                    (all.iter().map(|x| (x - m).powi(2)).sum::<f64>() / 400.0 / 399.0).sqrt(),
-                )
+                run.iter().map(of).sum::<f64>()
             };
-            let [rule, now] = RULES.map(by);
+            let all: Vec<f64> = (0..400).into_par_iter().map(play).collect();
+            let mean = all.iter().sum::<f64>() / 400.0;
+            let error =
+                (all.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / 400.0 / 399.0).sqrt();
             println!(
-                "{g:.0}: the best saves {saved:.0}, at most {:.0}; the rule {:.0} +- {:.0}, by what a gem adds now {:.0} +- {:.0}",
+                "{g:.0}: the best saves {saved:.0}, at most {:.0}; buying as here {mean:.0} +- {error:.0}",
                 cap.most(&none),
-                rule.0,
-                rule.1,
-                now.0,
-                now.1
             );
-            assert!(rule.0 < saved + 4.0 * rule.1 + 50.0 && rule.0 > 0.95 * saved - 4.0 * rule.1);
+            assert!(mean < saved + 4.0 * error + 50.0 && mean > LEFT * saved - 4.0 * error);
         }
     }
 }

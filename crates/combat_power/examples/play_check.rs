@@ -61,12 +61,13 @@ fn small(file: &str) {
     let accounts: Vec<Account> = Account::read().into_iter().filter(|a| !a.held).collect();
     let (market, gems) = (Market::korea(), Runs::read(file));
     // what is played, % CP, part of "enough" owned
-    let turns: [(&str, &[Turn]); 5] = [
+    let turns: [(&str, &[Turn]); 6] = [
         ("honing", &[]),
         ("accessories", &[Turn::Slots(false)]),
         ("relic, seal", &[Turn::Slots(true)]),
         ("gems", &[Turn::Gems, Turn::Slots(false)]),
         ("honing first", &[Turn::Honing, Turn::Slots(false)]),
+        ("by the rule", &[]),
     ];
     let mut jobs = vec![];
     for a in (0..accounts.len()).step_by(4) {
@@ -85,7 +86,7 @@ fn small(file: &str) {
     work(jobs.len(), |i| {
         let (a, t, part, w) = jobs[i];
         // the replanning is the honing's, and only groups can go first
-        if t > 0 && w > 0 && w != 4 || t == 4 && w == 0 {
+        if t > 0 && w > 0 && w != 4 || t > 3 && w == 0 {
             return;
         }
         let mut rng = StdRng::seed_from_u64(a as u64);
@@ -97,13 +98,17 @@ fn small(file: &str) {
         }
         let mut slots = slots(&c, &market, true);
         let runs = match t {
-            3 => gems
+            3 | 5 => gems
                 .get(&(accounts[a].character.cp.round() as i64))
                 .cloned()
                 .unwrap_or_default(),
             _ => Runs::default(),
         };
-        let stages = plan(turns[t].1, &sure, &mut slots, &runs, &market, &stock).1;
+        let with = (&sure, &runs, &market, &stock);
+        let rule = match t {
+            5 => Rule::new(&c, &mut slots, with),
+            _ => Rule::fixed(turns[t].1, &stock),
+        };
         for need in [0.3, 1.0] {
             let start = Instant::now();
             // ever longer plays, as far as there is time
@@ -116,10 +121,7 @@ fn small(file: &str) {
                     ways = 0;
                     let game = |luck: &mut Luck| {
                         let again = WAYS[w].1;
-                        play(
-                            &c, &market, &stock, &stages, &sure, &mut slots, &runs, need, again,
-                            luck,
-                        )
+                        play(&c, &rule, &mut slots, with, need, again, luck)
                     };
                     all &= every(limit, spoil, game, |q, paid, _| {
                         p += q;
@@ -190,17 +192,9 @@ fn noise(file: &str, count: u64) {
         // honing by groups has a plan of its own
         let sure = Sure::new(&c, &market, &stock, 6, 8.0);
         let sures = [sure.clone(), sure.tabled(&c, &market, &stock, 6)];
-        let all = [0, 1].map(|k| plans(&sures[k], &mut slots, &runs, &market, &stock));
+        let with = [0, 1].map(|k| (&sures[k], &runs, &market, &stock));
+        let rules = with.map(|with| Rule::new(&c, &mut slots, with));
         let mut rows = vec![];
-        let names: Vec<_> = (slots.iter()).map(|s| (s.name, s.treasure)).collect();
-        // what `along` goes by
-        let turns = |s: &Stage| -> Vec<&str> {
-            match s.turn {
-                Turn::Honing => vec![],
-                Turn::Gems => vec!["gems"],
-                Turn::Slots(t) => (names.iter().filter(|n| n.1 == t).map(|n| n.0)).collect(),
-            }
-        };
         for need in [1.0, 4.0, 8.0] {
             if !only("NEED", &need.to_string()) {
                 continue;
@@ -212,23 +206,19 @@ fn noise(file: &str, count: u64) {
                 }
                 let t = Instant::now();
                 let by = (again.1 == Within::Groups) as usize;
-                let (sure, own) = (&sures[by], &mut slots);
-                let (planned, stages) =
-                    chosen(&c, &market, &stock, &all[by], sure, own, &runs, need, again);
+                let (rule, with) = (&rules[by], with[by]);
+                let planned = rule.gold(need, &mut slots, with);
                 let mut plays = vec![];
-                let mut along: Vec<Vec<f64>> = vec![];
+                let mut along = vec![];
                 let mut back = vec![];
                 for k in 0..count {
                     let luck = &mut Luck::new(case, k);
-                    let p = play(
-                        &c, &market, &stock, stages, sure, &mut slots, &runs, need, again, luck,
-                    );
+                    let p = play(&c, rule, &mut slots, with, need, again, luck);
                     plays.push([p.gold, p.score, p.saved]);
                     along.push(p.along);
                     back.push(p.back);
                 }
-                let turns: Vec<&str> = stages.iter().flat_map(turns).collect();
-                rows.push(json!({"need": need, "way": name, "planned": planned, "turns": turns,
+                rows.push(json!({"need": need, "way": name, "planned": planned,
                     "seconds": t.elapsed().as_secs_f64(), "plays": plays, "along": along, "back": back}));
             }
         }
@@ -265,10 +255,14 @@ fn error(file: &str) {
         };
         let sure = Sure::new(&c, &market, &stock, 6, 8.0);
         let mut slots = slots(&c, &market, true);
-        let [x, y] =
-            [one, &other].map(|r| plan(&ORDERS[0], &sure, &mut slots, r, &market, &stock).0);
-        let of = |need: f64| 100.0 * (x.at(need) / y.at(need) - 1.0) / 2f64.sqrt();
-        out.lock().unwrap().push([1.0, 4.0, 8.0].map(of));
+        let mut gold = |runs: &Runs| {
+            let with = (&sure, runs, &market, &stock);
+            let rule = Rule::new(&c, &mut slots, with);
+            [1.0, 4.0, 8.0].map(|need| rule.gold(need, &mut slots, with))
+        };
+        let (x, y) = (gold(one), gold(&other));
+        let of = |k: usize| 100.0 * (x[k] / y[k] - 1.0) / 2f64.sqrt();
+        out.lock().unwrap().push([0, 1, 2].map(of));
     });
     let all = out.into_inner().unwrap();
     if std::env::var("LIST").is_ok() {

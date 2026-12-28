@@ -7,7 +7,7 @@
 //! `EVERY=4` for a part of the cases, `ONLY=greedy,random` for some policies, `CP` for one account.
 use hf_cp::accounts::Account;
 use hf_cp::game::{Game, Guess, Owned, Paid, coins, scores};
-use hf_cp::gate::{Need, Runs, Slot, Stage, Sure, Within, chosen, infused, plans, slots};
+use hf_cp::gate::{Need, Rule, Runs, Sure, Within, infused, slots};
 use hf_cp::luck::{Luck, Spoil, every};
 use hf_cp::policies::{Again, SIMPLE, play, simple};
 use hf_cp::system::{Market, Stock};
@@ -67,19 +67,12 @@ const OURS: [(&str, f64, (usize, Within)); 4] = [
     ("ours, rest at 3", 3.0, (0, Within::Never)),
 ];
 
-/// the plans if all sure upgrades cost so many times as much as they do
-fn bent(
-    sure: &Sure,
-    by: f64,
-    slots: &mut [Slot],
-    runs: &Runs,
-    m: &Market,
-    s: &Stock,
-) -> Vec<(Need, Vec<Stage>)> {
+/// as if all sure upgrades cost so many times as much as they do
+fn bent(sure: &Sure, by: f64) -> Sure {
     let more = |v: &Vec<f64>| v.iter().map(|x| by * x).collect();
     let mut bent = sure.clone();
     bent.need = Need(more(&sure.need.0), more(&sure.need.1));
-    plans(&bent, slots, runs, m, s)
+    bent
 }
 
 fn small(file: &str) {
@@ -206,17 +199,14 @@ fn whole(file: &str, count: u64, again: bool) {
                     Within::Groups => &tabled,
                     _ => &sure,
                 };
-                let (all, own) = (
-                    bent(sure, by, &mut slots, &runs, &market, &stock),
-                    &mut slots,
-                );
-                let stages = chosen(&c, &market, &stock, &all, sure, own, &runs, need, ways).1;
+                let sure = bent(sure, by);
+                let with = (&sure, &runs, &market, &stock);
+                let rule = Rule::new(&c, &mut slots, with);
                 let (mut plays, mut own) = ([vec![], vec![]], vec![]);
                 for k in 0..count {
                     let mut luck = Luck::new(case, k);
-                    let first = hf_cp::gate::play(
-                        &c, &market, &stock, stages, sure, &mut slots, &runs, need, ways, &mut luck,
-                    );
+                    let first =
+                        hf_cp::gate::play(&c, &rule, &mut slots, with, need, ways, &mut luck);
                     own.push(first.score);
                     for (g, plays) in games.iter_mut().zip(&mut plays) {
                         let paid = play(g, &mut Again(luck.done.iter()), Luck::new(case, k));

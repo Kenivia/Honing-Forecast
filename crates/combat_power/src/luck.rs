@@ -35,8 +35,6 @@ pub struct Luck {
     pub off: f64,
     /// what the planner did, for `game.rs` to do again
     pub done: Vec<Act>,
-    /// tried to choose by, not to be judged (`Luck::trial`)
-    trial: bool,
 }
 
 /// evenly spread bits (splitmix64)
@@ -57,7 +55,6 @@ impl Luck {
             chance: 1.0,
             off: 0.0,
             done: vec![],
-            trial: false,
         }
     }
 
@@ -65,14 +62,6 @@ impl Luck {
     /// compared on one case must.
     pub fn new(case: u64, play: u64) -> Luck {
         Luck::spoiled(case, play, Spoil::No)
-    }
-
-    /// A play to choose a policy by (`gate::chosen`): its luck and its run of gems are no other play's.
-    pub fn trial(play: u64) -> Luck {
-        Luck {
-            trial: true,
-            ..Luck::new(u64::MAX, play)
-        }
     }
 
     /// Over before it begins: to ask what would be played.
@@ -97,12 +86,8 @@ impl Luck {
     }
 
     /// Which of `n` things played beforehand this play takes: none twice within a case. None where every way is walked.
-    /// A trial takes every second one past them, from an even place (`Played::run`).
     pub fn nth(&self, n: usize) -> Option<usize> {
         match self.source {
-            Source::Seed(.., play) if self.trial && n > 0 => {
-                Some(n.next_multiple_of(2) + 2 * play as usize)
-            }
             Source::Seed(_, case, play) if n > 0 => {
                 Some((case.wrapping_add(play) % n as u64) as usize)
             }

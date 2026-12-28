@@ -58,7 +58,7 @@ Three, told apart by what gives when luck is bad (agreed with the user, 2026-12-
 - **The cost distribution is the Monte Carlo `gold_samples`** (`crates/core/src/ui/gold_dist.rs`) for now.
 - **Out of scope:** bracelets (removed in Part 2); the exchange of honing materials for astrogems (small); raid extra boxes (for now); special leaps.
 - **Gem cutting** (user, 2026-12-12): a half-cut gem can be resumed later in the game; silver of roster-bound gems is ignored; fusion is left out. Players typically hold under 30 uncut gems and most never cut uncommons or rares, hence a least profit per gem. Show gains also as a % over the baseline, as strong grids gain less only because they are harder to improve.
-- **Targets for the astrogem advice** (user, 2026-12-10): first advice under 1 s natively, later steps under 100 ms, single-threaded; tables of about 10 MB compressed are fine; under 1% of the gain lost against the exact DP; G from 50k to 1M and free.
+- **Targets for the astrogem advice** (user, 2026-12-10), only once it goes into production: first advice under 1 s natively, later steps under 100 ms, single-threaded; tables of about 10 MB compressed are fine; G from 50k to 1M and free. There is no goal for how near the optimum a policy has to be (user, 2026-12-28).
 - **The PoCs below were built for a hard budget** (chance of a target within B, or mean CP within B). Their findings on plan shapes and frozen-plan loss still hold.
 
 ## Inputs

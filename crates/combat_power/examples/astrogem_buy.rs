@@ -1,7 +1,6 @@
 //! Buying astrogems on the test accounts that are not held out (research/combat-power-gate/README.md, "Buying
 //! astrogems"). `cargo run --release -p hf-cp --example astrogem_buy -- <mode> ..`, accounts by CP, none for all.
 //! `learn <seconds>`: makes the book of cutting ways, or adds to it. First of all: the rest needs it.
-//! `rules <plays> <part,times>.. <accounts>`: rules of buying (`Ahead`) against each other, `HALF=0` or `1` on half the accounts.
 //! `prices <plays> <accounts>`: gems, gold and % CP by G; with every listing times F (`F=0.25`), pheons times something
 //! (`PHEON=0`), epics alone (`ONLY=epic`) or every gem at least this dear (`LEAST=1000`).
 //! `cap <G> <plays> <accounts>`: the most that gems can save, and what the rule does. `stock <G> <accounts>`: what cutting an owned gem is worth.
@@ -100,14 +99,9 @@ fn met(book: &Book, seed: u64) -> Vec<Case> {
         } else {
             market.shuffled(&mut rng, 3.0)
         });
-        let buyer = Buyer::new(&w.wearer, w.cores, &w.gems, price, book, AHEAD);
+        let buyer = Buyer::new(&w.wearer, w.cores, &w.gems, price, book);
         let mut out = vec![];
-        for part in [AHEAD.part, 0.0] {
-            let buyer = Buyer {
-                ahead: Ahead { part, ..AHEAD },
-                caps: buyer.caps.clone(),
-                ..buyer
-            };
+        {
             let mut look = |worth: &Gains, times: f64| {
                 // cut where buying just pays, or by a higher price of CP
                 let at = times * 4f64.powf(rng.random::<f64>().powi(3));
@@ -205,7 +199,7 @@ fn cap(g: f64, plays: usize, want: &[f64]) {
         "CP: at most in k, by the book, the rule with its luck taken off and in % of the most | a slot, a point of willpower, a core point in k, by side"
     );
     let one = |w: &Who| {
-        let buyer = Buyer::new(&w.wearer, w.cores, &w.gems, price, &book, AHEAD);
+        let buyer = Buyer::new(&w.wearer, w.cores, &w.gems, price, &book);
         let cap = Cap::new(&w.wearer, &w.cores, &w.gems, &price, &book, g);
         let play = |seed: usize| -> f64 {
             let run = buyer.run(&w.gems, g, seed as u64, &[g]);
@@ -243,113 +237,6 @@ fn cap(g: f64, plays: usize, want: &[f64]) {
         100.0 * sum(&|x| x.1) / sum(&|x| x.0),
         all.len()
     );
-}
-
-/// Rules that serve every price of CP at once, by what they save at some; half the accounts (`HALF`) or those named.
-fn rules(plays: u64, rules: &[Ahead], want: &[f64]) {
-    const AT: [f64; 7] = [6e4, 1e5, 2e5, 4e5, 8e5, 2e6, 5e6];
-    let (book, price, mut who) = (Book::read(BOOK), prices(&Market::korea()), who(want));
-    if let Ok(half) = std::env::var("HALF") {
-        let half: usize = half.parse().unwrap();
-        who = who
-            .into_iter()
-            .enumerate()
-            .filter(|w| w.0 % 2 == half)
-            .map(|w| w.1)
-            .collect();
-    }
-    let t = Instant::now();
-    let buyers: Vec<Buyer> = (who.par_iter())
-        .map(|w| Buyer::new(&w.wearer, w.cores, &w.gems, price, &book, rules[0]))
-        .collect();
-    println!(
-        "{} accounts, {} ways, caps after {:.1?}",
-        who.len(),
-        book.0.len(),
-        t.elapsed()
-    );
-    let jobs: Vec<(usize, usize, u64)> = (0..who.len())
-        .flat_map(|w| (0..rules.len()).flat_map(move |k| (0..plays).map(move |s| (w, k, s))))
-        .collect();
-    // by price: saved, with luck taken off by the gain at the price of the next gem, and by what gems are worth in the end
-    let one = |&(w, k, s): &(usize, usize, u64)| -> [[f64; 3]; AT.len()] {
-        let b = Buyer {
-            ahead: rules[k],
-            caps: buyers[w].caps.clone(),
-            ..buyers[w]
-        };
-        let run = b.run(&who[w].gems, AT[AT.len() - 1], 1000 * w as u64 + s, &AT);
-        std::array::from_fn(|i| {
-            let mut out = [0.0; 3];
-            for x in run.iter().take_while(|x| x.price < AT[i]) {
-                let saved = AT[i] * x.gain - x.gold;
-                let luck = |f: &dyn Fn(usize) -> f64| {
-                    f(x.came) - (0..x.ways.len()).map(|w| x.ways[w].0 * f(w)).sum::<f64>()
-                };
-                out[0] += saved;
-                out[1] += saved - luck(&|w| x.price * x.ways[w].1);
-                out[2] += saved - luck(&|w| x.asked[w][i]);
-            }
-            out
-        })
-    };
-    let all: Vec<_> = jobs.par_iter().with_max_len(1).map(one).collect();
-    for (i, g) in AT.iter().enumerate() {
-        println!(
-            "at {:.0}k a %: saved a account, luck taken off (error), the same in % of the first rule's; error of a play by raw / gain / end price",
-            g / 1e3
-        );
-        let mut base = vec![];
-        for (k, rule) in rules.iter().enumerate() {
-            let by: Vec<Vec<[f64; 3]>> = (0..who.len())
-                .map(|w| {
-                    let from = (w * rules.len() + k) * plays as usize;
-                    all[from..from + plays as usize]
-                        .iter()
-                        .map(|x| x[i])
-                        .collect()
-                })
-                .collect();
-            let of = |j: usize| -> Vec<(f64, f64)> {
-                by.iter()
-                    .map(|r| mean_of(&r.iter().map(|x| x[j]).collect::<Vec<_>>()))
-                    .collect()
-            };
-            let n = who.len() as f64;
-            let sum = |v: &[(f64, f64)]| {
-                (
-                    v.iter().map(|x| x.0).sum::<f64>() / n,
-                    v.iter().map(|x| x.1 * x.1).sum::<f64>().sqrt() / n,
-                )
-            };
-            let score = of(2);
-            if k == 0 {
-                base = score.clone();
-            }
-            // every account counting the same, where there is something to save
-            let rel: Vec<f64> = (score.iter().zip(&base))
-                .filter(|x| x.1.0 > 0.02 * g)
-                .map(|(a, b)| 100.0 * (a.0 / b.0 - 1.0))
-                .collect();
-            let (raw, gain, end) = (sum(&of(0)), sum(&of(1)), sum(&score));
-            let play = (plays as f64).sqrt() * n.sqrt();
-            println!(
-                "  {:.2} x{:.2}: {:.0} +- {:.0} ({:+.2} +- {:.2}%), by account {:+.2} +- {:.2}%; {:.0} / {:.0} / {:.0}",
-                rule.part,
-                rule.times,
-                end.0,
-                end.1,
-                100.0 * (end.0 / sum(&base).0 - 1.0),
-                100.0 * end.1 * 2f64.sqrt() / end.0,
-                mean_of(&rel).0,
-                mean_of(&rel).1,
-                raw.1 * play,
-                gain.1 * play,
-                end.1 * play
-            );
-        }
-    }
-    println!("{:.1?}", t.elapsed());
 }
 
 fn table(name: &str, all: &[(&Who, &[Vec<Stretch>])]) {
@@ -412,7 +299,7 @@ fn table(name: &str, all: &[(&Who, &[Vec<Stretch>])]) {
 fn by_price(plays: usize, want: &[f64]) {
     let (book, market, who) = (Book::read(BOOK), market(), who(want));
     let buyers: Vec<Buyer> = (who.par_iter())
-        .map(|w| Buyer::new(&w.wearer, w.cores, &w.gems, market, &book, AHEAD))
+        .map(|w| Buyer::new(&w.wearer, w.cores, &w.gems, market, &book))
         .collect();
     let runs: Vec<Vec<Stretch>> = (0..who.len() * plays)
         .into_par_iter()
@@ -535,23 +422,9 @@ fn time() {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (rules_, rest): (Vec<&String>, Vec<&String>) =
-        args[1..].iter().partition(|x| x.contains(','));
-    let n: Vec<f64> = rest.iter().map(|x| x.parse().unwrap()).collect();
-    let rule = |x: &&String| {
-        let (part, times) = x.split_once(',').unwrap();
-        Ahead {
-            part: part.parse().unwrap(),
-            times: times.parse().unwrap(),
-        }
-    };
+    let n: Vec<f64> = args[1..].iter().map(|x| x.parse().unwrap()).collect();
     match &*args[0] {
         "learn" => learn(n[0] as u64),
-        "rules" => rules(
-            n[0] as u64,
-            &rules_.iter().map(rule).collect::<Vec<_>>(),
-            &n[1..],
-        ),
         "prices" => by_price(n[0] as usize, &n[1..]),
         "cap" => cap(n[0], n[1] as usize, &n[2..]),
         "stock" => stock(n[0], &n[1..]),

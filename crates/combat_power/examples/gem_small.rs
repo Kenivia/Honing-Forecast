@@ -1,14 +1,14 @@
-//! Buying astrogems with every state solved, against the rules of `run.rs` and the cap (research/combat-power-gate/
-//! README.md, "Buying astrogems"). `gem_small <cores 1-3> <G>..`: json lines. `FEW=1` only the rules of `RULES`. Real cores, odds and prices, cuts
+//! Buying astrogems with every state solved, against how `run.rs` buys and the cap (research/combat-power-gate/
+//! README.md, "Buying astrogems"). `gem_small <cores 1-3> <G>..`: json lines.  Real cores, odds and prices, cuts
 //! by the book; made small by one side, gems of base cost 9 and 10, and eight kinds of finished gem: willpower, points
-//! and boss level good or not. A state is every gem owned, worn or one of three spares, as the rules keep them.
+//! and boss level good or not. A state is every gem owned, worn or one of three spares, as `run.rs` keeps them.
 use hf_cp::accounts::Account;
 use hf_cp::astrogems::buy::{Prices, STARTS, UNIT, mean, prices, worn};
 use hf_cp::astrogems::cap::Cap;
 use hf_cp::astrogems::cut::Cutter;
 use hf_cp::astrogems::least::Least;
 use hf_cp::astrogems::packer::Pack;
-use hf_cp::astrogems::run::{Ahead, Buyer, RULES};
+use hf_cp::astrogems::run::Buyer;
 use hf_cp::astrogems::ways::*;
 use hf_cp::astrogems::{Core, Gem};
 use hf_cp::system::Market;
@@ -101,7 +101,7 @@ fn states(most: usize) -> Vec<State> {
     all
 }
 
-/// What a rule comes to from here, exactly, CP being worth `g` a %: stopping when that is best, and when 1% CP by the
+/// What buying as `run.rs` does comes to from here, exactly, CP being worth `g` a %: stopping when that is best, and when 1% CP by the
 /// next gem costs more than `g`.
 fn follow(buyer: &Buyer, from: &State, g: f64) -> (f64, f64, usize) {
     let count = |gems: &[Gem]| {
@@ -122,10 +122,10 @@ fn follow(buyer: &Buyer, from: &State, g: f64) -> (f64, f64, usize) {
             let Some(next) = buyer.next(own, pack, price) else {
                 return (stop, 0.0, f64::INFINITY, vec![]);
             };
-            let w = &buyer.book.0[next.best.way];
+            let w = &buyer.book.0[next.buy.way];
             let kept = count(&next.gems[0]);
             let all = types(w.base).gems.iter().zip(&w.law[BOUGHT]);
-            let to = all.zip(&next.worth[0][w.base]);
+            let to = all.zip(&next.gains[0][w.base]);
             let to = to
                 .filter(|x| *x.0.1 > 0.0 && *x.1 > 0.0)
                 .map(|((x, p), _)| {
@@ -137,7 +137,7 @@ fn follow(buyer: &Buyer, from: &State, g: f64) -> (f64, f64, usize) {
             let used: f64 = to.iter().map(|t| t.0).sum();
             let gold = (buyer.prices[0][w.base][w.rarity] + w.gold[BOUGHT]) / used;
             let to = to.into_iter().map(|t| (t.0 / used, t.1)).collect();
-            (stop, gold, next.even.price, to)
+            (stop, gold, next.buy.price, to)
         };
         let new: Vec<(f64, f64, f64, Vec<(f64, State)>)> =
             todo[rows.len()..].par_iter().map(one).collect();
@@ -348,34 +348,13 @@ fn main() {
                     mean(&mut c, r).0 - sold[0][b][r]
                 });
             let short = exact.fold(f64::MIN, f64::max) - net(&by);
-            let buyer = Buyer::new(&w, cores, &own, sold, &book, RULES[0]);
-            let rule = |ahead: Ahead| {
-                let buyer = Buyer {
-                    ahead,
-                    caps: buyer.caps.clone(),
-                    ..buyer
-                };
-                let t = Instant::now();
-                let (ideal, price, count) = follow(&buyer, &from, g);
-                eprintln!(
-                    "{} x{}: {count} states, {:.1?}",
-                    ahead.part,
-                    ahead.times,
-                    t.elapsed()
-                );
-                json!({"part": ahead.part, "times": ahead.times, "ideal stop": ideal - g * ln[&from],
-                    "stop at price": price - g * ln[&from]})
-            };
-            let more = [0.5, 0.85, 1.0]
-                .map(|part| [0.7, 1.0, 1.5, 3.0].map(|times| Ahead { part, times }));
-            let few = std::env::var("FEW").is_ok();
-            let more = more.into_iter().flatten().filter(|_| !few);
-            let rules: Vec<Ahead> = RULES.into_iter().chain(more).collect();
-            let rules: Vec<_> = rules.into_iter().map(rule).collect();
+            let buyer = Buyer::new(&w, cores, &own, sold, &book);
+            let (ideal, price, _) = follow(&buyer, &from, g);
+            let bought = json!({"ideal stop": ideal - g * ln[&from], "stop at price": price - g * ln[&from]});
             println!(
                 "{}",
                 json!({"cores": count, "states": states.len(), "g": g, "from": name, "best": best, "cap": cap, "least": least,
-                "book short": short, "rules": rules, "passes": passes, "solving": solving, "seconds": t.elapsed().as_secs_f64()})
+                "book short": short, "bought": bought, "passes": passes, "solving": solving, "seconds": t.elapsed().as_secs_f64()})
             );
         }
     }

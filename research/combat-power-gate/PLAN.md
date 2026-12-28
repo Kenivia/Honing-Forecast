@@ -6,15 +6,15 @@ What there is, how good it is and every gap by number: `README.md`, "State and g
 
 The user decides what to run and when; nothing starts, Avon least of all, without their go. Report after each round. Long runs: one job a thread, longest first, after a smoke test on the user's PC.
 
-1. **How few gem runs are enough** (gap 13), not started: plans by 16, 32 and 64 runs a rule out of those in `results/runs.jsonl` (128 are planned by now), judged by the runs kept for playing (`play_check noise`, on the user's PC). It decides whether live advice is practical.
+1. **Owned scrolls, relic books and skill gems as inputs** of their systems, like owned stones, cores and gems are now. Only `game.rs` has them. Not decided.
 2. **What each simplification costs** ("Everything together", its mode is gone and its table is old, gap 2), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
 3. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
 
-Settled, don't take up again without a new reason: the rule for buying gems, the order of play ("In which order") and going back, and anything about slots, scrolls or sure upgrades with nothing owned (2% at most is left, proved: "How far from the best").
+Settled, don't take up again without a new reason: going back, and anything about slots, scrolls or sure upgrades with nothing owned (2% at most is left, proved: "How far from the best"). So is the order of play, which one rule works out from measurements. What was tried for the order and for buying gems, and didn't help, is in their sections.
 
 Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets, owned scrolls, manuals and polishing; policies that choose which gems to buy, with fusion and crafting from shards (gap 9b).
 
-Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows of honing first (gap 7).
+Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows that some honing is done early (gap 7).
 
 **Nearer bounds still** (gap 5; `../theory/README.md`, "Known gaps" 1 and 2): for gems on weak grids, buying as a walk to what a gain costs at least (tried on single targets: 10 to 15% higher); for honing, guesses that depend on the stock left too.
 
@@ -22,22 +22,25 @@ Smaller, if they turn out to matter: owned gems cut against what is really still
 
 - **What a system gives is a `Part`,** scored by `cp.rs`. No other CP formula anywhere.
 - **What is still to pay is a curve,** `Need`, by % CP still needed, up to the target. For targets over about 8% use `plan_to`, as percentages of slots don't add up.
-- **Honing with owned stock is played by tables** of weapon with vambrace and of the armour (`groups.rs`, "Honing with owned materials"): some of it first of all where a few plays say so, the rest after all else. A guess in tables that are played by must be too high, in the bound too low.
+- **Honing with owned stock is played by tables** of weapon with vambrace and of the armour (`groups.rs`, "Honing with owned materials"): some of it on owned stones where the rule for the order puts it, the rest after all else. A guess in tables that are played by must be too high, in the bound too low.
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **What the planner does it also notes** (`Luck::done`), so that `game.rs` can play it again: `policies again` after any change to a play, it must come to the same gold. A new rule of the game goes into `game.rs` first.
 - **Owned stock** is used first and worth nothing left over.
-- **Gems are bought by one of two rules,** picked per target ("Buying astrogems"). Two cleverer ones, a third one on the menu and 33 other settings gained next to nothing; an exact game says about 6% of what gems save is left at 1M a %. Test a rule at small targets and on weak grids too, where the better one is another.
-- **The order of play is settled** ("In which order", `chosen`): honing on owned stones first of all if trial plays say so; relic and seal before the accessories, gems where the plan is cheapest; the rest of honing and purchases last. A play goes back to what it left where that saves gold, which is hardly ever ("Going back").
-- **For a new system ask what its luck tells the others.** If nothing, it goes last. If it is done in any case, first. Else the one with the more uncertain gain goes first as a rule, and case by case the plan tells whole orders apart. Not where a stock is shared, as with honing: there only plays on the same luck do (`order played`).
+- **Gems are bought by what they add now** ("Buying astrogems"). Rules that look ahead need learned numbers and save 0.1% of all gold. Owned ones are cut first, in the same run ("Owned astrogems").
+- **Which system is next is worked out,** not listed ("In which order", `order.rs`): the one with the most luck for its flexibility, asked again after each. A fixed order (relic and seal, gems, accessories, all honing last) is only 0.2 to 0.3% dearer today, but would have to be checked again whenever the game changes. A play goes back to what it left where that saves gold, which is hardly ever ("Going back").
+- **A new system needs three things for that:** how to play it at a price of CP, told what is to pay after it (`planned` in `gate.rs`); its mean gain and luck by price, played alone (`measure.rs`); and its owned input used first. If a stock is shared with what is done last, as with honing, the part on owned stock is a system of its own.
 - **Before optimizing another system,** look in the patch notes and the client's texts for a button like consecutive honing: a strategy that needs a decision the game does not offer in one press will not be followed.
 
-Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10), and with owned honing materials once they are used up. How much honing goes before that, and which of gems and infusion is first, is measured, not proved.
+Gems and infusion before the sure upgrades is proved for retries without end too (`../theory/`, Proposition 10), and with owned honing materials once they are used up. How much honing goes before that, and which of gems and infusion is first, comes from the rule, which is tested, not proved.
 
 Proved about the game's own rules, at any prices (Propositions 15 and 16): with none or all of the juice on a tap, all of it goes on the first taps and none after, never any where it costs more than the tap; an infusion slot is only left just after a phase or a good roll.
 
 ## Decided (user)
 
+- **General before good on our accounts** (2026-12-28): made-up stock, progress, prices and systems to test on, few or no learned constants, no goal for how near the best. How long it takes matters only for production.
+- **Owned gems, free to cut or not,** are both to be covered (2026-12-28): the West has some that cost silver, Korea none.
+- **Every owned astrogem counts as unopened** (2026-12-28): type and rarity only. Reading the first two effects off opened ones is too much to ask of a player, so they matter to the cutting advice alone; what that loses isn't to be measured.
 - **Polishing** is limited by drops and its gold is negligible, so a copy is best used at once (2026-12-24, 12-26). It is in the game; the planner leaves it out.
 - **Owned stock** is swept over a wide range, middling stock the key test (2026-12-24).
 - **Honing by the game's streaks,** chosen anew only when one ends (2026-12-24).

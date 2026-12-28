@@ -12,7 +12,7 @@
 //! next to a plain sum such as the orb's: `sum_for` allows for that (Proposition 13, Lean: `Shared.lean`). What isn't
 //! proved: a roll that trades one kind of line for another also makes the sum too low (`bounds sums`: 0.01% CP on the
 //! median account, 0.1% at worst), and from the model that plans are made in, near sets of lines count as one, the
-//! better lines are saved, a slot takes a scroll at most, and the owned pile of gems gives what the rule makes of it. For
+//! better lines are saved, a slot takes a scroll at most, and no astrogems are owned. For
 //! honing with owned materials: none or all of the juice on a tap, as the game's streaks have it, and an armour piece
 //! given up halfway begins anew (against small cases solved in full that is worth nothing).
 use crate::character::Character;
@@ -140,7 +140,7 @@ impl<'a> Bounds<'a> {
             slots_save: vec![],
             found: vec![],
         };
-        if !runs.by.is_empty() || !runs.pile.is_empty() {
+        if !runs.by.is_empty() {
             let count = (sure.far / LEAST).ceil() as usize + 1;
             let line = |k: usize| {
                 let (cp, save) = (price(k), all.gems_save(price(k)));
@@ -148,11 +148,8 @@ impl<'a> Bounds<'a> {
                 (0..count).map(of).collect()
             };
             all.gems = (0..PRICES).map(line).collect();
-            // those are without a pile
-            if runs.pile.is_empty() {
-                let cut = |c: &Vec<f64>| c[..count].to_vec();
-                all.gems.extend(runs.least.iter().map(cut));
-            }
+            let cut = |c: &Vec<f64>| c[..count].to_vec();
+            all.gems.extend(runs.least.iter().map(cut));
         }
         all.curves = vec![all.curve(&market.materials)];
         if stock.0[..HONED].iter().any(|x| *x > 0.0) {
@@ -169,9 +166,8 @@ impl<'a> Bounds<'a> {
         all
     }
 
-    /// The same where gems are only bought by a rule of `run::RULES`, picked at any time: what no order of play can beat.
+    /// The same where gems are only bought as `run.rs` does, left at any time: what no order of play can beat.
     pub fn by_rules(mut self) -> Bounds<'a> {
-        assert!(self.runs.pile.is_empty());
         self.rules = true;
         self
     }
@@ -289,17 +285,9 @@ impl<'a> Bounds<'a> {
         out
     }
 
-    /// the most that gems save at a price of CP; the pile and what is bought don't get in each other's way here
+    /// the most that bought gems save at a price of CP; owned ones aren't known here
     fn gems_save(&self, cp: f64) -> f64 {
-        let of = |plays: &Vec<(f64, f64)>| {
-            plays
-                .iter()
-                .map(|(gold, gain)| cp * gain - gold)
-                .sum::<f64>()
-                / plays.len() as f64
-        };
-        let pile = (self.runs.pile.iter()).map(|p| of(&p.1));
-        self.runs.most(cp) + pile.fold(0.0, f64::max)
+        self.runs.most(cp)
     }
 
     /// The bound at these material prices, and the price of CP it is best at.

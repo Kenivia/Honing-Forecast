@@ -52,7 +52,7 @@ fn main() {
                     let all: Vec<Paid> = (0..plays)
                         .map(|k| {
                             let luck = &mut Luck::new(case, k as u64);
-                            play(&c, &market, &stock, &p.stages, &p.sure, &mut p.slots, &runs, target, again, luck)
+                            play(&c, &p.rule, &mut p.slots, (&p.sure, &runs, &market, &stock), target, again, luck)
                         })
                         .collect();
                     // plays that end short of the target have no gold: counted apart, never averaged in

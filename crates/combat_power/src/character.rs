@@ -153,6 +153,22 @@ impl Character {
         self.now(before - old + self.honing());
     }
 
+    /// the same with another's astrogems and cores
+    pub fn wear_grid(&mut self, o: &Character) {
+        let (before, old) = (self.total(), self.grid());
+        self.grid = o.grid.clone();
+        self.cores = o.cores.clone();
+        self.astrogems = o.astrogems.clone();
+        self.now(before - old + self.grid());
+    }
+
+    /// the same with other skill gems
+    pub fn wear_gems(&mut self, level: impl FnMut(&mut usize)) {
+        let (before, old) = (self.total(), self.gems());
+        (self.damage_gems.iter_mut().chain(&mut self.cooldown_gems)).for_each(level);
+        self.now(before - old + self.gems());
+    }
+
     fn now(&mut self, total: Part) {
         self.base_attack = total.base_attack();
         self.cp = total.cp(self.orb());
