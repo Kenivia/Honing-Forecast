@@ -27,7 +27,7 @@ Code: `Components/Character/Choices/` (`Choices.vue`, `Paradise.vue`, `Shop.vue`
 ## Shop
 
 - `GET /shop/<region>` and `/mari`, once a session per region; NAE and EUC only (`SHOP_REGIONS`). The data comes from our own passes (`AI notes/ignored/`).
-- **Mari** lists every deal since `MARI_SINCE`: **move it by hand when a patch changes her stock.** The one on sale now is highlighted.
+- **Mari** lists every deal since `MARI_SINCE`: **move it by hand when a patch changes her stock.** The one on sale now is highlighted. Her stock repeats exactly every 14 days (28 periods of 12 h), so `mari_deals` also expects the 14 days after the newest read to repeat the 14 before ("back in 3d 4h"); not when the newest read differs from 14 days earlier (a patch changed her stock).
 - `resolve` turns an offer into materials from its own contents tree only: titles matching the scanner's `items.json`; a `select` chest is a selection (default: the pick worth most at market); a `random` chest is not opened (no odds); any other chest gives all its contents, nested ones too. The rest are listed by name, from `Data/shop_items.json`. An offer is listed only if it gives a honing material.
 - **Worth** = run with the materials (one copy, roster bound) less the run without less the price in gold. The price is taken outside the run, since paying tradable gold costs exactly its amount.
 - Prices in Crystals, Royal Crystals (238 per 100 Crystals) or cash; gold per 100 Crystals is the exchange's rate unless typed. Cash bundle prices are known only for some currencies. Settings are global (`shop_settings`).

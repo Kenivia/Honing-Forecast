@@ -421,6 +421,7 @@ describe("Shop tab", () => {
       "Destiny Shard Pouch (S) [10]",
     ]);
     expect(wrapper.text()).toContain("on sale:");
+    expect(wrapper.text()).toContain("Mari, back in 13d 10h");
     queued()[0].store(fake_out(0, 1000), fake_state());
     await wrapper.vm.$nextTick();
     expect(queued()).toHaveLength(2);

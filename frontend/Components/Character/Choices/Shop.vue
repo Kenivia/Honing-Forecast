@@ -23,6 +23,7 @@ import {
   honing,
   mari_deals,
   mari_offer,
+  next_sale,
   on_sale_until,
   resolve,
   royal_of,
@@ -211,10 +212,15 @@ const cash_text = (royal: number) =>
   cash_price.value === null
     ? ""
     : `${symbol.value}${((royal * cash_price.value) / settings.value.bundle).toFixed(2)}`;
-const time_left = (until: number) => {
-  const minutes = Math.max(0, Math.floor((until - now.value) / 60_000));
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m left`;
+const time_until = (at: number) => {
+  const minutes = Math.max(0, Math.floor((at - now.value) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return hours < 24
+    ? `${hours}h ${minutes % 60}m`
+    : `${Math.floor(hours / 24)}d ${hours % 24}h`;
 };
+const next_sale_tip = (at: number) =>
+  `${new Date(at).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. Expected: her stock has repeated every 14 days`;
 </script>
 
 <template>
@@ -367,7 +373,18 @@ const time_left = (until: number) => {
                     "
                     class="text-(--gold)"
                   >
-                    Mari, on sale: {{ time_left(on_sale_until(row.deal, now)) }}
+                    Mari, on sale:
+                    {{ time_until(on_sale_until(row.deal, now)) }}
+                    left
+                  </span>
+                  <span
+                    v-else-if="
+                      row.deal && next_sale(row.deal, now) !== undefined
+                    "
+                    class="text-(--text-very-muted)"
+                    v-tip="next_sale_tip(next_sale(row.deal, now))"
+                  >
+                    Mari, back in {{ time_until(next_sale(row.deal, now)) }}
                   </span>
                   <span v-else-if="row.deal" class="text-(--text-very-muted)">
                     Mari, not on sale now

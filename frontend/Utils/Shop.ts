@@ -37,6 +37,8 @@ type MariResponse = Record<
 // Mari's deals seen from this period on are listed; move it to a content patch that changes her stock
 export const MARI_SINCE = "2026-11-18T00:00:00Z";
 export const MARI_PERIOD_MS = 12 * 3600 * 1000;
+// her stock repeats after this long
+const MARI_CYCLE_MS = 14 * 24 * 3600 * 1000;
 
 const MATERIALS = new Map<string, string>([
   ...ITEMS.map((row): [string, string] => [row.title, row.label]),
@@ -234,20 +236,36 @@ export interface MariDeal {
   name: string;
   crystals: number;
   contents: ShopNode[];
-  // the periods it was sold in (ms)
+  // the periods it was sold in, then those it is expected in (ms)
   starts: number[];
 }
 
-// Every deal seen since MARI_SINCE once.
+// Every deal seen since MARI_SINCE once. The 14 days after the newest period read are expected to repeat the 14 before
+// it, unless that period itself did not (a patch changed her stock).
 export function mari_deals(periods: MariResponse): MariDeal[] {
+  const deal_key = (deal: { name: string; crystals: number }) =>
+    `${deal.name}|${deal.crystals}`;
+  const read = new Map(
+    Object.entries(periods)
+      .filter(([start]) => start >= MARI_SINCE)
+      .map(([start, deals]) => [Date.parse(start), deals]),
+  );
   const out = new Map<string, MariDeal>();
-  for (const [start, deals] of Object.entries(periods)) {
-    if (start < MARI_SINCE) continue;
+  const add = (start: number, deals: MariResponse[string]) => {
     for (const deal of deals) {
-      const key = `${deal.name}|${deal.crystals}`;
-      const known = out.get(key) ?? { ...deal, starts: [] };
-      known.starts.push(Date.parse(start));
-      out.set(key, known);
+      const known = out.get(deal_key(deal)) ?? { ...deal, starts: [] };
+      known.starts.push(start);
+      out.set(deal_key(deal), known);
+    }
+  };
+  for (const [start, deals] of read) add(start, deals);
+
+  const newest = Math.max(...read.keys());
+  const stock = (start: number) => read.get(start)?.map(deal_key).sort().join();
+  const before = stock(newest - MARI_CYCLE_MS);
+  if (before === undefined || before === stock(newest)) {
+    for (const [start, deals] of read) {
+      if (start > newest - MARI_CYCLE_MS) add(start + MARI_CYCLE_MS, deals);
     }
   }
   return [...out.values()];
@@ -260,6 +278,10 @@ export const on_sale_until = (deal: MariDeal, now: number) => {
   );
   return start === undefined ? undefined : start + MARI_PERIOD_MS;
 };
+
+// when it is next expected on sale, if known
+export const next_sale = (deal: MariDeal, now: number) =>
+  deal.starts.find((start) => start > now);
 
 export const mari_offer = (deal: MariDeal): ShopOffer => ({
   source: "mari",

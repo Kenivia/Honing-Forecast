@@ -8,6 +8,7 @@ import {
   honing,
   mari_deals,
   mari_offer,
+  next_sale,
   on_sale_until,
   resolve,
   royal_of,
@@ -127,6 +128,54 @@ equal(
   "on sale now",
 );
 equal(on_sale_until(deals[1], at), undefined, "sold before");
+
+// her stock repeats after 14 days
+const time = (iso: string) => Date.parse(iso);
+equal(
+  next_sale(deals[1], at),
+  time("2026-12-20T06:00:00Z"),
+  "back 14 days later",
+);
+equal(
+  on_sale_until(deals[1], time("2026-12-20T07:00:00Z")),
+  time("2026-12-20T18:00:00Z"),
+  "an expected period counts as on sale",
+);
+equal(
+  next_sale(deals[1], time("2026-12-21T00:00:00Z")),
+  undefined,
+  "nothing expected past 14 days after the newest read",
+);
+const cycle = (newest: (typeof breath)[]) =>
+  mari_deals({
+    "2026-12-06T06:00:00Z": [breath],
+    "2026-12-06T18:00:00Z": [pouches],
+    "2026-12-07T06:00:00Z": [breath],
+    "2026-12-20T18:00:00Z": newest,
+  }).find((deal) => deal.name === breath.name);
+const later = time("2026-12-20T20:00:00Z");
+equal(
+  next_sale(cycle([pouches]), later),
+  time("2026-12-21T06:00:00Z"),
+  "the cycle holds",
+);
+equal(
+  next_sale(cycle([breath]), later),
+  undefined,
+  "her stock changed: nothing expected",
+);
+equal(
+  next_sale(
+    mari_deals({
+      "2026-12-06T06:00:00Z": [breath],
+      "2026-12-20T06:00:00Z": [pouches],
+    }).find((deal) => deal.name === breath.name),
+    at,
+  ),
+  undefined,
+  "a read period wins over the expected one",
+);
+equal(mari_deals({}), [], "no periods");
 equal(
   resolve(mari_offer(deals[0]).contents).bag,
   { Shards: 10000 },
