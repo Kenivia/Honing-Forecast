@@ -36,6 +36,7 @@ Nothing is picked by hand. A chest is in the table when it opens, through any nu
 - **`content_binds`** is how each content is bound, since a content can be looser than its chest. Only "RosterBound" and "Tradable" are written.
   - **Gold always has an entry.** It is a currency with no item, so its band is the chest's: a bar's from `Item.Category` (`GOLD_BANDS`: 34300 plain and 34301/34302 deposit are "Tradable", 34303 roster, 34304 character), which agrees with every description. Any other chest's gold is "Tradable".
   - Looser contents occur only in obtain-all and random chests. No select-one has an option, however deep, looser than the chest.
+- **`chances`** is each content's chance in % (`DropBase.Ratio`), null for a certain one, on the 29 relevant chests where one only comes with a chance. The rows stay in `contents`, since the scanner finds a chest by the rows of its tooltip; the manifest leaves them out (`Screen scanner/Manifest.md`). Counted as certain, a Small Safe is 9,830 gold instead of the 430 it always gives (555 on average). `income.py` and `paradise.py` ignore the chances: nothing they read has one.
 - **Bars of one title can differ only in how their gold is bound** ("50,000 Gold Chest" is four items), so they are separate rows with `descs`, their English descriptions, which the tooltip reader tells them by.
 - **`level`** is `ReUseBalanceLevel`; the game writes it across the slot.
 - Art is cut lossless to `ChestIcons/<icon>.png`, 64 px. `make_msg_pack.py` names each template `<icon>@<rarity>`.
@@ -106,14 +107,6 @@ Says which icon a slot in a capture is drawn with: `python scanner_setup/game_fi
 - Each icon is scored on the closest 75% of its opaque pixels, so background, number and cursor do not count. It cannot be trusted on a slot with an item level across it.
 - An icon with under 1,000 opaque pixels is never a match (Destiny Leapstone is one).
 - The icons are cut once into `icons.npz`, again when their number changes.
-
-## Known fault: chances read as certain
-
-`game.box` ignores `DropBase.Ratio`, so `chests.json` lists contents with a small chance as certain, and the scanner's manifest (`gather` in `Manifest.ts`) counts them all. **The rows and amounts themselves have to stay**: the scanner finds a chest by the rows of its tooltip. Only the counting is wrong.
-
-- **12 chests count too much**, all roster bound. Gold counted, on average, for certain: Hefty Gold Sack 3,370 / 222 / 170, Small Safe 9,830 / 555 / 430, Large Gold Chest 13,860 / 1,300 / 1,060 (two of each), Adventurer's Hefty Gold Coin Sack 3,200 / 252 / 200, Adventurer's Large Gold Chest 14,600 / 2,540 / 1,600. The averages take the plain gold at its minimum too. The four "Lucky ... Random Chest"s count their jackpot (5%: 3 or 4 more of the small chest that is certain).
-- 51 more chests of the table have such a row and lose nothing by it: what has the chance is an island soul, or the chest counts for nothing.
-- Raid rewards, bonus chests and `income.json` are not affected: no material or gold there has a chance.
 
 ## Don't try
 
