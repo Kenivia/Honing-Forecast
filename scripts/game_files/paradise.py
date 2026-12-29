@@ -66,7 +66,7 @@ def add(a, b):
 def options_of(contents, labels):
     if len(contents) == 1 and contents[0][0]:
         item_id, title, count = contents[0]
-        kind, inside, _ = box(item_id)
+        kind, inside, *_ = box(item_id)
         picks = [(plain(t), n * count) for _, t, n in inside if plain(t) in labels]
         if kind == "SelectOne" and picks:
             return [(f"{title} x{count}: {t} x{n}", {labels[t]: n}) for t, n in picks]

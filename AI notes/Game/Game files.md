@@ -100,7 +100,10 @@ Every table has `PrimaryKey` and `SecondaryKey`; text columns hold keys into `Ga
 - **`GameMsg`**: a table per language, `GameMsg_English` with `KEY` and `MSG`, with markup that `game.text` strips.
 - **`RandomBoxBase`**: a row per chest, keyed by item id (a few keys are of no item). `Type`: 3 select one, 2 random, 0 and 1 obtain all (a few say otherwise in `ComponentDesc`, which nothing reads). Contents are under `RandomBoxEntityId`, or else `DropIndex`.
 - **`RandomBoxEntity`**: the choices, one row each: `NormalId`, `NormalMinCount`. It has no index, so `game.box_entities` reads it once.
-- **`DropBase`, `DropEntity`**: `DropBase` by `DropIndex`, then `DropEntity` by its `EntityIndex`. **The amount is `NormalMinCount` times `DropBase.Repetition`.**
+- **`DropBase`, `DropEntity`**: `DropBase` by `DropIndex`, then `DropEntity` by its `EntityIndex`. **The amount is `NormalMinCount` to `NormalMaxCount`, times `DropBase.Repetition`.** They differ for silver, shards and stones of open content (max about 1.35 times min): **use the mean**, the minimum alone is 15% low. Raids are fixed (24 old rows aside).
+  - **`DropBase.Ratio` is the row's chance in %, rolled once per `Repetition`,** each row by itself. Below 100 it is a real chance (`Game/Drop tables.md`). `game.box` returns it; `bonus_chests.py` and the `drop` of `income.py` and `paradise.py` don't read it, as no material or gold in raids or Paradise has one.
+  - An entity of several rows is a draw of one, without weights. **Don't take the rows as equally likely:** destruction and guardian stones are one pool of two and fall about 1 to 3 (143 to 420 in 8 runs). Several pools (852030000, 852040000, 852050000 to 852050300) hold the same 43 legendary and 43 relic books and otherwise look the same, which hints at weights only the server has.
+  - Rows can be gated by item level (`MinEquipLevel`, `MaxEquipLevel`, inclusive; matching rows add up), and in Korea's Part 2 by reward CP (`Min/MaxRewardBattlePointGrade`). Without either, `ClassifyIndex` tells the tiers of a content apart.
 - **`Money`**: a content with no `NormalId` is a currency, `NormalMoneyType` into here (18 Destiny Shard, 14 Honor Shard, 2 gold, 1 silver). Its icon is the large item art; the small coins the game's windows and HUD draw are not in the icon atlases (probably in UI packages `extract.py` does not pull).
 - Contents that differ by class sit in one column per class (each ending in `Id`) with `NormalId` 0: a filled column is a class that gets the row. `game.box` returns them apart. Rows carry `ClassifyType`/`ClassifyIndex`, which gate them on an event or content.
 - Honing (`ItemEnhanceCommon`, `ItemQualityOption`, `ItemEnhanceMaterial`): `Game/Honing data in the game files.md`.
@@ -115,7 +118,7 @@ An icon is named `<Icon>_<IconIndex>` in lower case (`use_12_91`). `IconInfo.loa
 
 ## Income in the client
 
-- **Raid clear rewards:** `StagePerReward.RewardDropIndex` (the free clear), `UnlimitRewardDropIndex` (accessories, stones, bracelets on every clear), `FirstClearRewardDropIndex`. **A gold entity's band is `DropEntity.NormalType`**: 2 tradable, 4 roster bound, 5 character bound (inferred; it matches the community sheet on every gate). The limit of 3 gold raids a week per character is `ZoneEpicGate.GoldRewardGroupId` 50001 / `GoldRewardGroupLimitCount`; the 6 gold-earning characters are in `GameMsg` text only.
+- **Raid clear rewards:** `StagePerReward.RewardDropIndex` (the free clear), `UnlimitRewardDropIndex` (accessories, stones, bracelets, cards on every clear; in Korea's Part 2 all but the gold), with cores, books and Sidereal Energy in the free clear's, `PaidRewardDropIndex` (the bonus chest), `FirstClearRewardDropIndex` (the title item, on every gate's row). Checked against vairgrys.fyi/raid_rewards, which reads the same rows (`Game/Drop tables.md`, "Raids"). **A gold entity's band is `DropEntity.NormalType`**: 2 tradable, 4 roster bound, 5 character bound (inferred; it matches the community sheet on every gate). The limit of 3 gold raids a week per character is `ZoneEpicGate.GoldRewardGroupId` 50001 / `GoldRewardGroupLimitCount`; the 6 gold-earning characters are in `GameMsg` text only.
 - **Paradise Hell:** descents per key `TrinityInferno.JumpCount`, key transmutes `TrinityInfernoKeyTrans`, altars and the risky descent `TrinityInfernoEvent`, altar weights `TrinityInfernoLucky` (which number is which effect is not stored), Wealth chance `TrinityInfernoReward.PlentyPropRatio`. Descents are uniform 1 to 20 by `GameMsg`.
 - **Paradise Crucible:** `TrinityDivine` (season 4 is `PrimaryKey` 4002, stage in `SecondaryKey`, unlock date in `ContentsOpen*`, 0 for open at the start), rewards in `TrinityDivineEnergyPhase`, season dates in `ContentsSeason`. `DivineWeeklyReward` is the same leftover list on every stage. Weekly ranking chests are in `UnityRankingBase` (`PrimaryKey` 3).
 - **Playtime reward:** `PCRoomDailyReward`, six rows by minutes, no dates or item levels.
@@ -130,16 +133,15 @@ An icon is named `<Icon>_<IconIndex>` in lower case (`use_12_91`). `IconInfo.loa
 - **`ItemEquipSlotEnhance`, `...Option`**: honing by slot, costs and what a level gives.
 - **`ItemEnhanceSecond`**, its `Option` and `EstherMaterial`: polishing.
 - **`ItemEquipSlotEnchant`**, its `Option`, `GradeGroup`, `OptionGroup`: infusion. **`ItemEquipSlotEnchantScroll`**: what each scroll holds.
+- **`ZoneEpicGateCompanion`**: the raid modes with companions, keyed like `ZoneEpicGate`. **Its `StagePerRewardId` is the only link to their rewards** (Belgardin 224016 to 224018, Serca 223016 to 223018, Cathedral 202128 to 202130): all gold character bound, no Sidereal Energy. `ZoneEpicGate`'s own row, with `Companion` 1, is the party mode.
 - **`EngraveSlotEnhance`**: engraving slots. **`CompanionPCEffect`**: base attack from companions.
 - **`Consecration*`**: there, but empty.
 
 ## Not in the client
 
-Don't search for these again without a new patch to look in.
+Don't search for these again without a new patch to look in. For drops: `Game/Drop tables.md`, same heading.
 
-- **Chaos dungeon and guardian raid drop rates:** `ChaosDungeonTier`, `ChaosDungeonSchedule` and 103 other tables ship empty, and `PropDrop` keeps only its `Classify*` columns (all 990 tables searched). `DropBase.Ratio` under 100 is real but is old field and NPC drops; every T4 honing material drop has `Ratio` 100. Rates have to come from community data or our captures.
 - **Mari's Secret Shop and cash shop listings:** only UI text; the server sends the stock.
 - **Contents of old gear chests, "Raid: Ur'nil", "Illusion Gift Chest", "Cryptic Treasure Chest", "Weekly Purification Mission Reward Chest III":** chests by category with no `RandomBoxBase` row (128 live items), in none of the tables searched.
-- **Amounts of Kurzan Front, Chaos Rift, Guardian's Shade, Haal's Hourglass, Ebony Cube:** `ContentsRewardDisplay` has placeholder counts of 1, no rift table exists, `ModHourglass` / `ModCube` define stages, not rewards.
 - **Login track (attendance) rewards:** only UI text. `PremiumAccountDailyReward` is the paid Daily Perks.
 - **Free shop items** (guild "free" weekly rewards): no `DirectShop` row has a price of 0.

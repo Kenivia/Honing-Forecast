@@ -1,0 +1,106 @@
+# Drop tables
+
+What raids, guardians, chaos content, field content and the hourglass drop and how often, read from the client's own tables: `DropBase.Ratio` of the NA client 2026-12-24 unless said otherwise. How the drop tables work (chance, repetitions, mean amounts, pools without weights): `Game/Game files.md`, "The tables". Fixed raid rewards and shops: "Income in the client" there.
+
+**To find more:** list the `DropBase` keys holding an item, then look for them in the tables with a `Drop` column (`git -C scanner_setup/game_files/history grep -l Drop <tag> -- '*schema.json'`). **Some drops are named by no table** (the server picks them); their content shows in the `ClassifyIndex` they share with others.
+
+## Raids
+
+From Overture up, at the last gate. Books and Sidereal Energy come with the free clear's reward, cards on every clear (`Game/Game files.md`, "Income in the client"):
+
+| Drop | Chance |
+| --- | --- |
+| Relic book, one of 43 | 5%: Act 3 Hard, Act 4, Kazeros, Serca, Horizon Cathedral, Belgardin Matching and Normal. 10%: Belgardin Hard and Nightmare |
+| Legendary or relic book, relic share unknown | 5%: Act 1 and 2 Solo and Normal, Act 3 Solo and Normal. 10%: Act 1 and 2 Hard, Overture |
+| Legendary card, epic card, the boss's card | 5%, 7.5%, 5% (Horizon Cathedral: two legendary rolls and no boss card; Overture Solo 3%, 3.75%, 3%) |
+| Sidereal Energy | 0.001 to 0.04%, not in Solo or Matching, Overture Normal or Belgardin |
+
+- The relic books are the item ids the market sells. Korea's Part 2: 10% in every Belgardin mode, in Serca Master, Nightmare and with companions from Hard, and in Cathedral Master; 5% in the other modes of these three; **no relic books in older raids**.
+- No honing material in a raid has a chance.
+- vairgrys.fyi has nothing we can't read: every gate of both its pages matches the client (133 NA, 86 Korean), except a quest item and a 0 gold row it leaves out, and how Argos' accessories are listed (silver in Korea, which it adds to the rest). It takes the rows of a pool as given too, without odds. It counts the title item once.
+
+## Guardian Raids
+
+One draw (rested: two). Named by no table. The averages are the community's:
+
+| | Drop | Silver (mean) | Level 1 gems | Accessories | Bracelets | Astrogems | Luminous Gem Shards |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Argeos 1640 | 52074001 | 34,998 | 3 at 90% | 10 relic | 2 at 71.5%, relic | none | 5 |
+| Skolakia 1680 | 52075001 | 39,500 | 5 at 88% | 15 relic or ancient | 2 at 71.5%, relic or ancient | none | 10 |
+| Drextalas 1700 | 52076001 | 45,000 | 6 at 82% | 10 ancient | 2 at 57%, ancient | 2 at 75% | 15 |
+| Krathios 1720 | 52077001 | 50,000 | 7 at 93% | 15 ancient | 2 at 75% | 4 at 89.4% | 20 |
+| Shade I 1730 | 52078001 | 55,000 | 10 chests, 1 more at 60% | 15 ancient | 2 | 4 at 89.4% | 35 |
+| Shade II 1750 | 52079001 | 57,501 | 10 chests, 2 more at 90% | 15 ancient | 2, 1 more at 25% | 4 at 89.4% | 40 |
+| Shade III 1770 | 52081001 | 60,000 | 5 level 2 chests, 1 more at 20% | 15 ancient | 2, 1 more at 50% | 4 at 89.4% | 60 |
+
+- **All of them:** Great Stone of Soaring 2 at 68.57%, legendary or relic book 11.4%, the guardian's card (Shade: a card selection pack) 4%, and a rune by a smart drop (9223, Shade 9245) whose rate is hidden (none in 12 recorded draws).
+- **Beside each set:** ...012 the Fate Ember, 5.71%. The four before the Shades also have ...011, the first clear (`RaidNormal`), whose chest holds ...003, and ...002, a 0.4% rune with an unknown trigger.
+
+## Kurzan Front and Chaos Rift
+
+- **Clear reward:** `ReverseRuin.OnClearRewardDropIndex` (stage type 3 is Kurzan Front, 4 the rift), 51805036 to 51805043: silver, shards, a 15% roll of 100 destruction or guardian stones (or a mount, left out below), a 7% legendary or relic book.
+- **Per monster:** 518020XX to 518023XX by `Npc.Grade` 1, 2, 4 and 5; XX 36 to 40 for Kurzan Front 1640 to 1720, 41 to 43 for the rift 1730 to 1770. Named by no table. The four give everything in the proportions 1 : 2 : 21.4 : 64.3 a kill.
+- **A run is 20,000 points** (`ReverseRuin.ClearPoint`, the same at every stage). A kill gives 7, 14, 150 or 450 for grades 1, 2, 4 and 5 (seen in 8 recorded runs, not in the client), the proportions of the odds. So **a run's average is 20,000 / 7 = 2,857 rolls of the grade 1 set, whatever is killed,** plus the clear reward. What the last hit kills beyond the 20,000 drops too (0 to 3% more); what is still alive then vanishes without drops.
+- **Fate Ember chance:** 514020XX to 514023XX, same XX and grades: 0.005, 0.01, 0.107, 0.321% at every level. That is 1/7 of an ember a run on average, 2/7 = 0.286 rested if it is drawn twice like the rest. A player's log has 0.243 (2025) and 0.312 (2026) a rested run, guardians perhaps included (`research/income/COMMUNITY TABLES.md`); Inven's old sample has half as many.
+- **Fate Ember prizes:** one of a pool by level, 514000036 to 514000043, shared with the guardian of that level (17 at 1770, its least gold 50,000). Their weights are not in the client: the pools are named only by the drops, without odds.
+- **Checked:** 2,095 drops in those runs (six rested, two not; rift 1770 and one 1730) where this gives 2,060, each kind within about 1 sd. With nothing fitted it also gives Tylobic's averages at every level, within 8% (shards 22%):
+
+| Unrested run | Leapstones | Both stones | Shards | Silver |
+| --- | --- | --- | --- | --- |
+| Kurzan 1640 | 22 (Tylobic 21) | 1,249 (1,300) | 21,072 (17,767) | 174,971 (175,468) |
+| 1660 | 28 (27) | 1,391 (1,515) | 28,164 (23,100) | 187,329 (180,143) |
+| 1680 | 36 (35) | 1,718 (1,749) | 31,182 (33,684) | 193,850 (197,508) |
+| 1700 | 42 (41) | 2,196 (2,301) | 34,908 (33,510) | 199,771 (192,386) |
+| 1720 | 48 (48) | 2,799 (2,855) | 38,498 (42,654) | 206,679 (200,158) |
+| Rift 1730 | 16 (16) | 1,409 (1,348) | 40,772 (42,447) | 212,557 (211,350) |
+| 1750 | 20 (21) | 1,569 (1,537) | 54,563 (52,297) | 218,379 (232,565) |
+| 1770 | 26 (27) | 1,948 (1,891) | 60,230 (63,747) | 225,086 (232,871) |
+
+  Also 1.25 cards, 0.07 legendary or relic books, 0.143 Fate Embers, and astrogems: 1.4 at 1700, 2.6 from 1720.
+- **Sand of Trial and cube tickets** are smart drops of the grade 5 set (9105 to 9108 tickets, 9109 sand) with `Ratio` 0: the client hides their rate. One sand in 8 runs (48 such monsters); the community has 0.2 a run. Chaos content has no gems any more.
+
+## Rest bonus and dispatch
+
+**The rest bonus is a second, separate draw of everything.** For the clear reward the client says so (`OnClearRewardRestBonusDropIndex` names the same drop); the rest is from recorded runs. A guardian's reward screen lists two whole draws (6 rested guardians: 15 accessories, the shards and 2 silver bags in each of the 12), a rested rift's clear reward is twice an unrested one's, and its monsters drop twice as much. The guardian ember (5.71%) did not fall in the 12 draws.
+
+- **`TownDispatchMission`** (dispatching instead of playing) gives less than a run's average: Shade III 58403400 to 450, 90% of it; rift 1770 58461700 to 730, 90% of the stones and leapstones, 75% of the shards, 72% of the silver, Sand of Trial at 10%.
+
+## Chaos Gate and Sevek Atun
+
+In `NpcDrop` (`DropIndexNormal1` to `3` by NPC):
+
+- **Chaos Gate:** 70600003, by tier 10014470 to 10014530. 10014510 is LoaGuard's 1730 and 10014530 its 1770, item for item; the levels of the others are not stored. 70600011 is a second set of bosses, with 5,000 to 12,000 gold at these tiers; how often they come is not known.
+- **Sevek Atun:** within 5% of LoaGuard at 1770 (1,000 destruction and 3,000 guardian crystals, 60 great leapstones on average). 70160500 by item level (a legendary or relic book for certain among it), 70160520 a relic book for certain and a 20% card pack; whether both are given on every kill is not known.
+
+## Haal's Hourglass
+
+Levels 1 to 3 are `ClassifyIndex` 10044010, 10044020, 10044030.
+
+- **Clear reward, fixed:** 73230201, 73230211, 73230221, named by no table. The community's numbers, before the sands (x (1 + sands), community):
+
+| Level | Gem chests | Great leapstones | Each breath | Silver (mean) | Besides |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 15 of level 2 | 10 | 10 | 200,000 | 5 Creation Fragments, 2 Soul Leaves, engraving pouch 1 |
+| 2 | 6 of level 3 | 12 | 12 | 210,000 | 5 Creation Fragments, 1 Eternity Essence, engraving pouch 2 |
+| 3 | 7 of level 3 | 15 | 14 | 220,000 | 6 Creation Fragments, engraving pouch 3 |
+
+- **Treasure monster** (the game's hint: "someone wandering Haal's Hourglass carrying treasure"): a run is one of 9 sets of three bosses, and can have one monster more. `ModHourglass` has 54 rows a level, one drawn a run (inferred) by `WaveStepChance` (sum 9,000): set in `NpcWaveIndex`, the extra in `NpcWaveHidden` where `HiddenWaveChance` is set. None 79.6%; Lost Tooki King, Full Giant Slime, Sparkling Crystal Dragon and Greedy Tuturi 5% each; Light Shining Treasure Chest 0.4%. Who is who: `NpcWave.MonsterGroup`, then `NpcWaveGroup.Index`. When it comes is not stored; the user: only at the last boss.
+- **Its loot (`NpcDrop`), fixed,** at levels 1 / 2 / 3:
+
+| Monster | Gems | Besides |
+| --- | --- | --- |
+| Full Giant Slime | 9 level 3 / 4 level 4 / 3 level 5 (73240001) | nothing |
+| Lost Tooki King | the same | 50 / 50 / 60 platinum coins (73240101) |
+| Greedy Tuturi | the same | 20 / 30 / 45 great leapstones (73240301) |
+| Sparkling Crystal Dragon | the same | lava 15 / 25 / 40, glacier 15 / 65 / 0 breath (73240401) |
+| Light Shining Treasure Chest | 9 level 5 / 12 level 5 / 5 level 6 (73240501) | 725 / 725 / 1,000 coins, 50 / 50 / 60 of each breath, 200 / 240 / 300 great leapstones |
+
+- 73240111, 73240411 and 73240511 are smaller sets of the same kinds, named by no table. Sands don't raise the treasure monster's loot, only the clear reward (the user, from memory; not checked in a run). The Ebony Cube's lucky rooms (`ModCube`, `..._lucky_...`) use the same five monsters with their own tiers and chances; its tiers were not looked into (probably 10031060 to 10031090).
+
+## Not in the client
+
+Don't search for these again without a new patch to look in.
+
+- **Points a chaos dungeon monster gives** ("Kurzan Front and Chaos Rift" has them from recorded runs). `ChaosDungeonTier`, `ChaosDungeonSchedule` and 103 other tables ship empty, and `PropDrop` keeps only its `Classify*` columns.
+- **Weights of prizes inside a pool** (Fate Embers, books, cards), and the rates of Sand of Trial and cube tickets.
+- **Amounts of the Ebony Cube:** `ContentsRewardDisplay` has placeholder counts of 1. Not looked for among the drops named by no table, where the hourglass's were.

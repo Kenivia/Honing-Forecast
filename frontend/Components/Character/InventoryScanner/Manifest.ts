@@ -68,6 +68,8 @@ type Opens = {
   contents: [string, number, number | null][];
   // how each content is bound, where one is gold or bound more loosely than to a character
   content_binds?: (string | null)[];
+  // each content's chance in %, null for a certain one, where one only comes with a chance
+  chances?: (number | null)[];
   // only there to tell a slot from the chest it is drawn like
   irrelevant?: boolean;
   top?: boolean;
@@ -99,9 +101,19 @@ for (const item of ITEMS as any[]) {
   else SHARED_ICONS[item.icon] = [...new Set(labels)];
 }
 const SHARED_LABELS = new Set(Object.values(SHARED_ICONS).flat());
-// every chest of the table, by id
+// every chest of the table, by id, without what it only gives with a chance: that counts once opened
 const OPENS: Record<number, Opens> = Object.fromEntries(
-  (CHESTS as any[]).map((chest) => [chest.id, chest]),
+  (CHESTS as any[]).map((chest) => {
+    const certain = (_: unknown, at: number) => !chest.chances?.[at];
+    return [
+      chest.id,
+      {
+        ...chest,
+        contents: chest.contents.filter(certain),
+        content_binds: chest.content_binds?.filter(certain),
+      },
+    ];
+  }),
 );
 // slot icon -> the titles of the chests drawn with it that open to something counted
 const CHEST_ICONS: Record<string, string[]> = {};

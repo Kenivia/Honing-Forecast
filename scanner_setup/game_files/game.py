@@ -95,22 +95,24 @@ def class_columns(name):
     return [column for column in columns if column.endswith("Id") and column != "NormalId"]
 
 
-# How a chest opens, what it holds as (id, title, amount), and its rows that differ by class, each
-# as (the titles it has for one class or another, amount). A currency has no id.
+# How a chest opens, what it holds as (id, title, amount), its rows that differ by class, each
+# as (the titles it has for one class or another, amount), and the chance of each thing it holds in %,
+# None for what is certain. A currency has no id.
 def box(item_id):
     base = table("RandomBoxBase").execute("select * from RandomBoxBase where PrimaryKey = ?", (item_id,)).fetchone()
     if not base:
-        return None, [], []
+        return None, [], [], []
     rows = []
     if int(base["RandomBoxEntityId"]):
-        rows += [(row, 1, "RandomBoxEntity") for row in box_entities().get(int(base["RandomBoxEntityId"]), [])]
+        rows += [(row, 1, None, "RandomBoxEntity") for row in box_entities().get(int(base["RandomBoxEntityId"]), [])]
     if int(base["DropIndex"]):
         for drop in table("DropBase").execute("select * from DropBase where PrimaryKey = ?", (base["DropIndex"],)):
             query = "select * from DropEntity where PrimaryKey = ?"
             # a drop is given Repetition times over
-            rows += [(row, int(drop["Repetition"]) or 1, "DropEntity") for row in table("DropEntity").execute(query, (drop["EntityIndex"],))]
-    contents, by_class = [], []
-    for row, times, source in rows:
+            chance = float(drop["Ratio"]) if float(drop["Ratio"]) < 100 else None
+            rows += [(row, int(drop["Repetition"]) or 1, chance, "DropEntity") for row in table("DropEntity").execute(query, (drop["EntityIndex"],))]
+    contents, by_class, chances = [], [], []
+    for row, times, chance, source in rows:
         amount = int(row["NormalMinCount"]) * times
         if int(row["NormalId"]):
             contents.append((int(row["NormalId"]), listed(row["NormalId"]), amount))
@@ -120,7 +122,9 @@ def box(item_id):
         else:
             titles = {listed(row[column]) for column in class_columns(source) if int(row[column] or 0)}
             by_class.append((sorted(titles - {""}), amount))
-    return KINDS.get(int(base["Type"]), "ObtainAll"), contents, by_class
+            continue
+        chances.append(chance)
+    return KINDS.get(int(base["Type"]), "ObtainAll"), contents, by_class, chances
 
 
 # icon name -> (sheet, x, y, width, height), from the game's own list, and the names of the icons it keeps

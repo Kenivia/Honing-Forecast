@@ -20,10 +20,12 @@ import {
   slots,
 } from "@/Components/Character/InventoryScanner/ScanStore";
 import {
+  content_of,
   export_manifest,
   manifest,
   scan_priors,
 } from "@/Components/Character/InventoryScanner/Manifest";
+import CHESTS from "../scanner_setup/templates/chests.json";
 import { build_materials } from "@/WasmInterface/PayloadBuilder";
 
 setActivePinia(createPinia());
@@ -432,6 +434,24 @@ equal(
       [1, 5],
     ],
   ],
+);
+
+section("what a chest only gives with a chance is not counted");
+const opened = (item: string, variant: number, tradability = "RosterBound") =>
+  content_of([
+    { item, amount: 2, tradability, variants: [variant] } as any,
+  ]).chests.map((c) => [c.title, c.band, c.count, c.options]);
+equal(
+  "a Small Safe is its gold, without the bars",
+  opened("use_8_245@epic", 70800202),
+  [["Small Safe", 2, 2, [{ Gold: 430 }]]],
+);
+const lucky = CHESTS.find((c: any) => c.id === 61303560) as any;
+const mini = CHESTS.find((c: any) => c.id === lucky.contents[0][2]) as any;
+equal(
+  "a Lucky chest is its small chest, without the jackpot",
+  opened(`${lucky.icon}@${lucky.rarity}`, lucky.id).map((c) => [c[0], c[2]]),
+  [[mini.title, 2]],
 );
 
 done();

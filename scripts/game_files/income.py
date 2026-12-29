@@ -51,7 +51,7 @@ def gold_of(item_id):
 def expand(item_id, count):
     if gold_of(item_id):
         return [fixed(listed(item_id), {"Gold": gold_of(item_id) * count})]
-    kind, inside, _ = box(item_id)
+    kind, inside, *_ = box(item_id)
     title = plain(listed(item_id))
     if kind is None:
         label = LABELS.get(title)

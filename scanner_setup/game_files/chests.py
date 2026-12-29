@@ -13,6 +13,7 @@ are bound are one row, and "binds" has the ways; "content_binds" is there when s
 not bound to a character, with how each content is bound instead. Gold always has its own there:
 a bar's from its item category, any other chest's tradable. Bars whose gold is bound differently
 are separate rows, and a bar has "descs", its descriptions, which its tooltip is told by.
+"chances" is there when something inside only comes with a chance: each content's in %, null for a certain one.
 "top" rows can sit in a slot: they have an English name, are
 not past their expiry date and are not of tiers 1 to 3. The others are only there for being inside
 one. Chests with "Cube" or "Engraving" in their title never count as opening to a material.
@@ -48,14 +49,14 @@ def main():
     items = {int(row["PrimaryKey"]): row for row in table("Item").execute("select * from Item")}
 
     # kind and contents of everything that opens; a bar of gold opens to its gold
-    opens, unwanted = {}, {}
+    opens, unwanted, chances = {}, {}, {}
     for (item_id,) in table("RandomBoxBase").execute("select PrimaryKey from RandomBoxBase"):
         # some boxes are of no item
         if int(item_id) not in items:
             continue
         if index.get(int(item_id), (0, "", "", ""))[3] in UNWANTED_ICONS:
             continue
-        kind, contents, by_class = box(int(item_id))
+        kind, contents, by_class, chances[int(item_id)] = box(int(item_id))
         chest = (kind, [(content_id, bare(title), amount) for content_id, title, amount in contents], by_class)
         named = any(word in index.get(int(item_id), (0, ""))[1] for word in UNWANTED)
         (unwanted if named else opens)[int(item_id)] = chest
@@ -111,7 +112,7 @@ def main():
             inside = [[name, amount, merged[content_id] if content_id in wanted else None] for content_id, name, amount in contents]
             bar = item_id in bars
             gold = GOLD_BANDS.get(int(items[item_id]["Category"]), "Tradable") if bar else "Tradable"
-            key = json.dumps([bare(title), icon, rarity, kind, level, inside, extra, gold])
+            key = json.dumps([bare(title), icon, rarity, kind, level, inside, extra, gold, chances.get(item_id)])
             row = rows.setdefault(key, {"id": item_id, "title": bare(title), "icon": icon, "rarity": rarity, "kind": kind})
             if level:
                 row["level"] = level
@@ -119,6 +120,8 @@ def main():
                 row["extra"] = extra
             row["top"] = row.get("top", False) or top(item_id)
             row["contents"] = inside
+            if any(chances.get(item_id, [])):
+                row["chances"] = chances[item_id]
             if bar:
                 row["descs"] = sorted(set(row.get("descs", [])) | {text(items[item_id]["Desc"])})
             inside_binds = [bind(content_id) if content_id in items else None for content_id, _, _ in contents]
