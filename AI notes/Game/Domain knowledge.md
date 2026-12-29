@@ -37,7 +37,7 @@ Current (with Serca):
 
 **Income history** changes mainly with new Kurzan Front / Chaos Rift tiers and hell key tiers (before Paradise there was no bound fusion). When the stones became bound, the bound amounts roughly doubled. The West runs a few months behind KR.
 
-**Tradable supply now.** Tradable destruction and guardian stones and leapstones come from the Sevek Atun field boss (the largest source since 2026-02-04) and Fate Embers (운명의 편린, rare chaos drops with hidden loot tables: a parameter to estimate); Chaos Gates give tradable breath and shard pouches. Before 2026-02-04, Kurzan / Chaos and guardian stones were tradable and only leapstones and shards were bound.
+**Tradable supply now.** Tradable destruction and guardian stones and leapstones come from the Sevek Atun field boss (the largest source since 2026-02-04) and Fate Embers (운명의 편린, rare chaos and guardian drops; their chance and prizes are in the client, `Game/Drop tables.md`, the prizes' weights a parameter to estimate); Chaos Gates give tradable breath and shard pouches. Before 2026-02-04, Kurzan / Chaos and guardian stones were tradable and only leapstones and shards were bound.
 
 **Fusion** comes from life-skill materials crafted for a flat gold cost. Its price tracks bots, who farm life skills; Steam player counts may show ban waves. Stricter anti-bot measures and the binding patch shrank the bots' effect.
 
@@ -111,10 +111,10 @@ Where these numbers are in the client: `Game/Honing data in the game files.md`.
 ## Gaps
 
 1. **Hell keys by placement**: modelled as 3 rare keys a week for everyone (`Game/Paradise Hell.md`).
-2. **Fate Ember rates**: one player's log, timestamped per drop 2023-09 to 2026-12 (`discord_drops.csv`, `research/income/COMMUNITY TABLES.md`) but without play counts (the model's periods assume them); the 1720+ chest size is a guess.
+2. **Fate Ember prizes**: their weights, and rates before the current client; one player's log, timestamped per drop 2023-09 to 2026-12 (`discord_drops.csv`, `research/income/COMMUNITY TABLES.md`) but without play counts (the model's periods assume them); the 1720+ chest size is a guess.
 3. **Chaos Gate history**: drops before the current tables; cube history.
 4. **KR dates** for each change, for lags (only the binding is known).
-5. **Sevek Atun and Chaos Gate**: Sevek Atun amounts before 2026-02-04 and below 1700; Chaos Gate gold below 1720 and at 1750 (1720 3,000 from a loakraken issue, backed by KR 1730 going 3,000 → 3,500 on 2026-01-07). KR sources say Chaos Gate gold is character-bound; one West line says roster-bound.
+5. **Sevek Atun and Chaos Gate**: Sevek Atun amounts before 2026-02-04 and below 1700; Chaos Gate gold below 1720 and at 1750 (today's amounts of both are in the client, `Game/Drop tables.md`; 1720 3,000 from a loakraken issue, backed by KR 1730 going 3,000 → 3,500 on 2026-01-07). KR sources say Chaos Gate gold is character-bound; one West line says roster-bound.
 6. **Floor-censored stone prices** before 2025-07-23 (1 gold per 10): only an upper bound.
 7. **Daily player counts** (SteamDB) to date ban waves.
 8. **Event shops**: which "[Event] 10,000 Gold Bars" Maharaka Returns sells (the client has a character- and a roster-bound one) is unchecked; counted character-bound.

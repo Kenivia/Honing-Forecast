@@ -61,7 +61,7 @@ Run after `chests.py` and after any change to `items.json`: a decoy is whatever 
 After a raid gate the game offers more of its rewards for gold. It is no item but a drop, in every raid from Argos and Valtan to Serca.
 
 - **`StagePerReward`**: a row per gate of a raid at a difficulty (`PrimaryKey`), the gate in `GateIndex`. The bonus chest is `PaidRewardDropIndex`; its price is `GameMoneyAmount` of the **`PaidActionCost`** row with `PrimaryKey = PaidRewardType` (80, or 79 for the old legion raids) and `SecondaryKey = PaidRewardCostSecondaryKey`.
-- **Contents** are read as for chests. A `DropEntity` group of several rows is one of them per repetition, with no odds in the client. A `DropBase` row with `RewardType` 1 and no entity is a smart drop (`SmartDrop`): for these chests, Ark Grid cores of the player's class. Every row is gated by a `ClassifyType` 42 key of the raid.
+- **Contents** are read as for chests. A `DropEntity` group of several rows is one of them per repetition, with no weights in the client; the chance of a whole row is `DropBase.Ratio` (`Game/Drop tables.md`). A `DropBase` row with `RewardType` 1 and no entity is a smart drop (`SmartDrop`): for these chests, Ark Grid cores of the player's class. Every row is gated by a `ClassifyType` 42 key of the raid.
 - **Names:** `ZoneEpicGate.StagePerRewardId` is the `StagePerReward` key. The raid is `EnterUIName` or `GroupIdTitle` on one row of the zone only; old legion raids have neither and are named by the first line of `EnterUIDesc`. `SecondaryKey` is the difficulty: 0 Normal, 1 Hard, 2 Nightmare, 4 Solo, 5 Extreme (Horizon Cathedral's levels are in `ZoneLevelDisplayName`).
 - **Item levels:** `OptimalItemLevelMin` of the `ContentsRequirement` row keyed by the gate's `ZoneEpicGate.ClassifyIndex`.
 - The script writes one choice per gate whose chest holds a material other than gold and silver. Difficulties selling the same chest for the same gold are one row. The materials are taken as character bound.
@@ -106,6 +106,14 @@ Says which icon a slot in a capture is drawn with: `python scanner_setup/game_fi
 - Each icon is scored on the closest 75% of its opaque pixels, so background, number and cursor do not count. It cannot be trusted on a slot with an item level across it.
 - An icon with under 1,000 opaque pixels is never a match (Destiny Leapstone is one).
 - The icons are cut once into `icons.npz`, again when their number changes.
+
+## Known fault: chances read as certain
+
+`game.box` ignores `DropBase.Ratio`, so `chests.json` lists contents with a small chance as certain, and the scanner's manifest (`gather` in `Manifest.ts`) counts them all. **The rows and amounts themselves have to stay**: the scanner finds a chest by the rows of its tooltip. Only the counting is wrong.
+
+- **12 chests count too much**, all roster bound. Gold counted, on average, for certain: Hefty Gold Sack 3,370 / 222 / 170, Small Safe 9,830 / 555 / 430, Large Gold Chest 13,860 / 1,300 / 1,060 (two of each), Adventurer's Hefty Gold Coin Sack 3,200 / 252 / 200, Adventurer's Large Gold Chest 14,600 / 2,540 / 1,600. The averages take the plain gold at its minimum too. The four "Lucky ... Random Chest"s count their jackpot (5%: 3 or 4 more of the small chest that is certain).
+- 51 more chests of the table have such a row and lose nothing by it: what has the chance is an island soul, or the chest counts for nothing.
+- Raid rewards, bonus chests and `income.json` are not affected: no material or gold there has a chance.
 
 ## Don't try
 

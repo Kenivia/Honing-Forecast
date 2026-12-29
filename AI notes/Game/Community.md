@@ -5,8 +5,8 @@ What the community has on income per piece of content, which source the site tak
 ## What the site uses
 
 - **Tylobic, "Raids, Dungeons & Guardians Rewards"** (Google Sheet `1YQpWt8iOK6yO5_7r3rvZZKkoRy8Z0aEAPHy11gYZZQ8`; `/export?format=xlsx` works without login; Global, EUC prices): Kurzan Front 1640–1720, Chaos Rift 1730–1770, Guardian / Shade, cube and hourglass rows, copied into `frontend/Data/income_community.json` for the Income page's Auto income (`Frontend/Income.md`). Averages with no sample sizes.
-- **The client for raids** (`Game/Game files.md`, "Income in the client"): it has every gate. Tylobic agrees on every gate but three (Serca Normal and Behemoth bonus chest prices, Kazeros Normal's split per gate); take the client. Global raid totals equal KR's after the 2026-06-10 and 09-16 cuts.
-- **KR tools** (LoaGuard, gcalc) to cross-check and for what Tylobic lacks: Chaos Gate, field boss, Sevek Atun 1770, Hourglass 3, hell chests. gcalc and LoaGuard agree on every shared quantity, so they share one unnamed upstream.
+- **The client for raids** (`Game/Game files.md`, "Income in the client"): it has every gate, and the odds of books and cards. Tylobic agrees on every gate but three (Serca Normal and Behemoth bonus chest prices, Kazeros Normal's split per gate); take the client. Global raid totals equal KR's after the 2026-06-10 and 09-16 cuts.
+- **KR tools** (LoaGuard, gcalc) to cross-check and for what Tylobic lacks: field boss, hell chests. **Chaos Gate, Sevek Atun and the hourglass are in the client** (`Game/Drop tables.md`): all within 5% of LoaGuard. gcalc and LoaGuard agree on every shared quantity, so they share one unnamed upstream.
 
 ## How they compare
 
@@ -15,7 +15,7 @@ What the community has on income per piece of content, which source the site tak
 
 ## How each values a run
 
-- **Rested** is taken as 2× by everyone; only old Steam anecdotes say otherwise.
+- **Rested** is taken as 2× by everyone, and is: a second draw of everything (`Game/Drop tables.md`).
 - **Bound materials** at the tradable market price, shown apart. LoaGuard alone subtracts what the character owns.
 - **Random drops** as expected values; accessories, relic books and 편린 left out by gcalc and LoaGuard as too variable. Sand and cube tickets are worth the content they open (a sand ≈ one hourglass, which fits the (1 + s) scaling).
 - **Silver and card XP**: Tylobic leaves both out; gcalc counts card XP at 1.2 g, which dominates its cube totals.
@@ -32,8 +32,8 @@ What the community has on income per piece of content, which source the site tak
 
 ## Open
 
-- Rested multiplier: unmeasured.
-- 편린 rate and outcomes: only an old Inven sample (~8% a run).
+- Guardians and chaos content by the client's odds instead of Tylobic's averages (`income_community.json`), which agree within 8% (shards 22%): not done. It would give the spread and the books and cards too.
+- 편린 outcomes: the weights of the prizes. The rate is in the client (`Game/Drop tables.md`).
 - The upstream of the KR tables.
 - Hell floor distribution: unsampled; simulate from the rules.
 - Cube gem counts: wiki against gcalc / LoaGuard, a factor of 2.
