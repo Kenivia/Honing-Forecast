@@ -5,7 +5,7 @@
 ## Rules
 
 - A rare key has 5 descents (epic 6, legendary 7), each 1-20 floors uniformly; the run ends with none left or at floor 100. Reward level = floor / 10.
-- Landing on a multiple of 11 (to 99) is an altar: extra descent 20% (held once), extra chest 40% (once), a Wealth chest 20% (twice), next descent at least 16 floors 20% (once). An altar with every effect used up (possible from 6 descents) gives nothing (assumed). Weights and stacks are `TrinityInfernoLucky` 1001; which key is which effect is not in the tables and was matched to the community simulation's frequencies.
+- Landing on a multiple of 11 (to 99) is an altar: extra descent 20% (held once), extra chest 40% (once), a Wealth chest 20% (twice), next descent at least 16 floors 20% (once). An altar with every effect used up (possible from 6 descents) gives nothing (assumed). Weights and stacks are `TrinityInfernoLucky` 1001; which key is which effect: `trinityinfernoluckytype` (`enums.py`), as the community simulation's frequencies had it.
 - 3 chests are offered (4 with the effect), main rewards drawn uniformly (`Ratio` all 10), assumed distinct. Rewards are `frontend/Data/paradise.json`, "Destiny".
 - Season 4 (from 2026-07-15) adds 30,000 character-bound gold for every roll that repeats the previous two (3 in a row once, 4 in a row twice; `Run::streaks`), on top of the pick. Counted on the rolled number, the 16–20 rolls after the altar included. About 0.0077 bonuses a rare key, ~230 gold.
 - Not modelled in `crates/hell`: the gamble on every 10th floor (63%; the player never takes it), key-changing altars (below), and a base chance of a Wealth chest (`PlentyPropRatio` 10 may be one; only the altar's is used).

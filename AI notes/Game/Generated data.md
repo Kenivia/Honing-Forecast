@@ -87,8 +87,12 @@ Paradise is "Hell" in the client (`TrinityInferno*`). A run ends on a reward lev
 Reads the raid gates, Crucible, playtime reward, weekly mission reward, and the guild, Clear Medal and live event shops into `income.json` for the Income page (`Frontend/Income.md`). An item is its options (select-one: one per pick; random: the average), a gate its gold by band, Clear Medals, materials and bonus chest. Tables: `Game/Game files.md`, "Income in the client".
 
 - **Event shops are listed by hand** by `DirectShopMeta` id (`EVENT_SHOPS`).
-- **A shop row without an `AcquireLimit` is dropped** (`shop_row`). The 2026-11-18 Soft Bean shop (10026, ended 2026-12-16) added no rows that way: its rows have `ShopLimitIndex` 0 and carry `DirectShop.PurchaseLimit`. Reading that as one limit over the event is the likely fix (open).
+- **A shop row without an `AcquireLimit` is dropped** (`shop_row`). The 2026-11-18 Soft Bean shop (10026, ended 2026-12-16) added no rows that way: its rows have `ShopLimitIndex` 0 and carry `DirectShop.PurchaseLimit`, which is once per roster over the event (seen in game). Reading it is the fix (open), and `EVENT_SHOPS` still names only that ended shop: live are 10023 and 10028 (`Game/Exchanges.md`).
 - Don't trust the community sheet for Serca Normal's bonus chest price: 4,160 / 6,080 in the game against 4,480 / 6,720 in "Raids, Dungeons and Guardians Rewards.xlsx" (`research/income/`). Its other T4 prices and amounts agree.
+
+## exchanges.py
+
+Writes `research/income/exchanges.csv`, the offers of the raid exchanges, Clear Medal and event shops in the newest NA client and the Korean one (the tag is in `CLIENTS`). Nothing reads it but people. A new raid's exchange has to be added to `PACKS`: find it by its token in `ItemAssembly`. Korean names without an English text are put together from `ENGLISH`.
 
 ## Equipment icons
 

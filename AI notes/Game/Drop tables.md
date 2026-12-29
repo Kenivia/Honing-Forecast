@@ -1,6 +1,6 @@
 # Drop tables
 
-What raids, guardians, chaos content, field content and the hourglass drop and how often, read from the client's own tables: `DropBase.Ratio` of the NA client 2026-12-24 unless said otherwise. How the drop tables work (chance, repetitions, mean amounts, pools without weights): `Game/Game files.md`, "The tables". Fixed raid rewards and shops: "Income in the client" there.
+What raids, guardians, chaos content, field content and the hourglass drop and how often, read from the client's own tables: `DropBase.Ratio` of the NA client 2026-12-24 unless said otherwise. How the drop tables work (chance, repetitions, mean amounts, pools without weights): `Game/Game files.md`, "The tables". Fixed raid rewards: "Income in the client" there. Raid tokens and exchanges: `Game/Exchanges.md`.
 
 **To find more:** list the `DropBase` keys holding an item, then look for them in the tables with a `Drop` column (`git -C scanner_setup/game_files/history grep -l Drop <tag> -- '*schema.json'`). **Some drops are named by no table** (the server picks them); their content shows in the `ClassifyIndex` they share with others.
 
@@ -96,6 +96,17 @@ Levels 1 to 3 are `ClassifyIndex` 10044010, 10044020, 10044030.
 | Light Shining Treasure Chest | 9 level 5 / 12 level 5 / 5 level 6 (73240501) | 725 / 725 / 1,000 coins, 50 / 50 / 60 of each breath, 200 / 240 / 300 great leapstones |
 
 - 73240111, 73240411 and 73240511 are smaller sets of the same kinds, named by no table. Sands don't raise the treasure monster's loot, only the clear reward (the user, from memory; not checked in a run). The Ebony Cube's lucky rooms (`ModCube`, `..._lucky_...`) use the same five monsters with their own tiers and chances; its tiers were not looked into (probably 10031060 to 10031090).
+
+## Odds of random chests
+
+**The client has none.** `RandomBoxEntity` lists what a random chest (`RandomBoxBase.Type` 2, 719 of them) can give, without a weight. Proof: the Dark Honing Materials Chest (61105734) has uneven official odds, and its rows have the same fields as any other chest's.
+
+- **Where the game publishes odds, the chest says so:** `RandomBoxBase.ComponentDescProbability` is set (106 random chests in the West, 123 in Korea; mostly sold for money). The raid exchange chests and the crafted Astrogem Random Chest have it empty.
+- **Official pages:** Korea's, `https://m-lostark.game.onstove.com/Probability/<name>`, 34 pages, copies in `ignored/part2_kr/txt/p_*.txt`. The West's one page (`https://www.playlostark.com/en-us/forward-link?id=odds`) has gems, cards, rapport and skins, no honing materials or astrogems.
+- **The one honing chest with odds, Dark (Thaemine Extreme, page 이벤트 제작):** destruction, guardian, shards, leapstones 19.8864% each; lava and glacier 8.5227% each; metallurgy 0.5682%, tailoring 2.8409%. So the plain materials are even among themselves, and so are the breaths. A hint that the raid chests are even too, no more.
+- **Astrogem chests by grade** (page 젬 상자): in each of order and chaos 30 / 15 / 5%, uncommon to epic 80 / 15 / 5%. Whether the crafted Astrogem Random Chest uses these is not known.
+- No player's test of the raid chests was found (Inven's cost table assumes even odds). About 200 openings would show an outcome of 25% to within 6 points.
+- `DropEntity.DisplayRatio` holds shown odds of a few lucky boxes (3 in the West) and of new content in Korea.
 
 ## Not in the client
 

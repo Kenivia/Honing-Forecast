@@ -1,0 +1,558 @@
+client,exchange,tab,item_id,item,amount,binding,contents,cost,gold,item_level,limit,period,per,start,end
+NA,Horizon Cathedral,Ark Grid Core Crafting,67300013,Relic Core Random Selection Chest,1,character,one of: 1 Relic Order Sun Core Random Chest / 1 Relic Order Moon Core Random Chest / 1 Relic Order Star Core Random Chest / 1 Relic Chaos Sun Core Random Chest / 1 Relic Chaos Moon Core Random Chest / 1 Relic Chaos Star Core Random Chest,10 Graced Shard,20000,1700,1,once,character,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67300012,Relic Core Selection Chest,1,character,one of: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),100 Graced Shard,50000,1720,1,once,character,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67300011,Ancient Core Selection Chest,1,character,one of: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),400 Graced Shard + 400 Core Essence,200000,1760,1,once,character,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67500908,Ancient Order Sun Core Random Chest,1,character,random: by class,400 Graced Shard + 400 Core Essence,100000,1750,,,,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67501908,Ancient Order Moon Core Random Chest,1,character,random: by class,400 Graced Shard + 400 Core Essence,100000,1750,,,,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67502908,Ancient Order Star Core Random Chest,1,character,random: by class,400 Graced Shard + 400 Core Essence,100000,1750,,,,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67510908,Ancient Chaos Sun Core Random Chest,1,character,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Sun Core: Stable Attack / 1 Chaos Sun Core: Swift Attack / 1 Chaos Sun Core: Faith Enhancement / 1 Chaos Sun Core: Flowing Magick / 1 Chaos Sun Core: Fortitude Enhancement,400 Graced Shard + 400 Core Essence,100000,1750,,,,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67511908,Ancient Chaos Moon Core Random Chest,1,character,random: 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Moon Core: Absorbing Strike / 1 Chaos Moon Core: Crushing Strike / 1 Chaos Moon Core: Echoing Brand / 1 Chaos Moon Core: Echoing Steel / 1 Chaos Moon Core: Echoing Death,400 Graced Shard + 400 Core Essence,100000,1750,,,,,
+NA,Horizon Cathedral,Ark Grid Core Crafting,67512908,Ancient Chaos Star Core Random Chest,1,character,random: 1 Chaos Star Core: Attack / 1 Chaos Star Core: Weapon / 1 Chaos Star Core: Salvation / 1 Chaos Star Core: Life / 1 Chaos Star Core: Speed / 1 Chaos Star Core: Defense,400 Graced Shard + 400 Core Essence,100000,1750,,,,,
+NA,Horizon Cathedral,Craft Astrogem,52327002,Epic Astrogem Selection Chest,1,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,10 Graced Shard,10000,1700,1,once,character,,
+NA,Horizon Cathedral,Craft Astrogem,52327003,Epic Astrogem Selection Chest,1,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,10 Graced Shard,10000,1720,1,once,character,,
+NA,Horizon Cathedral,Craft Astrogem,52327004,Epic Astrogem Selection Chest,2,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,10 Graced Shard,10000,1750,1,once,character,,
+NA,Horizon Cathedral,Craft Astrogem,67300020,Astrogem Random Chest,1,character,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / ... (18),10 Graced Shard,,,,,,,
+NA,Horizon Cathedral,Upgrade Material Crafting,52327006,Horizon Metallurgy Selection Chest,1,character,one of: 1 Metallurgy: Hellfire [19-20] / 2 Artisan's Metallurgy: Level 3 / 1 Artisan's Metallurgy: Level 4,10 Graced Shard,,,,,,,
+NA,Horizon Cathedral,Upgrade Material Crafting,52327007,Horizon Tailoring Selection Chest,3,character,one of: 1 Tailoring: Hellfire [19-20] / 2 Artisan's Tailoring: Level 3 / 1 Artisan's Tailoring: Level 4,10 Graced Shard,,,,,,,
+NA,Horizon Cathedral,Upgrade Material Crafting,52327005,Horizon Honing Material Chest,1,character,22500 Destiny Shard + 2000 Destiny Crystallized Destruction Stone + 4000 Destiny Crystallized Guardian Stone + 60 Great Destiny Leapstone,60 Graced Shard,,1730,,,,,
+NA,Shadow raids,Serca Crafting,66112553,Metallurgy: Hellfire [19-20],1,tradable,,20 Agony Thorn,3000,,2,week,character,,
+NA,Shadow raids,Serca Crafting,66112554,Tailoring: Hellfire [19-20],1,tradable,,10 Agony Thorn,1500,,10,week,character,,
+NA,Shadow raids,Serca Crafting,70705604,Metallurgy: Hellfire [19-20] Chest,1,roster,1 Metallurgy: Hellfire [19-20],20 Agony Thorn,,,1,week,roster,,
+NA,Shadow raids,Serca Crafting,70705605,Tailoring: Hellfire [19-20] Chest,1,roster,1 Tailoring: Hellfire [19-20],10 Agony Thorn,,,5,week,roster,,
+NA,Shadow raids,Serca Crafting,52800004,Agonizing Honing Materials Chest,1,character,random: 100 Destiny Crystallized Destruction Stone / 300 Destiny Crystallized Guardian Stone / 2 Destiny Shard Pouch (L) / 3 Great Destiny Leapstone,5 Agony Thorn,,,,,,,
+NA,Shadow raids,Serca Crafting,52800005,Agonizing Honing Support Materials Pouch,1,character,random: 4 Lava's Breath / 12 Glacier's Breath,5 Agony Thorn,,,,,,,
+NA,Shadow raids,Serca Crafting,67300020,Astrogem Random Chest,1,character,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / ... (18),5 Agony Thorn,,,,,,,
+NA,Shadow raids,Serca Crafting,52800001,Agony Thorn,5,character,,100 Fragmented Agony Thorn,,1730,,,,,
+NA,Shadow raids,Serca Crafting,70705761,Corvus's Honing Material Chest,1,character,random: 300 Destiny Destruction Stone / 600 Destiny Guardian Stone / 1 Destiny Shard Pouch (L) / 12 Destiny Leapstone,100 Fragmented Agony Thorn,,1710,,,,,
+NA,Shadow raids,Serca Crafting,70705762,Corvus's Honing Support Material Pouch,1,character,random: 3 Lava's Breath / 9 Glacier's Breath,100 Fragmented Agony Thorn,,1710,,,,,
+NA,Shadow raids,Craft Belgardin,52810003,Specter's Honing Material Chest,1,character,random: 500 Destiny Crystallized Destruction Stone / 1500 Destiny Crystallized Guardian Stone / 5 Destiny Shard Pouch (L) / 9 Great Destiny Leapstone,20 Spectral Shade,,,,,,,
+NA,Shadow raids,Craft Belgardin,52810004,Specter's Honing Support Material Pouch,1,character,random: 5 Lava's Breath / 15 Glacier's Breath,20 Spectral Shade,,,,,,,
+NA,Shadow raids,Craft Belgardin,52810003,Specter's Honing Material Chest,1,character,random: 500 Destiny Crystallized Destruction Stone / 1500 Destiny Crystallized Guardian Stone / 5 Destiny Shard Pouch (L) / 9 Great Destiny Leapstone,10 Deathly Hand,,,,,,,
+NA,Shadow raids,Craft Belgardin,52810004,Specter's Honing Support Material Pouch,1,character,random: 5 Lava's Breath / 15 Glacier's Breath,10 Deathly Hand,,,,,,,
+NA,Shadow raids,Craft Belgardin,9104553,Soaring Stone Engraving Setting Kit,1,character,,10 Spectral Shade,,,,,,,
+NA,Shadow raids,Craft Belgardin,9104553,Soaring Stone Engraving Setting Kit,1,character,,5 Deathly Hand,,,,,,,
+NA,Kazeros Extreme,Special Crafting - Act 3,61106784,Ancient Core Random Chest,1,roster,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),50 Lightning Coin,50000,1770,2,once,roster,,
+NA,Kazeros Extreme,Special Crafting - Act 3,61106785,Relic Engraving Recipe Random Pouch,1,roster,random: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),20 Lightning Coin,5000,1780,2,once,roster,,
+NA,Kazeros Extreme,Special Crafting - Act 3,61104600,Relic Combat Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),100 Lightning Coin,30000,1730,1,once,roster,,
+NA,Kazeros Extreme,Astrogem Crafting - Act 3,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Lightning Coin,10000,1730,2,once,roster,,
+NA,Kazeros Extreme,Astrogem Crafting - Act 3,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Lightning Coin,10000,1770,2,once,roster,,
+NA,Kazeros Extreme,Astrogem Crafting - Act 3,61106469,Fixed Epic Astrogem Selection Chest,1,roster,one of: 1 Attack Epic Astrogem Selection Chest / 1 Support Epic Astrogem Selection Chest,100 Lightning Coin,10000,1780,1,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,1500 Destiny Crystallized Destruction Stone + 3000 Destiny Crystallized Guardian Stone,15 Lightning Coin,3000,1730,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,1500 Destiny Crystallized Destruction Stone + 3000 Destiny Crystallized Guardian Stone,15 Lightning Coin,3000,1770,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,1500 Destiny Crystallized Destruction Stone + 3000 Destiny Crystallized Guardian Stone,15 Lightning Coin,3000,1780,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,41613421,Rare Hell Key Exchange Ticket (Event),1,roster,,10 Lightning Coin,15000,1730,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Superior Abidos Fusion Material,10 Lightning Coin,5000,1730,2,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Superior Abidos Fusion Material,10 Lightning Coin,5000,1770,2,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Superior Abidos Fusion Material,10 Lightning Coin,5000,1780,2,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106786,Metallurgy Selection Chest VI,1,roster,one of: 10 Metallurgy: Hellfire [11-14] / 4 Metallurgy: Hellfire [15-18] / 2 Metallurgy: Hellfire [19-20] / 1 Metallurgy: Tremor [12-15] / 20 Artisan's Metallurgy: Level 1 / 10 Artisan's Metallurgy: Level 2 / 4 Artisan's Metallurgy: Level 3 / 2 Artisan's Metallurgy: Level 4,5 Lightning Coin,,1730,2,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106787,Tailoring Selection Chest VI,1,roster,one of: 10 Tailoring: Hellfire [11-14] / 4 Tailoring: Hellfire [15-18] / 2 Tailoring: Hellfire [19-20] / 1 Tailoring: Tremor [12-15] / 20 Artisan's Tailoring: Level 1 / 10 Artisan's Tailoring: Level 2 / 4 Artisan's Tailoring: Level 3 / 2 Artisan's Tailoring: Level 4,5 Lightning Coin,,1730,5,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,66103004,Processed Destiny Stone,1,roster,,1 Lightning Coin,,1730,100,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,40621191,Luminous Chaos Stone (Weapon),1,roster,,50 Lightning Coin,,1730,1,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,40621192,Luminous Chaos Stone (Armor),1,roster,,50 Lightning Coin,,1730,2,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Act 3,61106401,Stone of Soaring Engraving Setting Kit Chest,1,roster,1 Soaring Stone Engraving Setting Kit,3 Lightning Coin,,1730,40,once,roster,,
+NA,Kazeros Extreme,Special Crafting - Denouement,61106788,Ancient Core Selection Chest,1,roster,one of: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),2 Chaos Coin + 100 Light and Darkness Coin,200000,1780,1,once,roster,,
+NA,Kazeros Extreme,Special Crafting - Denouement,61106784,Ancient Core Random Chest,1,roster,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),50 Light and Darkness Coin,50000,1770,2,once,roster,,
+NA,Kazeros Extreme,Special Crafting - Denouement,61106785,Relic Engraving Recipe Random Pouch,1,roster,random: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),20 Light and Darkness Coin,5000,1780,2,once,roster,,
+NA,Kazeros Extreme,Special Crafting - Denouement,61104600,Relic Combat Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),100 Light and Darkness Coin,30000,1730,1,once,roster,,
+NA,Kazeros Extreme,Astrogem Crafting - Denouement,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Light and Darkness Coin,10000,1730,2,once,roster,,
+NA,Kazeros Extreme,Astrogem Crafting - Denouement,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Light and Darkness Coin,10000,1770,2,once,roster,,
+NA,Kazeros Extreme,Astrogem Crafting - Denouement,61106469,Fixed Epic Astrogem Selection Chest,1,roster,one of: 1 Attack Epic Astrogem Selection Chest / 1 Support Epic Astrogem Selection Chest,100 Light and Darkness Coin,10000,1780,2,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,1500 Destiny Crystallized Destruction Stone + 3000 Destiny Crystallized Guardian Stone,15 Light and Darkness Coin,3000,1730,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,1500 Destiny Crystallized Destruction Stone + 3000 Destiny Crystallized Guardian Stone,15 Light and Darkness Coin,3000,1770,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,1500 Destiny Crystallized Destruction Stone + 3000 Destiny Crystallized Guardian Stone,15 Light and Darkness Coin,3000,1780,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,41613421,Rare Hell Key Exchange Ticket (Event),1,roster,,10 Light and Darkness Coin,15000,1730,4,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Superior Abidos Fusion Material,10 Light and Darkness Coin,5000,1730,3,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Superior Abidos Fusion Material,10 Light and Darkness Coin,5000,1770,3,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Superior Abidos Fusion Material,10 Light and Darkness Coin,5000,1780,3,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106786,Metallurgy Selection Chest VI,1,roster,one of: 10 Metallurgy: Hellfire [11-14] / 4 Metallurgy: Hellfire [15-18] / 2 Metallurgy: Hellfire [19-20] / 1 Metallurgy: Tremor [12-15] / 20 Artisan's Metallurgy: Level 1 / 10 Artisan's Metallurgy: Level 2 / 4 Artisan's Metallurgy: Level 3 / 2 Artisan's Metallurgy: Level 4,5 Light and Darkness Coin,,1730,3,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106787,Tailoring Selection Chest VI,1,roster,one of: 10 Tailoring: Hellfire [11-14] / 4 Tailoring: Hellfire [15-18] / 2 Tailoring: Hellfire [19-20] / 1 Tailoring: Tremor [12-15] / 20 Artisan's Tailoring: Level 1 / 10 Artisan's Tailoring: Level 2 / 4 Artisan's Tailoring: Level 3 / 2 Artisan's Tailoring: Level 4,5 Light and Darkness Coin,,1730,5,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,66103004,Processed Destiny Stone,1,roster,,1 Light and Darkness Coin,,1730,100,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,40621191,Luminous Chaos Stone (Weapon),1,roster,,50 Light and Darkness Coin,,1730,1,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,40621192,Luminous Chaos Stone (Armor),1,roster,,50 Light and Darkness Coin,,1730,2,once,roster,,
+NA,Kazeros Extreme,Upgrade Material Crafting - Denouement,61106401,Stone of Soaring Engraving Setting Kit Chest,1,roster,1 Soaring Stone Engraving Setting Kit,3 Light and Darkness Coin,,1730,40,once,roster,,
+NA,Ark Grid,Craft Astrogem,67300020,Astrogem Random Chest,1,character,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / ... (18),700 Destiny Destruction Stone + 2100 Destiny Guardian Stone + 50 Destiny Leapstone,,1720,10,week,character,,
+NA,Ark Grid,Craft Astrogem,67300020,Astrogem Random Chest,1,character,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / ... (18),140 Destiny Crystallized Destruction Stone + 420 Destiny Crystallized Guardian Stone + 10 Great Destiny Leapstone,,1730,10,week,character,,
+NA,Ark Grid,Craft Astrogem,67300021,Order Astrogem Random Chest,1,character,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Solidity / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Order Astrogem: Immutability / 1 Order Astrogem: Immutability,40 Order Astrogem Shard,,1700,,,,,
+NA,Ark Grid,Craft Astrogem,67300022,Chaos Astrogem Random Chest,1,character,random: 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction / 1 Chaos Astrogem: Destruction / 1 Chaos Astrogem: Destruction,40 Chaos Astrogem Shard,,1700,,,,,
+NA,Ark Grid,Craft Astrogem,67300000,Order Astrogem Shard,5,roster,,10 Chaos Astrogem Shard,,1700,,,,,
+NA,Ark Grid,Craft Astrogem,67300001,Chaos Astrogem Shard,5,roster,,10 Order Astrogem Shard,,1700,,,,,
+NA,Ark Grid,Order Sun,67500006,Order Sun Core Chest: I,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Sun,67500106,Order Sun Core Chest: II,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Sun,67500206,Order Sun Core Chest: III,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Sun,67500306,Order Sun Core Chest: IV,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Sun,67500406,Order Sun Core Chest: V,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Sun,67500506,Order Sun Core Chest: VI,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Moon,67501006,Order Moon Core Chest: I,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Moon,67501106,Order Moon Core Chest: II,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Moon,67501206,Order Moon Core Chest: III,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Moon,67501306,Order Moon Core Chest: IV,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Moon,67501406,Order Moon Core Chest: V,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Moon,67501506,Order Moon Core Chest: VI,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Star,67502006,Order Star Core Chest: I,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Star,67502106,Order Star Core Chest: II,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Star,67502206,Order Star Core Chest: III,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Star,67502306,Order Star Core Chest: IV,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Star,67502406,Order Star Core Chest: V,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Order Star,67502506,Order Star Core Chest: VI,1,character,random: by class,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Sun,67510006,Chaos Sun Core Chest: I,1,character,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Sun Core: Flashy Attack,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Sun,67510106,Chaos Sun Core Chest: II,1,character,random: 1 Chaos Sun Core: Stable Attack / 1 Chaos Sun Core: Stable Attack,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Sun,67510206,Chaos Sun Core Chest: III,1,character,random: 1 Chaos Sun Core: Swift Attack / 1 Chaos Sun Core: Swift Attack,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Sun,67510306,Chaos Sun Core Chest: IV,1,character,random: 1 Chaos Sun Core: Faith Enhancement / 1 Chaos Sun Core: Faith Enhancement,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Sun,67510406,Chaos Sun Core Chest: V,1,character,random: 1 Chaos Sun Core: Flowing Magick / 1 Chaos Sun Core: Flowing Magick,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Sun,67510506,Chaos Sun Core Chest: VI,1,character,random: 1 Chaos Sun Core: Fortitude Enhancement / 1 Chaos Sun Core: Fortitude Enhancement,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Moon,67511006,Chaos Moon Core Chest: I,1,character,random: 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Moon Core: Smoldering Strike,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Moon,67511106,Chaos Moon Core Chest: II,1,character,random: 1 Chaos Moon Core: Absorbing Strike / 1 Chaos Moon Core: Absorbing Strike,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Moon,67511206,Chaos Moon Core Chest: III,1,character,random: 1 Chaos Moon Core: Crushing Strike / 1 Chaos Moon Core: Crushing Strike,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Moon,67511306,Chaos Moon Core Chest: IV,1,character,random: 1 Chaos Moon Core: Echoing Brand / 1 Chaos Moon Core: Echoing Brand,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Moon,67511406,Chaos Moon Core Chest: V,1,character,random: 1 Chaos Moon Core: Echoing Steel / 1 Chaos Moon Core: Echoing Steel,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Moon,67511506,Chaos Moon Core Chest: VI,1,character,random: 1 Chaos Moon Core: Echoing Death / 1 Chaos Moon Core: Echoing Death,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Star,67512006,Chaos Star Core Chest: I,1,character,random: 1 Chaos Star Core: Attack / 1 Chaos Star Core: Attack,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Star,67512106,Chaos Star Core Chest: II,1,character,random: 1 Chaos Star Core: Weapon / 1 Chaos Star Core: Weapon,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Star,67512206,Chaos Star Core Chest: III,1,character,random: 1 Chaos Star Core: Salvation / 1 Chaos Star Core: Salvation,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Star,67512306,Chaos Star Core Chest: IV,1,character,random: 1 Chaos Star Core: Life / 1 Chaos Star Core: Life,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Star,67512406,Chaos Star Core Chest: V,1,character,random: 1 Chaos Star Core: Speed / 1 Chaos Star Core: Speed,200 Core Essence,,1700,,,,,
+NA,Ark Grid,Chaos Star,67512506,Chaos Star Core Chest: VI,1,character,random: 1 Chaos Star Core: Defense / 1 Chaos Star Core: Defense,200 Core Essence,,1700,,,,,
+NA,Older Kazeros raids,,66103002,Destiny Stone,1,roster,,1200 Gold,,1670,10,week,roster,,
+NA,Older Kazeros raids,,66103002,Destiny Stone,1,roster,,5 Shadow of Karma,,1670,,,,,
+NA,Older Kazeros raids,,52324203,Bracelet Bonus Rework Ticket Chest,1,character,3 Bracelet Bonus Rework Ticket,50 Shadow of Karma,,1670,,,,,
+NA,Older Kazeros raids,,52400010,Hellfire Keystone,1,character,,1 Shadow of Karma,,1670,,,,,
+NA,Older Kazeros raids,,66103002,Destiny Stone,1,roster,,10 Tempering: Thundercrack Horn,,1680,,,,,
+NA,Older Kazeros raids,,52324201,Shadow of Karma,2,character,,6 Tempering: Thundercrack Horn,,1680,,,,,
+NA,Older Kazeros raids,,52324310,Punishing Honing Materials Chest,1,character,random: 300 Destiny Destruction Stone / 600 Destiny Guardian Stone / 1 Destiny Shard Pouch (L) / 12 Destiny Leapstone,20 Tempering: Thundercrack Horn,,1680,,,,,
+NA,Older Kazeros raids,,52324311,Punishing Honing Support Material Pouch,1,character,random: 3 Lava's Breath / 9 Glacier's Breath,20 Tempering: Thundercrack Horn,,1680,,,,,
+NA,Older Kazeros raids,,52324304,Artisan's Metallurgy: Level 1 Chest,1,roster,1 Artisan's Metallurgy: Level 1,30 Tempering: Thundercrack Horn,,1680,1,week,roster,,
+NA,Older Kazeros raids,,52324305,Artisan's Tailoring: Level 1 Chest,1,roster,1 Artisan's Tailoring: Level 1,10 Tempering: Thundercrack Horn,,1680,5,week,roster,,
+NA,Older Kazeros raids,,66103002,Destiny Stone,1,roster,,5 Tempering: Thunder Globe,,1700,,,,,
+NA,Older Kazeros raids,,52324303,Relic Combat Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),100 Tempering: Thunder Globe,,1700,,,,,
+NA,Older Kazeros raids,,128473,Mount: Defiling Wings,1,roster,,100 Tempering: Thunder Globe,,1700,,,,,
+NA,Older Kazeros raids,,52324201,Shadow of Karma,2,character,,3 Tempering: Thunder Globe,,1700,,,,,
+NA,Older Kazeros raids,,52324310,Punishing Honing Materials Chest,1,character,random: 300 Destiny Destruction Stone / 600 Destiny Guardian Stone / 1 Destiny Shard Pouch (L) / 12 Destiny Leapstone,10 Tempering: Thunder Globe,,1700,,,,,
+NA,Older Kazeros raids,,52324311,Punishing Honing Support Material Pouch,1,character,random: 3 Lava's Breath / 9 Glacier's Breath,10 Tempering: Thunder Globe,,1700,,,,,
+NA,Older Kazeros raids,,52324304,Artisan's Metallurgy: Level 1 Chest,1,roster,1 Artisan's Metallurgy: Level 1,15 Tempering: Thunder Globe,,1700,1,week,roster,,
+NA,Older Kazeros raids,,52324305,Artisan's Tailoring: Level 1 Chest,1,roster,1 Artisan's Tailoring: Level 1,5 Tempering: Thunder Globe,,1700,5,week,roster,,
+NA,Older Kazeros raids,,52324306,Artisan's Metallurgy: Level 2 Chest,1,roster,1 Artisan's Metallurgy: Level 2,30 Tempering: Thunder Globe,,1700,1,week,roster,,
+NA,Older Kazeros raids,,52324307,Artisan's Tailoring: Level 2 Chest,1,roster,1 Artisan's Tailoring: Level 2,10 Tempering: Thunder Globe,,1700,5,week,roster,,
+NA,Older Kazeros raids,,66103002,Destiny Stone,1,roster,,5 Hellfire Keystone,,1660,,,,,
+NA,Older Kazeros raids,,78135444,"Akkan, Lord of Death",1,roster,,60 Hellfire Keystone,,1660,1,once,,,
+NA,Older Kazeros raids,,78135447,Ruthless Monarch Aegir,1,roster,,60 Hellfire Keystone,,1660,1,once,,,
+NA,Older Kazeros raids,,52400011,Abyssal Honing Materials Chest,1,character,random: 160 Destiny Destruction Stone / 480 Destiny Guardian Stone / 2 Destiny Shard Pouch (S) / 5 Destiny Leapstone,5 Hellfire Keystone,,1660,,,,,
+NA,Older Kazeros raids,,52400012,Abyssal Honing Support Material Pouch,1,character,random: 2 Lava's Breath / 5 Glacier's Breath,5 Hellfire Keystone,,1660,,,,,
+NA,Older Kazeros raids,,52400013,Relic Accessory Selection Chest,1,character,one of: 1 Solemn Resolution Necklace / 1 Solemn Resolution Earrings / 1 Solemn Resolution Ring,5 Hellfire Keystone,,1660,5,week,character,,
+NA,Older Kazeros raids,,52400014,Ancient Accessory Selection Chest,1,character,one of: 1 Arriving Battle Necklace / 1 Arriving Battle Earrings / 1 Arriving Battle Ring,10 Hellfire Keystone,,1680,5,week,character,,
+NA,Older Kazeros raids,,66103001,Chaos Stone,3,roster,,1 Destiny Stone,,1640,,,,,
+NA,Older Kazeros raids,,52400006,T4 Covetous Upgrade Material Chest,1,character,random: 100 Destiny Destruction Stone / 300 Destiny Guardian Stone / 1 Destiny Shard Pouch (S) / 3 Destiny Leapstone / 1 Lava's Breath / 3 Glacier's Breath,10 Tempering: Agris's Scale,,1620,,,,,
+NA,Older Kazeros raids,,128398,Mount: Wings of Desire,1,roster,,40 Tempering: Alcaone's Eye,,1630,,,,,
+NA,Older Kazeros raids,,63400140,Echidna Emoticon Pack,1,roster,,30 Tempering: Alcaone's Eye,,1630,,,,,
+NA,Older Kazeros raids,,78135427,Covetous Master Echidna,1,roster,,15 Tempering: Alcaone's Eye,,1630,1,once,,,
+NA,Older Kazeros raids,,52400006,T4 Covetous Upgrade Material Chest,1,character,random: 100 Destiny Destruction Stone / 300 Destiny Guardian Stone / 1 Destiny Shard Pouch (S) / 3 Destiny Leapstone / 1 Lava's Breath / 3 Glacier's Breath,5 Tempering: Alcaone's Eye,,1630,,,,,
+NA,Behemoth,,60002200,MVP Background: Behemoth's Hideout,1,roster,,90 Behemoth's Scale,,1620,,,,,
+NA,Behemoth,,78135432,"Behemoth, Cruel Storm Slayer",1,roster,,40 Behemoth's Scale,,1620,1,once,,,
+NA,Behemoth,,52600006,Stormy Honing Materials Chest,1,character,random: 120 Destiny Destruction Stone / 360 Destiny Guardian Stone / 1 Destiny Shard Pouch (S) / 3 Destiny Leapstone,15 Behemoth's Scale,,1620,,,,,
+NA,Behemoth,,52600007,Stormy Honing Support Material Pouch,1,character,random: 1 Lava's Breath / 3 Glacier's Breath,15 Behemoth's Scale,,1620,,,,,
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61105611,Relic Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),300 [Event] 4th Anniversary Commemorative Coin,,1700,1,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,120856,Wallpaper: Dawning Shae,1,roster,,300 [Event] 4th Anniversary Commemorative Coin,,,1,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,63251000,Leap Legendary Card Selection Pack II,1,roster,one of: 1 Armen Card / 1 Thirain Card / 1 Valtan Card / ... (48),200 [Event] 4th Anniversary Commemorative Coin,,,1,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61305508,Epic Astrogem Selection Chest,1,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,200 [Event] 4th Anniversary Commemorative Coin,,1700,3,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61305513,Core Essence Chest,1,roster,50 Core Essence,200 [Event] 4th Anniversary Commemorative Coin,,1700,1,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,71650022,T4 Ancient Accessory Random Chest,1,roster,random: 1 Arriving Battle Necklace / 1 Arriving Battle Earrings / 1 Arriving Battle Ring,50 [Event] 4th Anniversary Commemorative Coin,,1680,5,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,67300030,Astrogem Processing Reset Ticket,1,roster,,100 [Event] 4th Anniversary Commemorative Coin,,1700,2,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61990188,Bracelet Bonus Rework Ticket Chest,1,roster,3 Bracelet Bonus Rework Ticket,50 [Event] 4th Anniversary Commemorative Coin,,1670,2,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,66103004,Processed Destiny Stone,10,roster,,50 [Event] 4th Anniversary Commemorative Coin,,,2,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,41612850,Processed Chaos Stone (Weapon),5,character,,30 [Event] 4th Anniversary Commemorative Coin,,,2,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,41612851,Processed Chaos Stone (Armor),15,character,,30 [Event] 4th Anniversary Commemorative Coin,,,2,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61305506,[Event] Metallurgy Selection Chest IV,1,roster,one of: 5 [Event] Metallurgy: Hellfire [11-14] / 2 [Event] Metallurgy: Hellfire [15-18] / 1 [Event] Metallurgy: Hellfire [19-20] / 10 [Event] Artisan's Metallurgy: Level 1 / 5 [Event] Artisan's Metallurgy: Level 2 / 2 [Event] Artisan's Metallurgy: Level 3 / 1 [Event] Artisan's Metallurgy: Level 4,50 [Event] 4th Anniversary Commemorative Coin,,,4,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61305507,[Event] Tailoring Selection Chest IV,1,roster,one of: 5 [Event] Tailoring: Hellfire [11-14] / 2 [Event] Tailoring: Hellfire [15-18] / 1 [Event] Tailoring: Hellfire [19-20] / 10 [Event] Artisan's Tailoring: Level 1 / 5 [Event] Artisan's Tailoring: Level 2 / 2 [Event] Artisan's Tailoring: Level 3 / 1 [Event] Artisan's Tailoring: Level 4,50 [Event] 4th Anniversary Commemorative Coin,,,8,once,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61305240,Uncommon - Epic Astrogem Chest (Character-Bound),1,character,random: 1 Uncommon Astrogem Chest / 1 Rare Astrogem Chest / 1 Epic Astrogem Chest,10 [Event] 4th Anniversary Commemorative Coin,,1700,5,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61104460,Honing Shard Selection Chest III,2,roster,one of: 5 Honor Shard Pouch (M) / 1 Destiny Shard Pouch (M),10 [Event] 4th Anniversary Commemorative Coin,,,3,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61104461,Honing Leapstone Selection Chest VII,2,roster,one of: 10 Radiant Honor Leapstone / 5 Destiny Leapstone,5 [Event] 4th Anniversary Commemorative Coin,,,3,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61104462,Honing Support Selection Chest II,2,roster,one of: 36 Solar Grace / 12 Solar Blessing / 6 Solar Protection / 3 Lava's Breath / 9 Glacier's Breath,5 [Event] 4th Anniversary Commemorative Coin,,,3,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61104463,Destiny Guardian Stone Pouch,20,roster,one of: 150 Refined Protection Stone / 75 Destiny Guardian Stone,5 [Event] 4th Anniversary Commemorative Coin,,,2,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61104464,Destiny Destruction Stone Pouch,10,roster,one of: 150 Refined Obliteration Stone / 75 Destiny Destruction Stone,5 [Event] 4th Anniversary Commemorative Coin,,,2,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,63210002,Creation Fragment,1,roster,,3 [Event] 4th Anniversary Commemorative Coin,,,2,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,63251240,Legendary - Epic Card Pack IV,1,roster,random: 1 Legendary Card Pack IV / 1 Epic Card Pack II,10 [Event] 4th Anniversary Commemorative Coin,,,3,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,63251230,Legendary - Rare Card Pack IV,1,roster,random: 1 Legendary Card Pack IV / 1 Epic Card Pack II / 1 Rare Card Pack II,3 [Event] 4th Anniversary Commemorative Coin,,,5,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,40620111,Rest Bonus Recovery Brew (30 d.),1,roster,,50 [Event] 4th Anniversary Commemorative Coin,,,1,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,40620510,Aura of Resonance Recov. Brew (30 d.),1,roster,,50 [Event] 4th Anniversary Commemorative Coin,,,1,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,61105619,[Event] Pet Growth Boost Chest,1,roster,10 Vitameow + 10 Arcane Battery + 9 Pet Expertise Potion + 3 Pet Enhancement Token,3 [Event] 4th Anniversary Commemorative Coin,,,1,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,40100122,Regulus's Light Currency Chest,1,roster,100000 Silver,3 [Event] 4th Anniversary Commemorative Coin,,,3,week,roster,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,403003,Ancient Platinum Coin,1,roster,,50 [Event] 4th Anniversary Commemorative Coin,,,,,,2026-02-04,2026-03-11
+NA,Event: 4th Anniversary Shop,4th Anniversary Gold Coin,41612711,4th Anniversary Secret Powder,10,roster,,10 [Event] 4th Anniversary Commemorative Coin,,,,,,2026-02-04,2026-03-11
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,61305970,Argos Spirit Chest,1,roster,random: 1 Relic Engraving Recipe Selection Pouch / 1 Lofty Chaos Stone Selection Chest / 1 Leap Legendary Card Selection Pack II / ... (13),100 Snowflake Argos Coin,,,3,week,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,61105611,Relic Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),1000 Snowflake Argos Coin,,,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,61305971,Superior Argos Honing Material Chest,1,roster,25000 Destiny Shard + 5000 Destiny Crystallized Destruction Stone + 10000 Destiny Crystallized Guardian Stone + 60 Great Destiny Leapstone,1000 Snowflake Argos Coin,,1730,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,61305972,Argos Honing Material Chest,1,roster,25000 Destiny Shard + 15000 Destiny Destruction Stone + 30000 Destiny Guardian Stone + 180 Destiny Leapstone,300 Snowflake Argos Coin,,,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,40110011,Pheon,20,roster,,500 Snowflake Argos Coin,,,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,61106280,Epic Astrogem Selection Chest (Order),1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability,300 Snowflake Argos Coin,,1700,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,61106281,Epic Astrogem Selection Chest (Chaos),1,roster,one of: 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,300 Snowflake Argos Coin,,1700,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,63251000,Leap Legendary Card Selection Pack II,1,roster,one of: 1 Armen Card / 1 Thirain Card / 1 Valtan Card / ... (48),300 Snowflake Argos Coin,,,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,67300030,Astrogem Processing Reset Ticket,1,roster,,100 Snowflake Argos Coin,,1700,3,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,6831689,Cooking: Virtuoso Striploin Steak Meal Chest,3,roster,10 [Masterwork] Virtuoso's Striploin Steak Meal,100 Snowflake Argos Coin,,,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,61204424,Abidos Fusion Material Selection Chest II,5,roster,one of: 20 Abidos Fusion Material / 10 Superior Abidos Fusion Material,100 Snowflake Argos Coin,,,1,once,roster,2026-05-13,2026-07-15
+NA,Event: Snowflake Argos Shop,Snowflake Argos Coin,403003,Ancient Platinum Coin,1,roster,,20 Snowflake Argos Coin,,,,,,2026-05-13,2026-07-15
+NA,Event: Maharaka Returns,Maharaka Postcard,41613420,Limited Maharaka Postcard,1,roster,,40 Maharaka Postcard,,,40,week,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,40621250,"[Event] 10,000 Gold Bars",1,roster,,100 Maharaka Postcard,,,10,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61105950,Epic Astrogem Chest,1,roster,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,200 Maharaka Postcard,,,10,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106521,Maharaka Engraving Recipe/Astrogem Selection Chest,1,roster,one of: 1 Relic Engraving Recipe Selection Pouch / 2 Fixed Epic Astrogem Selection Chest,2000 Maharaka Postcard,,,1,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,71650023,Bracelet Bonus Rework Ticket Chest,3,roster,1 Bracelet Bonus Rework Ticket,200 Maharaka Postcard,,,3,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,66130242,Destiny Shard Pouch (M),1,roster,2000 Destiny Shard,5 Maharaka Postcard,,,100,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106440,Destiny Destruction Stone Pouch III,1,roster,one of: 150 Destiny Destruction Stone / 75 Destiny Crystallized Destruction Stone,30 Maharaka Postcard,,,100,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106441,Destiny Guardian Stone Pouch III,3,roster,one of: 150 Destiny Guardian Stone / 75 Destiny Crystallized Guardian Stone,30 Maharaka Postcard,,,100,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106442,Honing Leapstone Selection Chest IX,1,roster,one of: 10 Destiny Leapstone / 5 Great Destiny Leapstone,10 Maharaka Postcard,,,100,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106443,Honing Fusion Material Selection Chest III,1,roster,one of: 10 Abidos Fusion Material / 5 Superior Abidos Fusion Material,20 Maharaka Postcard,,,100,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,58000153,High Seas Coin,100,roster,,15 Maharaka Postcard,,,100,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,78100002,Adventurer's Seal,100,roster,,5 Maharaka Postcard,,,300,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,500223,Bloodclaw's Coin,1,roster,,1 Maharaka Postcard,,,100,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,70503118,Relic Rapport Selection Chest,1,roster,one of: 1 Gustaven's Holy Water / 1 Encavian Crown / 1 Medrick Centennial Wine / ... (25),20 Maharaka Postcard,,,5,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,70503117,Legendary Rapport Selection Chest,1,roster,one of: 1 Pit-a-Pat Chest / 1 Sky Reflection Oil / 1 Chain War Chronicles / ... (20),10 Maharaka Postcard,,,10,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,120202,Phoenix Plume,1,roster,,20 Maharaka Postcard,,,50,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61105619,[Event] Pet Growth Boost Chest,10,roster,10 Vitameow + 10 Arcane Battery + 9 Pet Expertise Potion + 3 Pet Enhancement Token,100 Maharaka Postcard,,,1,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,403003,Ancient Platinum Coin,1,roster,,20 Maharaka Postcard,,,250,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106469,Fixed Epic Astrogem Selection Chest,1,roster,one of: 1 Attack Epic Astrogem Selection Chest / 1 Support Epic Astrogem Selection Chest,20 Limited Maharaka Postcard,,,2,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,15 Limited Maharaka Postcard,,,3,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,67300030,Astrogem Processing Reset Ticket,1,roster,,1 Limited Maharaka Postcard,,,3,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,71650020,Relic Engraving Recipe Random Pouch,1,roster,random: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),10 Limited Maharaka Postcard,,,3,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,41613421,Rare Hell Key Exchange Ticket (Event),1,roster,,10 Limited Maharaka Postcard,,,1,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,41613422,Epic Hell Key Exchange Ticket (Event),1,roster,,15 Limited Maharaka Postcard,,,1,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,41613423,Legendary Hell Key Exchange Ticket (Event),1,roster,,20 Limited Maharaka Postcard,,,1,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61001601,Joyful Legendary - Epic Card Pack,3,roster,random: 1 Joyful Legendary Card Pack / 1 Epic Card Pack II,5 Limited Maharaka Postcard,,,2,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106380,Joyful Legendary Card Pack,1,roster,one of: 1 Relentless Legendary Card Pack I / 1 Relentless Legendary Card Pack II / 1 Spirit Legendary Card Pack I / 1 Spirit Legendary Card Pack II / 1 Wishful Legendary Card Pack / 1 Longing Legendary Card Pack,10 Limited Maharaka Postcard,,,2,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61106510,Processed Chaos Stone Selection Chest,5,roster,one of: 1 Processed Chaos Stone (Weapon) / 3 Processed Chaos Stone (Armor),2 Limited Maharaka Postcard,,,2,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,61001520,Stone of Soaring Engraving Setting Kit Chest,10,roster,1 Soaring Stone Engraving Setting Kit,5 Limited Maharaka Postcard,,,3,once,roster,2026-09-16,2027-01-20
+NA,Event: Maharaka Returns,Maharaka Postcard,403003,Ancient Platinum Coin,25,roster,,2 Limited Maharaka Postcard,,,5,once,roster,2026-09-16,2027-01-20
+NA,Event: Soft Bean,Full Moon Coin,41613571,Golden Full Moon Coin,1,roster,,20 Full Moon Coin,,,,,,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61106380,Joyful Legendary Card Pack,1,roster,one of: 1 Relentless Legendary Card Pack I / 1 Relentless Legendary Card Pack II / 1 Spirit Legendary Card Pack I / 1 Spirit Legendary Card Pack II / 1 Wishful Legendary Card Pack / 1 Longing Legendary Card Pack,40 Full Moon Coin,,,2,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,40 Full Moon Coin,,,5,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,67300030,Astrogem Processing Reset Ticket,1,roster,,40 Full Moon Coin,,,4,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61990188,Bracelet Bonus Rework Ticket Chest,1,roster,3 Bracelet Bonus Rework Ticket,40 Full Moon Coin,,,3,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61106440,Destiny Destruction Stone Pouch III,1,roster,one of: 150 Destiny Destruction Stone / 75 Destiny Crystallized Destruction Stone,10 Full Moon Coin,,,75,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61106441,Destiny Guardian Stone Pouch III,2,roster,one of: 150 Destiny Guardian Stone / 75 Destiny Crystallized Guardian Stone,10 Full Moon Coin,,,75,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61106443,Honing Fusion Material Selection Chest III,1,roster,one of: 10 Abidos Fusion Material / 5 Superior Abidos Fusion Material,10 Full Moon Coin,,,20,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61106444,Honing Support Selection Chest III,1,roster,one of: 3 Lava's Breath / 9 Glacier's Breath,10 Full Moon Coin,,,20,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61106442,Honing Leapstone Selection Chest IX,1,roster,one of: 10 Destiny Leapstone / 5 Great Destiny Leapstone,5 Full Moon Coin,,,75,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,66130242,Destiny Shard Pouch (M),3,roster,2000 Destiny Shard,5 Full Moon Coin,,,30,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,61001602,Joyful Legendary - Rare Card Pack,1,roster,random: 1 Joyful Legendary Card Pack / 1 Epic Card Pack II / 1 Rare Card Pack II,5 Full Moon Coin,,,20,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Full Moon Coin,403003,Ancient Platinum Coin,5,roster,,20 Full Moon Coin,,,,,,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,61306723,Relic Engraving Recipe Selection/Random Pouch,1,roster,one of: 1 Relic Engraving Recipe Selection Pouch / 1 Relic Engraving Recipe Random Pouch,15 Golden Full Moon Coin,,1720,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,41613423,Legendary Hell Key Exchange Ticket (Event),1,roster,,8 Golden Full Moon Coin,,,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,41613422,Epic Hell Key Exchange Ticket (Event),1,roster,,5 Golden Full Moon Coin,,,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,41613421,Rare Hell Key Exchange Ticket (Event),1,roster,,3 Golden Full Moon Coin,,,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,63251600,Leap Legendary Card Selection Pack III,1,roster,one of: 1 Armen Card / 1 Thirain Card / 1 Valtan Card / ... (51),5 Golden Full Moon Coin,,,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,41613572,[Event] Reskin Ticket,1,roster,,8 Golden Full Moon Coin,,,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,61106830,Lion Mask Mount Selection Chest,1,roster,one of: 1 Mount: Clumsy Lion Mask / 1 Mount: Comical Lion Mask / 1 Mount: Brazen Lion Mask,3 Golden Full Moon Coin,,,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Soft Bean,Golden Moon Coin,61106831,Thanksgiving Moko Pet Selection Chest,1,roster,one of: 1 Pet: Cheerful Gentleman Moko / 1 Pet: Shy Maiden Moko / 1 Pet: Magnanimous Magistrate Moko / 1 Pet: Refined Scholar Moko,3 Golden Full Moon Coin,,,1,once,roster,2026-11-18,2026-12-16
+NA,Event: Winter Festival,Shining Snowflake Coin,61306723,Relic Engraving Recipe Selection/Random Pouch,1,roster,one of: 1 Relic Engraving Recipe Selection Pouch / 1 Relic Engraving Recipe Random Pouch,60 Shining Snowflake Coin,,1720,1,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,25 Shining Snowflake Coin,,,2,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,67300030,Astrogem Processing Reset Ticket,1,roster,,15 Shining Snowflake Coin,,,3,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,61106380,Joyful Legendary Card Pack,1,roster,one of: 1 Relentless Legendary Card Pack I / 1 Relentless Legendary Card Pack II / 1 Spirit Legendary Card Pack I / 1 Spirit Legendary Card Pack II / 1 Wishful Legendary Card Pack / 1 Longing Legendary Card Pack,10 Shining Snowflake Coin,,,2,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,63210003,Menelik's Tome,1,roster,,5 Shining Snowflake Coin,,,10,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,61106440,Destiny Destruction Stone Pouch III,1,roster,one of: 150 Destiny Destruction Stone / 75 Destiny Crystallized Destruction Stone,1 Shining Snowflake Coin,,,30,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,61106441,Destiny Guardian Stone Pouch III,2,roster,one of: 150 Destiny Guardian Stone / 75 Destiny Crystallized Guardian Stone,1 Shining Snowflake Coin,,,30,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,61106443,Honing Fusion Material Selection Chest III,1,roster,one of: 10 Abidos Fusion Material / 5 Superior Abidos Fusion Material,3 Shining Snowflake Coin,,,20,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,40015611,Lava's Breath Chest II,1,roster,20 Lava's Breath,5 Shining Snowflake Coin,,,5,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,40015612,Glacier's Breath Chest II,1,roster,20 Glacier's Breath,5 Shining Snowflake Coin,,,5,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,61001601,Joyful Legendary - Epic Card Pack,1,roster,random: 1 Joyful Legendary Card Pack / 1 Epic Card Pack II,3 Shining Snowflake Coin,,,10,once,roster,2026-12-16,2027-01-13
+NA,Event: Winter Festival,Shining Snowflake Coin,403003,Ancient Platinum Coin,5,roster,,5 Shining Snowflake Coin,,,,,,2026-12-16,2027-01-13
+NA,Clear Medal,Honing Mats,72200040,T4 Metallurgy Selection Chest,1,character,one of: 5 Metallurgy: Hellfire [11-14] / 2 Metallurgy: Hellfire [15-18] / 1 Metallurgy: Hellfire [19-20] / 10 Artisan's Metallurgy: Level 1 / 5 Artisan's Metallurgy: Level 2 / 2 Artisan's Metallurgy: Level 3 / 1 Artisan's Metallurgy: Level 4,600 Clear Medal,,1620,3,week,character,,
+NA,Clear Medal,Honing Mats,72200041,T4 Tailoring Selection Chest,1,character,one of: 5 Tailoring: Hellfire [11-14] / 2 Tailoring: Hellfire [15-18] / 1 Tailoring: Hellfire [19-20] / 10 Artisan's Tailoring: Level 1 / 5 Artisan's Tailoring: Level 2 / 2 Artisan's Tailoring: Level 3 / 1 Artisan's Tailoring: Level 4,200 Clear Medal,,1620,15,week,character,,
+NA,Clear Medal,Honing Mats,72200031,T4 Honing Support Materials Chest,1,roster,20 Lava's Breath + 60 Glacier's Breath,500 Clear Medal,,1640,,,,,
+NA,Clear Medal,Honing Mats,72200027,Destiny Destruction Stone Pouch,1,character,200 Destiny Destruction Stone,50 Clear Medal,,1640,10,week,character,,
+NA,Clear Medal,Honing Mats,72200028,Destiny Guardian Stone Pouch,1,character,200 Destiny Guardian Stone,50 Clear Medal,,1640,30,week,character,,
+NA,Clear Medal,Honing Mats,72200042,Crystallized Destiny Destruction Stone Pouch,1,character,200 Destiny Crystallized Destruction Stone,70 Clear Medal,,1730,5,week,character,,
+NA,Clear Medal,Honing Mats,72200043,Crystallized Destiny Guardian Stone Pouch,1,character,200 Destiny Crystallized Guardian Stone,70 Clear Medal,,1730,15,week,character,,
+NA,Clear Medal,Honing Mats,72200029,Destiny Leapstone Chest,1,character,10 Destiny Leapstone,50 Clear Medal,,1640,10,week,character,,
+NA,Clear Medal,Honing Mats,72200044,Great Destiny Leapstone Chest,1,character,10 Great Destiny Leapstone,70 Clear Medal,,1730,5,week,character,,
+NA,Clear Medal,Honing Mats,66130041,Destiny Shard Pouch (S),1,character,1000 Destiny Shard,50 Clear Medal,,1640,20,week,character,,
+NA,Clear Medal,Honing Mats,6861512,Abidos Fusion Material,10,character,,50 Clear Medal,,1640,10,week,character,,
+NA,Clear Medal,Honing Mats,6861513,Superior Abidos Fusion Material,10,character,,70 Clear Medal,,1730,5,week,character,,
+NA,Clear Medal,Exchange,120202,Phoenix Plume,5,roster,,50 Clear Medal,,,1,week,roster,,
+NA,Clear Medal,Exchange,65091069,Lv. 6 Annihilation Gem,1,character,,50 Clear Medal,,1415,11,week,character,,
+NA,Clear Medal,Exchange,65092069,Lv. 6 Crimson Flame Gem,1,character,,50 Clear Medal,,1415,11,week,character,,
+NA,Clear Medal,Exchange,65091079,Lv. 7 Annihilation Gem,1,character,,100 Clear Medal,,1540,11,week,character,,
+NA,Clear Medal,Exchange,65092079,Lv. 7 Crimson Flame Gem,1,character,,100 Clear Medal,,1540,11,week,character,,
+NA,Clear Medal,Exchange,65041061,Lv. 6 Brilliant Gem,1,character,,300 Clear Medal,,1640,11,week,character,,
+NA,Clear Medal,Exchange,72200023,Processed Chaos Stone (Weapon) Chest,1,character,15 Processed Chaos Stone (Weapon),200 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,72200024,Processed Chaos Stone (Armor) Chest,1,character,45 Processed Chaos Stone (Armor),200 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,72200032,Processed Destiny Stone Chest,1,roster,10 Processed Destiny Stone,500 Clear Medal,,1670,,,,,
+NA,Clear Medal,Exchange,9100542,Unidentified Lonesome Stone of Soaring,1,character,1 Lonesome Stone of Soaring,10 Clear Medal,,1415,20,week,roster,,
+NA,Clear Medal,Exchange,9100562,Unidentified Great Stone of Soaring,1,character,1 Great Stone of Soaring,30 Clear Medal,,1640,20,week,roster,,
+NA,Clear Medal,Exchange,72200013,T3 Relic Accessory Selection Chest,1,character,one of: 1 Twisted Time Necklace / 1 Twisted Time Earrings / 1 Twisted Time Ring,20 Clear Medal,,1415,30,week,roster,,
+NA,Clear Medal,Exchange,72200014,T3 Ancient Accessory Selection Chest,1,character,one of: 1 Corrupted Time Necklace / 1 Corrupted Time Earrings / 1 Corrupted Time Ring,40 Clear Medal,,1540,20,week,roster,,
+NA,Clear Medal,Exchange,72200030,T4 Relic Accessory Selection Chest,1,roster,one of: 1 Solemn Resolution Necklace / 1 Solemn Resolution Earrings / 1 Solemn Resolution Ring,60 Clear Medal,,1640,20,week,roster,,
+NA,Clear Medal,Exchange,72200038,T4 Ancient Accessory Selection Chest,1,roster,one of: 1 Inevitable Doom Necklace / 1 Inevitable Doom Earrings / 1 Inevitable Doom Ring,80 Clear Medal,,1680,20,week,roster,,
+NA,Clear Medal,Exchange,213300013,Ascendant Hero Bracelet,1,character,,10 Clear Medal,,1490,5,week,roster,,
+NA,Clear Medal,Exchange,213400013,Radiant Hero Bracelet,1,character,,20 Clear Medal,,1540,5,week,roster,,
+NA,Clear Medal,Exchange,213300023,Noble Savior's Bracelet,1,character,,40 Clear Medal,,1640,5,week,roster,,
+NA,Clear Medal,Exchange,213400023,Radiant Savior Bracelet,1,character,,80 Clear Medal,,1680,5,week,roster,,
+NA,Clear Medal,Exchange,60000509,Large Combat XP Potion,1,character,,10 Clear Medal,,1415,30,week,character,,
+NA,Clear Medal,Exchange,72200015,XL XP Potion,1,character,,200 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,72200018,Relic Rapport Selection Chest,1,roster,one of: 1 Gustaven's Holy Water / 1 Encavian Crown / 1 Medrick Centennial Wine / ... (25),200 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,72200019,Menelik's Tome Card Pack,1,roster,5 Menelik's Tome,400 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,72200020,Large Silver Chest,1,roster,3000000 Silver,200 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,72200021,Legendary Combat Engraving Recipe Selection Pouch,1,roster,one of: 1 Legendary Disrespect Engraving Recipe / 1 Legendary Spirit Absorption Engraving Recipe / 1 Legendary Ether Predator Engraving Recipe / ... (43),400 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,72200022,Legendary Card Selection Pack,1,roster,one of: 1 Armen Card / 1 Thirain Card / 1 King Thirain Card / ... (18),500 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,52322015,Legion Commander Card Selection Chest,1,roster,one of: 1 Valtan Card / 1 Vykas Card / 1 Kakul-Saydon Card / 1 Brelshaza Card / 1 Akkan Card / 1 Thaemine Card,500 Clear Medal,,,,,,,
+NA,Clear Medal,Exchange,63400060,Valtan Emoticon Pack,1,roster,,400 Clear Medal,,1415,,,,,
+NA,Clear Medal,Exchange,63400070,Vykas Emoticon Pack,1,roster,,400 Clear Medal,,1430,,,,,
+NA,Clear Medal,Exchange,63400010,Kakul-Saydon Emoticon Pack,1,roster,,400 Clear Medal,,1475,,,,,
+NA,Clear Medal,Exchange,63400030,Brelshaza Emoticon Pack,1,roster,,400 Clear Medal,,1490,,,,,
+NA,Clear Medal,Exchange,63400080,Akkan Emoticon Pack,1,roster,,400 Clear Medal,,1580,,,,,
+NA,Clear Medal,Exchange,63400100,Thaemine Emoticon Pack,1,roster,,400 Clear Medal,,1610,,,,,
+NA,Clear Medal,Exchange,66150110,Sidereal Energy,1,character,,1000 Clear Medal,,1490,,,,,
+NA,Clear Medal,Exchange,78135333,Lord of Degradation Akkan,1,roster,,400 Clear Medal,,1580,,,,,
+NA,Clear Medal,Exchange,78135335,Lord of Kartheon Akkan,1,roster,,400 Clear Medal,,1580,,,,,
+NA,Clear Medal,Exchange,120452,Emote: Cheerful Hello,1,roster,,400 Clear Medal,,,,,,,
+NA,Clear Medal,Exchange,52323732,Transformation: Plague Legion Commander Akkan,1,roster,,500 Clear Medal,,,,,,,
+NA,Clear Medal,Exchange,150250,Pet: Hellion Akkan,1,roster,,400 Clear Medal,,,,,,,
+NA,Clear Medal,Exchange,78135203,The Ark,1,roster,,400 Clear Medal,,1540,,,,,
+NA,Clear Medal,Exchange,52322017,Celestial Knight Transformation Chest,1,roster,1 Transformation: Celestial Knight + 1 Transformation: Celestial Priest,400 Clear Medal,,1540,,,,,
+NA,Clear Medal,Exchange,52322018,Golden Celestial Knight Transformation Chest,1,roster,1 Transformation: Golden Celestial Knight + 1 Transformation: Golden Celestial Priest,400 Clear Medal,,1540,,,,,
+NA,Clear Medal,Exchange,150191,Pet: Cute Citaelle,1,roster,,400 Clear Medal,,,,,,,
+NA,Clear Medal,Exchange,150190,Pet: Skygate Citaelle,1,roster,,400 Clear Medal,,,,,,,
+NA,Clear Medal,Exchange,128269,Mount: Dawn Wings,1,roster,,600 Clear Medal,,,,,,,
+NA,Clear Medal,Exchange,72200036,Epic Astrogem Selection Chest,1,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,800 Clear Medal,,1700,2,once,roster,,
+NA,Clear Medal,Exchange,67300031,Astrogem Processing Reset Ticket,1,character,,800 Clear Medal,,1700,1,once,character,,
+NA,Clear Medal,Share Reward,66180100,Tempering: Alcaone's Eye,10,character,,140 Clear Medal,,1620,1,week,character,,
+NA,Clear Medal,Share Reward,66190000,Behemoth's Scale,40,character,,140 Clear Medal,,1640,1,week,character,,
+NA,Clear Medal,Share Reward,52400010,Hellfire Keystone,20,character,,200 Clear Medal,,1660,1,week,character,,
+NA,Clear Medal,Share Reward,52324201,Shadow of Karma,30,character,,240 Clear Medal,,1670,1,week,character,,
+NA,Clear Medal,Share Reward,52324302,Tempering: Thunder Globe,20,character,,300 Clear Medal,,1680,1,week,character,,
+NA,Clear Medal,Share Reward,52800001,Agony Thorn,20,character,,400 Clear Medal,,1710,1,week,character,,
+NA,Clear Medal,Share Reward,52327001,Graced Shard,20,character,,320 Clear Medal,,1700,1,week,character,,
+KR,Horizon Cathedral,성장 재료 제작,52327006,Horizon Metallurgy Selection Chest,1,character,one of: 25 Growth Coin I,10 Graced Shard,,,,,,,
+KR,Horizon Cathedral,성장 재료 제작,52327007,Horizon Tailoring Selection Chest,3,character,one of: 10 Growth Coin I,10 Graced Shard,,,,,,,
+KR,Horizon Cathedral,성장 재료 제작,52327005,Horizon Honing Material Chest,1,character,68 Growth Coin I + 400 Destruction Stone (Part 2) + 800 Guardian Stone (Part 2) + 60 Growth Coin I,60 Graced Shard,,1730,,,,,
+KR,Shadow raids,세르카 제작,66112553,Metallurgy: Hellfire [19-20],1,tradable,,20 Agony Thorn,3000,,2,week,character,,
+KR,Shadow raids,세르카 제작,66112554,Tailoring: Hellfire [19-20],1,tradable,,10 Agony Thorn,1500,,10,week,character,,
+KR,Shadow raids,세르카 제작,70705604,Metallurgy: Hellfire [19-20] Chest,1,roster,25 Growth Coin I,20 Agony Thorn,,,1,week,roster,,
+KR,Shadow raids,세르카 제작,70705605,Tailoring: Hellfire [19-20] Chest,1,roster,10 Growth Coin I,10 Agony Thorn,,,5,week,roster,,
+KR,Shadow raids,세르카 제작,52800004,Agonizing Honing Materials Chest,1,character,random: 20 Destruction Stone (Part 2) / 60 Guardian Stone (Part 2) / 18 Growth Coin I / 3 Growth Coin I,5 Agony Thorn,,,,,,,
+KR,Shadow raids,세르카 제작,52800005,Agonizing Honing Support Materials Pouch,1,character,random: 4 Great Ember / 12 Great Needle,5 Agony Thorn,,,,,,,
+KR,Shadow raids,세르카 제작,67300020,Astrogem Random Chest,1,character,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / ... (18),5 Agony Thorn,,,,,,,
+KR,Shadow raids,벨가르딘 제작,52810003,Specter's Honing Material Chest,1,character,random: 100 Destruction Stone (Part 2) / 300 Guardian Stone (Part 2) / 45 Growth Coin I / 9 Growth Coin I,20 Spectral Shade,,,,,,,
+KR,Shadow raids,벨가르딘 제작,52810004,Specter's Honing Support Material Pouch,1,character,random: 5 Great Ember / 15 Great Needle,20 Spectral Shade,,,,,,,
+KR,Shadow raids,벨가르딘 제작,52810003,Specter's Honing Material Chest,1,character,random: 100 Destruction Stone (Part 2) / 300 Guardian Stone (Part 2) / 45 Growth Coin I / 9 Growth Coin I,10 Deathly Hand,,,,,,,
+KR,Shadow raids,벨가르딘 제작,52810004,Specter's Honing Support Material Pouch,1,character,random: 5 Great Ember / 15 Great Needle,10 Deathly Hand,,,,,,,
+KR,Shadow raids,벨가르딘 제작,9104553,Soaring Stone Engraving Setting Kit,1,character,,10 Spectral Shade,,,,,,,
+KR,Shadow raids,벨가르딘 제작,9104553,Soaring Stone Engraving Setting Kit,1,character,,5 Deathly Hand,,,,,,,
+KR,Kazeros Extreme,특수 제작 - 3막,61106784,Ancient Core Random Chest,1,roster,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),50 Lightning Coin,50000,1770,2,once,roster,,
+KR,Kazeros Extreme,특수 제작 - 3막,61106785,Relic Engraving Recipe Random Pouch,1,roster,random: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),20 Lightning Coin,5000,1780,2,once,roster,,
+KR,Kazeros Extreme,특수 제작 - 3막,61104600,Relic Combat Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),100 Lightning Coin,30000,1730,1,once,roster,,
+KR,Kazeros Extreme,젬 제작 - 3막,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Lightning Coin,10000,1730,2,once,roster,,
+KR,Kazeros Extreme,젬 제작 - 3막,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Lightning Coin,10000,1770,2,once,roster,,
+KR,Kazeros Extreme,젬 제작 - 3막,61106469,Fixed Epic Astrogem Selection Chest,1,roster,one of: 1 Attack Epic Astrogem Selection Chest / 1 Support Epic Astrogem Selection Chest,100 Lightning Coin,10000,1780,1,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,300 Destruction Stone (Part 2) + 600 Guardian Stone (Part 2),15 Lightning Coin,3000,1730,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,300 Destruction Stone (Part 2) + 600 Guardian Stone (Part 2),15 Lightning Coin,3000,1770,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,300 Destruction Stone (Part 2) + 600 Guardian Stone (Part 2),15 Lightning Coin,3000,1780,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,40621272,희귀 지옥 열쇠 교환권 (이벤트),1,roster,,10 Lightning Coin,15000,1730,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Fusion Material (Part 2),10 Lightning Coin,5000,1730,2,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Fusion Material (Part 2),10 Lightning Coin,5000,1770,2,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Fusion Material (Part 2),10 Lightning Coin,5000,1780,2,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106270,Metallurgy Selection Chest V,1,roster,one of: 250 Growth Coin I,5 Lightning Coin,,1730,2,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106271,Tailoring Selection Chest V,1,roster,one of: 250 Growth Coin I,5 Lightning Coin,,1730,5,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,66103004,Processed Destiny Stone,1,roster,,1 Lightning Coin,,1730,100,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,40621191,Luminous Chaos Stone (Weapon),1,roster,,50 Lightning Coin,,1730,1,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,40621192,Luminous Chaos Stone (Armor),1,roster,,50 Lightning Coin,,1730,2,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 3막,61106401,Stone of Soaring Engraving Setting Kit Chest,1,roster,10 Silver,3 Lightning Coin,,1730,40,once,roster,,
+KR,Kazeros Extreme,특수 제작 - 종막,61106788,Ancient Core Selection Chest,1,roster,one of: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),2 Chaos Coin + 100 Light and Darkness Coin,200000,1780,1,once,roster,,
+KR,Kazeros Extreme,특수 제작 - 종막,61106784,Ancient Core Random Chest,1,roster,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),50 Light and Darkness Coin,50000,1770,2,once,roster,,
+KR,Kazeros Extreme,특수 제작 - 종막,61106785,Relic Engraving Recipe Random Pouch,1,roster,random: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),20 Light and Darkness Coin,5000,1780,2,once,roster,,
+KR,Kazeros Extreme,특수 제작 - 종막,61104600,Relic Combat Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),100 Light and Darkness Coin,30000,1730,1,once,roster,,
+KR,Kazeros Extreme,젬 제작 - 종막,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Light and Darkness Coin,10000,1730,2,once,roster,,
+KR,Kazeros Extreme,젬 제작 - 종막,61105981,Epic Astrogem Selection Chest,1,roster,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,20 Light and Darkness Coin,10000,1770,2,once,roster,,
+KR,Kazeros Extreme,젬 제작 - 종막,61106469,Fixed Epic Astrogem Selection Chest,1,roster,one of: 1 Attack Epic Astrogem Selection Chest / 1 Support Epic Astrogem Selection Chest,100 Light and Darkness Coin,10000,1780,2,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,300 Destruction Stone (Part 2) + 600 Guardian Stone (Part 2),15 Light and Darkness Coin,3000,1730,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,300 Destruction Stone (Part 2) + 600 Guardian Stone (Part 2),15 Light and Darkness Coin,3000,1770,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106782,Extreme Crystallized Destiny Destruction/Guardian Stone Pouch,1,roster,300 Destruction Stone (Part 2) + 600 Guardian Stone (Part 2),15 Light and Darkness Coin,3000,1780,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,40621272,희귀 지옥 열쇠 교환권 (이벤트),1,roster,,10 Light and Darkness Coin,15000,1730,4,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Fusion Material (Part 2),10 Light and Darkness Coin,5000,1730,3,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Fusion Material (Part 2),10 Light and Darkness Coin,5000,1770,3,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106783,Extreme Superior Abidos Fusion Material Chest,1,roster,100 Fusion Material (Part 2),10 Light and Darkness Coin,5000,1780,3,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106270,Metallurgy Selection Chest V,1,roster,one of: 250 Growth Coin I,5 Light and Darkness Coin,,1730,3,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106271,Tailoring Selection Chest V,1,roster,one of: 250 Growth Coin I,5 Light and Darkness Coin,,1730,5,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,66103004,Processed Destiny Stone,1,roster,,1 Light and Darkness Coin,,1730,100,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,40621191,Luminous Chaos Stone (Weapon),1,roster,,50 Light and Darkness Coin,,1730,1,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,40621192,Luminous Chaos Stone (Armor),1,roster,,50 Light and Darkness Coin,,1730,2,once,roster,,
+KR,Kazeros Extreme,성장 재료 제작 - 종막,61106401,Stone of Soaring Engraving Setting Kit Chest,1,roster,10 Silver,3 Light and Darkness Coin,,1730,40,once,roster,,
+KR,Ark Grid,아크 그리드 코어 제작,67300013,Relic Core Random Selection Chest,1,character,one of: 1 Relic Order Sun Core Random Chest / 1 Relic Order Moon Core Random Chest / 1 Relic Order Star Core Random Chest / 1 Relic Chaos Sun Core Random Chest / 1 Relic Chaos Moon Core Random Chest / 1 Relic Chaos Star Core Random Chest,,20000,1700,1,once,character,,
+KR,Ark Grid,아크 그리드 코어 제작,67300012,Relic Core Selection Chest,1,character,one of: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),,50000,1700,1,once,character,,
+KR,Ark Grid,아크 그리드 코어 제작,67300011,Ancient Core Selection Chest,1,character,one of: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Star Core: Attack / ... (18),400 Core Essence,200000,1740,1,once,character,,
+KR,Ark Grid,질서의 해,67500908,Ancient Order Sun Core Random Chest,1,character,random: by class,400 Core Essence,100000,1740,,,,,
+KR,Ark Grid,질서의 달,67501908,Ancient Order Moon Core Random Chest,1,character,random: by class,400 Core Essence,100000,1740,,,,,
+KR,Ark Grid,질서의 별,67502908,Ancient Order Star Core Random Chest,1,character,random: by class,400 Core Essence,100000,1740,,,,,
+KR,Ark Grid,혼돈의 해,67510908,Ancient Chaos Sun Core Random Chest,1,character,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Sun Core: Stable Attack / 1 Chaos Sun Core: Swift Attack / 1 Chaos Sun Core: Faith Enhancement / 1 Chaos Sun Core: Flowing Magick / 1 Chaos Sun Core: Fortitude Enhancement,400 Core Essence,100000,1740,,,,,
+KR,Ark Grid,혼돈의 달,67511908,Ancient Chaos Moon Core Random Chest,1,character,random: 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Moon Core: Absorbing Strike / 1 Chaos Moon Core: Crushing Strike / 1 Chaos Moon Core: Echoing Brand / 1 Chaos Moon Core: Echoing Steel / 1 Chaos Moon Core: Echoing Death,400 Core Essence,100000,1740,,,,,
+KR,Ark Grid,혼돈의 별,67512908,Ancient Chaos Star Core Random Chest,1,character,random: 1 Chaos Star Core: Attack / 1 Chaos Star Core: Weapon / 1 Chaos Star Core: Salvation / 1 Chaos Star Core: Life / 1 Chaos Star Core: Speed / 1 Chaos Star Core: Defense,400 Core Essence,100000,1740,,,,,
+KR,Ark Grid,젬 제작,52327002,Epic Astrogem Selection Chest,1,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,,10000,1700,1,once,character,,
+KR,Ark Grid,젬 제작,52327003,Epic Astrogem Selection Chest,1,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,,10000,1700,1,once,character,,
+KR,Ark Grid,젬 제작,52327004,Epic Astrogem Selection Chest,2,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,,10000,1740,1,once,character,,
+KR,Ark Grid,젬 제작,67300021,Order Astrogem Random Chest,1,character,random: 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Solidity / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Order Astrogem: Immutability / 1 Order Astrogem: Immutability,40 Order Astrogem Shard,,1700,,,,,
+KR,Ark Grid,젬 제작,67300022,Chaos Astrogem Random Chest,1,character,random: 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction / 1 Chaos Astrogem: Destruction / 1 Chaos Astrogem: Destruction,40 Chaos Astrogem Shard,,1700,,,,,
+KR,Ark Grid,젬 제작,67300000,Order Astrogem Shard,5,roster,,10 Chaos Astrogem Shard,,1700,,,,,
+KR,Ark Grid,젬 제작,67300001,Chaos Astrogem Shard,5,roster,,10 Order Astrogem Shard,,1700,,,,,
+KR,Ark Grid,질서의 해,67500006,Order Sun Core Chest: I,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 해,67500106,Order Sun Core Chest: II,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 해,67500206,Order Sun Core Chest: III,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 해,67500306,Order Sun Core Chest: IV,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 해,67500406,Order Sun Core Chest: V,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 해,67500506,Order Sun Core Chest: VI,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 달,67501006,Order Moon Core Chest: I,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 달,67501106,Order Moon Core Chest: II,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 달,67501206,Order Moon Core Chest: III,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 달,67501306,Order Moon Core Chest: IV,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 달,67501406,Order Moon Core Chest: V,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 달,67501506,Order Moon Core Chest: VI,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 별,67502006,Order Star Core Chest: I,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 별,67502106,Order Star Core Chest: II,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 별,67502206,Order Star Core Chest: III,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 별,67502306,Order Star Core Chest: IV,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 별,67502406,Order Star Core Chest: V,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,질서의 별,67502506,Order Star Core Chest: VI,1,character,random: by class,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 해,67510006,Chaos Sun Core Chest: I,1,character,random: 1 Chaos Sun Core: Flashy Attack / 1 Chaos Sun Core: Flashy Attack,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 해,67510106,Chaos Sun Core Chest: II,1,character,random: 1 Chaos Sun Core: Stable Attack / 1 Chaos Sun Core: Stable Attack,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 해,67510206,Chaos Sun Core Chest: III,1,character,random: 1 Chaos Sun Core: Swift Attack / 1 Chaos Sun Core: Swift Attack,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 해,67510306,Chaos Sun Core Chest: IV,1,character,random: 1 Chaos Sun Core: Faith Enhancement / 1 Chaos Sun Core: Faith Enhancement,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 해,67510406,Chaos Sun Core Chest: V,1,character,random: 1 Chaos Sun Core: Flowing Magick / 1 Chaos Sun Core: Flowing Magick,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 해,67510506,Chaos Sun Core Chest: VI,1,character,random: 1 Chaos Sun Core: Fortitude Enhancement / 1 Chaos Sun Core: Fortitude Enhancement,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 달,67511006,Chaos Moon Core Chest: I,1,character,random: 1 Chaos Moon Core: Smoldering Strike / 1 Chaos Moon Core: Smoldering Strike,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 달,67511106,Chaos Moon Core Chest: II,1,character,random: 1 Chaos Moon Core: Absorbing Strike / 1 Chaos Moon Core: Absorbing Strike,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 달,67511206,Chaos Moon Core Chest: III,1,character,random: 1 Chaos Moon Core: Crushing Strike / 1 Chaos Moon Core: Crushing Strike,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 달,67511306,Chaos Moon Core Chest: IV,1,character,random: 1 Chaos Moon Core: Echoing Brand / 1 Chaos Moon Core: Echoing Brand,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 달,67511406,Chaos Moon Core Chest: V,1,character,random: 1 Chaos Moon Core: Echoing Steel / 1 Chaos Moon Core: Echoing Steel,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 달,67511506,Chaos Moon Core Chest: VI,1,character,random: 1 Chaos Moon Core: Echoing Death / 1 Chaos Moon Core: Echoing Death,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 별,67512006,Chaos Star Core Chest: I,1,character,random: 1 Chaos Star Core: Attack / 1 Chaos Star Core: Attack,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 별,67512106,Chaos Star Core Chest: II,1,character,random: 1 Chaos Star Core: Weapon / 1 Chaos Star Core: Weapon,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 별,67512206,Chaos Star Core Chest: III,1,character,random: 1 Chaos Star Core: Salvation / 1 Chaos Star Core: Salvation,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 별,67512306,Chaos Star Core Chest: IV,1,character,random: 1 Chaos Star Core: Life / 1 Chaos Star Core: Life,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 별,67512406,Chaos Star Core Chest: V,1,character,random: 1 Chaos Star Core: Speed / 1 Chaos Star Core: Speed,200 Core Essence,,1700,,,,,
+KR,Ark Grid,혼돈의 별,67512506,Chaos Star Core Chest: VI,1,character,random: 1 Chaos Star Core: Defense / 1 Chaos Star Core: Defense,200 Core Essence,,1700,,,,,
+KR,Growth materials,재련 재료,66410011,Destruction Stone (Part 2),1,roster,,1000 Destruction Stone (Part 2) Fragment,,,,,,,
+KR,Growth materials,재련 재료,66410012,Guardian Stone (Part 2),1,roster,,1000 Guardian Stone (Part 2) Fragment,,,,,,,
+KR,Growth materials,재련 재료,66410015,Fusion Material (Part 2),1,roster,,1000 Fusion Material (Part 2) Fragment,,,,,,,
+KR,Growth materials,마력 주입 재료,66410001,Accessory Core,1,roster,,2000 Accessory Core Fragment,,,,,,,
+KR,Growth materials,마력 주입 재료,66410003,Treasure Core,1,roster,,2000 Treasure Core Fragment,,,,,,,
+KR,Growth materials,조율석,66300006,Ancient Weapon Tuning Stone,1,character,,1000 Destruction Stone (Part 2),,,5,week,character,,
+KR,Growth materials,조율석,66300012,Ancient Armour Tuning Stone,1,character,,1000 Guardian Stone (Part 2),,,15,week,character,,
+KR,Growth materials,조율석,66300018,Ancient Treasure Tuning Stone,1,character,,1000 Destruction Stone (Part 2),,,5,week,character,,
+KR,Growth materials,조율석,66300024,Ancient Accessory Tuning Stone,1,character,,1000 Guardian Stone (Part 2),,,15,week,character,,
+KR,Pheyto Members,페이토 멤버스 교환,58006415,페이토 멤버스 마력핵 상자 I,1,roster,30 Accessory Core + 10 Treasure Core,300 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006416,페이토 멤버스 파괴석 상자 I,1,roster,500 Destruction Stone (Part 2),100 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006417,페이토 멤버스 파괴석 상자 II,1,roster,300 Destruction Stone (Part 2),100 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006418,페이토 멤버스 수호석 상자 I,1,roster,1500 Guardian Stone (Part 2),100 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006419,페이토 멤버스 수호석 상자 II,1,roster,900 Guardian Stone (Part 2),100 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006420,페이토 멤버스 각인 비법서 상자 I,1,roster,20 각인 비법서,50 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006421,페이토 멤버스 각인 비법서 상자 II,1,roster,10 각인 비법서,50 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006424,페이토 멤버스 무기 Tuning Stone 상자 I,1,roster,6 Ancient Weapon Tuning Stone,300 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006425,페이토 멤버스 무기 Tuning Stone 상자 II,1,roster,4 Ancient Weapon Tuning Stone,300 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006428,페이토 멤버스 방어구 Tuning Stone 상자 I,1,roster,12 Ancient Armour Tuning Stone,150 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006429,페이토 멤버스 방어구 Tuning Stone 상자 II,1,roster,8 Ancient Armour Tuning Stone,150 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006432,페이토 멤버스 장신구 Tuning Stone 상자 I,1,roster,12 Ancient Accessory Tuning Stone,200 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006433,페이토 멤버스 장신구 Tuning Stone 상자 II,1,roster,8 Ancient Accessory Tuning Stone,200 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006436,페이토 멤버스 보구 Tuning Stone 상자 I,1,roster,6 Ancient Treasure Tuning Stone,250 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006437,페이토 멤버스 보구 Tuning Stone 상자 II,1,roster,4 Ancient Treasure Tuning Stone,250 태양의 페이토 주화,,,1,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006440,페이토 멤버스 융화재 상자 I,1,roster,10 Fusion Material (Part 2),200 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006441,페이토 멤버스 융화재 상자 II,1,roster,10 Fusion Material (Part 2),200 태양의 페이토 주화,,,5,once,roster,,
+KR,Pheyto Members,페이토 멤버스 교환,58006442,페이토 멤버스 실링 상자,1,roster,100000 Silver,100 태양의 페이토 주화,,,20,once,roster,,
+KR,Growth coins,일반 교환,66400011,Destruction Stone (Part 2),3,character,,10 Growth Coin I,,,,,,,
+KR,Growth coins,일반 교환,66400012,Guardian Stone (Part 2),30,character,,10 Growth Coin I,,,,,,,
+KR,Growth coins,일반 교환,66400015,Fusion Material (Part 2),1,character,,20 Growth Coin I,,,,,,,
+KR,Growth coins,일반 교환,403003,Ancient Platinum Coin,1,roster,,20 Growth Coin I,,,,,,,
+KR,Growth coins,일반 교환,66400001,Accessory Core,1,character,,125 Growth Coin I,,,,,,,
+KR,Growth coins,일반 교환,66400003,Treasure Core,1,character,,375 Growth Coin I,,,,,,,
+KR,Growth coins,일반 교환,66112800,Growth Coin I,1,roster,,2 Growth Coin I,,1790,,,,,
+KR,Growth coins,특수 교환,66400001,Accessory Core,1,character,,50 Growth Coin II,,,,,,,
+KR,Growth coins,특수 교환,66400003,Treasure Core,1,character,,150 Growth Coin II,,,,,,,
+KR,Companion expedition,시즌 종료 상점,537002001,성장의 비약,10,roster,,1 시즌 1 동료 원정대 주화,,,,,,,
+KR,Companion expedition,시즌 종료 상점,537034001,전설 각성의 비약,1,roster,,500 시즌 1 동료 원정대 주화,,,50,week,roster,,
+KR,Companion expedition,시즌 종료 상점,537033001,영웅 각성의 비약,1,roster,,400 시즌 1 동료 원정대 주화,,,50,week,roster,,
+KR,Companion expedition,시즌 종료 상점,537032001,희귀 각성의 비약,1,roster,,300 시즌 1 동료 원정대 주화,,,50,week,roster,,
+KR,Companion expedition,시즌 종료 상점,537031001,고급 각성의 비약,1,roster,,200 시즌 1 동료 원정대 주화,,,50,week,roster,,
+KR,Companion expedition,시즌 종료 상점,537030001,일반 각성의 비약,1,roster,,100 시즌 1 동료 원정대 주화,,,50,week,roster,,
+KR,Companion expedition,시즌 종료 상점,537022003,학자의 양피지,1,roster,,10000 시즌 1 동료 원정대 주화,,,,,,,
+KR,Companion expedition,시즌 종료 상점,537021003,마법학회의 휘장,1,roster,,10000 시즌 1 동료 원정대 주화,,,,,,,
+KR,Companion expedition,물물 교환,537002001,성장의 비약,1,roster,,500 촉매,,,,,,,
+KR,Companion expedition,물물 교환,537002008,하급 탐사 가속 칩,1,roster,,500 성장의 비약,,,20,week,roster,,
+KR,Companion expedition,물물 교환,537003001,중급 탐사 가속 칩,1,roster,,2500 성장의 비약,,,20,week,roster,,
+KR,Companion expedition,물물 교환,537004002,상급 탐사 가속 칩,1,roster,,5000 성장의 비약,,,20,week,roster,,
+KR,Companion expedition,특별 교환,537002003,안식의 언덕 지도,1,roster,,1 안식의 언덕 지도 교환권 (시즌 1),,,,,,,
+KR,Companion expedition,특별 교환,537002004,검은뿌리 분지 지도,1,roster,,1 검은뿌리 분지 지도 교환권 (시즌 1),,,,,,,
+KR,Companion expedition,특별 교환,537002005,처형자의 회랑 지도,1,roster,,1 처형자의 회랑 지도 교환권 (시즌 1),,,,,,,
+KR,Companion expedition,특별 교환,537002006,죽음이 내린 대지 지도,1,roster,,1 죽음이 내린 대지 지도 교환권 (시즌 1),,,,,,,
+KR,Companion expedition,특별 교환,537002007,금단의 화원 지도,1,roster,,1 금단의 화원 지도 교환권 (시즌 1),,,,,,,
+KR,Clear Medal,재련 재료,66400011,Destruction Stone (Part 2),20,character,,70 Clear Medal,,1700,5,week,character,,
+KR,Clear Medal,재련 재료,66400012,Guardian Stone (Part 2),20,character,,70 Clear Medal,,1700,15,week,character,,
+KR,Clear Medal,재련 재료,66400015,Fusion Material (Part 2),10,character,,70 Clear Medal,,1700,5,week,character,,
+KR,Clear Medal,물물 교환,120202,Phoenix Plume,5,roster,,50 Clear Medal,,,1,week,roster,,
+KR,Clear Medal,물물 교환,65044160,6레벨 광휘의 보석 (귀속),1,character,,300 Clear Medal,,,11,week,character,,
+KR,Clear Medal,물물 교환,63251090,Normal Card Pack II,1,roster,random: 1 Riwella Card / 1 Vivian Card / 1 Kranterus Card / ... (29),20 Clear Medal,,,30,week,roster,,
+KR,Clear Medal,물물 교환,63251080,Uncommon Card Pack II,1,roster,random: 1 Vengeful Spirit Card / 1 Dadan Card / 1 Giant Worm Card / ... (73),40 Clear Medal,,,30,week,roster,,
+KR,Clear Medal,물물 교환,60000509,Large Combat XP Potion,1,character,,10 Clear Medal,,1415,30,week,character,,
+KR,Clear Medal,물물 교환,72200015,XL XP Potion,1,character,,200 Clear Medal,,1415,,,,,
+KR,Clear Medal,물물 교환,72200018,Relic Rapport Selection Chest,1,roster,one of: 1 Gustaven's Holy Water / 1 Encavian Crown / 1 Medrick Centennial Wine / ... (25),200 Clear Medal,,1415,,,,,
+KR,Clear Medal,물물 교환,72200019,Menelik's Tome Card Pack,1,roster,5 Menelik's Tome,400 Clear Medal,,1415,,,,,
+KR,Clear Medal,물물 교환,72200020,Large Silver Chest,1,roster,3000000 Silver,200 Clear Medal,,1415,,,,,
+KR,Clear Medal,물물 교환,72200022,Legendary Card Selection Pack,1,roster,one of: 1 Armen Card / 1 Thirain Card / 1 King Thirain Card / ... (18),500 Clear Medal,,1415,,,,,
+KR,Clear Medal,물물 교환,52322015,Legion Commander Card Selection Chest,1,roster,one of: 1 Valtan Card / 1 Vykas Card / 1 Kakul-Saydon Card / 1 Brelshaza Card / 1 Akkan Card / 1 Thaemine Card,500 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,63400060,Valtan Emoticon Pack,1,roster,,400 Clear Medal,,1415,,,,,
+KR,Clear Medal,물물 교환,63400070,Vykas Emoticon Pack,1,roster,,400 Clear Medal,,1430,,,,,
+KR,Clear Medal,물물 교환,63400010,Kakul-Saydon Emoticon Pack,1,roster,,400 Clear Medal,,1475,,,,,
+KR,Clear Medal,물물 교환,63400030,Brelshaza Emoticon Pack,1,roster,,400 Clear Medal,,1490,,,,,
+KR,Clear Medal,물물 교환,63400080,Akkan Emoticon Pack,1,roster,,400 Clear Medal,,1580,,,,,
+KR,Clear Medal,물물 교환,63400100,Thaemine Emoticon Pack,1,roster,,400 Clear Medal,,1610,,,,,
+KR,Clear Medal,물물 교환,66150110,Sidereal Energy,1,character,,1000 Clear Medal,,1490,,,,,
+KR,Clear Medal,물물 교환,78135333,Lord of Degradation Akkan,1,roster,,400 Clear Medal,,1580,,,,,
+KR,Clear Medal,물물 교환,78135335,Lord of Kartheon Akkan,1,roster,,400 Clear Medal,,1580,,,,,
+KR,Clear Medal,물물 교환,120452,Emote: Cheerful Hello,1,roster,,400 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,52323732,Transformation: Plague Legion Commander Akkan,1,roster,,500 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,150250,Pet: Hellion Akkan,1,roster,,400 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,78135203,The Ark,1,roster,,400 Clear Medal,,1540,,,,,
+KR,Clear Medal,물물 교환,52322017,Celestial Knight Transformation Chest,1,roster,1 Transformation: Celestial Knight + 1 Transformation: Celestial Priest,400 Clear Medal,,1540,,,,,
+KR,Clear Medal,물물 교환,52322018,Golden Celestial Knight Transformation Chest,1,roster,1 Transformation: Golden Celestial Knight + 1 Transformation: Golden Celestial Priest,400 Clear Medal,,1540,,,,,
+KR,Clear Medal,물물 교환,150191,Pet: Cute Citaelle,1,roster,,400 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,150190,Pet: Skygate Citaelle,1,roster,,400 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,128269,Mount: Dawn Wings,1,roster,,600 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,72200036,Epic Astrogem Selection Chest,1,character,one of: 1 Order Astrogem: Stability / 1 Order Astrogem: Solidity / 1 Order Astrogem: Immutability / 1 Chaos Astrogem: Corrosion / 1 Chaos Astrogem: Distortion / 1 Chaos Astrogem: Destruction,800 Clear Medal,,1700,2,once,roster,,
+KR,Clear Medal,물물 교환,67300031,Astrogem Processing Reset Ticket,1,character,,800 Clear Medal,,1700,1,once,character,,
+KR,Clear Medal,물물 교환,128398,Mount: Wings of Desire,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,63400140,Echidna Emoticon Pack,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,78135427,Covetous Master Echidna,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,78135444,"Akkan, Lord of Death",1,roster,,1200 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,78135447,Ruthless Monarch Aegir,1,roster,,1200 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,52324303,Relic Combat Engraving Recipe Selection Pouch,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),1200 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,128473,Mount: Defiling Wings,1,roster,,1400 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,60002200,MVP Background: Behemoth's Hideout,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,78135432,"Behemoth, Cruel Storm Slayer",1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,71100100,Arcturus's Mirror,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,71100101,Transformation: Slime Queen,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,71100102,Malicious Cursed Spirit,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,71100103,Transformation: Treasure Chest,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,71100104,Transformation: Naruni,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,71100105,Snowball,1,roster,,1000 Clear Medal,,,,,,,
+KR,Clear Medal,물물 교환,71100106,Transformation: Loot Hunter,1,roster,,1000 Clear Medal,,,,,,,
+KR,Event: 요즈의 항아리 : 신화,신화 특별 상점,61900632,신화의 환영 머리 선택 상자,1,roster,one of: by class,10 요즈의 항아리 : 신화의 환영 티켓,,,,,,2026-12-23,2079-12-31
+KR,Event: 요즈의 항아리 : 신화,신화 특별 상점,61900633,신화의 환영 상의 선택 상자,1,roster,one of: by class,10 요즈의 항아리 : 신화의 환영 티켓,,,,,,2026-12-23,2079-12-31
+KR,Event: 요즈의 항아리 : 신화,신화 특별 상점,61900634,신화의 환영 하의 선택 상자,1,roster,one of: by class,10 요즈의 항아리 : 신화의 환영 티켓,,,,,,2026-12-23,2079-12-31
+KR,Event: 요즈의 항아리 : 신화,신화 특별 상점,61900635,신화의 환영 무기 선택 상자,1,roster,one of: by class,10 요즈의 항아리 : 신화의 환영 티켓,,,,,,2026-12-23,2079-12-31
+KR,Event: 요즈의 항아리 : 신화,신화 특별 상점,403003,Ancient Platinum Coin,1,roster,,10 요즈의 항아리 : 영원 보너스 티켓,,,5,week,roster,2026-12-23,2079-12-31
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,40621381,빛나는 눈꽃 결정,1,roster,,500 Pheyto Snowflake Token,,,1,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,66410004,보구 마력 제어기,1,roster,,40 Pheyto Snowflake Token,,,1,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,66410002,장신구 마력 제어기,1,roster,,20 Pheyto Snowflake Token,,,3,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,66410003,Treasure Core,10,roster,,30 Pheyto Snowflake Token,,,10,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,66410001,Accessory Core,10,roster,,10 Pheyto Snowflake Token,,,30,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61107020,[이벤트] 고정형 영웅 젬 선택 상자,1,roster,one of: 1 Attack Epic Astrogem Selection Chest / 1 Support Epic Astrogem Selection Chest,20 Pheyto Snowflake Token,,,5,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61107026,[이벤트] 젬 가공 초기화권 상자,1,roster,1 Astrogem Processing Reset Ticket,50 Pheyto Snowflake Token,,,3,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61107021,[이벤트] 코어 정수 상자,1,roster,100 Core Essence,50 Pheyto Snowflake Token,,,6,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,66410011,Destruction Stone (Part 2),100,roster,,5 Pheyto Snowflake Token,,,30,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,66410012,Guardian Stone (Part 2),100,roster,,2 Pheyto Snowflake Token,,,90,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,66410015,Fusion Material (Part 2),10,roster,,10 Pheyto Snowflake Token,,,36,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61107025,[이벤트] 유물 각인서 선택 상자,1,roster,one of: 1 Relic Disrespect Engraving Recipe / 1 Relic Spirit Absorption Engraving Recipe / 1 Relic Ether Predator Engraving Recipe / ... (43),50 Pheyto Snowflake Token,,,2,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,40110013,10 Pheons,1,roster,,50 Pheyto Snowflake Token,,,2,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61107022,[이벤트] 성장의 비약 상자,1,roster,10000 성장의 비약,10 Pheyto Snowflake Token,,,100,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61107023,[이벤트] 각성의 비약 상자,1,roster,random: 5 전설 각성의 비약 / 5 영웅 각성의 비약 / 5 희귀 각성의 비약 / 5 고급 각성의 비약 / 5 일반 각성의 비약,10 Pheyto Snowflake Token,,,10,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61107024,[이벤트] 무구 강화석 상자,1,roster,500 무구 강화석,10 Pheyto Snowflake Token,,,100,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61001601,Joyful Legendary - Epic Card Pack,1,roster,random: 1 Joyful Legendary Card Pack / 1 Epic Card Pack II,10 Pheyto Snowflake Token,,,10,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,63251110,Rare Card Selection Pack II,1,roster,one of: 1 Varut Card / 1 Prideholme Neria Card / 1 Rudric Card / ... (128),5 Pheyto Snowflake Token,,,5,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,63251120,Uncommon Card Selection Pack II,1,roster,one of: 1 Vengeful Spirit Card / 1 Dadan Card / 1 Giant Worm Card / ... (73),4 Pheyto Snowflake Token,,,5,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,63251130,Normal Card Selection Pack II,1,roster,one of: 1 Riwella Card / 1 Vivian Card / 1 Kranterus Card / ... (29),3 Pheyto Snowflake Token,,,5,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,403003,Ancient Platinum Coin,50,roster,,5 Pheyto Snowflake Token,,,12,once,roster,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,61001603,Joyful Any Card Pack,1,roster,random: 1 Joyful Legendary Card Pack / 1 Epic Card Pack II / 1 Rare Card Pack II / 1 Uncommon Card Pack II / 1 Normal Card Pack II,10 Pheyto Snowflake Token,,,,,,2026-12-23,2027-03-24
+KR,Event: 페이토 눈꽃 축제,페이토 눈꽃 토큰,403003,Ancient Platinum Coin,1,roster,,10 Pheyto Snowflake Token,,,,,,2026-12-23,2027-03-24

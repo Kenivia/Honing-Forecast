@@ -94,7 +94,7 @@ A snapshot of October–November 2026, not a history.
 
 - Raids (`frontend/Data/income.json`, from the client): every gate's gold by band (tradable / roster / character bound), Clear Medals, materials and bonus chest. 3 gold raids per character, 6 gold-earning characters per roster. Normal / Solo / Matching pay half roster-bound; Hard and up tradable; Horizon character-bound.
 - Content (`frontend/Data/income_community.json`, Tylobic, `Game/Community.md`): Kurzan Front 1640–1720, Chaos Rift 1730 / 1750 / 1770, Guardian / Shade, cube, hourglass, Chaos Gate, field boss, hell chests, raid bonus loot. Rested ×2.
-- Shops and Paradise (client): guild, Clear Medal, event shops, Crucible, weekly missions, Playtime Reward.
+- Shops and Paradise (client): guild, Clear Medal, event shops, Crucible, weekly missions, Playtime Reward. Raid tokens and what they buy: `Game/Exchanges.md`.
 
 ## Honing cost tables
 
@@ -117,7 +117,7 @@ Where these numbers are in the client: `Game/Honing data in the game files.md`.
 5. **Sevek Atun and Chaos Gate**: Sevek Atun amounts before 2026-02-04 and below 1700; Chaos Gate gold below 1720 and at 1750 (today's amounts of both are in the client, `Game/Drop tables.md`; 1720 3,000 from a loakraken issue, backed by KR 1730 going 3,000 → 3,500 on 2026-01-07). KR sources say Chaos Gate gold is character-bound; one West line says roster-bound.
 6. **Floor-censored stone prices** before 2025-07-23 (1 gold per 10): only an upper bound.
 7. **Daily player counts** (SteamDB) to date ban waves.
-8. **Event shops**: which "[Event] 10,000 Gold Bars" Maharaka Returns sells (the client has a character- and a roster-bound one) is unchecked; counted character-bound.
+8. **Event shops**: the "[Event] 10,000 Gold Bars" of Maharaka Returns are roster-bound (item 40621250), but `research/forecasting/income.py` (`SHOP_BAND`) still counts them character-bound.
 
 ## Don't try
 

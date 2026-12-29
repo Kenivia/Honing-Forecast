@@ -68,8 +68,9 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/`, `docs
 
 - `Game/Domain knowledge.md`: the user's rules on how players hone, costs, events, item levels, sources, income now.
 - `Game/Part 2 update.md`: Part 2, live in Korea, due in the West on 2027-01-20: growth, honing in streaks, transfers, effect on the site, the steps for the day, gaps, sources.
-- `Game/Game files.md`: reading the client's own data at any version, and **what to re-run after a patch**. Start here for anything that needs game data.
+- `Game/Game files.md`: reading the client's own data at any version, what its numbers mean (`enums.py`), and **what to re-run after a patch**. Start here for anything that needs game data.
 - `Game/Drop tables.md`: what raids, guardians, chaos content, Chaos Gate, Sevek Atun and the hourglass drop, with chances.
+- `Game/Exchanges.md`: what raid tokens, Clear Medals and event coins buy, West and Korea; tokens at the change to Part 2.
 - `Game/Generated data.md`: the scripts that turn client tables into the site's data: chests, decoys, bonus chests, shop, Paradise, icons.
 - `Game/Honing data in the game files.md`: where honing costs and rates sit in the client, and the discounts not yet understood.
 - `Game/Lost Ark client.md`: driving the game on this PC, its settings, how it draws.

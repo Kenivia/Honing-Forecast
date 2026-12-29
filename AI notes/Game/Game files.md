@@ -64,7 +64,7 @@ Every generated file comes from the installed client, so run them all again, in 
 4. `decoys.py`.
 5. `python scanner_setup/templates/make_msg_pack.py`, then `pnpm run wasm` (the tables are compiled in).
 6. `bonus_chests.py`.
-7. In `scripts/game_files/`: `honing.py`, `paradise.py`, `income.py`, `equipment_icons.py`, `shop_items.py`, `combat_power.py`.
+7. In `scripts/game_files/`: `honing.py`, `paradise.py`, `income.py`, `exchanges.py`, `equipment_icons.py`, `shop_items.py`, `combat_power.py`.
 8. `hell_keys.py`, if `paradise.json` or the Hell rules changed.
 9. Check: `pnpm scanner-check`, a suite `cmp` against the last reference run, `pnpm test:rust` (honing constants), and the pages that show the generated data.
 
@@ -94,9 +94,22 @@ Vite watches the whole project, so big folders are in `server.watch.ignored` in 
 
 Every table has `PrimaryKey` and `SecondaryKey`; text columns hold keys into `GameMsg`.
 
+### What a number means
+
+**Look a column's numbers up before guessing or looking in game:** `python scanner_setup/game_files/enums.py AcquireLimit Shop` lists a table's columns with each value's name and count (2 s; `--client` for Korea's, `--find <word>` to search). From a script: `enums.enum("moneytype")[2]`.
+
+- **The source is `EFGameMsg_Enums.xml`** (`decrypted/data1/Common/StringData`, both clients): 2,053 enums, 22,239 named values. The names are the developers' English, plain enough to read (`weekly`, `permanent`, `on_pickup`, `extreme_hard`).
+- **Which column uses which enum is stored nowhere.** Mostly it is `<table><column>` or `<column>`; `KNOWN` in `enums.py` has the others. A `?` in the output is a guess by name.
+- **UI text of a value:** `GameMsg` key `tip.name.enum_<enum>_<value>`. The key is there for nearly all, a text for only a tenth.
+- **`ClassifyType` is `contentsmasktype`:** what kind of content switches the row on (21 event, 42 reward, 35 cash shop, 19 item, 39 stronghold). What a `ClassifyIndex` stands for, and whether it is on, is not in the client.
+- **Money has two numberings:** `moneytype` in drops and items (1 is silver, though named `gold`; 2 `trade_gold` is gold), `shopbartertype` in shops (3 item, 7 gold, 14 free).
+- `ErrorDef_filtered.enc` beside it is not decrypted.
+
+### The tables we use
+
 - **`Item`**: `Name` and `Desc` are text keys, `Grade` is the rarity (0 common to 7 sidereal; 9 is sidereal too), `Icon` and `IconIndex` name the art, `Tier`, `ReUseBalanceLevel` (the item level asked for), `Category`, `GainMoneyType` and `UseGainCount`.
   - Binding is `BindType` / `BindTarget`: 0/0 tradable, 2/1 character, 2/2 roster (`BindType` 1 binds when equipped, skins only). `EnableMarket` is whether it can be listed.
-  - Expiry: `ExpireType` 0 none, 3 a fixed date in `ExpireDeadline` (`2026-10-14-10`; UTC by the one tooltip compared), 1 a duration in `ExpireTime` seconds; 5 and 6 were not looked at. The expiring item has the plain one's art, "[Event]" in its title and a clock on its slot (seen for type 3). One title is several rows with different deadlines, so a title says that a stack expires, not when.
+  - Expiry: `ExpireType` 0 none, 3 a fixed date in `ExpireDeadline` (`2026-10-14-10`; UTC by the one tooltip compared), 1 a duration in `ExpireTime` seconds, 5 `on_next_oper` and 6 `on_abs_sched` (not looked at). The expiring item has the plain one's art, "[Event]" in its title and a clock on its slot (seen for type 3). One title is several rows with different deadlines, so a title says that a stack expires, not when.
 - **`GameMsg`**: a table per language, `GameMsg_English` with `KEY` and `MSG`, with markup that `game.text` strips.
 - **`RandomBoxBase`**: a row per chest, keyed by item id (a few keys are of no item). `Type`: 3 select one, 2 random, 0 and 1 obtain all (a few say otherwise in `ComponentDesc`, which nothing reads). Contents are under `RandomBoxEntityId`, or else `DropIndex`.
 - **`RandomBoxEntity`**: the choices, one row each: `NormalId`, `NormalMinCount`. It has no index, so `game.box_entities` reads it once.
@@ -118,12 +131,13 @@ An icon is named `<Icon>_<IconIndex>` in lower case (`use_12_91`). `IconInfo.loa
 
 ## Income in the client
 
-- **Raid clear rewards:** `StagePerReward.RewardDropIndex` (the free clear), `UnlimitRewardDropIndex` (accessories, stones, bracelets, cards on every clear; in Korea's Part 2 all but the gold), with cores, books and Sidereal Energy in the free clear's, `PaidRewardDropIndex` (the bonus chest), `FirstClearRewardDropIndex` (the title item, on every gate's row). Checked against vairgrys.fyi/raid_rewards, which reads the same rows (`Game/Drop tables.md`, "Raids"). **A gold entity's band is `DropEntity.NormalType`**: 2 tradable, 4 roster bound, 5 character bound (inferred; it matches the community sheet on every gate). The limit of 3 gold raids a week per character is `ZoneEpicGate.GoldRewardGroupId` 50001 / `GoldRewardGroupLimitCount`; the 6 gold-earning characters are in `GameMsg` text only.
-- **Paradise Hell:** descents per key `TrinityInferno.JumpCount`, key transmutes `TrinityInfernoKeyTrans`, altars and the risky descent `TrinityInfernoEvent`, altar weights `TrinityInfernoLucky` (which number is which effect is not stored), Wealth chance `TrinityInfernoReward.PlentyPropRatio`. Descents are uniform 1 to 20 by `GameMsg`.
+- **Raid clear rewards:** `StagePerReward.RewardDropIndex` (the free clear), `UnlimitRewardDropIndex` (accessories, stones, bracelets, cards on every clear; in Korea's Part 2 all but the gold), with cores, books and Sidereal Energy in the free clear's, `PaidRewardDropIndex` (the bonus chest), `FirstClearRewardDropIndex` (the title item, on every gate's row). Checked against vairgrys.fyi/raid_rewards, which reads the same rows (`Game/Drop tables.md`, "Raids"). **A gold entity's band is `DropEntity.NormalType`**: 2 tradable, 4 roster bound, 5 character bound (`trade_gold`, `bound_gold`, `bound_gold_pc`). The limit of 3 gold raids a week per character is `ZoneEpicGate.GoldRewardGroupId` 50001 / `GoldRewardGroupLimitCount`; the 6 gold-earning characters are in `GameMsg` text only.
+- **Paradise Hell:** descents per key `TrinityInferno.JumpCount`, key transmutes `TrinityInfernoKeyTrans`, altars and the risky descent `TrinityInfernoEvent`, altar weights `TrinityInfernoLucky` (`SecondaryKey` is `trinityinfernoluckytype`: 0 extra descent, 1 extra chest, 2 Wealth, 3 at least 16 floors, 4 extra life), Wealth chance `TrinityInfernoReward.PlentyPropRatio`. Descents are uniform 1 to 20 by `GameMsg`.
 - **Paradise Crucible:** `TrinityDivine` (season 4 is `PrimaryKey` 4002, stage in `SecondaryKey`, unlock date in `ContentsOpen*`, 0 for open at the start), rewards in `TrinityDivineEnergyPhase`, season dates in `ContentsSeason`. `DivineWeeklyReward` is the same leftover list on every stage. Weekly ranking chests are in `UnityRankingBase` (`PrimaryKey` 3).
 - **Playtime reward:** `PCRoomDailyReward`, six rows by minutes, no dates or item levels.
 - **Weekly mission rewards:** `GuideWeeklyMissionReward` (four choices per band; which band is which item level is not stored), points from `GuideMission`.
-- **Shops:** `DirectShop` (by `ShopMetaId`; `DirectShopMeta` has event dates), costs in `BarterType` / `BarterItemIndex` / `BarterQuantity`, `ConditionType1` item level and `ConditionType2` guild research, limits in `AcquireLimit` (`RefreshType` 2 is taken as weekly, `ExpeditionLimit` 1 per roster). Guild, Clear Medal, Gold, coin and event shops are all there. Event token drops are in `EventContentsReward`.
+- **Shops:** `DirectShop` (by `ShopMetaId`; `DirectShopMeta` has event dates), costs in `BarterType` / `BarterItemIndex` / `BarterQuantity`, `ConditionType1` item level and `ConditionType2` guild research, limits in `AcquireLimit` or `PurchaseLimit`. Guild, Clear Medal, Gold, coin and event shops are all there. Event token drops are in `EventContentsReward`.
+- **Raid exchanges** are not in `DirectShop` but in `ItemAssembly` (the newer raids) and `Shop` (the older). What they sell, how limits read, tokens: `Game/Exchanges.md`.
 
 ## Part 2 tables
 
