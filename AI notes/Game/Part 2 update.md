@@ -109,7 +109,7 @@ Honing only, the same problem as before (no combat power). Growth Coin I is coun
 3. Check that a lostark.bible import still gives gear in a form `ApplyResults.ts` reads.
 4. Set `VITE_PART2_LIVE=true` in `.env.production` and deploy. It can't be undone: a V16 save isn't read by an older build.
 
-Not made for Part 2 yet: the inventory scanner, Income and Choices (hidden).
+Not made for Part 2 yet: the inventory scanner, Income and Choices (hidden). When the scanner is, also treat the 12 chests with chance contents (Small Safe, the gold sacks, "Lucky ... Random Chest"s) as random chests (`Screen scanner/Manifest.md`, "Building it").
 
 Decided by the user: honing only, all regions at once, released together with cloud saves (`Services/Cloud saves.md`).
 
