@@ -1,0 +1,46 @@
+raid,difficulty,level,date,gold,source
+Thaemine,Hard,1630,2024-07-10,20000,maxroll.gg/lost-ark/news/loa-on-winter-2024-summary (before and after winter 2024)
+Thaemine,Hard,1630,2024-12-18,15500,maxroll.gg/lost-ark/news/loa-on-winter-2024-summary (before and after winter 2024)
+Thaemine,Hard,1630,2025-06-25,13000,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Overture,Hard,1640,2024-07-10,19500,maxroll.gg/lost-ark/news/loa-on-winter-2024-summary (before and after winter 2024)
+Overture,Hard,1640,2025-03-19,11000,cut announced 2025-03-21 (v.daum.net/v/20250321204404749) and taken as in force that week; amount from the 2025-06-25 notice's before column
+Overture,Hard,1640,2025-06-25,8800,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Overture,Hard,1640,2025-12-10,7200,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Behemoth,Normal,1640,2024-07-10,21000,maxroll.gg/lost-ark/news/loa-on-winter-2024-summary (before and after winter 2024)
+Behemoth,Normal,1640,2024-12-18,18500,maxroll.gg/lost-ark/news/loa-on-winter-2024-summary (before and after winter 2024)
+Behemoth,Normal,1640,2025-03-19,11000,cut announced 2025-03-21 (v.daum.net/v/20250321204404749) and taken as in force that week; amount from the 2025-06-25 notice's before column
+Behemoth,Normal,1640,2025-06-25,8800,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Behemoth,Normal,1640,2025-12-10,7200,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 1,Normal,1660,2024-07-24,18000,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Act 1,Normal,1660,2025-06-25,15500,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Act 1,Normal,1660,2025-12-10,11500,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 1,Hard,1680,2024-07-24,27500,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Act 1,Hard,1680,2025-06-25,24500,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Act 1,Hard,1680,2025-12-10,18000,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 2,Normal,1670,2024-09-25,25000,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Act 2,Normal,1670,2025-06-25,21500,lostark.game.onstove.com/News/Notice/Views/13148 (before / after)
+Act 2,Normal,1670,2025-12-10,16500,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 2,Hard,1690,2024-09-25,30500,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 2,Hard,1690,2025-12-10,23000,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 3,Normal,1680,2025-01-22,28000,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 3,Normal,1680,2025-12-10,21000,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 3,Hard,1700,2025-01-22,38000,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 3,Hard,1700,2025-12-10,27000,lostark.game.onstove.com/News/Notice/Views/13307 (before / after); before taken back to the release
+Act 4,Normal,1700,2025-08-20,33000,"table by level, winter 2025: inven.co.kr/board/lostark/4821/108788"
+Act 4,Normal,1700,2026-06-17,27000,"the West's cut of 2026-09-16 (raid_gold_changes.csv) three months earlier, assumed"
+Act 4,Hard,1720,2025-08-20,42000,"table by level, winter 2025: inven.co.kr/board/lostark/4821/108788"
+Act 4,Hard,1720,2026-06-17,38000,"the West's cut of 2026-09-16 (raid_gold_changes.csv) three months earlier, assumed"
+Denouement,Normal,1710,2025-08-20,40000,"table by level, winter 2025: inven.co.kr/board/lostark/4821/108788"
+Denouement,Normal,1710,2026-06-17,32000,"the West's cut of 2026-09-16 (raid_gold_changes.csv) three months earlier, assumed"
+Denouement,Hard,1730,2025-08-20,52000,"table by level, winter 2025: inven.co.kr/board/lostark/4821/108788"
+Denouement,Hard,1730,2026-06-17,48000,"the West's cut of 2026-09-16 (raid_gold_changes.csv) three months earlier, assumed"
+Serca,Normal,1710,2026-01-07,35000,"table by level, winter 2025: inven.co.kr/board/lostark/4821/108788"
+Serca,Normal,1710,2026-06-17,32000,"the West's cut of 2026-09-16 (raid_gold_changes.csv) three months earlier, assumed"
+Serca,Hard,1730,2026-01-07,44000,"table by level, winter 2025: inven.co.kr/board/lostark/4821/108788"
+Serca,Nightmare,1740,2026-01-07,54000,"table by level, winter 2025: inven.co.kr/board/lostark/4821/108788"
+Horizon Cathedral,Stage 1,1700,2026-03-18,30000,"West gold, assumed the same"
+Horizon Cathedral,Stage 2,1720,2026-03-18,40000,"West gold, assumed the same"
+Horizon Cathedral,Stage 3,1750,2026-03-18,50000,"West gold, assumed the same"
+Belgardin,Normal,1750,2026-08-05,50000,"West gold, assumed the same"
+Belgardin,Hard,1770,2026-08-05,62000,"West gold, assumed the same"
+Belgardin,Nightmare,1780,2026-08-05,75000,"West gold, assumed the same"

@@ -1,6 +1,6 @@
 # Market model
 
-Forecasting material prices with Bayesian models fitted by Metropolis–Hastings (PyMC), toward a method that is easy to explain and has parameters a user can tune. Only model 1 (the baseline) exists; the user takes it a step at a time and decides each next step. The data is `Market.md`'s dataset.
+Forecasting material prices with Bayesian models fitted by Metropolis–Hastings (PyMC), toward a method that is easy to explain and has parameters a user can tune. Only model 1 (the baseline) exists for materials (relic books have their own, `Relic books.md`); the user takes it a step at a time and decides each next step. The data is `Market.md`'s dataset.
 
 ## Direction (agreed, not built)
 

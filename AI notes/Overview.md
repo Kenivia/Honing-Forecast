@@ -112,6 +112,7 @@ Not source of truth: `dist/` (committed build output), `crates/wasm/pkg/`, `docs
 
 - `Forecasting/Market.md`, `Forecasting/Market model.md`: price sources and dataset; the models and their GUI.
 - `Forecasting/Simulation.md`: simulated buying players.
+- `Forecasting/Relic books.md`: relic engraving book prices in Korea; its test data is locked.
 - `Forecasting/HF analytics.md`, `Forecasting/Income variance.md`: what our uploads offer; whether constant income biases the forecast.
 
 **`Browser harness/`: driving the site**

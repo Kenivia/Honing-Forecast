@@ -8,7 +8,16 @@
 - Landing on a multiple of 11 (to 99) is an altar: extra descent 20% (held once), extra chest 40% (once), a Wealth chest 20% (twice), next descent at least 16 floors 20% (once). An altar with every effect used up (possible from 6 descents) gives nothing (assumed). Weights and stacks are `TrinityInfernoLucky` 1001; which key is which effect is not in the tables and was matched to the community simulation's frequencies.
 - 3 chests are offered (4 with the effect), main rewards drawn uniformly (`Ratio` all 10), assumed distinct. Rewards are `frontend/Data/paradise.json`, "Destiny".
 - Season 4 (from 2026-07-15) adds 30,000 character-bound gold for every roll that repeats the previous two (3 in a row once, 4 in a row twice; `Run::streaks`), on top of the pick. Counted on the rolled number, the 16–20 rolls after the altar included. About 0.0077 bonuses a rare key, ~230 gold.
-- Not modelled: the gamble on every 10th floor (63%; the player never takes it), key-changing altars, and a base chance of a Wealth chest (`PlentyPropRatio` 10 may be one; only the altar's is used).
+- Not modelled in `crates/hell`: the gamble on every 10th floor (63%; the player never takes it), key-changing altars (below), and a base chance of a Wealth chest (`PlentyPropRatio` 10 may be one; only the altar's is used).
+
+## Key altars and the Netherworld
+
+`research/forecasting/netherworld.py` has these rules (exact, for relic books only; `Forecasting/Relic books.md`). Odds from the client (`TrinityInfernoEvent.KeyPropRatio`, `TrinityInfernoKeyTrans`, `TrinityInfernoLucky` 2001); vairgrys.fyi/hell_floors and /key_transmutation (read from the client, "same in NA/EU and KR") have the same. Its season 4 Netherworld rewards equal `paradise.json` at every key tier from 1640; its KR page is season 5 (Part 2), with other rewards.
+
+- A key that can be transmuted ("Hell Key of Destiny", from season 2) meets a key altar on floor 0 with 20%, on floors 50 and 100 always: 25.5% of rare keys. The altar changes the key once: 2 or 1 descents fewer, 1 or 2 more (15% each), Netherworld flame or frost key of the same rarity (20% each). So 10.2% of rare keys become a Netherworld key.
+- **Netherworld:** the same descents, but a flame key's player is struck on every odd floor, a frost key's on every even one. The first strike takes the one revive, the second ends the run without a reward. Leaving gives the floor's reward. Effect altars stand on the safe multiples of 11: extra chest 40%, extra descent 20%, extra life 20%, once each; at least 16 floors 20%, any number of times; no Wealth.
+- **"At least 16 floors" has no limit in Hell either** (`MaxStack` 0; vairgrys.fyi says unlimited), while `crates/hell` allows it once. It changes no level's chance by more than 0.02 points.
+- Leaving after the first strike (the user's rule) ends on floor 20.6 on average.
 
 ## Check
 
