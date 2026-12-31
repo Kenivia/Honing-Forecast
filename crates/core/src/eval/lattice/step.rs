@@ -119,9 +119,15 @@ impl StateBundle {
             // on a ladder, so it holds while moves change sd a little
             step = ((step.log2() * 8.0).floor() / 8.0).exp2();
         }
-        if min_delta >= 1.0 {
-            step = span * (step / span).floor().max(1.0);
-        }
+        whole_spans(step, min_delta, span)
+    }
+}
+
+/// a step as a whole number of spans where there is a lattice
+pub fn whole_spans(step: f64, min_delta: f64, span: f64) -> f64 {
+    if min_delta >= 1.0 {
+        span * (step / span).floor().max(1.0)
+    } else {
         step
     }
 }

@@ -10,7 +10,7 @@ pub mod coarse;
 pub mod exact;
 pub mod step;
 
-pub use coarse::CoarseMemo;
+pub use coarse::{Coarse, CoarseMemo};
 pub use exact::Lattice;
 
 use crate::honing_utils::state_bundle::StateBundle;

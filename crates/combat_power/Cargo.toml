@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 clarabel = "0.11"
+hf-core = { path = "../core", default-features = false }
 rand = "0.9"
 rayon = "1.12"
 serde = { version = "1.0", features = ["derive"] }

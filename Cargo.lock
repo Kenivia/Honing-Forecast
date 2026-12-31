@@ -1345,6 +1345,7 @@ name = "hf-cp"
 version = "0.1.0"
 dependencies = [
  "clarabel",
+ "hf-core",
  "rand 0.9.5",
  "rayon",
  "serde",

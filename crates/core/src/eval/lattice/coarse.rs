@@ -3,10 +3,12 @@
 
 use crate::constants::float_tol;
 use crate::eval::common::mix_hash;
-use crate::eval::shape::Shape;
+use crate::eval::lattice::step::whole_spans;
+use crate::eval::shape::{Shape, shape_span};
 use crate::honing_utils::state_bundle::StateBundle;
 use crate::probe::{Counter, Probe};
 use ahash::AHashMap;
+use num::Integer;
 use smallvec::SmallVec;
 
 /// An upgrade's coarse grid cells and the variance they add, by upgrade, state, material and
@@ -121,7 +123,7 @@ fn split_mass(pairs: &[(f64, f64)], step: f64, cells: &mut Vec<f64>, added: &mut
 /// The sum of these upgrades on a grid (`Grid::add`). None where it would take more than
 /// `max_work` multiplications or nothing is left.
 fn grid<'a>(
-    sets: impl Iterator<Item = &'a Vec<(f64, f64)>>,
+    sets: impl Iterator<Item = &'a [(f64, f64)]>,
     step: f64,
     keep: usize,
     max_work: usize,
@@ -183,19 +185,84 @@ impl Coarse {
         if t < self.min_value - float_tol(self.min_value) {
             return (0.0, 0.0);
         }
+        let plain = self.plain(t);
+        (plain, (t * plain - self.inside(t)) / self.mean)
+    }
+
+    fn plain(&self, t: f64) -> f64 {
         let (half, min) = (self.step / 2.0, self.min_value);
         let raw = (self.leftover(t + half - min) - self.leftover(t - half - min)) / self.step;
-        let plain = raw.clamp(0.0, 1.0);
-        let x = t - min;
+        raw.clamp(0.0, 1.0)
+    }
+
+    /// E[(t - S)+] for a t within the sum's range, less the bias
+    fn inside(&self, t: f64) -> f64 {
+        let x = t - self.min_value;
         let near = (x / self.step).round() as i64 - self.start as i64;
         let density: f64 = (near - 2..=near + 2)
             .filter_map(|i| usize::try_from(i).ok().and_then(|i| self.pmf.get(i)))
             .sum::<f64>()
             / (5.0 * self.step);
         // no less than what any distribution of that mean has
-        let leftover =
-            (self.leftover(x) - 0.5 * self.added * density).max((t - self.mean).max(0.0));
-        (plain, (t * plain - leftover) / self.mean)
+        (self.leftover(x) - 0.5 * self.added * density).max((t - self.mean).max(0.0))
+    }
+
+    /// The sum of independent uses, each its outcomes by rising use with their chances, for whoever has no
+    /// `StateBundle`: on `cells` grid points a standard deviation, asked for up to `top`.
+    pub fn sum(sets: &[&[(f64, f64)]], cells: f64, top: f64) -> Coarse {
+        let (mut min_value, mut max_value, mut mean, mut variance) = (0.0, 0.0, 0.0, 0.0);
+        let (mut min_delta, mut span) = (f64::INFINITY, 0i64);
+        for set in sets {
+            let low = set[0].0;
+            let first: f64 = set.iter().map(|(x, p)| p * (x - low)).sum();
+            let second: f64 = set.iter().map(|(x, p)| p * (x - low).powi(2)).sum();
+            min_value += low;
+            max_value += set[set.len() - 1].0;
+            mean += low + first;
+            variance += second - first * first;
+            for pair in set.windows(2).filter(|pair| pair[1].0 > pair[0].0) {
+                let gap = pair[1].0 - pair[0].0;
+                min_delta = min_delta.min(gap);
+                span = span.gcd(&(gap.round() as i64));
+            }
+        }
+        let step = match max_value > min_value {
+            true => whole_spans(
+                variance.sqrt() / cells,
+                min_delta,
+                shape_span(min_delta, span),
+            ),
+            false => 1.0,
+        };
+        let keep = ((top - min_value).max(0.0) / step) as usize + 4;
+        let made = grid(
+            sets.iter().copied(),
+            step,
+            keep,
+            usize::MAX,
+            &mut Probe::default(),
+        );
+        // all of it past the top
+        let none = || Grid {
+            pmf: vec![0.0],
+            ..Grid::new()
+        };
+        Coarse::of(
+            made.unwrap_or_else(none),
+            (min_value, max_value, mean),
+            step,
+        )
+    }
+
+    /// Mean left over from t, and the chance that t is enough
+    pub fn left_over(&self, t: f64) -> (f64, f64) {
+        if t >= self.max_value {
+            (t - self.mean, 1.0)
+        } else if t < self.min_value {
+            (0.0, 0.0)
+        } else {
+            (self.inside(t), self.plain(t))
+        }
     }
 }
 
@@ -323,7 +390,10 @@ impl StateBundle {
                     pmf: sum.pmf.clone(),
                     added: sum.added,
                 };
-                out[w.1] = Some(Coarse::of(grid, &w.2, step).answers(thresholds));
+                out[w.1] = Some(
+                    Coarse::of(grid, (w.2.min_value, w.2.max_value, w.2.mean), step)
+                        .answers(thresholds),
+                );
             }
         }
     }
@@ -340,19 +410,28 @@ impl StateBundle {
         probe: &mut Probe,
     ) -> Option<Coarse> {
         let grid = grid(
-            self.extract_collapsed_pair(support_index, skip_count),
+            self.extract_collapsed_pair(support_index, skip_count)
+                .map(|pairs| &pairs[..]),
             step,
             (reach / step) as usize + 4,
             self.tuning.max_coarse_work,
             probe,
         )?;
         probe.count(Counter::Coarse);
-        Some(Coarse::of(grid, shape, step))
+        Some(Coarse::of(
+            grid,
+            (shape.min_value, shape.max_value, shape.mean),
+            step,
+        ))
     }
 }
 
 impl Coarse {
-    fn of(Grid { start, pmf, added }: Grid, shape: &Shape, step: f64) -> Coarse {
+    fn of(
+        Grid { start, pmf, added }: Grid,
+        (min_value, max_value, mean): (f64, f64, f64),
+        step: f64,
+    ) -> Coarse {
         let (mut below, mut moment) = (0.0, 0.0);
         let mut cdf = Vec::with_capacity(pmf.len());
         let mut moments = Vec::with_capacity(pmf.len());
@@ -363,9 +442,9 @@ impl Coarse {
             moments.push(moment);
         }
         Coarse {
-            min_value: shape.min_value,
-            max_value: shape.max_value,
-            mean: shape.mean,
+            min_value,
+            max_value,
+            mean,
             step,
             start,
             pmf,
@@ -388,5 +467,40 @@ impl Coarse {
                 }
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// a sum of a few uneven uses against every way it can go
+    #[test]
+    fn a_plain_sum_is_right() {
+        let uses: Vec<Vec<(f64, f64)>> = (0..5)
+            .map(|i| {
+                let gap = [120.0, 75.0, 40.0, 210.0, 33.0][i];
+                let p = [0.4, 0.25, 0.2, 0.15];
+                (0..4).map(|k| (gap * (k + 1) as f64, p[k])).collect()
+            })
+            .collect();
+        let mut every = vec![(0.0, 1.0)];
+        for set in &uses {
+            let add = |(x, p): (f64, f64)| set.iter().map(move |(y, q)| (x + y, p * q));
+            every = every.into_iter().flat_map(add).collect();
+        }
+        let sets: Vec<&[(f64, f64)]> = uses.iter().map(|u| &u[..]).collect();
+        for top in [100.0, 500.0, 900.0, 1300.0, 1900.0, 2500.0] {
+            let sum = Coarse::sum(&sets, 8.0, top);
+            for t in [0.5 * top, top] {
+                let left: f64 = every.iter().map(|(x, p)| p * (t - x).max(0.0)).sum();
+                let found = sum.left_over(t).0;
+                assert!(
+                    (found - left).abs() < 1e-3 * t,
+                    "{top} {t}: {found}, {left}"
+                );
+            }
+        }
+        assert_eq!(Coarse::sum(&[], 8.0, 5.0).left_over(5.0), (5.0, 1.0));
     }
 }

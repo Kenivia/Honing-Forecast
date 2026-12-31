@@ -17,6 +17,7 @@ use crate::purchases::{self, Plan};
 use crate::system::{
     ACCESSORY_CORE, Amounts, FUSION, HONED, MATERIALS, Market, Rest, Stock, TREASURE_CORE,
 };
+use hf_core::eval::lattice::Coarse;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::Deserialize;
@@ -31,8 +32,8 @@ pub const STEP: f64 = 0.02;
 pub const GEMS_FAR: f64 = 30.0;
 /// step in % CP of the least that gains by gems cost
 pub const LEAST: f64 = 0.005;
-/// points an owned material's use is followed on
-const GRID: usize = 64;
+/// grid points a standard deviation that the use of an owned material is followed on
+const CELLS: f64 = 8.0;
 
 /// The needs worked out, as places in a `Need`: every one while one upgrade more or less matters, then ever fewer with
 /// a line between.
@@ -134,13 +135,12 @@ pub const PIECES: [&str; 8] = [
 ];
 pub type Levels = [u8; 8];
 
-/// an upgrade done the best way at some prices, or several
-#[derive(Clone)]
+/// an upgrade done the best way at some prices
 struct Done {
     gold: f64,
     mean: [f64; HONED],
-    /// chance of each use short of what is owned, by material with any owned
-    short: [Option<Vec<f64>>; HONED],
+    /// each use and its chance, by material with any owned
+    uses: [Vec<(f64, f64)>; HONED],
 }
 
 /// a set of honing, done as at prices `at` of `Sure::tried`
@@ -189,62 +189,24 @@ impl Done {
         let mut done = Done {
             gold: 0.0,
             mean: [0.0; HONED],
-            short: Default::default(),
+            uses: Default::default(),
         };
         for o in &step.outcomes {
             done.gold += o.p * o.gold;
             (0..HONED).for_each(|m| done.mean[m] += o.p * o.used[m]);
         }
-        for m in 0..HONED {
-            if stock.0[m] == 0.0 || done.mean[m] == 0.0 {
-                continue;
-            }
-            let mut p = vec![0.0; GRID + 1];
-            for o in &step.outcomes {
-                let x = o.used[m] / stock.0[m] * GRID as f64;
-                let i = x as usize;
-                if i < GRID {
-                    p[i] += o.p * (1.0 - x.fract());
-                    p[i + 1] += o.p * x.fract();
-                }
-            }
-            p.truncate(GRID);
-            done.short[m] = Some(p);
+        for m in (0..HONED).filter(|m| stock.0[*m] > 0.0 && done.mean[*m] > 0.0) {
+            done.uses[m] = step.outcomes.iter().map(|o| (o.used[m], o.p)).collect();
         }
         done
     }
-
-    /// both, one after the other
-    fn and(&self, o: &Done) -> Done {
-        let short = |m: usize| match (&self.short[m], &o.short[m]) {
-            (Some(a), Some(b)) => Some(join_uses(a, b)),
-            (a, b) => a.as_ref().or(b.as_ref()).cloned(),
-        };
-        Done {
-            gold: self.gold + o.gold,
-            mean: std::array::from_fn(|m| self.mean[m] + o.mean[m]),
-            short: std::array::from_fn(short),
-        }
-    }
 }
 
-fn join_uses(a: &[f64], b: &[f64]) -> Vec<f64> {
-    let mut next = vec![0.0; GRID];
-    for (i, x) in a.iter().enumerate().filter(|x| *x.1 > 1e-12) {
-        (next[i..].iter_mut().zip(b)).for_each(|(n, q)| *n += x * q);
-    }
-    next
-}
-
-/// chance of each use of a material short of what is owned
-fn use_of(all: &[&Done], m: usize) -> Vec<f64> {
-    let mut all = all.iter().filter_map(|d| d.short[m].as_ref());
-    let Some(first) = all.next() else {
-        let mut p = vec![0.0; GRID];
-        p[0] = 1.0;
-        return p;
-    };
-    all.fold(first.clone(), |p, d| join_uses(&p, d))
+/// how much of a material all of them use, told up to what is owned
+fn use_of(all: &[&Done], m: usize, own: f64) -> Coarse {
+    let uses = all.iter().map(|d| &d.uses[m][..]);
+    let uses: Vec<_> = uses.filter(|u| !u.is_empty()).collect();
+    Coarse::sum(&uses, CELLS, own)
 }
 
 /// real mean cost: upgrades are independent, so each material's use is followed by itself up to what is owned
@@ -252,13 +214,13 @@ fn real(all: &[&Done], market: &Amounts, stock: &Stock) -> f64 {
     let mut gold: f64 = all.iter().map(|d| d.gold).sum();
     for m in 0..HONED {
         let mean: f64 = all.iter().map(|d| d.mean[m]).sum();
-        let p = use_of(all, m);
-        let unit = stock.0[m] / GRID as f64;
-        let left: f64 = (p.iter().enumerate())
-            .map(|(i, p)| p * (GRID - i) as f64 * unit)
-            .sum();
+        let own = stock.0[m];
+        let left = match own > 0.0 {
+            true => use_of(all, m, own).left_over(own).0,
+            false => 0.0,
+        };
         // bought: used less owned, plus what is left over
-        gold += market[m] * (mean - stock.0[m] + left);
+        gold += market[m] * (mean - own + left);
     }
     gold
 }
@@ -319,42 +281,26 @@ const NOTHING: [crate::system::Outcome; 1] = [crate::system::Outcome {
 struct Later {
     gold: f64,
     mean: [f64; HONED],
-    /// by material with any owned: mean left over from so much, every GRIDth of what is owned now
-    over: [Option<Vec<f64>>; HONED],
+    /// how much is used, by material with any owned
+    uses: [Option<Coarse>; HONED],
     stock: Stock,
 }
 
 impl Later {
     fn new(all: &[&Done], stock: &Stock) -> Later {
-        let over = |m: usize| {
-            if stock.0[m] == 0.0 {
-                return None;
-            }
-            let p = use_of(all, m);
-            let unit = stock.0[m] / GRID as f64;
-            let (mut below, mut over) = (0.0, vec![0.0]);
-            for p in &p {
-                below += p;
-                over.push(over.last().unwrap() + below * unit);
-            }
-            Some(over)
-        };
+        let uses = |m: usize| (stock.0[m] > 0.0).then(|| use_of(all, m, stock.0[m]));
         Later {
             gold: all.iter().map(|d| d.gold).sum(),
             mean: std::array::from_fn(|m| all.iter().map(|d| d.mean[m]).sum()),
-            over: std::array::from_fn(over),
+            uses: std::array::from_fn(uses),
             stock: *stock,
         }
     }
 
     /// gold for a material's use, and for so much of it first, with this much left
     fn cost(&self, m: usize, left: f64, first: f64) -> f64 {
-        let over = match &self.over[m] {
-            Some(over) if left > first => {
-                let x = ((left - first) / self.stock.0[m] * GRID as f64).min(GRID as f64);
-                let i = (x as usize).min(GRID - 1);
-                over[i] + (over[i + 1] - over[i]) * (x - i as f64)
-            }
+        let over = match &self.uses[m] {
+            Some(uses) if left > first => uses.left_over(left - first).0,
             _ => 0.0,
         };
         first + self.mean[m] - left + over
@@ -364,19 +310,13 @@ impl Later {
     /// on average and varies as this one does.
     fn short(&self, m: usize, mean: f64, left: f64) -> (f64, f64) {
         let varies = mean > 0.0 && self.mean[m] > 0.0;
-        let Some(over) = self.over[m].as_ref().filter(|_| varies) else {
+        let Some(uses) = self.uses[m].as_ref().filter(|_| varies) else {
             return ((mean >= left) as u8 as f64, (mean - left).max(0.0));
         };
         let times = mean / self.mean[m];
-        let unit = self.stock.0[m] / GRID as f64;
-        let x = (left / times / unit).min(GRID as f64);
-        let i = (x as usize).min(GRID - 1);
-        let slope = over[i + 1] - over[i];
-        let spare = over[i] + slope * (x - i as f64);
-        (
-            1.0 - slope / unit,
-            times * (self.mean[m] - x * unit + spare),
-        )
+        let left = (left / times).min(self.stock.0[m]);
+        let (over, enough) = uses.left_over(left);
+        (1.0 - enough, times * (self.mean[m] - left + over))
     }
 
     /// and the gold in all if an upgrade goes one of these ways before it
@@ -438,8 +378,8 @@ pub(crate) struct Bench {
 
 /// everything at one set of prices
 pub(crate) struct Table {
-    /// by piece, from where it starts to each of its next levels
-    done: [Vec<Done>; 8],
+    /// by kind of piece and level
+    done: HashMap<(Honed, usize), Done>,
     start: Levels,
     /// % CP, gold at these prices, levels
     pub(crate) sets: Vec<(f64, f64, Levels)>,
@@ -470,8 +410,7 @@ impl Bench {
         far: f64,
         alone: Option<usize>,
     ) -> Table {
-        let mut one: HashMap<(Honed, usize), Done> = HashMap::new();
-        let mut done: [Vec<Done>; 8] = Default::default();
+        let mut done: HashMap<(Honed, usize), Done> = HashMap::new();
         let all: f64 = (0..8)
             .map(|i| {
                 let at = |l: usize| parts::honing(kind(i), l).amplification;
@@ -489,13 +428,9 @@ impl Bench {
             let mut gold = 0.0;
             for l in from..=25 {
                 if l > from {
-                    let d = (one.entry((kind(i), l - 1)))
+                    let d = (done.entry((kind(i), l - 1)))
                         .or_insert_with(|| Done::new(kind(i), l - 1, price, stock));
                     gold += d.gold + (0..HONED).map(|m| price[m] * d.mean[m]).sum::<f64>();
-                    let all = done[i]
-                        .last()
-                        .map_or_else(|| d.clone(), |before| before.and(d));
-                    done[i].push(all);
                 }
                 let more = parts::honing(kind(i), l).amplification - base;
                 for (amp, paid, levels) in &sets {
@@ -571,11 +506,11 @@ impl Table {
         joined(self.sets.iter().map(|s| (s.0, s.1)), bought)
     }
 
-    /// by piece, all its levels up to these
+    /// all levels up to these
     fn done(&self, to: &Levels) -> Vec<&Done> {
         (0..8)
-            .filter(|i| to[*i] > self.start[*i])
-            .map(|i| &self.done[i][(to[i] - self.start[i]) as usize - 1])
+            .flat_map(|i| (self.start[i] as usize..to[i] as usize).map(move |l| (kind(i), l)))
+            .map(|up| &self.done[&up])
             .collect()
     }
 }

@@ -12,7 +12,7 @@ Under way: the site's move to Part 2 of the game (`Game/Part 2 update.md`), and 
 
 | Path | What it is |
 | --- | --- |
-| `crates/core` (`hf-core`) | All honing maths: domain model, average-gold evaluation, optimizer |
+| `crates/core` (`hf-core`) | All honing maths: domain model, average-gold evaluation, optimizer. `hf-cp` uses its coarse lattice |
 | `crates/scanner` (`hf-scanner`) | Image processing of the inventory scanner |
 | `crates/wasm` (`hf-wasm`) | Thin `wasm_bindgen` wrappers over core and scanner; the only crate the frontend loads |
 | `crates/arena` (`hf-arena`) | Native test harness of the core: correctness, optimizer accuracy and speed, results in SQLite |
