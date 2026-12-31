@@ -37,6 +37,7 @@ Reach a target combat power (CP) for the least gold on average, for a DPS or a s
 - **Every scroll of a grade holds the same.**
 - **Silver isn't counted.**
 - **Korean market prices, held constant for now,** tests also with shuffled ones. The cheapest listing, however many are bought: only gem listings could run thin, and there pheons are nearly the whole cost (user, 2026-12-24).
+- **Honing materials may have several prices** (user, 2026-12-31): what is owned but could be sold counts at what it sells for, and listings by how many there are at each price ("Several prices for a material"). No data on listings is loaded yet, so all figures here are with one price.
 - **Pheons count as gold.** Buying an uncut astrogem takes 3 / 6 / 12 by rarity (uncommon, rare, epic) and an accessory scroll 35, whatever its grade (`ItemTradeCharge` in the client; a player's post agrees for scrolls). Nothing else here has a fee. A pheon is 8.5 crystals (user), about 2,020 gold at 23,800 for 100 crystals (Korea, 2026-12-24; NAE about 24,000), so a scroll is 71k over its listing. `system.rs` adds it. For a newer price: the Korean one from https://loatool.taeu.kr (LOSPI, by hand), else NAE's.
 - **CP past the target is worth nothing,** as before.
 
@@ -74,6 +75,8 @@ Honing by tables, 200 plays: `CP=1979,3590,5003,7550,11227,13195 ONLY=21 GROWN=1
    - **8b. Next to the most CP there is, a plan can still pass where a play in a hundred ends short:** the last plan is checked by 64 plays there (over 0.8 of the most), 12 elsewhere. Seen at 1 in 128 for 6,326 CP at +70%.
    - **8c. Owned astrogems are cut at one of four prices of CP,** each a set of runs of its own, the best one taken ("Owned astrogems"). Cutting each against what is really still to pay is known to be better at small targets.
    - **8d. Gems are bought by what they add now** ("Buying astrogems"). The exact game says that 2 to 11% of what gems save is left at 1M to 3M a % with two cores, up to 26% from some grids, and more with one core.
+   - **8e. The search doesn't know of several prices** ("Several prices for a material"). Costs, tables, plays and the bound count them right, but what is looked for is as it was for free stock: prices tried go down to a thousandth of the market's even where nothing is free, and are tuned by use over the whole stock, not up to each rise. "Owned stones" of the honing that goes first are all those under the market's price, listed ones too. And the tables follow the whole stock in 8 or 16 steps, so many listed units make them coarse. Not measured rigorously: with "enough" to sell at 95%, plans that see it paid 1% more at +4% than plans that count only the free part, within what 10 plays an account can tell.
+   - **8f. Infusion cores have one price,** free until they run out, then the market's (`Slot::over_cores`, `Seen::work`, `measure::infused`, `PARTS` in `bound.rs`). `Market::lots` holds honing materials only, so that none can be given by mistake. To be taken up again: several prices for every system, skill gems, books, scrolls and uncut astrogems too.
 
 **Gaps in the model of the game:**
 
@@ -193,7 +196,7 @@ Not checked:
 
 In `crates/combat_power/src/`, for both roles; `cargo test --release -p hf-cp` checks them all (two minutes).
 
-- **`system.rs`**: market prices with a shuffle, owned stock, a step's cost, and `Rest`, the gold still to pay by ln CP.
+- **`system.rs`**: market prices with a shuffle, owned stock, several prices for a material (`Lots`), a step's cost, and `Rest`, the gold still to pay by ln CP.
 - **`honing.rs`**: the best juice at each tap, exactly, and how an upgrade goes, as a `Step`. `Upgrade::ways` lists 3-5 ways from no juice to all of it, to choose from when materials are owned.
   - Artisan's is full once the failed taps' rates sum to 21,500 bp, juice included (client); the sure tap needs no juice.
   - All 8 slots from 0 to 25 take 4 ms at one set of prices, and cost 88M gold at the first day's.
@@ -631,6 +634,19 @@ The test of "Owned materials" with new gem runs at prices of 2026-12-25 and at f
 - **Honing on owned stones first where that is best saves there too** (2026-12-27, picked by trial plays; honing materials for 0.3, 1 and 3 times the need, gems only at the prices of 2026-12-25): 0.9% of the gold at the prices of 2026-12-25 and 1.3 / 0.9 / 0.3 / 0.1% at the four shuffled sets.
 - Accounts were infused by the prices of each set, so gold isn't compared on the same characters.
 
+### Several prices for a material
+
+For honing materials (`system.rs`, 2026-12-31): some of a stock may be free, some at what it sells for, some listed at rising prices, and the market's price is that of all beyond.
+
+- **`Market::with`** takes what is free and the `Lots` (units and price, in any order, none over the market's price) and gives the market and the stock to go with it. The two belong together.
+- **A `Stock` is still one number a material:** all units under the market's price. They are used from the cheapest on, so what is left says at which price the next is. No state gets larger.
+- **Selling is counted as not sold when used:** a unit that sells for 9 costs 9. What is left over is worth nothing more, as it was never paid for.
+- **`rises`** gives after how many units the price rises and by how much; what is paid, `real`, `Later`, the tables and `Stock::worth` (what a stock saves at a price, for the bound) all go by it. A rise more is one more look at a distribution already made: 1 to 8 of them take the same time.
+- **A streak of taps ends at every rise,** not only when all runs out.
+- **In `game.rs` a chest opened late** gives free units that are used before what is left of the lots.
+- **Checked:** a set's cost against every way two upgrades can go; the tables against every order of taps and the bound against the best, both with lots; plays done again by the game, to the same gold. That the bound holds with lots (each unit saves what the price is over its own, at least 0) is only tested, not in `../theory/`. Without lots all is as before, but for ties that rounding decides.
+- **What it is for** (honing alone, 5 accounts, 10 plays each, tables; half of "enough" free): with as much again as "enough" listed at half and three quarters of the price, taking it all as free is 9 / 20% dearer at +1 / +4%, not seeing it 2 / 3%. With that much to sell at 95%, taking it as free is 18 / 32% dearer. A few plays, so rough.
+
 ### Honing with owned materials
 
 `groups.rs`, played by `Sure::by_groups` in `gate.rs` (`Within::Groups`, 2026-12-27). **Weapon and vambrace use one kind of stone and juice, the six armour pieces another; only fusion is shared,** and it is cheap. So honing is two small games ("groups"):
@@ -639,7 +655,7 @@ The test of "Owned materials" with new gem runs at prices of 2026-12-25 and at f
 - **Played one after the other,** the first told what the second really costs from every end the first comes to with a chance over 0.2%. Both orders are worked out and the cheaper is taken. Where they say it costs over 2% more than the first plan, honing goes by streaks as before.
 - **Fusion counts at the market's price times the chance that it runs out,** by how much the tables themselves use, set again up to three times. What the first group is told after an end includes the fusion that is gone by then.
 - **Some of it may go before other systems** ("In which order"): the same tables, told what everything else costs by need, played until they would begin a level on bought stones.
-- **By the game's streaks** (user's rule): one piece, no juice or all of it, until it succeeds or something owned runs out; only then is anything chosen. The tables are solved under that rule too.
+- **By the game's streaks** (user's rule): one piece, no juice or all of it, until it succeeds or something owned runs out or gets dearer; only then is anything chosen. The tables are solved under that rule too.
 
 **What it saves over planning again by streaks,** honing alone, all 40 accounts, 32 plays each on the same luck (% of the gold paid, mean over accounts; best account in brackets):
 
@@ -746,7 +762,7 @@ To redo, with `check` = `cargo run --release -p hf-cp --example play_check --`, 
 
 **What can be done,** by the rules of Part 2 in Korea: tap with any juice; infuse, alter a rolled line with a controller, save, use a scroll; buy skill gems and books; raise an engraving's slot for manuals; open coins and chests; polish with a copy, reroll a line with a tuning stone; cut astrogems option by option, with rerolls and reset tickets; go on with a run of buying astrogems played beforehand. What is not: gap 9.
 
-- **Owned things are free,** what is left over is worth nothing. Controllers: owned ones first, then 3 of a kind at 35 and 100 crystals.
+- **Owned things are free,** what is left over is worth nothing, but honing materials in lots ("Several prices for a material"). Controllers: owned ones first, then 3 of a kind at 35 and 100 crystals.
 - **A roll waits unsaved** until the next infusion, and through a scroll. A scroll sets phase and lines and clears the xp.
 - **The grade of a line without CP** is drawn too, as its kind can be altered.
 - **Buying runs keep no gems on file,** so after one no gem can be cut by hand in the same play.

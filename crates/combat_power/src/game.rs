@@ -14,7 +14,9 @@ use crate::luck::Luck;
 use crate::parts::{self, Kind, Line};
 use crate::polishing::{self, CopyStep, Opened, STONES, lines_part, stone_kind};
 use crate::purchases;
-use crate::system::{ACCESSORY_CORE, Amounts, FUSION, Market, Stock, TREASURE_CORE};
+use crate::system::{
+    ACCESSORY_CORE, Amounts, FUSION, HONED, Lots, Market, Stock, TREASURE_CORE, cut, spent,
+};
 use crate::tables::{Role, TABLES};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -161,6 +163,8 @@ pub struct State {
     /// polishing still open, in order
     pub steps: Vec<CopyStep>,
     pub owned: Owned,
+    /// what of the stock isn't free, as the market's
+    lots: [Lots; HONED],
     /// controllers that can still be bought
     pub for_sale: [usize; 2],
     /// finished astrogems, by side
@@ -293,6 +297,7 @@ impl<'a> Game<'a> {
             lines: c.opened(),
             steps: polishing::steps(c),
             owned,
+            lots: market.lots.clone(),
             for_sale: [A_WEEK; 2],
             grid,
             grid_part: c.grid(),
@@ -577,7 +582,11 @@ impl<'a> Game<'a> {
     /// uses materials, owned ones first
     fn pay(&mut self, gold: f64, used: &Amounts) {
         let s = &mut self.state;
-        s.gold += gold + s.owned.stock.cost(used, &self.market.materials);
+        let paid = |m: usize| {
+            let lots = s.lots.get(m).map_or(&[][..], |lots| lots);
+            spent(self.market.materials[m], lots, s.owned.stock.0[m], used[m])
+        };
+        s.gold += gold + (0..used.len()).map(paid).sum::<f64>();
         s.owned.stock = s.owned.stock.less(used);
     }
 
@@ -649,7 +658,10 @@ impl<'a> Game<'a> {
                 let own = &mut self.state.owned;
                 let (price, material, amount) = own.chests[c].options[option];
                 own.chests[c].count -= price * times;
-                own.stock.0[material] += amount * times as f64;
+                let had = &mut own.stock.0[material];
+                // free ones, before what is left of the lots
+                (self.state.lots.get_mut(material)).map(|lots| cut(lots, *had));
+                *had += amount * times as f64;
             }
             Act::Polish(name) => {
                 *self.state.owned.copies.get_mut(name).unwrap() -= 1;
@@ -1278,32 +1290,36 @@ mod tests {
     /// the planner's plays, done again act by act on the same luck
     #[test]
     fn the_planner_again() {
-        let (market, runs) = (Market::korea(), Runs::default());
+        let (korea, runs) = (Market::korea(), Runs::default());
         let a = account(5003.0);
-        let c = infused(&a.character, &market, 1e6, &mut StdRng::seed_from_u64(1));
+        let c = infused(&a.character, &korea, 1e6, &mut StdRng::seed_from_u64(1));
         let stock = Stock(a.stocks[3].stock().0.map(|x| 0.5 * x));
-        let sure = Sure::new(&c, &market, &stock, 4, 8.0).tabled(&c, &market, &stock, 4);
-        let mut slots = crate::gate::slots(&c, &market, true);
-        let with = (&sure, &runs, &market, &stock);
-        let rule = Rule::new(&c, &mut slots, with);
-        let owned = Owned {
-            stock,
-            ..Owned::default()
-        };
-        let mut game = Game::new(&c, owned, &market, &runs, 4.0, Guess::sure(&sure));
-        for (k, within) in (0..32).map(|k| {
-            (
-                k,
-                [Within::Never, Within::Streak, Within::Tap, Within::Groups][k as usize % 4],
-            )
-        }) {
-            let again = (4 * (within != Within::Never) as usize, within);
-            let mut luck = Luck::new(5, k);
-            let first = crate::gate::play(&c, &rule, &mut slots, with, 4.0, again, &mut luck);
-            let paid = play(&mut game, &mut Again(luck.done.iter()), Luck::new(5, k));
-            assert!(paid.reached && paid.acts == luck.done.len());
-            assert!((paid.gold / first.gold - 1.0).abs() < 1e-9);
+        for free in [1.0, 0.3] {
+            let (market, stock) = crate::groups::tests::in_lots(&korea, &stock, free);
+            let sure = Sure::new(&c, &market, &stock, 4, 8.0).tabled(&c, &market, &stock, 4);
+            let mut slots = crate::gate::slots(&c, &market, true);
+            let with = (&sure, &runs, &market, &stock);
+            let rule = Rule::new(&c, &mut slots, with);
+            let owned = Owned {
+                stock,
+                ..Owned::default()
+            };
+            let mut game = Game::new(&c, owned, &market, &runs, 4.0, Guess::sure(&sure));
+            for (k, within) in (0..32).map(|k| {
+                (
+                    k,
+                    [Within::Never, Within::Streak, Within::Tap, Within::Groups][k as usize % 4],
+                )
+            }) {
+                let again = (4 * (within != Within::Never) as usize, within);
+                let mut luck = Luck::new(5, k);
+                let first = crate::gate::play(&c, &rule, &mut slots, with, 4.0, again, &mut luck);
+                let paid = play(&mut game, &mut Again(luck.done.iter()), Luck::new(5, k));
+                assert!(paid.reached && paid.acts == luck.done.len());
+                assert!((paid.gold / first.gold - 1.0).abs() < 1e-9);
+            }
         }
+        let market = korea;
         // and what no policy gets to is said to have failed
         let mut far = Game::new(
             &c,

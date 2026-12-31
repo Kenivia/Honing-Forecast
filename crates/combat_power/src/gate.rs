@@ -210,17 +210,18 @@ fn use_of(all: &[&Done], m: usize, own: f64) -> Coarse {
 }
 
 /// real mean cost: upgrades are independent, so each material's use is followed by itself up to what is owned
-fn real(all: &[&Done], market: &Amounts, stock: &Stock) -> f64 {
+fn real(all: &[&Done], market: &Market, stock: &Stock) -> f64 {
     let mut gold: f64 = all.iter().map(|d| d.gold).sum();
     for m in 0..HONED {
         let mean: f64 = all.iter().map(|d| d.mean[m]).sum();
+        gold += market.materials[m] * mean;
         let own = stock.0[m];
-        let left = match own > 0.0 {
-            true => use_of(all, m, own).left_over(own).0,
-            false => 0.0,
-        };
-        // bought: used less owned, plus what is left over
-        gold += market[m] * (mean - own + left);
+        if own > 0.0 {
+            let uses = use_of(all, m, own);
+            // of the units before a rise, those not left over
+            let saved = |(units, by): (f64, f64)| by * (units - uses.left_over(units).0);
+            gold -= market.rises(m, own).map(saved).sum::<f64>();
+        }
     }
     gold
 }
@@ -230,7 +231,7 @@ fn real(all: &[&Done], market: &Amounts, stock: &Stock) -> f64 {
 pub enum Within {
     Never,
     /// When the game's streak of taps ends: one setting, no juice or all of it, until it succeeds or something
-    /// owned runs out.
+    /// owned runs out or gets dearer.
     Streak,
     Tap,
     /// By tables of the weapon and vambrace, and of the armour, one after the other (`groups.rs`); by streaks where
@@ -298,31 +299,45 @@ impl Later {
     }
 
     /// gold for a material's use, and for so much of it first, with this much left
-    fn cost(&self, m: usize, left: f64, first: f64) -> f64 {
-        let over = match &self.uses[m] {
-            Some(uses) if left > first => uses.left_over(left - first).0,
-            _ => 0.0,
+    fn cost(&self, m: usize, left: f64, first: f64, market: &Market) -> f64 {
+        let saved = |(units, by): (f64, f64)| {
+            let over = match &self.uses[m] {
+                Some(uses) if units > first => uses.left_over(units - first).0,
+                _ => 0.0,
+            };
+            by * (units - over)
         };
-        first + self.mean[m] - left + over
+        market.materials[m] * (first + self.mean[m]) - market.rises(m, left).map(saved).sum::<f64>()
     }
 
-    /// Chance that a material runs out with this much left, and how much is bought then, if another plan uses so much of it
-    /// on average and varies as this one does.
-    fn short(&self, m: usize, mean: f64, left: f64) -> (f64, f64) {
+    /// What one more unit of a material costs on average with this much left, and all of them, if another plan uses so much
+    /// of it on average and varies as this one does.
+    fn short(&self, m: usize, mean: f64, left: f64, market: &Market) -> (f64, f64) {
         let varies = mean > 0.0 && self.mean[m] > 0.0;
-        let Some(uses) = self.uses[m].as_ref().filter(|_| varies) else {
-            return ((mean >= left) as u8 as f64, (mean - left).max(0.0));
+        let uses = self.uses[m].as_ref().filter(|_| varies);
+        // chance that so many units are enough, and those of them that are used
+        let within = |units: f64| {
+            let Some(uses) = uses else {
+                return ((mean < units) as u8 as f64, mean.min(units));
+            };
+            let times = mean / self.mean[m];
+            let units = (units / times).min(self.stock.0[m]);
+            let (over, enough) = uses.left_over(units);
+            (enough, times * (units - over))
         };
-        let times = mean / self.mean[m];
-        let left = (left / times).min(self.stock.0[m]);
-        let (over, enough) = uses.left_over(left);
-        (1.0 - enough, times * (self.mean[m] - left + over))
+        let price = market.materials[m];
+        market
+            .rises(m, left)
+            .fold((price, price * mean), |(one, all), (units, by)| {
+                let (enough, used) = within(units);
+                (one - by * enough, all - by * used)
+            })
     }
 
     /// and the gold in all if an upgrade goes one of these ways before it
-    fn after(&self, first: &[crate::system::Outcome], left: &Stock, market: &Amounts) -> f64 {
+    fn after(&self, first: &[crate::system::Outcome], left: &Stock, market: &Market) -> f64 {
         let of = |o: &crate::system::Outcome| {
-            let bought = |m| market[m] * self.cost(m, left.0[m], o.used[m]);
+            let bought = |m| self.cost(m, left.0[m], o.used[m], market);
             o.p * (o.gold + (0..HONED).map(bought).sum::<f64>())
         };
         self.gold + first.iter().map(of).sum::<f64>()
@@ -552,7 +567,7 @@ impl Sure {
             let at = sure.tried.len();
             sure.tried.push(price);
             let table = bench.table(&price, stock, far, None);
-            let owned: f64 = (0..HONED).map(|m| price[m] * stock.0[m]).sum();
+            let owned: f64 = (0..HONED).map(|m| stock.worth(m, price[m], market)).sum();
             let mut uses: Vec<[f64; HONED]> = vec![];
             let mut seen: HashMap<usize, [f64; HONED]> = HashMap::new();
             for (j, (best, gold)) in table.every(&bought).into_iter().enumerate() {
@@ -566,7 +581,7 @@ impl Sure {
                     let all = table.done(&s.2);
                     sure.honing.push(Honing {
                         gain: s.0,
-                        gold: real(&all, &market.materials, stock),
+                        gold: real(&all, market, stock),
                         levels: s.2,
                         at,
                     });
@@ -708,7 +723,7 @@ impl Sure {
             let left = (need - bench.gain(more)) / 100.0;
             let i = self.purchases.partition_point(|p| p.gain < left - 1e-12);
             let bought = self.purchases.get(i).map_or(f64::INFINITY, |p| p.gold);
-            real(&all, &market.materials, stock) + bought
+            real(&all, market, stock) + bought
         };
         let mut best = (first, h.levels, h.at);
         loop {
@@ -747,7 +762,7 @@ impl Sure {
                     .collect();
                 return Some(Honing {
                     gain: bench.gain(more),
-                    gold: real(&all.iter().collect::<Vec<_>>(), &market.materials, stock),
+                    gold: real(&all.iter().collect::<Vec<_>>(), market, stock),
                     levels: best.1,
                     at: best.2,
                 });
@@ -831,7 +846,7 @@ impl Sure {
                 let costs = groups::costs(&start, &pieces, price, most);
                 let own: f64 = groups::USES[g]
                     .iter()
-                    .map(|m| price[*m] * stock.0[*m])
+                    .map(|m| stock.worth(*m, price[*m], market))
                     .sum();
                 let all = groups::cheapest(&start, &pieces, &costs, most);
                 all.into_iter().map(|x| x.min(NEVER) - own).collect()
@@ -870,16 +885,16 @@ impl Sure {
             // the stock may make up for as much as it is worth
             let worth: f64 = groups::USES[g]
                 .iter()
-                .map(|m| price[*m] * stock.0[*m])
+                .map(|m| stock.worth(*m, price[*m], market))
                 .sum();
             Group::new(g, &given, then, FAR * planned + worth, steps, true)
         };
         // Fusion is shared, so it counts at what one more costs on average, which depends on how much is used. What so much
         // costs for real over that:
         let dear = market.materials[FUSION];
-        let short = |used: f64, left: f64| plan.short(FUSION, used, left);
+        let short = |used: f64, left: f64| plan.short(FUSION, used, left, market);
         let own = stock.0[FUSION];
-        let more = |used: f64, fusion: f64| dear * short(used, own).1 - fusion * used;
+        let more = |used: f64, fusion: f64| short(used, own).1 - fusion * used;
         // The first is told what the second really costs after every end that it comes to, with the fusion that is gone by
         // then. Ends not worked out yet are told too little, so that none is missed; those still left in the end are told
         // too much. Gold, use of fusion, and what it is told.
@@ -923,7 +938,7 @@ impl Sure {
                 }
             }
         };
-        let mut fusion = dear * short(plan.mean[FUSION], own).0;
+        let mut fusion = short(plan.mean[FUSION], own).0;
         let mut best: Option<(f64, usize, Vec<f64>, Amounts, [Vec<f64>; 2], [Group; 2])> = None;
         for _ in 0..PRICED {
             let (price, then) = priced(fusion);
@@ -931,7 +946,7 @@ impl Sure {
             let [weapons, armour] = [0, 1].map(|g| order(g, &rough, &then[1 - g], fusion));
             let first = (armour.0 < weapons.0) as usize;
             let (gold, used, told) = if first == 0 { weapons } else { armour };
-            let next = dear * short(used, own).0;
+            let next = short(used, own).0;
             if best.as_ref().is_none_or(|b| gold < b.0) {
                 best = Some((gold, first, told, price, then, rough));
             }
@@ -949,7 +964,7 @@ impl Sure {
             } else {
                 // with the fusion that is left
                 let used = rough[g].follow(&told, &mut vec![0.0; most + 1]).1;
-                let price = priced(dear * short(used.iter().sum(), own.0[FUSION]).0).0;
+                let price = priced(short(used.iter().sum(), own.0[FUSION]).0).0;
                 make(g, &price, &told, PLAYED)
             };
             let mut going = Going::new(&group, &told);
@@ -973,7 +988,7 @@ impl Sure {
                     let plan: &[usize] = if artisan[i] < FULL { &[juice] } else { &[] };
                     let o = up.step(plan).outcomes[0].clone();
                     luck.done.push(Act::Tap(i, juice));
-                    gold += o.gold + own.cost(&o.used, &market.materials);
+                    gold += o.gold + own.cost(&o.used, market);
                     own = own.less(&o.used);
                     let x = 1.0 - luck.of(i as u64, at[i] as u64) / kept[i];
                     if luck.pick(x, &[o.p, 1.0 - o.p], &guess) == 0 {
@@ -992,7 +1007,8 @@ impl Sure {
                 // this group can go on later, with what is left of its stock
                 let pieces = groups::pieces(g, &at);
                 let costs = groups::costs(&at, &pieces, &price, most);
-                let left: f64 = groups::USES[g].iter().map(|m| price[*m] * own.0[*m]).sum();
+                let left = groups::USES[g].map(|m| own.worth(m, price[m], market));
+                let left = left.iter().sum::<f64>();
                 let more = groups::cheapest(&at, &pieces, &costs, most);
                 let of = |a: usize| {
                     let all = (0..=most - a).map(|b| more[b].min(NEVER) + told[a + b]);
@@ -1282,7 +1298,7 @@ impl Sure {
                         })
                         .min_by(|a, b| {
                             let gold = |x: &(Later, f64, Levels, Amounts)| {
-                                x.0.after(&NOTHING, own, &market.materials) + x.1
+                                x.0.after(&NOTHING, own, market) + x.1
                             };
                             gold(a).total_cmp(&gold(b))
                         })
@@ -1297,17 +1313,20 @@ impl Sure {
                         let plans: Vec<Vec<usize>> = if within == Within::Tap {
                             ways.iter().map(|w| up.plan(from, |a| w.juice(a))).collect()
                         } else {
-                            // none, all of it, and all as long as owned juice lasts
-                            let last = (own.0[up.juice_material] / up.juice as f64) as usize;
+                            // none, all of it, and all until juice gets dearer
+                            let m = up.juice_material;
+                            let rises = market.rises(m, own.0[m]);
+                            let last = rises.map(|r| (r.0 / up.juice as f64) as usize);
+                            let last = [0].into_iter().chain(last).chain([usize::MAX]);
                             let lasts = |n: usize| {
                                 let k = std::cell::Cell::new(0);
                                 up.plan(from, |_| up.juice * (k.replace(k.get() + 1) < n) as usize)
                             };
-                            [0, last, usize::MAX].map(lasts).to_vec()
+                            last.map(lasts).collect()
                         };
                         let cost = |plan: &Vec<usize>| {
                             let step = up.step(plan);
-                            rest.after(&step.outcomes, &own, &market.materials) + end
+                            rest.after(&step.outcomes, &own, market) + end
                         };
                         let now = cost(&plan);
                         let (least, best) = (plans.into_iter().map(|p| (cost(&p), p)))
@@ -1324,7 +1343,7 @@ impl Sure {
                         // given up only after a tap, or two pieces could be given up for each other for ever
                         let quit = if tapped {
                             let w = other.get_or_insert_with(|| without(&own));
-                            w.0.after(&NOTHING, &own, &market.materials) + w.1
+                            w.0.after(&NOTHING, &own, market) + w.1
                         } else {
                             f64::INFINITY
                         };
@@ -1344,12 +1363,12 @@ impl Sure {
                     let o = up.step(&plan).outcomes[0].clone();
                     (luck.done).push(Act::Tap(i, plan.first().copied().unwrap_or(0)));
                     let had = own;
-                    gold += o.gold + own.cost(&o.used, &market.materials);
+                    gold += o.gold + own.cost(&o.used, market);
                     own = own.less(&o.used);
                     plan = plan.get(1..).unwrap_or_default().to_vec();
                     let go_on = up.step(&plan).outcomes;
-                    let guess = [&NOTHING[..], &go_on[..]]
-                        .map(|then| rest.after(then, &own, &market.materials));
+                    let guess =
+                        [&NOTHING[..], &go_on[..]].map(|then| rest.after(then, &own, market));
                     if luck.pick(even(kept[i]), &[o.p, 1.0 - o.p], &guess) == 0 {
                         done = true;
                         break;
@@ -1357,8 +1376,11 @@ impl Sure {
                     kept[i] *= 1.0 - o.p;
                     artisan[i] += up.unit() * (up.juice + o.used[up.juice_material] as usize);
                     tapped = true;
-                    choose = within == Within::Tap
-                        || (uses.iter()).any(|m| own.0[*m] < o.used[*m] && had.0[*m] >= o.used[*m]);
+                    let out = |m: &usize| {
+                        let used = o.used[*m];
+                        crate::system::runs_out(market.lots(*m), had.0[*m], used, used)
+                    };
+                    choose = within == Within::Tap || uses.iter().any(out);
                 }
                 if gone {
                     let w = other.unwrap();
@@ -1370,18 +1392,14 @@ impl Sure {
                 let step = up.step(&plan);
                 let p: Vec<f64> = step.outcomes.iter().map(|o| o.p).collect();
                 let guess = |o: &crate::system::Outcome| {
-                    rest.after(
-                        &[crate::system::Outcome { p: 1.0, ..*o }],
-                        &own,
-                        &market.materials,
-                    )
+                    rest.after(&[crate::system::Outcome { p: 1.0, ..*o }], &own, market)
                 };
                 let guess: Vec<f64> = step.outcomes.iter().map(guess).collect();
                 let taps = luck.pick(even(kept[i]), &p, &guess);
                 let juice = |tap| plan.get(tap).copied().unwrap_or(0);
                 (luck.done).extend((0..=taps).map(|tap| Act::Tap(i, juice(tap))));
                 let o = &step.outcomes[taps];
-                gold += o.gold + own.cost(&o.used, &market.materials);
+                gold += o.gold + own.cost(&o.used, market);
                 own = own.less(&o.used);
             }
             (artisan[i], kept[i]) = (0, 1.0);
@@ -1399,8 +1417,7 @@ impl Sure {
                 let all: Vec<Done> = (bench.upgrades(to).iter())
                     .map(|u| Done::new(u.0, u.1, price, &own))
                     .collect();
-                real(&all.iter().collect::<Vec<_>>(), &market.materials, &own)
-                    + buy(now + honed(to))
+                real(&all.iter().collect::<Vec<_>>(), market, &own) + buy(now + honed(to))
             };
             let keep = cost(&to, &price);
             let mut best = (keep, to, price);
@@ -2975,6 +2992,42 @@ mod tests {
             let found = sure.plan(need).unwrap().2;
             println!("{need}: brute {brute:.0}, found {found:.0}");
             assert!(found >= brute - 1.0 && found <= 1.002 * brute);
+        }
+    }
+
+    /// What a set costs with lots at rising prices, against every way that two upgrades can go.
+    #[test]
+    fn lots_cost_what_they_do() {
+        let korea = Market::korea();
+        let step = |l: usize| {
+            let up = Upgrade::new(kind(0), l);
+            let best = up.best(&korea.materials);
+            up.step(&up.plan(0, |a| best.juice(a)))
+        };
+        let steps = [step(12), step(13)];
+        for (taps, free) in [(5.0, 0.3), (20.0, 0.3), (20.0, 0.0), (20.0, 1.0)] {
+            let up = Upgrade::new(kind(0), 12);
+            let mut stock = Stock::default();
+            stock.0[up.stone_material] = taps * up.stone;
+            stock.0[up.juice_material] = taps * up.juice as f64;
+            stock.0[FUSION] = taps * up.fusion;
+            let (market, stock) = groups::tests::in_lots(&korea, &stock, free);
+            let mut gold = 0.0;
+            for a in &steps[0].outcomes {
+                for b in &steps[1].outcomes {
+                    let used = std::array::from_fn(|m| a.used[m] + b.used[m]);
+                    gold += a.p * b.p * (a.gold + b.gold + stock.cost(&used, &market));
+                }
+            }
+            let done = [12, 13].map(|l| Done::new(kind(0), l, &korea.materials, &stock));
+            let done: Vec<&Done> = done.iter().collect();
+            let found = real(&done, &market, &stock);
+            let later = Later::new(&done, &stock).after(&NOTHING, &stock, &market);
+            assert!(
+                (found / gold - 1.0).abs() < 1e-3,
+                "{taps} {free}: {found} {gold}"
+            );
+            assert!((later / found - 1.0).abs() < 1e-9);
         }
     }
 

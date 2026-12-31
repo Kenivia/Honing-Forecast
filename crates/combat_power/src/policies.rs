@@ -5,7 +5,6 @@ use crate::gate::PIECES;
 use crate::honing::Upgrade;
 use crate::infusion::SETS;
 use crate::luck::Luck;
-use crate::system::Stock;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
 use rand::{Rng, SeedableRng};
@@ -49,7 +48,7 @@ impl Policy for Cheapest {
 /// Mean gold of a level from its start with the same juice on every tap and everything bought.
 pub fn mean(up: &Upgrade, juice: usize, g: &Game) -> f64 {
     let step = up.step(&up.plan(0, |_| juice));
-    step.cost(&Stock::default(), &g.market.materials)
+    step.cost(&g.market.materials)
 }
 
 /// the skill gem or book with the most CP for its gold

@@ -10,7 +10,10 @@
 use crate::gate::{Levels, kind};
 use crate::honing::{FULL, Upgrade};
 use crate::parts;
-use crate::system::{ARMOUR_STONE, Amounts, EMBER, FUSION, Market, NEEDLE, Stock, WEAPON_STONE};
+use crate::system::{
+    ARMOUR_STONE, Amounts, EMBER, FUSION, Lots, Market, NEEDLE, Stock, WEAPON_STONE, runs_out,
+    spent, worth,
+};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
@@ -36,7 +39,9 @@ struct Shift {
     /// by stones left: from which row, how far to the next, and gold for those bought
     rows: Vec<(usize, f32, f32)>,
     /// the same by juice left, while that is little; then always this many cells down
-    few: Vec<(usize, f32, f32)>,
+    few: Vec<(usize, f32)>,
+    /// by juice left, gold for that used, if any is
+    paid: Vec<f32>,
     juice: f32,
 }
 
@@ -48,7 +53,7 @@ struct Taps {
     all: f64,
     hit: Shift,
     miss: Shift,
-    /// by cell, whether something owned runs out on them: the game's streak ends there
+    /// by cell, whether something owned runs out or gets dearer on them: the game's streak ends there
     out: Vec<bool>,
 }
 
@@ -78,6 +83,8 @@ struct Grid {
     cells: [usize; 2],
     unit: f64,
     price: [f64; 2],
+    /// and those of fusion
+    lots: [Lots; 3],
 }
 
 fn common(a: usize, b: usize) -> usize {
@@ -136,7 +143,7 @@ impl Grid {
                 0.0
             };
             let k = (x as usize).min(self.cells[0].saturating_sub(1));
-            let bought = (taps * stones - had).max(0.0) * self.price[0];
+            let bought = spent(self.price[0], &self.lots[0], had, taps * stones);
             (k, (x - k as f64) as f32, bought as f32)
         };
         let used = taps * juice;
@@ -144,19 +151,20 @@ impl Grid {
             let left = self.juice(*j) - used;
             // past the first step they are alike
             (self.cells[1] == 0 || left < self.juice(1)).then(|| {
-                let bought = (-left).max(0.0) * self.price[1];
                 let part = if left > 0.0 {
                     left / self.juice(1)
                 } else {
                     0.0
                 };
-                (0, part as f32, bought as f32)
+                (0, part as f32)
             })
         };
+        let paid = |j| spent(self.price[1], &self.lots[1], self.juice(j), used) as f32;
         let all = 0..if used > 0.0 { self.width() } else { 0 };
         Shift {
             gold: (taps * gold) as f32,
             rows: (0..=self.cells[0]).map(rows).collect(),
+            paid: all.clone().map(paid).collect(),
             few: all.collect::<Vec<_>>().iter().map_while(few).collect(),
             juice: if self.cells[1] == 0 {
                 0.0
@@ -216,7 +224,7 @@ impl Grid {
                 continue;
             }
             let short = s.few.len();
-            for ((k, f, bought), o) in s.few.iter().zip(&mut out[..short]) {
+            for (((k, f), bought), o) in s.few.iter().zip(&s.paid).zip(&mut out[..short]) {
                 let next = if *f > 0.0 { line[k + 1] } else { line[*k] };
                 *o += weight * (gold + bought + line[*k] + (next - line[*k]) * f);
             }
@@ -227,8 +235,11 @@ impl Grid {
                 } else {
                     high
                 };
-                (out[short..].iter_mut().zip(high.iter().zip(low)))
-                    .for_each(|(o, (h, l))| *o += weight * (gold + h + (l - h) * part));
+                (out[short..].iter_mut().zip(&s.paid[short..]))
+                    .zip(high.iter().zip(low))
+                    .for_each(|((o, bought), (h, l))| {
+                        *o += weight * (gold + bought + h + (l - h) * part)
+                    });
             }
         }
     }
@@ -243,7 +254,7 @@ impl Grid {
             }
             line.fill(0.0);
             let short = s.few.len();
-            for ((k, f, _), c) in s.few.iter().zip(chance) {
+            for ((k, f), c) in s.few.iter().zip(chance) {
                 line[*k] += c * (1.0 - f);
                 if *f > 0.0 {
                     line[k + 1] += c * f;
@@ -285,8 +296,10 @@ impl Level {
                 let (i, j) = (x / grid.width(), x % grid.width());
                 let stones = grid.own[0] * i as f64 / grid.cells[0].max(1) as f64;
                 let all = [(stones, up.stone), (grid.juice(j), juice)];
-                let runs = |(had, tap): &(f64, f64)| *had >= *tap && had - each as f64 * tap < *tap;
-                !streaks || all.iter().filter(|x| x.1 > 0.0).any(runs)
+                let runs = |((had, tap), lots): (&(f64, f64), &Lots)| {
+                    runs_out(lots, *had, *tap, each as f64 * tap)
+                };
+                !streaks || all.iter().zip(&grid.lots).any(runs)
             };
             Taps {
                 out: (0..grid.len()).map(out).collect(),
@@ -564,7 +577,8 @@ impl Group {
             .map(|(i, top)| (0..*top).map(|l| upgrade(&from, *i, l)).collect())
             .collect();
         // juice in steps that fit every tap, if that isn't too many
-        let own = USES[which].map(|m| given.stock.0[m]);
+        let [stones, juice] = USES[which];
+        let own = [stones, juice].map(|m| given.stock.0[m]);
         let step = ups.iter().flatten().map(|u| u.juice).fold(0, common).max(1) as f64;
         let step = step * (own[1] / step / steps[1] as f64).ceil().max(1.0);
         let grid = Grid {
@@ -575,6 +589,7 @@ impl Group {
             ],
             unit: step,
             price: USES[which].map(|m| given.market.materials[m]),
+            lots: [stones, juice, FUSION].map(|m| given.market.lots[m].clone()),
         };
         let fusion = given.prices[FUSION];
         let level = |u: &Upgrade| Level::new(u, fusion, &grid, steps[2], closed);
@@ -582,7 +597,9 @@ impl Group {
         let w = grid.width();
         let cell = |x: usize| -> f32 {
             let stones = own[0] * (x / w) as f64 / grid.cells[0].max(1) as f64;
-            (prices[0] * stones + prices[1] * grid.juice(x % w)) as f32
+            let had = [stones, grid.juice(x % w)];
+            let of = |k: usize| worth(prices[k], &grid.lots[k], had[k]);
+            (of(0) + of(1)) as f32
         };
         Group {
             levels: ups.iter().map(|u| u.iter().map(level).collect()).collect(),
@@ -865,7 +882,8 @@ impl<'a> Going<'a> {
                     let used = [up.stone, if full { 0.0 } else { juice as f64 }, up.fusion];
                     let had = own;
                     own = [0, 1, 2].map(|k| (own[k] - used[k]).max(0.0));
-                    let bought = (0..2).map(|k| (used[k] - had[k]).max(0.0) * g.grid.price[k]);
+                    let bought =
+                        (0..2).map(|k| spent(g.grid.price[k], &g.grid.lots[k], had[k], used[k]));
                     let gold = up.gold + g.fusion * up.fusion + bought.sum::<f64>();
                     let rate = up.unit() * (up.juice + juice);
                     let p = if full { 1.0 } else { rate as f64 / 1e4 };
@@ -874,7 +892,7 @@ impl<'a> Going<'a> {
                         break;
                     }
                     now += rate;
-                    if (0..3).any(|k| used[k] > 0.0 && had[k] >= used[k] && own[k] < used[k]) {
+                    if (0..3).any(|k| runs_out(&g.grid.lots[k], had[k], used[k], used[k])) {
                         // chosen again from there
                         let x = (now as f64 / level.step).min(level.full as f64);
                         let of = |a: usize| g.grid.at(&room.values[a], [own[0], own[1]]);
@@ -924,7 +942,7 @@ pub(crate) mod tests {
     pub(crate) struct Small<'a> {
         pub ups: [Vec<Upgrade>; 2],
         after: &'a [f64],
-        price: &'a Amounts,
+        market: &'a Market,
         seen: HashMap<At, f64>,
     }
 
@@ -934,7 +952,7 @@ pub(crate) mod tests {
             from: &Levels,
             two: [usize; 2],
             after: &'a [f64],
-            price: &'a Amounts,
+            market: &'a Market,
         ) -> Small<'a> {
             let of = |i: usize| -> Vec<Upgrade> {
                 let some =
@@ -944,7 +962,7 @@ pub(crate) mod tests {
             Small {
                 ups: two.map(of),
                 after,
-                price,
+                market,
                 seen: HashMap::new(),
             }
         }
@@ -978,7 +996,8 @@ pub(crate) mod tests {
                         (up.juice_material, juice as i64),
                     ];
                     for (m, used) in uses {
-                        gold += (used - own[m]).max(0) as f64 * self.price[m];
+                        let price = self.market.materials[m];
+                        gold += spent(price, self.market.lots(m), own[m] as f64, used as f64);
                         left[m] = (own[m] - used).max(0);
                     }
                     let rate = up.unit() * (up.juice + juice);
@@ -998,6 +1017,21 @@ pub(crate) mod tests {
         }
     }
 
+    /// a stock of which only a part is free, half of the rest at 0.4 and half at 0.8 of the market's price
+    pub(crate) fn in_lots(market: &Market, stock: &Stock, free: f64) -> (Market, Stock) {
+        let part = |m: usize| (stock.0[m] * free).round();
+        let lots = std::array::from_fn(|m| {
+            let half = ((stock.0[m] - part(m)) / 2.0).round();
+            [(half, 0.4), (stock.0[m] - part(m) - half, 0.8)]
+                .into_iter()
+                .filter(|lot| lot.0 > 0.0)
+                .map(|(units, by)| (units, by * market.materials[m]))
+                .collect()
+        });
+        let part = |m: usize| if m < HONED { part(m) } else { stock.0[m] };
+        market.with(&Stock(std::array::from_fn(part)), lots)
+    }
+
     /// what amplification can be bought for instead, for two pieces to give a level or two each
     pub(crate) fn bought(from: &Levels, two: [usize; 2], dear: f64, market: &Market) -> Vec<f64> {
         let most = added(from, two[0], 1) + added(from, two[1], 2);
@@ -1013,13 +1047,23 @@ pub(crate) mod tests {
         let market = Market::korea();
         let levels: Levels = [12, 11, 25, 25, 25, 25, 25, 25];
         let price = market.materials;
-        for (taps, dear) in [(0.0, 1.0), (3.0, 0.7), (8.0, 1.0), (15.0, 0.4)] {
+        // the last ones with most of it at rising prices
+        for (taps, dear, free) in [
+            (0.0, 1.0, 1.0),
+            (3.0, 0.7, 1.0),
+            (8.0, 1.0, 1.0),
+            (15.0, 0.4, 1.0),
+            (8.0, 1.0, 0.25),
+            (15.0, 0.7, 0.4),
+        ] {
             let after = bought(&levels, [0, 1], dear, &market);
             let most = after.len() - 1;
-            let mut small = Small::new(&levels, [0, 1], &after, &price);
+            let up = upgrade(&levels, 0, 0);
             let mut stock = Stock::default();
-            stock.0[WEAPON_STONE] = (taps * small.ups[0][0].stone).round();
-            stock.0[EMBER] = taps * small.ups[0][0].juice as f64;
+            stock.0[WEAPON_STONE] = (taps * up.stone).round();
+            stock.0[EMBER] = taps * up.juice as f64;
+            let (market, stock) = in_lots(&market, &stock, free);
+            let mut small = Small::new(&levels, [0, 1], &after, &market);
             let least = small.from(&stock);
             let given = Given {
                 levels,
@@ -1051,7 +1095,7 @@ pub(crate) mod tests {
                         let juice = [streak.juice];
                         let o = up.step(if artisan[i] < FULL { &juice } else { &[] });
                         let o = &o.outcomes[0];
-                        paid += o.gold + own.cost(&o.used, &price);
+                        paid += o.gold + own.cost(&o.used, &market);
                         own = own.less(&o.used);
                         tap += 1;
                         if luck.pick(luck.of(0, tap), &[o.p, 1.0 - o.p], &guess) == 0 {

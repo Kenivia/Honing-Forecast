@@ -135,7 +135,7 @@ pub fn honed(sure: &Sure, gives: &[f64], c: &Character, market: &Market, stock: 
                 let gain = 100.0 * ((now + up.part).cp(orb) / now.cp(orb)).ln();
                 let best = up.best(&market.materials);
                 let step = up.step(&up.plan(0, |a| best.juice(a)));
-                (up, gain, step.cost(&Stock::default(), &market.materials))
+                (up, gain, step.cost(&market.materials))
             };
             (0..25).map(of).collect()
         })
@@ -168,7 +168,7 @@ pub fn honed(sure: &Sure, gives: &[f64], c: &Character, market: &Market, stock: 
                         (0..8).filter(|i| (*i >= 2) == (g == 1) && to[*i] < h.levels[*i] as usize);
                     let cheap = |i: &usize| {
                         let step = &steps[*i][to[*i] - start[*i]];
-                        step.cost(&Stock::default(), at) / ups[*i][to[*i]].1
+                        step.cost(at) / ups[*i][to[*i]].1
                     };
                     let next = open.min_by(|a, b| cheap(a).total_cmp(&cheap(b)));
                     let Some(i) = next else { break };

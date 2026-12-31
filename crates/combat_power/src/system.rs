@@ -33,10 +33,59 @@ const SCROLL_PHEONS: f64 = 35.0;
 /// one number per material
 pub type Amounts = [f64; MATERIALS.len()];
 
+/// Units of a material and the price of each, under the market's price, the dearest first: listed ones, and owned ones
+/// at what they sell for. A stock is used from the cheapest on, so what is left of it says which are.
+pub type Lots = Vec<(f64, f64)>;
+
+/// As a stock of so much is used: after how many units the price rises, and by how much.
+pub fn rises(price: f64, lots: &[(f64, f64)], left: f64) -> impl Iterator<Item = (f64, f64)> {
+    let lots = lots.iter().copied().chain([(f64::INFINITY, 0.0)]);
+    let next = |at: &mut (f64, f64), (units, price): (f64, f64)| {
+        let rise = (at.0, at.1 - price);
+        *at = (at.0 - units, price);
+        (rise.0 > 0.0).then_some(rise)
+    };
+    lots.scan((left, price), next)
+}
+
+/// gold for so many units from a stock
+pub fn spent(price: f64, lots: &[(f64, f64)], left: f64, used: f64) -> f64 {
+    let saved = |(units, by): (f64, f64)| by * used.min(units);
+    price * used - rises(price, lots, left).map(saved).sum::<f64>()
+}
+
+/// what so much of a stock saves who pays this price
+pub fn worth(price: f64, lots: &[(f64, f64)], mut left: f64) -> f64 {
+    let mut sum = 0.0;
+    for (units, lot) in lots {
+        let units = units.min(left);
+        sum += units * (price - lot).max(0.0);
+        left -= units;
+    }
+    sum + left * price
+}
+
+/// the lots of a stock that has only so much left
+pub fn cut(lots: &mut Lots, mut left: f64) {
+    for lot in lots {
+        lot.0 = lot.0.min(left);
+        left -= lot.0;
+    }
+}
+
+/// Whether after so many units a stock no longer has as many at the price that they were at: the game's streak of taps ends
+/// there.
+pub fn runs_out(lots: &[(f64, f64)], left: f64, tap: f64, used: f64) -> bool {
+    tap > 0.0 && rises(0.0, lots, left).any(|(units, _)| units >= tap && units - used < tap)
+}
+
 /// prices to buy at, by the keys of prices.json
 #[derive(Clone)]
 pub struct Market {
+    /// of what is over any stock
     pub materials: Amounts,
+    /// by material of honing, what of a stock isn't free
+    pub lots: [Lots; HONED],
     /// gold for one, at 8.5 crystals
     pub pheon: f64,
     /// skill gems by level from 1
@@ -56,6 +105,7 @@ impl Market {
         let pheon = 0.085 * PRICES.crystals;
         Market {
             pheon,
+            lots: Default::default(),
             materials: MATERIALS.map(|m| PRICES.materials[m].price),
             gems: PRICES.gems.map(|p| p.price),
             scrolls: (PRICES.scrolls.iter())
@@ -71,7 +121,11 @@ impl Market {
     pub fn shuffled(&self, rng: &mut impl Rng, by: f64) -> Market {
         let mut f = || by.powf(rng.random_range(-1.0..=1.0));
         let mut m = self.clone();
-        m.materials.iter_mut().for_each(|p| *p *= f());
+        for (i, price) in m.materials.iter_mut().enumerate() {
+            let by = f();
+            *price *= by;
+            (m.lots.get_mut(i).into_iter().flatten()).for_each(|lot| lot.1 *= by);
+        }
         m.pheon *= f();
         let gems = f();
         m.gems.iter_mut().for_each(|p| *p *= gems);
@@ -88,18 +142,43 @@ impl Market {
         }
         m
     }
+
+    pub fn lots(&self, m: usize) -> &[(f64, f64)] {
+        self.lots.get(m).map_or(&[], |lots| lots)
+    }
+
+    pub fn rises(&self, m: usize, left: f64) -> impl Iterator<Item = (f64, f64)> {
+        rises(self.materials[m], self.lots(m), left)
+    }
+
+    /// With these lots on top of what is free, in any order: the market, and the stock to go with it.
+    pub fn with(&self, free: &Stock, mut lots: [Lots; HONED]) -> (Market, Stock) {
+        let mut stock = *free;
+        for (m, lots) in lots.iter_mut().enumerate() {
+            lots.sort_by(|a, b| b.1.total_cmp(&a.1));
+            assert!(lots.iter().all(|lot| lot.1 <= self.materials[m]));
+            stock.0[m] += lots.iter().map(|lot| lot.0).sum::<f64>();
+        }
+        let market = self.clone();
+        (Market { lots, ..market }, stock)
+    }
 }
 
-/// Owned materials: used first, worth nothing left over.
+/// Materials under the market's price, used first: free ones, worth nothing left over, and the market's `Lots`.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Stock(pub Amounts);
 
 impl Stock {
-    /// gold to buy what of `used` isn't owned
-    pub fn cost(&self, used: &Amounts, price: &Amounts) -> f64 {
+    /// gold for what is used
+    pub fn cost(&self, used: &Amounts, market: &Market) -> f64 {
         (0..used.len())
-            .map(|m| (used[m] - self.0[m]).max(0.0) * price[m])
+            .map(|m| spent(market.materials[m], market.lots(m), self.0[m], used[m]))
             .sum()
+    }
+
+    /// what having it saves who pays this price for a material
+    pub fn worth(&self, m: usize, price: f64, market: &Market) -> f64 {
+        worth(price, market.lots(m), self.0[m])
     }
 
     /// what is left after using this
@@ -125,10 +204,11 @@ pub struct Step {
 }
 
 impl Step {
-    /// mean gold with this much owned
-    pub fn cost(&self, stock: &Stock, price: &Amounts) -> f64 {
+    /// mean gold with nothing owned
+    pub fn cost(&self, price: &Amounts) -> f64 {
+        let bought = |o: &Outcome| o.used.iter().zip(price).map(|(u, p)| u * p).sum::<f64>();
         (self.outcomes.iter())
-            .map(|o| o.p * (o.gold + stock.cost(&o.used, price)))
+            .map(|o| o.p * (o.gold + bought(o)))
             .sum()
     }
 }
@@ -181,9 +261,42 @@ mod tests {
         let mut used = Amounts::default();
         used[FUSION] = 15.0;
         used[EMBER] = 1.0;
-        let price = [2.0; MATERIALS.len()];
-        assert_eq!(own.cost(&used, &price), 12.0);
+        let market = Market {
+            materials: [2.0; MATERIALS.len()],
+            ..Market::korea()
+        };
+        assert_eq!(own.cost(&used, &market), 12.0);
         assert_eq!(own.less(&used).0, Amounts::default());
+    }
+
+    #[test]
+    fn lots_are_used_from_the_cheapest() {
+        let mut free = Stock::default();
+        free.0[FUSION] = 10.0;
+        let mut lots: [Lots; HONED] = Default::default();
+        lots[FUSION] = vec![(5.0, 1.0), (20.0, 1.5)];
+        let korea = Market {
+            materials: [2.0; MATERIALS.len()],
+            ..Market::korea()
+        };
+        let (market, own) = korea.with(&free, lots);
+        let mut used = Amounts::default();
+        for (n, gold) in [(8.0, 0.0), (12.0, 2.0), (20.0, 12.5), (40.0, 45.0)] {
+            used[FUSION] = n;
+            assert_eq!(own.cost(&used, &market), gold);
+            // in two goes it is the same
+            used[FUSION] = n / 2.0;
+            let twice = own.cost(&used, &market) + own.less(&used).cost(&used, &market);
+            assert!((twice - gold).abs() < 1e-9);
+        }
+        assert_eq!(own.worth(FUSION, 1.2, &market), 13.0);
+        // 12 used, then 3 free ones more: those go before the 3 left at 1
+        let mut lots = market.lots[FUSION].clone();
+        cut(&mut lots, 23.0);
+        assert_eq!(spent(2.0, &lots, 26.0, 7.0), 3.0 + 1.5);
+        let out = |left, used| runs_out(market.lots(FUSION), left, 4.0, used);
+        assert!(out(35.0, 8.0) && !out(35.0, 4.0));
+        assert!(out(25.0, 4.0) && !out(3.0, 4.0));
     }
 
     #[test]

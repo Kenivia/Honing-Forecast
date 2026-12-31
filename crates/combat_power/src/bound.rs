@@ -226,7 +226,8 @@ impl<'a> Bounds<'a> {
         (0..last)
             .rev()
             .for_each(|k| gold[k] = gold[k].min(gold[k + 1]));
-        let owned = (0..HONED).map(|m| prices[m] * self.stock.0[m]).sum();
+        let worth = |m: usize| self.stock.worth(m, prices[m], self.market);
+        let owned = (0..HONED).map(worth).sum();
         Curve {
             prices: *prices,
             gold,
@@ -524,7 +525,7 @@ impl<'a> Bounds<'a> {
         };
         let linked = Linked::new(&given, &tune, gold);
         let (gold, error) = linked.judge(&all);
-        let paid_out = owned + prices[FUSION] * self.stock.0[FUSION];
+        let paid_out = owned + self.stock.worth(FUSION, prices[FUSION], self.market);
         ((gold - paid_out).max(0.0), error)
     }
 
@@ -654,7 +655,7 @@ impl Linked {
         // the stock may make up for as much as it is worth
         let worth = groups::USES.map(|uses| {
             uses.iter()
-                .map(|m| given.prices[*m] * given.stock.0[*m])
+                .map(|m| given.stock.worth(*m, given.prices[*m], given.market))
                 .sum::<f64>()
         });
         let make = |steps| {
@@ -957,24 +958,33 @@ impl<'a> Road<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::groups::tests::{Small, bought};
+    use crate::gate::kind;
+    use crate::groups::tests::{Small, bought, in_lots};
+    use crate::honing::Upgrade;
     use crate::system::{ARMOUR_STONE, EMBER, NEEDLE, WEAPON_STONE};
 
     /// A weapon and an armour piece with their own stock and shared fusion, against every order of taps.
     #[test]
     fn linked_is_under_the_best_and_near() {
-        let market = Market::korea();
+        let korea = Market::korea();
         let levels: Levels = [12, 25, 11, 25, 25, 25, 25, 25];
-        for (taps, dear) in [(0.0, 1.0), (3.0, 0.7), (5.0, 0.5), (6.0, 1.0)] {
-            let after = bought(&levels, [0, 2], dear, &market);
-            let mut small = Small::new(&levels, [0, 2], &after, &market.materials);
-            let (weapon, armour) = (small.ups[0][0].clone(), small.ups[1][0].clone());
+        for (taps, dear, free) in [
+            (0.0, 1.0, 1.0),
+            (3.0, 0.7, 1.0),
+            (5.0, 0.5, 1.0),
+            (6.0, 1.0, 1.0),
+            (5.0, 0.7, 0.3),
+        ] {
+            let after = bought(&levels, [0, 2], dear, &korea);
+            let [weapon, armour] = [0, 2].map(|i| Upgrade::new(kind(i), levels[i] as usize));
             let mut stock = Stock::default();
             stock.0[WEAPON_STONE] = (taps * weapon.stone).round();
             stock.0[EMBER] = taps * weapon.juice as f64;
             stock.0[ARMOUR_STONE] = (1.5 * taps * armour.stone).round();
             stock.0[NEEDLE] = 0.5 * (taps * armour.juice as f64).round();
             stock.0[FUSION] = (taps * weapon.fusion).round();
+            let (market, stock) = in_lots(&korea, &stock, free);
+            let mut small = Small::new(&levels, [0, 2], &after, &market);
             let least = small.from(&stock);
             let mut best = f64::NEG_INFINITY;
             for part in [0.0, 0.5, 1.0] {
@@ -988,7 +998,7 @@ mod tests {
                 };
                 let rests = [after.clone()];
                 let gold = Linked::new(&given, &rests, least).judge(&rests).0;
-                best = best.max(gold - prices[FUSION] * stock.0[FUSION]);
+                best = best.max(gold - stock.worth(FUSION, prices[FUSION], &market));
             }
             assert!(
                 (-0.15..0.002).contains(&(best / least - 1.0)),

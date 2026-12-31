@@ -199,7 +199,7 @@ impl Best<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::system::{Market, Stock};
+    use crate::system::Market;
 
     /// every plan of a short upgrade, against the DP
     #[test]
@@ -222,12 +222,12 @@ mod tests {
                             at.set(at.get() + 1);
                             taps[at.get() - 1]
                         });
-                        short.step(&plan).cost(&Stock::default(), &price)
+                        short.step(&plan).cost(&price)
                     })
                     .fold(f64::INFINITY, f64::min);
                 let best = short.best(&price);
                 let plan = short.plan(artisan, |a| best.juice(a));
-                let played = short.step(&plan).cost(&Stock::default(), &price);
+                let played = short.step(&plan).cost(&price);
                 assert!((best.gold(artisan) - least).abs() < 1e-6 * least);
                 assert!((played - least).abs() < 1e-6 * least);
             }
@@ -247,7 +247,7 @@ mod tests {
                 for way in &ways {
                     let p: f64 = way.step.outcomes.iter().map(|o| o.p).sum();
                     assert!((p - 1.0).abs() < 1e-12);
-                    least = least.min(way.step.cost(&Stock::default(), &price));
+                    least = least.min(way.step.cost(&price));
                 }
                 assert!((least - best.gold(0)).abs() < 1e-6 * least);
             }

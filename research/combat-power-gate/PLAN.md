@@ -26,7 +26,7 @@ Smaller, if they turn out to matter: owned gems cut against what is really still
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **What the planner does it also notes** (`Luck::done`), so that `game.rs` can play it again: `policies again` after any change to a play, it must come to the same gold. A new rule of the game goes into `game.rs` first.
-- **Owned stock** is used first and worth nothing left over.
+- **Owned stock** is used first and worth nothing left over. Honing materials may have several prices, for what could be sold and for listings (`Market::with`, README "Several prices for a material").
 - **Gems are bought by what they add now** ("Buying astrogems"). Rules that look ahead need learned numbers and save 0.1% of all gold. Owned ones are cut first, in the same run ("Owned astrogems").
 - **Which system is next is worked out,** not listed ("In which order", `order.rs`): the one with the most luck for its flexibility, asked again after each. A fixed order (relic and seal, gems, accessories, all honing last) is only 0.2 to 0.3% dearer today, but would have to be checked again whenever the game changes. A play goes back to what it left where that saves gold, which is hardly ever ("Going back").
 - **A new system needs three things for that:** how to play it at a price of CP, told what is to pay after it (`planned` in `gate.rs`); its mean gain and luck by price, played alone (`measure.rs`); and its owned input used first. If a stock is shared with what is done last, as with honing, the part on owned stock is a system of its own.
@@ -44,7 +44,7 @@ Proved about the game's own rules, at any prices (Propositions 15 and 16): with 
 - **Polishing** is limited by drops and its gold is negligible, so a copy is best used at once (2026-12-24, 12-26). It is in the game; the planner leaves it out.
 - **Owned stock** is swept over a wide range, middling stock the key test (2026-12-24).
 - **Honing by the game's streaks,** chosen anew only when one ends (2026-12-24).
-- **Constant market prices** for now (2026-12-24).
+- **Constant market prices** for now (2026-12-24), but several for one honing material, by how much is bought or could be sold (2026-12-31). The search for sets is left as it was for now, and infusion cores too (gaps 8e and 8f); to be widened to all systems later.
 - **Buying uncut astrogems** is in scope; a gem may be thrown away, its first options can't be redrawn.
 - **Infusion controllers and reset tickets** are in the game; the planner goes on ignoring them. A week's worth of controllers can be bought at the price in crystals, owned ones are free (2026-12-26).
 - **Reroll tickets** are Part 1's: nowhere in the code (2026-12-26).
