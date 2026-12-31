@@ -73,7 +73,7 @@ describe("ChestPanels", () => {
   });
 
   it("editing emits count, forbid and remove by key", async () => {
-    const w = panels({ editing: true });
+    const w = panels({ editing: true, forbidden: [] });
     await w.find("[role=group] input").setValue("5");
     await w
       .find("[aria-label='Forbid a title on this character']")

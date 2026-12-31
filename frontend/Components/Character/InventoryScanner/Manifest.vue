@@ -5,7 +5,6 @@ import { storeToRefs } from "pinia";
 import { useRosterStore } from "@/Stores/RosterConfig";
 import {
   ALL_LABELS,
-  BAND_COLORS,
   SPECIAL_LEAP_LABELS,
   TIER_LABELS,
   TIER_MATERIALS,
@@ -16,7 +15,7 @@ import {
   get_icon_path,
 } from "@/Utils/Helpers";
 import ChestPanels from "@/Components/Common/ChestPanels.vue";
-import MaterialCell from "@/Components/Common/MaterialCell.vue";
+import MaterialBands from "@/Components/Common/MaterialBands.vue";
 import TierConvertButton from "@/Components/Common/TierConvertButton.vue";
 import { chest_gains } from "@/Utils/Chest";
 import {
@@ -25,7 +24,7 @@ import {
   tier_tooltip,
   tier_warning,
 } from "../StatusInput/StatusInputUtil";
-import { BAND_NAMES, export_manifest, manifest, page_place } from "./Manifest";
+import { export_manifest, manifest, page_place } from "./Manifest";
 import QuestionMark from "@/Components/Common/QuestionMark.vue";
 import { Currency, SlotAddress } from "./LoadStorage";
 import {
@@ -287,67 +286,27 @@ function export_to_calc() {
       </div>
     </div>
 
-    <div
-      class="card-shell outer-grid"
-      role="group"
-      aria-label="Manifest materials"
-      :style="{ '--grid-cols': '200px repeat(3, 230px)' }"
+    <MaterialBands
+      name="Manifest materials"
+      :labels="labels"
+      :materials="manifest.materials"
+      :plus="
+        (label, band) => [
+          { amount: manifest.incoming[label][band], text: 'from T4' },
+          { amount: gains[label]?.[band] ?? 0, text: 'from chests' },
+        ]
+      "
     >
-      <div class="mats-row h-fit! border-b border-(--border-main)">
-        <div class="flex justify-end gap-1 pr-2 text-sm">
-          <button
-            v-for="(name, index) in TIER_LABELS"
-            :key="index"
-            class="generic-button"
-            :class="{ 'bg-(--gold-muted)!': tier === index }"
-            @click="tier = index"
-          >
-            {{ name }}
-          </button>
-        </div>
-        <span
-          v-for="(name, band) in BAND_NAMES"
-          :key="band"
-          class="text-left"
-          :style="{ color: `var(${BAND_COLORS[band]})` }"
-        >
-          {{ name }}
-        </span>
-      </div>
-      <div
-        v-for="label in labels"
-        :key="label"
-        class="mats-row"
-        role="group"
-        :aria-label="label"
+      <button
+        v-for="(name, index) in TIER_LABELS"
+        :key="index"
+        class="generic-button"
+        :class="{ 'bg-(--gold-muted)!': tier === index }"
+        @click="tier = index"
       >
-        <span
-          class="flex items-center justify-end gap-1.5 pr-2 text-right text-[13px] text-(--text-muted)"
-        >
-          {{ label }}
-          <img
-            :src="get_icon_path(label)"
-            :style="get_icon_bg(label)"
-            class="piece-icon generic-icon h-8.5 w-8.5"
-            :alt="label"
-          />
-        </span>
-        <MaterialCell
-          v-for="(name, band) in BAND_NAMES"
-          :key="band"
-          :input_column="{ [label]: manifest.materials[label][band] }"
-          :label="label"
-          :aria_name="`${label} ${name}`"
-          :input_color="BAND_COLORS[band]"
-          :input_width="100"
-          :justify_left="true"
-          :plus="[
-            { amount: manifest.incoming[label][band], text: 'from T4' },
-            { amount: gains[label]?.[band] ?? 0, text: 'from chests' },
-          ]"
-        />
-      </div>
-    </div>
+        {{ name }}
+      </button>
+    </MaterialBands>
 
     <ChestPanels
       :selection="manifest.chests.filter((chest) => !chest.obtain_all)"

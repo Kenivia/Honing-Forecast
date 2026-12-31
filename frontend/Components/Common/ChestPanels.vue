@@ -12,7 +12,8 @@ import IconButton from "./IconButton.vue";
 // the page's to say. The default slot is the foot of the card, below both lists, `controls` sits
 // in the header. With `states`, a selection chest whose state fits shows how many go to each
 // option (provisional: the histogram's latest state); Growth Coins show the totals instead. A `forbidden` chest is shown greyed, with
-// its allow button; only a roster or tradable chest can be forbidden, editing or not.
+// its allow button; only a roster or tradable chest can be forbidden, editing or not,
+// and none without `forbidden`.
 const props = defineProps<{
   selection: Chest[];
   obtain_all: Chest[];
@@ -29,7 +30,8 @@ const emit = defineEmits<{
   forbid: [key: string];
 }>();
 const is_forbidden = (chest: Chest) => !!props.forbidden?.includes(chest.key);
-const can_forbid = (chest: Chest) => is_forbidden(chest) || chest.band > 0;
+const can_forbid = (chest: Chest) =>
+  is_forbidden(chest) || (!!props.forbidden && chest.band > 0);
 // half the width, one column below 480px
 const HALF = "min(100%, max(480px, calc(50% - 1rem)))";
 const open = defineModel<boolean>("open", { default: true });

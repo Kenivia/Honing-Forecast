@@ -1,3 +1,4 @@
+import type { ChestKind } from "@/Utils/ChestContents";
 import { decode } from "@msgpack/msgpack";
 import { computed, reactive } from "vue";
 import { NUMBER_FONTS } from "./ScanSettings";
@@ -32,8 +33,6 @@ export interface SlotAddress {
   page_num: number;
   pos_in_inv: [number, number];
 }
-
-export type ChestKind = "SelectOne" | "Random" | "ObtainAll";
 
 export interface ChestContent {
   item: string;

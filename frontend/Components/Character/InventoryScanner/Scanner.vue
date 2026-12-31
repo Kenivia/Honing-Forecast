@@ -8,7 +8,7 @@ import {
   OneIconConfig,
 } from "./LoadStorage.js";
 import { process_result } from "./ScanStore";
-import { choices, SHARED_ICONS } from "./Manifest";
+import { choices, SHARED_ICONS } from "@/Utils/ChestContents";
 import Manifest from "./Manifest.vue";
 import ScanGuide from "./ScanGuide.vue";
 import SlotGrid from "./SlotGrid.vue";

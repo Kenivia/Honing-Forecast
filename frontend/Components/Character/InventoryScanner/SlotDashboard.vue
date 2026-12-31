@@ -18,7 +18,7 @@ import {
   item_name,
   SHARED_ICONS,
   split_choice,
-} from "./Manifest";
+} from "@/Utils/ChestContents";
 import { STATUS_NAMES } from "./ScannerUIutils";
 import SlotCell from "./SlotCell.vue";
 

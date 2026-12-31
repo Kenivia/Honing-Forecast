@@ -30,7 +30,7 @@ Nothing is picked by hand. A chest is in the table when it opens, through any nu
 
 **Rows and bands**
 
-- **Items that read the same are one row** under the smallest id: same title, icon, rarity, kind, level, contents, `extra` and gold band. Chests are compared after those inside them were merged, so it loops until nothing merges. "(Bound)" is cut off titles. **A card is listed without "Card"**, as its tooltip does (`game.listed`).
+- **Items that read the same are one row** under the smallest id: same title, icon, rarity, kind, level, contents, `extra` and gold band. Chests are compared after those inside them were merged, so it loops until nothing merges. `build()` returns the table without writing it, and which row each item is part of. "(Bound)" is cut off titles. **A card is listed without "Card"**, as its tooltip does (`game.listed`).
 - Some groups list the same rows and still open differently, because a chest inside is another one under the same title (the two "Trailblazer Supplies Chest: Crucible Level 3"). Where the icon matches too they end "Not included" in the manifest.
 - **`binds`** is how the row's items are bound (a row is several items): the items that can sit in a slot, or all when none can. The scanner takes a chest's tradability from it (`Screen scanner/Tooltips.md`).
 - **`content_binds`** is how each content is bound, since a content can be looser than its chest. Only "RosterBound" and "Tradable" are written.

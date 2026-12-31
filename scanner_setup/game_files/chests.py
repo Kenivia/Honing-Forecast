@@ -43,7 +43,13 @@ UNWANTED_ICONS = ("all_quest_02_184", "all_quest_02_196", "all_quest_02_198", "a
 bare = lambda title: title.replace(" (Bound)", "")
 
 
-def main():
+# how an item is bound, by its row of Item
+def bind(row):
+    return BOUND[int(row["BindTarget"])] if int(row["BindType"]) else "Tradable"
+
+
+# the table, the art its slots are drawn with, how many of it are irrelevant, and item -> the row it is part of
+def build():
     materials = {row["title"] for row in json.loads((TEMPLATES / "items.json").read_text(encoding="utf-8"))}
     index = {item[0]: item for item in load_index()}
     items = {int(row["PrimaryKey"]): row for row in table("Item").execute("select * from Item")}
@@ -95,10 +101,6 @@ def main():
     def top(item_id):
         return live(item_id) and int(items[item_id]["Tier"]) in (0, 4)
 
-    def bind(item_id):
-        row = items[item_id]
-        return BOUND[int(row["BindTarget"])] if int(row["BindType"]) else "Tradable"
-
     # Items that read the same are one row, under the smallest id. What a chest holds is compared
     # after the chests inside it were merged, so this goes round until nothing merges.
     merged = {item_id: item_id for item_id in wanted}
@@ -124,9 +126,9 @@ def main():
                 row["chances"] = chances[item_id]
             if bar:
                 row["descs"] = sorted(set(row.get("descs", [])) | {text(items[item_id]["Desc"])})
-            inside_binds = [bind(content_id) if content_id in items else None for content_id, _, _ in contents]
+            inside_binds = [bind(items[content_id]) if content_id in items else None for content_id, _, _ in contents]
             inside_binds = [gold if name == "Gold" else kind for kind, (_, name, _) in zip(inside_binds, contents)]
-            row.setdefault("binds", []).append((top(item_id), bind(item_id), inside_binds))
+            row.setdefault("binds", []).append((top(item_id), bind(items[item_id]), inside_binds))
             now[item_id] = row["id"]
         if now == merged:
             break
@@ -179,7 +181,11 @@ def main():
         row["contents"] = listed
         others.setdefault(json.dumps({**row, "id": 0}), row)
     out = sorted(out + list(others.values()), key=lambda row: row["id"])
+    return out, templates, len(others), merged
 
+
+def main():
+    out, templates, others, _ = build()
     lines = ["  " + json.dumps(row, ensure_ascii=False) for row in out]
     (TEMPLATES / "chests.json").write_text("[\n" + ",\n".join(lines) + "\n]\n", encoding="utf-8", newline="\n")
 
@@ -189,7 +195,7 @@ def main():
     for icon in icons:
         icon_art(icon).resize((64, 64), Image.Resampling.LANCZOS).save(ART / f"{icon}.png")
     tops = [row for row in out if row.get("top") and not row.get("irrelevant")]
-    print(f"{len(out)} chests, {len(tops)} of them for slots and {len(others)} irrelevant, {len(icons)} icons, {len(templates)} templates")
+    print(f"{len(out)} chests, {len(tops)} of them for slots and {others} irrelevant, {len(icons)} icons, {len(templates)} templates")
 
 
 if __name__ == "__main__":

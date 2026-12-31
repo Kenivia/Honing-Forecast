@@ -19,8 +19,8 @@ import {
   set_edit,
   slots,
 } from "@/Components/Character/InventoryScanner/ScanStore";
+import { content_of } from "@/Utils/ChestContents";
 import {
-  content_of,
   export_manifest,
   manifest,
   scan_priors,

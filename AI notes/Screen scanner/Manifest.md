@@ -2,7 +2,7 @@
 
 What the scan amounts to: materials per ownership band plus unopened chests, merged with pages saved by earlier exports and with the roster's other characters. Nothing in it is opened: every chest is passed on whole, and how a stack is opened is a state the core decides (`Calculator core/Domain model.md`, "Chests"). It reaches the calculator only through the export button and is read-only: corrections are made on slots before, or on budgets and chests after.
 
-Code: `Manifest.ts` and `Manifest.vue` in `InventoryScanner`; saved pages, merging and snapshots in `Utils/Scans.ts`; chest types, `merge`, `to_serca`, `process_chests` in `Utils/Chest.ts`; `Common/ChestPanels.vue` is shared with the calculator.
+Code: `Manifest.ts` and `Manifest.vue` in `InventoryScanner`; what slots and chests add up to in `Utils/ChestContents.ts` (`content_of` for slots, `add_up` for materials and chests by id; free of stores and wasm, keep it so); saved pages, merging and snapshots in `Utils/Scans.ts`; chest types, `merge`, `to_serca`, `process_chests` in `Utils/Chest.ts`; `Common/ChestPanels.vue` is shared with the calculator, `Common/MaterialBands.vue` is the table of materials.
 
 ## Building it
 
