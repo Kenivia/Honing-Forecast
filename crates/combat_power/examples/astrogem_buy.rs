@@ -1,6 +1,6 @@
 //! Buying astrogems on the test accounts that are not held out (research/combat-power-gate/README.md, "Buying
 //! astrogems"). `cargo run --release -p hf-cp --example astrogem_buy -- <mode> ..`, accounts by CP, none for all.
-//! `learn <seconds>`: makes the book of cutting ways, or adds to it. First of all: the rest needs it.
+//! Needs the book of cutting ways (`gem_score learn`).
 //! `prices <plays> <accounts>`: gems, gold and % CP by G; with every listing times F (`F=0.25`), pheons times something
 //! (`PHEON=0`), epics alone (`ONLY=epic`) or every gem at least this dear (`LEAST=1000`).
 //! `cap <G> <plays> <accounts>`: the most that gems can save, and what the rule does. `stock <G> <accounts>`: what cutting an owned gem is worth.
@@ -15,9 +15,6 @@ use hf_cp::astrogems::ways::*;
 use hf_cp::astrogems::{Core, Gem, Wearer};
 use hf_cp::system::{GEM_PHEONS, Market};
 use hf_cp::tables::Role;
-use rand::rngs::StdRng;
-use rand::seq::SliceRandom;
-use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 use std::time::Instant;
 
@@ -82,115 +79,6 @@ const BOOK: &str = concat!(
     env!("HF_ROOT"),
     "/research/combat-power-gate/results/ways.bin"
 );
-
-/// a table to have a way for: base, rarity, gold by type, what the uncut gem costs
-type Case = (usize, usize, Vec<f64>, f64);
-
-/// Buys on some real accounts by the book as it is; the tables met on the way, near the best kinds.
-fn met(book: &Book, seed: u64) -> Vec<Case> {
-    let who = who(&[]);
-    let of = |i: usize| -> Vec<Case> {
-        let mut rng = StdRng::seed_from_u64(1000 * seed + i as u64);
-        let w = &who[rng.random_range(0..who.len())];
-        // half at prices of their own, so that the book serves others too
-        let market = Market::korea();
-        let price = prices(&if i % 2 == 0 {
-            market
-        } else {
-            market.shuffled(&mut rng, 3.0)
-        });
-        let buyer = Buyer::new(&w.wearer, w.cores, &w.gems, price, book);
-        let mut out = vec![];
-        {
-            let mut look = |worth: &Gains, times: f64| {
-                // cut where buying just pays, or by a higher price of CP
-                let at = times * 4f64.powf(rng.random::<f64>().powi(3));
-                for side in 0..2 {
-                    for base in 0..3 {
-                        let worth: Vec<f32> =
-                            worth[side][base].iter().map(|x| at as f32 * x).collect();
-                        for rarity in 0..3 {
-                            let cost = price[side][base][rarity];
-                            if book.worth(base, rarity, BOUGHT, &worth).0 > 0.8 * cost {
-                                out.push((
-                                    base,
-                                    rarity,
-                                    worth.iter().map(|x| *x as f64).collect(),
-                                    cost,
-                                ));
-                            }
-                        }
-                    }
-                }
-            };
-            buyer.run_seen(&w.gems, 1e7, seed, &[], &mut look);
-        }
-        out
-    };
-    (0..16)
-        .into_par_iter()
-        .with_max_len(1)
-        .flat_map_iter(of)
-        .collect()
-}
-
-/// Solves tables met and keeps the way wherever the book gives clearly less, for so many seconds.
-fn learn(seconds: u64) {
-    let t = Instant::now();
-    let mut book = match std::fs::exists(BOOK).unwrap() {
-        true => Book::read(BOOK),
-        // to begin with: levels, points and willpower worth something, by how picky one is
-        false => Book(
-            (0..36usize)
-                .into_par_iter()
-                .with_max_len(1)
-                .map(|i| {
-                    let (base, rarity, k) = (i % 3, i / 3 % 3, i / 9);
-                    let worth = |g: &Gem| {
-                        5e4 * (g.pt as f64 * 1.5 - g.req as f64
-                            + g.st[2] as f64 * 0.7
-                            + g.st[0] as f64 * 0.4
-                            - 2.0 * k as f64)
-                    };
-                    let worth: Vec<f64> = types(base).gems.iter().map(worth).collect();
-                    Way::best(base, rarity, &worth)
-                })
-                .collect(),
-        ),
-    };
-    let mut seed = book.0.len() as u64;
-    let (mut todo, mut rng): (Vec<Case>, _) = (vec![], StdRng::seed_from_u64(seed));
-    while t.elapsed().as_secs() < seconds {
-        if todo.len() < 48 {
-            todo = met(&book, seed);
-            todo.shuffle(&mut rng);
-            todo.truncate(480);
-            seed += 1;
-        }
-        let some = todo.split_off(todo.len() - 48);
-        // what the best way saves over the book's, in parts of what a gem costs
-        let of = |(base, rarity, worth, cost): Case| {
-            let x: Vec<f32> = worth.iter().map(|x| *x as f32).collect();
-            let known = book.worth(base, rarity, BOUGHT, &x).0;
-            let way = Way::best(base, rarity, &worth);
-            let short =
-                (way.mean(BOUGHT, &x) - way.gold[BOUGHT] - known) / (cost + way.gold[BOUGHT]);
-            (short, way)
-        };
-        let found: Vec<(f64, Way)> = some.into_par_iter().with_max_len(1).map(of).collect();
-        let short: Vec<f64> = found.iter().map(|f| f.0).collect();
-        let new = found.into_iter().filter(|f| f.0 > 0.003).map(|f| f.1);
-        book.0.extend(new);
-        println!(
-            "{:.0?}: {} ways, the book was short by {:.2}% on average, {:.1}% at most",
-            t.elapsed(),
-            book.0.len(),
-            100.0 * short.iter().sum::<f64>() / short.len() as f64,
-            100.0 * short.iter().copied().fold(0.0, f64::max)
-        );
-        book.save(BOOK);
-    }
-}
 
 /// The most that gems can save at a price of CP, by the book and for sure, and what buying by the rule saves.
 fn cap(g: f64, plays: usize, want: &[f64]) {
@@ -424,7 +312,6 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let n: Vec<f64> = args[1..].iter().map(|x| x.parse().unwrap()).collect();
     match &*args[0] {
-        "learn" => learn(n[0] as u64),
         "prices" => by_price(n[0] as usize, &n[1..]),
         "cap" => cap(n[0], n[1] as usize, &n[2..]),
         "stock" => stock(n[0], &n[1..]),

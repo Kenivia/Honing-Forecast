@@ -1,5 +1,7 @@
 //! Ways to play the game (`game.rs`): simple ones, bad on purpose, to test that the score is right for any and to
 //! compare the planner with; and the planner itself, done again act by act.
+use crate::astrogems::run::Rule;
+use crate::astrogems::ways::start_of;
 use crate::game::{Act, Game, Paid};
 use crate::gate::PIECES;
 use crate::honing::Upgrade;
@@ -129,6 +131,54 @@ impl Policy for Greedy {
             }
         }
         best.1
+    }
+}
+
+/// Astrogems first, for as long as 1% CP by them costs less than this: owned ones, each time the one that brings most, then
+/// bought ones as the planner buys them, by the buyer's rule (`Buyer::choose`). Then another policy.
+pub struct Gems<P> {
+    pub price: f64,
+    pub then: P,
+    /// by how often the grid had changed, and owned ones left, what is best
+    known: Option<((usize, usize), Option<Act>)>,
+}
+
+impl<P> Gems<P> {
+    pub fn new(price: f64, then: P) -> Gems<P> {
+        let known = None;
+        Gems { price, then, known }
+    }
+
+    fn best(&self, g: &Game) -> Option<Act> {
+        let (buyer, held) = g.gems()?;
+        // what counts for something later is kept
+        let spares = buyer.rule != Rule::Now;
+        let next = buyer.choose(held, self.price, f64::INFINITY);
+        let mut best = (0.0, None);
+        for (i, c) in g.state.owned.uncut.iter().enumerate() {
+            let start = start_of(c.effects);
+            let worth = next.as_ref().map_or(&held.gains, |n| &n.0);
+            for (k, w) in buyer.book.of(c.base, c.rarity) {
+                let net = self.price * w.mean(start, &worth[c.side][c.base]) - w.gold[start];
+                if net > best.0 {
+                    best = (net, Some(Act::Cut(i, k, spares)));
+                }
+            }
+        }
+        best.1.or_else(|| {
+            let buy = next?.1;
+            (buy.price < self.price).then_some(Act::Buy(buy.side, buy.way, spares))
+        })
+    }
+}
+
+impl<P: Policy> Policy for Gems<P> {
+    fn act(&mut self, g: &Game) -> Option<Act> {
+        let now = (g.state.changed, g.state.owned.uncut.len());
+        if self.known.is_none_or(|k| k.0 != now) {
+            self.known = Some((now, self.best(g)));
+        }
+        self.known.unwrap().1.or_else(|| self.then.act(g))
     }
 }
 

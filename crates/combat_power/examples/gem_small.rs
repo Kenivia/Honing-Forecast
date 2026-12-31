@@ -8,7 +8,7 @@ use hf_cp::astrogems::cap::Cap;
 use hf_cp::astrogems::cut::Cutter;
 use hf_cp::astrogems::least::Least;
 use hf_cp::astrogems::packer::Pack;
-use hf_cp::astrogems::run::Buyer;
+use hf_cp::astrogems::run::{Buyer, RULES};
 use hf_cp::astrogems::ways::*;
 use hf_cp::astrogems::{Core, Gem};
 use hf_cp::system::Market;
@@ -119,13 +119,13 @@ fn follow(buyer: &Buyer, from: &State, g: f64) -> (f64, f64, usize) {
             let own = gems(&s);
             let pack = Pack::new(buyer.wearer, &buyer.cores, &own);
             let stop = 100.0 * g * pack.ln_cp();
-            let Some(next) = buyer.next(own, pack, price) else {
+            let Some(next) = buyer.next(&own, pack, price, f64::INFINITY) else {
                 return (stop, 0.0, f64::INFINITY, vec![]);
             };
             let w = &buyer.book.0[next.buy.way];
-            let kept = count(&next.gems[0]);
+            let kept = count(&next.held.gems[0]);
             let all = types(w.base).gems.iter().zip(&w.law[BOUGHT]);
-            let to = all.zip(&next.gains[0][w.base]);
+            let to = all.zip(&next.worth[0][w.base]);
             let to = to
                 .filter(|x| *x.0.1 > 0.0 && *x.1 > 0.0)
                 .map(|((x, p), _)| {
@@ -196,10 +196,7 @@ fn main() {
     let market = prices(&Market::korea());
     let mut sold: Prices = [[[f64::INFINITY; 3]; 3]; 2];
     (BASES.iter()).for_each(|b| sold[0][*b] = market[0][*b]);
-    let book = Book::read(concat!(
-        env!("HF_ROOT"),
-        "/research/combat-power-gate/results/ways.bin"
-    ));
+    let book = Book::read(&std::env::var("BOOK").unwrap());
     let book = Book(
         (book.0.into_par_iter())
             .filter(|w| BASES.contains(&w.base))
@@ -348,9 +345,12 @@ fn main() {
                     mean(&mut c, r).0 - sold[0][b][r]
                 });
             let short = exact.fold(f64::MIN, f64::max) - net(&by);
-            let buyer = Buyer::new(&w, cores, &own, sold, &book);
-            let (ideal, price, _) = follow(&buyer, &from, g);
-            let bought = json!({"ideal stop": ideal - g * ln[&from], "stop at price": price - g * ln[&from]});
+            let mut buyer = Buyer::new(&w, cores, &own, sold, &book);
+            let bought = RULES.map(|rule| {
+                buyer.rule = rule;
+                let (ideal, price, _) = follow(&buyer, &from, g);
+                json!({"rule": format!("{rule:?}"), "ideal stop": ideal - g * ln[&from], "stop at price": price - g * ln[&from]})
+            });
             println!(
                 "{}",
                 json!({"cores": count, "states": states.len(), "g": g, "from": name, "best": best, "cap": cap, "least": least,

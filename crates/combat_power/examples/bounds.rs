@@ -52,13 +52,6 @@ fn grown(a: &(usize, Account), market: &Market) -> Character {
     }
 }
 
-fn mean(v: &[f64]) -> [f64; 2] {
-    let n = v.len() as f64;
-    let m = v.iter().sum::<f64>() / n;
-    let var = v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1.0);
-    [m, (var / n).sqrt()]
-}
-
 fn whole(file: &str, plays: u64, hindsight: usize) {
     let market = Market::korea();
     let accounts = accounts();
@@ -95,11 +88,11 @@ fn whole(file: &str, plays: u64, hindsight: usize) {
             let planned = rule.gold(need, &mut own, with);
             let mut one = |k| {
                 let luck = &mut Luck::new(case, k);
-                play(&c, &rule, &mut own, with, need, again, luck).score
+                play(&c, &rule, &mut own, with, need, again, luck)
             };
-            let paid: Vec<f64> = (0..plays).map(&mut one).collect();
+            let paid: Vec<Paid> = (0..plays).map(&mut one).collect();
             let began = Instant::now();
-            let mut row = json!({"need": need, "planned": planned, "paid": mean(&paid), "by price": under.by_price(need).0,
+            let mut row = json!({"need": need, "planned": planned, "paid": judged(&paid), "by price": under.by_price(need).0,
                 "sure": [sure.need.at(need), sure.bound.at(need)]});
             if hindsight > 0 {
                 let (gold, error, at) = known.foresight(need, hindsight, 1_000_000 + case);

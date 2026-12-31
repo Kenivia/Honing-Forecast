@@ -478,7 +478,7 @@ fn made(cases: usize, plays: u64) {
         let mut runs = Runs::default();
         if cores.iter().any(|c| *c != Core::NONE) {
             let buyer = Buyer::new(&wearer, cores, &worn, buy::prices(&market), &book);
-            let all = buyer.played(&worn, gems, 4e6, runs_each, seed | number);
+            let all = buyer.played(&worn, gems, 4e6, (runs_each, runs_each), seed | number);
             runs.by = (all.into_iter())
                 .map(|[plan, play]| Played::new(plan, play))
                 .collect();

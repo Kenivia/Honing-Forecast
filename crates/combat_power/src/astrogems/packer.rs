@@ -3,33 +3,36 @@
 // concave hull. With both, a layout's bound is a sum of per-core set values (what the core gives at the set's
 // points, weighed by the gradient, + slope . levels). A branch and bound in that additive value finds every
 // layout whose bound beats the best exact score, and those are scored exactly. Once built, the gain from adding
-// one gem only searches layouts holding it.
+// one gem only searches layouts holding it. Cores want the same gems, so most of the search would be for the best
+// set without some gems: with few gems a side a table has it for any of them (`Lists::free`).
 use super::*;
 use rayon::prelude::*;
 use std::sync::OnceLock;
 
-// extra depth of the stored side layouts, so most gains reuse them
-const MARGIN: f64 = 5e-4;
-
 #[derive(Clone, Copy)]
-struct Set {
-    m: u128,
-    v: f64,
-    pt: u32,
+pub(super) struct Set {
+    pub m: u128,
+    pub v: f64,
+    pub pt: u32,
     st: [u32; 3],
-    e: u32,
-    n: u32,
+    pub e: u32,
+    pub n: u32,
 }
 
 // one core's sets by value, best first, with caches
-struct Lists {
-    sets: Vec<Set>,
+#[derive(Clone)]
+pub(super) struct Lists {
+    pub sets: Vec<Set>,
     bypt: Vec<Vec<u32>>, // per point total: sets of < 4 gems, by value
     comp: Vec<OnceLock<(f64, u32, u32)>>, // per set: best disjoint pair of the side's other cores
+    free: Vec<u16>,      // by the gems that may be used, as bits: the first set of those alone
 }
 
+/// most gems of a side that `Lists::free` is made for
+const FEW: usize = 16;
+
 impl Lists {
-    fn new(sets: Vec<Set>) -> Lists {
+    pub fn new(sets: Vec<Set>, gems: usize) -> Lists {
         let mut bypt = vec![vec![]; 21];
         for (i, x) in sets.iter().enumerate() {
             if x.n < 4 {
@@ -37,7 +40,32 @@ impl Lists {
             }
         }
         let comp = (0..sets.len()).map(|_| OnceLock::new()).collect();
-        Lists { sets, bypt, comp }
+        let mut free = vec![];
+        if gems <= FEW {
+            free = vec![u16::MAX; 1 << gems];
+            (sets.iter().enumerate()).for_each(|(i, s)| free[s.m as usize] = i as u16);
+            // what a gem less can do can be done with it too
+            for half in (0..gems).map(|i| 1 << i) {
+                for both in free.chunks_exact_mut(2 * half) {
+                    let (without, with) = both.split_at_mut(half);
+                    (with.iter_mut().zip(without)).for_each(|(a, b)| *a = (*a).min(*b));
+                }
+            }
+        }
+        Lists {
+            sets,
+            bypt,
+            comp,
+            free,
+        }
+    }
+
+    /// the first set, so the best, that has none of these gems
+    pub fn without(&self, used: u128) -> usize {
+        match self.free.is_empty() {
+            true => self.sets.iter().position(|s| s.m & used == 0).unwrap(),
+            false => self.free[!used as usize & (self.free.len() - 1)] as usize,
+        }
     }
 }
 
@@ -55,6 +83,7 @@ struct Lay {
 }
 
 /// The best grid of some gems: `gems[0]` in cores 0-2 (Order), `gems[1]` in cores 3-5 (Chaos).
+#[derive(Clone)]
 pub struct Pack<'a> {
     wearer: &'a Wearer,
     cores: [Core; 6],
@@ -132,7 +161,7 @@ impl Plane {
     }
 }
 
-fn enum_sets(cap: u32, gems: &[Gem]) -> Vec<Set> {
+pub(super) fn enum_sets(cap: u32, gems: &[Gem]) -> Vec<Set> {
     fn rec(gems: &[Gem], start: usize, s: Set, cap: u32, out: &mut Vec<Set>) {
         out.push(s);
         if s.n == 4 {
@@ -140,7 +169,14 @@ fn enum_sets(cap: u32, gems: &[Gem]) -> Vec<Set> {
         }
         for i in start..gems.len() {
             let g = &gems[i];
-            if s.e + g.req <= cap {
+            // Of gems that are the same, copies in a row will do: another core can take the next ones.
+            let skips = i > start
+                && gems[i - 1] == *g
+                && gems[..i - 1]
+                    .iter()
+                    .enumerate()
+                    .any(|(j, x)| x == g && s.m >> j & 1 == 1);
+            if s.e + g.req <= cap && !skips {
                 let t = Set {
                     m: s.m | 1u128 << i,
                     v: 0.0,
@@ -182,22 +218,22 @@ struct Rule<'a> {
 }
 
 fn pairs(
-    l1: &[Set],
-    l2: &[Set],
+    l1: &Lists,
+    l2: &Lists,
     x: u128,
     mut thr: f64,
     rule: Rule,
     f: &mut dyn FnMut(&Set, &Set) -> f64,
 ) -> f64 {
-    let m2 = l2.iter().find(|c| c.m & x == 0).unwrap().v;
-    for b in l1 {
+    let m2 = l2.sets[l2.without(x)].v;
+    for b in &l1.sets[l1.without(x)..] {
         if b.v + m2 <= thr {
             break;
         }
         if b.m & x != 0 || rule.cap1.is_some_and(|a| gt(b, a)) {
             continue;
         }
-        for c in l2 {
+        for c in &l2.sets[l2.without(x | b.m)..] {
             if b.v + c.v <= thr {
                 break;
             }
@@ -211,25 +247,21 @@ fn pairs(
     thr
 }
 
-fn best_pair(l1: &[Set], l2: &[Set], x: u128) -> (f64, u32, u32) {
-    let mut best = (f64::NEG_INFINITY, 0, 0);
-    let m2 = l2.iter().find(|c| c.m & x == 0).unwrap().v;
-    for (i, b) in l1.iter().enumerate() {
+/// the best disjoint pair without some gems, if it is any better than `over`; else that
+pub(super) fn best_pair(l1: &Lists, l2: &Lists, x: u128, over: f64) -> (f64, u32, u32) {
+    let mut best = (over, 0, 0);
+    let m2 = l2.sets[l2.without(x)].v;
+    for (i, b) in l1.sets.iter().enumerate().skip(l1.without(x)) {
         if b.v + m2 <= best.0 {
             break;
         }
         if b.m & x != 0 {
             continue;
         }
-        for (j, c) in l2.iter().enumerate() {
-            if b.v + c.v <= best.0 {
-                break;
-            }
-            if c.m & (x | b.m) != 0 {
-                continue;
-            }
-            best = (b.v + c.v, i as u32, j as u32);
-            break;
+        let j = l2.without(x | b.m);
+        let v = b.v + l2.sets[j].v;
+        if v > best.0 {
+            best = (v, i as u32, j as u32);
         }
     }
     best
@@ -238,13 +270,13 @@ fn best_pair(l1: &[Set], l2: &[Set], x: u128) -> (f64, u32, u32) {
 // top: a bound on the best disjoint pair from l[1] x l[2]
 // tw: identical cores (0-1, 1-2, 0-2); mirrored layouts are listed once
 fn triples(
-    l: [&[Set]; 3],
+    l: [&Lists; 3],
     tw: [bool; 3],
     top: f64,
     mut thr: f64,
     f: &mut dyn FnMut([&Set; 3]) -> f64,
 ) -> f64 {
-    for a in l[0] {
+    for a in &l[0].sets {
         if a.v + top <= thr {
             break;
         }
@@ -263,12 +295,79 @@ fn triples(
 
 impl<'a> Pack<'a> {
     pub fn new(wearer: &'a Wearer, cores: &[Core; 6], gems: &[Vec<Gem>; 2]) -> Pack<'a> {
-        let gems = [prune(&gems[0]), prune(&gems[1])];
+        // move the tangent to the additive optimum's totals, then settle
+        let core = cores.iter().fold([0.0; 6], |a, c| add(a, c.stats[17]));
+        Pack::from(wearer, cores, gems, ([40; 3], core), 4)
+    }
+
+    /// The same for gems much like those of another grid: its tangent will do.
+    pub fn near(&self, gems: &[Vec<Gem>; 2]) -> Pack<'a> {
+        let at = |a: Side, b: Side| {
+            let st = [0, 1, 2].map(|s| a.st[s] + b.st[s]);
+            (st, add(a.core, b.core))
+        };
+        let at = at(self.best[0].side, self.best[1].side);
+        Pack::from(self.wearer, &self.cores, gems, at, 1)
+    }
+
+    /// Without some gems of a side that the best grid doesn't use.
+    pub fn drop_spares(&mut self, h: usize, spares: &[Gem]) {
+        let mut out = 0u128;
+        let used = self.best[h].m.iter().fold(0, |a, m| a | m);
+        for g in spares {
+            let of = |i: &usize| self.gems[h][*i] == *g && (used | out) >> i & 1 == 0;
+            // or it was of no use from the start
+            if let Some(i) = (0..self.gems[h].len()).rfind(of) {
+                out |= 1 << i;
+            }
+        }
+        if out == 0 {
+            return;
+        }
+        // the places of the rest, closer together
+        let on: Vec<usize> = (0..self.gems[h].len())
+            .filter(|i| out >> i & 1 == 0)
+            .collect();
+        let place = |m: u128| -> u128 {
+            let bits = on.iter().enumerate().filter(|(_, i)| m >> **i & 1 == 1);
+            bits.map(|(k, _)| 1 << k).sum()
+        };
+        for c in 3 * h..3 * h + 3 {
+            let mut sets = std::mem::take(&mut self.cl[c].sets);
+            sets.retain(|s| s.m & out == 0);
+            sets.iter_mut().for_each(|s| s.m = place(s.m));
+            self.cl[c] = Lists::new(sets, on.len());
+        }
+        self.best[h].m = self.best[h].m.map(place);
+        self.gems[h] = on.iter().map(|i| self.gems[h][*i]).collect();
+        self.pmaxes(h);
+        let (log, best) = (self.log, self.best);
+        let mut b = self.ub;
+        b[h] = self.side_best(h);
+        self.top(b);
+        if log > self.log {
+            (self.log, self.best) = (log, best);
+        }
+        self.settle();
+    }
+
+    fn from(
+        wearer: &'a Wearer,
+        cores: &[Core; 6],
+        gems: &[Vec<Gem>; 2],
+        (mut l, mut core): ([u32; 3], Stats),
+        rounds: usize,
+    ) -> Pack<'a> {
+        let mut gems = [prune(&gems[0]), prune(&gems[1])];
+        gems.iter_mut().for_each(|g| g.sort());
         assert!(
             gems[0].len() <= 128 && gems[1].len() <= 128,
             "too many gems"
         );
-        let cl = [0, 1, 2, 3, 4, 5].map(|c| Lists::new(enum_sets(cores[c].energy, &gems[c / 3])));
+        let cl = [0, 1, 2, 3, 4, 5].map(|c| {
+            let mine = &gems[c / 3];
+            Lists::new(enum_sets(cores[c].energy, mine), mine.len())
+        });
         let dummy = Lay::default();
         let mut p = Pack {
             wearer,
@@ -286,9 +385,6 @@ impl<'a> Pack<'a> {
             log: f64::NEG_INFINITY,
             best: [dummy; 2],
         };
-        // move the tangent to the additive optimum's totals, then settle
-        let mut l = [40; 3];
-        let mut core = cores.iter().fold([0.0; 6], |a, c| add(a, c.stats[17]));
         let mut b;
         let mut it = 0;
         loop {
@@ -297,7 +393,7 @@ impl<'a> Pack<'a> {
             let nl = [0, 1, 2].map(|s| b[0].side.st[s] + b[1].side.st[s]);
             let nc = add(b[0].side.core, b[1].side.core);
             it += 1;
-            if (nl, nc) == (l, core) || it == 4 {
+            if (nl, nc) == (l, core) || it == rounds {
                 break;
             }
             (l, core) = (nl, nc);
@@ -351,7 +447,7 @@ impl<'a> Pack<'a> {
                 s.v = cv[s.pt as usize] + (0..3).map(|k| w[k] * s.st[k] as f64).sum::<f64>();
             }
             sets.sort_unstable_by(|a, b| b.v.partial_cmp(&a.v).unwrap());
-            self.cl[c] = Lists::new(sets);
+            self.cl[c] = Lists::new(sets, self.gems[c / 3].len());
         }
         self.pmaxes(0);
         self.pmaxes(1);
@@ -361,8 +457,8 @@ impl<'a> Pack<'a> {
         for ci in 0..3 {
             let o: Vec<usize> = (0..3).filter(|&x| x != ci).map(|x| 3 * h + x).collect();
             self.pmax[3 * h + ci] = pairs(
-                &self.cl[o[0]].sets,
-                &self.cl[o[1]].sets,
+                &self.cl[o[0]],
+                &self.cl[o[1]],
                 0,
                 f64::NEG_INFINITY,
                 Rule::default(),
@@ -387,8 +483,8 @@ impl<'a> Pack<'a> {
         }
     }
 
-    fn lists(&self, h: usize) -> [&[Set]; 3] {
-        [0, 1, 2].map(|c| &self.cl[3 * h + c].sets[..])
+    fn lists(&self, h: usize) -> [&Lists; 3] {
+        [0, 1, 2].map(|c| &self.cl[3 * h + c])
     }
 
     // identical cores
@@ -447,7 +543,7 @@ impl<'a> Pack<'a> {
     }
 
     fn settle(&mut self) {
-        self.lthr = [0, 1].map(|h| self.log - self.k - self.u[1 - h] - MARGIN);
+        self.lthr = [0, 1].map(|h| self.log - self.k - self.u[1 - h]);
         let lays = [0, 1].map(|h| self.side_above(h, self.lthr[h]));
         let (log, best) = self.cross(&lays[0], &lays[1], self.log, self.best);
         self.log = log;
@@ -495,8 +591,9 @@ impl<'a> Pack<'a> {
                     if v + self.pmax[c] <= thr {
                         continue;
                     }
-                    let (l1, l2) = (&self.cl[oc[0]].sets, &self.cl[oc[1]].sets);
-                    let (cv, xi, yi) = *self.cl[c].comp[i].get_or_init(|| best_pair(l1, l2, r.m));
+                    let (l1, l2) = (&self.cl[oc[0]], &self.cl[oc[1]]);
+                    let (cv, xi, yi) =
+                        *self.cl[c].comp[i].get_or_init(|| best_pair(l1, l2, r.m, f64::MIN));
                     if v + cv <= thr {
                         continue;
                     }
@@ -510,7 +607,7 @@ impl<'a> Pack<'a> {
                     };
                     if best_only {
                         let mut s = [&t; 3];
-                        let (mut j, others) = (0, [&l1[xi as usize], &l2[yi as usize]]);
+                        let (mut j, others) = (0, [&l1.sets[xi as usize], &l2.sets[yi as usize]]);
                         for k in 0..3 {
                             if k != ci {
                                 s[k] = others[j];
@@ -522,26 +619,19 @@ impl<'a> Pack<'a> {
                         continue;
                     }
                     let t0 = thr;
-                    pairs(
-                        &self.cl[oc[0]].sets,
-                        &self.cl[oc[1]].sets,
-                        r.m,
-                        thr - v,
-                        rule,
-                        &mut |x, y| {
-                            let mut s = [x, x, x];
-                            s[ci] = &t;
-                            let (mut j, others) = (0, [x, y]);
-                            for k in 0..3 {
-                                if k != ci {
-                                    s[k] = others[j];
-                                    j += 1;
-                                }
+                    pairs(l1, l2, r.m, thr - v, rule, &mut |x, y| {
+                        let mut s = [x, x, x];
+                        s[ci] = &t;
+                        let (mut j, others) = (0, [x, y]);
+                        for k in 0..3 {
+                            if k != ci {
+                                s[k] = others[j];
+                                j += 1;
                             }
-                            out.push(self.lay(h, s));
-                            t0 - v
-                        },
-                    );
+                        }
+                        out.push(self.lay(h, s));
+                        t0 - v
+                    });
                 }
             }
         }
@@ -772,6 +862,43 @@ mod tests {
             req: rng.random_range(3..=5),
             pt: rng.random_range(3..=5),
             st,
+        }
+    }
+
+    /// a grid from another's, by one more gem or without its spares, is as if made anew; many gems the same too
+    #[test]
+    fn near_grids_are_the_same() {
+        let mut rng = StdRng::seed_from_u64(5);
+        let one = Gem {
+            req: 4,
+            pt: 5,
+            st: [5, 5, 0],
+        };
+        for i in 0..40 {
+            let w = wearer([Role::Dps, Role::Support][i % 2]);
+            let cores = crate::astrogems::tests::cores(&w, 1 + i % 3);
+            // up to three quarters the same
+            let mut gems = [0, 1].map(|_| {
+                let gem = |k: usize| if k < i / 4 { one } else { strong(&mut rng) };
+                (0..14).map(gem).collect::<Vec<_>>()
+            });
+            let all = Pack::new(&w, &cores, &gems);
+            let last = gems[i % 2].pop().unwrap();
+            let less = Pack::new(&w, &cores, &gems);
+            gems[i % 2].push(last);
+            assert!((less.near(&gems).ln_cp() - all.ln_cp()).abs() < 1e-12);
+            let (used, mut few) = (all.used(), less.near(&gems));
+            for h in 0..2 {
+                let mut spares = few.gems[h].clone();
+                for g in &used[h] {
+                    if let Some(k) = spares.iter().position(|x| x == g) {
+                        spares.remove(k);
+                    }
+                }
+                few.drop_spares(h, &spares);
+            }
+            assert!((few.ln_cp() - all.ln_cp()).abs() < 1e-12);
+            assert!((few.ln_cp() - Pack::new(&w, &cores, &few.gems).ln_cp()).abs() < 1e-12);
         }
     }
 

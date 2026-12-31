@@ -12,9 +12,9 @@ The user decides what to run and when; nothing starts, Avon least of all, withou
 
 Settled, don't take up again without a new reason: going back, and anything about slots, scrolls or sure upgrades with nothing owned (2% at most is left, proved: "How far from the best"). So is the order of play, which one rule works out from measurements. What was tried for the order and for buying gems, and didn't help, is in their sections.
 
-Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets, owned scrolls, manuals and polishing; policies that choose which gems to buy, with fusion and crafting from shards (gap 9b).
+Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets, owned scrolls, manuals and polishing; policies that choose which gems to buy (`Act::Buy`, scored since 2026-12-31), with fusion and crafting from shards (gap 9b).
 
-Smaller, if they turn out to matter: owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows that some honing is done early (gap 7).
+Smaller, if they turn out to matter: a rule for gems that knows the target (gap 8d), owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows that some honing is done early (gap 7).
 
 **Nearer bounds still** (gap 5; `../theory/README.md`, "Known gaps" 1 and 2): for gems on weak grids, buying as a walk to what a gain costs at least (tried on single targets: 10 to 15% higher); for honing, guesses that depend on the stock left too.
 
@@ -27,7 +27,7 @@ Smaller, if they turn out to matter: owned gems cut against what is really still
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **What the planner does it also notes** (`Luck::done`), so that `game.rs` can play it again: `policies again` after any change to a play, it must come to the same gold. A new rule of the game goes into `game.rs` first.
 - **Owned stock** is used first and worth nothing left over. Honing materials may have several prices, for what could be sold and for listings (`Market::with`, README "Several prices for a material").
-- **Gems are bought by what they add now** ("Buying astrogems"). Rules that look ahead need learned numbers and save 0.1% of all gold. Owned ones are cut first, in the same run ("Owned astrogems").
+- **Gems are bought by three rules,** a set of runs each, and the plan takes the cheapest for its target ("Buying astrogems"). Owned ones are cut first, in the same run ("Owned astrogems").
 - **Which system is next is worked out,** not listed ("In which order", `order.rs`): the one with the most luck for its flexibility, asked again after each. A fixed order (relic and seal, gems, accessories, all honing last) is only 0.2 to 0.3% dearer today, but would have to be checked again whenever the game changes. A play goes back to what it left where that saves gold, which is hardly ever ("Going back").
 - **A new system needs three things for that:** how to play it at a price of CP, told what is to pay after it (`planned` in `gate.rs`); its mean gain and luck by price, played alone (`measure.rs`); and its owned input used first. If a stock is shared with what is done last, as with honing, the part on owned stock is a system of its own.
 - **Before optimizing another system,** look in the patch notes and the client's texts for a button like consecutive honing: a strategy that needs a decision the game does not offer in one press will not be followed.
@@ -38,6 +38,8 @@ Proved about the game's own rules, at any prices (Propositions 15 and 16): with 
 
 ## Decided (user)
 
+- **Heuristics have to hold for every starting grid,** bare to almost perfect, or be split by how strong it is; typical players are not enough (2026-12-31).
+- **The mean comes first,** the spread of gold matters little (2026-12-31).
 - **General before good on our accounts** (2026-12-28): made-up stock, progress, prices and systems to test on, few or no learned constants, no goal for how near the best. How long it takes matters only for production.
 - **Owned gems, free to cut or not,** are both to be covered (2026-12-28): the West has some that cost silver, Korea none.
 - **Every owned astrogem counts as unopened** (2026-12-28): type and rarity only. Reading the first two effects off opened ones is too much to ask of a player, so they matter to the cutting advice alone; what that loses isn't to be measured.

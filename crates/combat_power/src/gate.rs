@@ -2,7 +2,9 @@
 //! needs to know is how much CP is still needed: `Need`, gold by % CP (100 × ln) still to gain, one for every
 //! target. Sure upgrades (honing, skill gems, books) make the first (`Sure`); a system of luck turns one into the
 //! next (`Slot::over`, `Runs::over`), the last applied being played first.
-use crate::astrogems::run::Stretch;
+use crate::astrogems::run::{Buyer, Own, Stretch};
+use crate::astrogems::ways::Book;
+use crate::astrogems::{Core, buy};
 use crate::character::{ACCESSORIES, ARMOUR, Character, TREASURES};
 use crate::cp::Part;
 use crate::game::Act;
@@ -22,14 +24,14 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::Deserialize;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
 /// step of `Need` in % CP
 pub const STEP: f64 = 0.02;
 /// how far in % CP runs of buying gems are kept
-pub const GEMS_FAR: f64 = 30.0;
+pub const GEMS_FAR: f64 = 60.0;
 /// step in % CP of the least that gains by gems cost
 pub const LEAST: f64 = 0.005;
 /// grid points a standard deviation that the use of an owned material is followed on
@@ -1691,7 +1693,7 @@ type Ahead = (f64, Vec<f64>);
 /// By steps gained by gems: mean gold still to pay, and where buying is likely to stop and what 1% CP costs there.
 pub struct Left {
     pub on: Vec<f64>,
-    stops: Vec<(usize, f64)>,
+    pub stops: Vec<(usize, f64)>,
 }
 
 /// stretches that a state goes by, if there are as many this near in % CP, and the fewest
@@ -1707,14 +1709,44 @@ fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
+/// runs of gems to plan by, of every rule
+pub const PLANNED: u64 = 64;
+
 impl Runs {
-    /// From a file of `gate runs`, `gate caps` and `gate least`, by CP: half the runs to plan by (`RUNS=32`: so many of
-    /// them at most), half to play.
+    /// Runs for a character as it is, so many to be played, with these owned gems, until 1% CP costs `most` or so much is
+    /// gained. Some 5 ms a gem kept, and 10 s for the prices, of one thread.
+    pub fn made(
+        c: &Character,
+        market: &Market,
+        book: &Book,
+        own: Own,
+        play: u64,
+        (most, far): (f64, f64),
+        seed: u64,
+    ) -> Runs {
+        let (wearer, cores, worn) = buy::worn(c);
+        if cores.iter().all(|c| *c == Core::NONE) {
+            return Runs::default();
+        }
+        let mut buyer = Buyer::new(&wearer, cores, &worn, buy::prices(market), book);
+        buyer.far = far.min(GEMS_FAR);
+        let all = buyer.played(&worn, own, most, (PLANNED, play), seed);
+        let by = all.into_iter().map(|[plan, play]| Played::new(plan, play));
+        Runs {
+            by: by.collect(),
+            ..Default::default()
+        }
+    }
+
+    /// From a file of `gate runs`, `gate caps` and `gate least`, by CP: the first runs to plan by, half of them at most
+    /// (`RUNS=32`: so many), the others to play.
     pub fn read(file: &str) -> HashMap<i64, Runs> {
-        let some = std::env::var("RUNS").map_or(usize::MAX, |x| x.parse().unwrap());
+        let some = std::env::var("RUNS").map_or(PLANNED as usize, |x| x.parse().unwrap());
         #[derive(Deserialize)]
         struct Line {
             cp: f64,
+            #[serde(default)]
+            rule: usize,
             #[serde(default)]
             seed: u64,
             #[serde(default)]
@@ -1724,45 +1756,45 @@ impl Runs {
             #[serde(default)]
             least: Vec<Vec<f64>>,
         }
-        type Of = (Vec<(u64, Vec<Stretch>)>, Vec<(f64, f64)>, Vec<Vec<f64>>);
+        // by rule, runs and their numbers
+        type Sets = BTreeMap<usize, Vec<(u64, Vec<Stretch>)>>;
+        type Of = (Sets, Vec<(f64, f64)>, Vec<Vec<f64>>);
         let mut by: HashMap<i64, Of> = HashMap::new();
         for l in std::fs::read_to_string(file).unwrap().lines() {
             let line: Line = serde_json::from_str(l).unwrap();
             let mine = by.entry(line.cp.round() as i64).or_default();
             mine.1.extend(line.most);
             mine.2.extend(line.least);
-            mine.0.extend(line.run.map(|run| {
-                let stretch = |(x, came, mut ways, luck): ([f64; 5], _, Vec<(f64, f64)>, _)| {
-                    let sum: f64 = ways.iter().map(|w| w.0).sum();
-                    ways.iter_mut().for_each(|w| w.0 /= sum);
-                    let [price, from, gain, gems, gold] = x;
-                    Stretch {
-                        price,
-                        from,
-                        gain,
-                        gems,
-                        gold,
-                        ways,
-                        came,
-                        lucky: luck,
-                        ..Default::default()
-                    }
-                };
-                (line.seed, run.into_iter().map(stretch).collect())
-            }));
+            let Some(run) = line.run else { continue };
+            let stretch = |(x, came, mut ways, luck): ([f64; 5], _, Vec<(f64, f64)>, _)| {
+                let sum: f64 = ways.iter().map(|w| w.0).sum();
+                ways.iter_mut().for_each(|w| w.0 /= sum);
+                let [price, from, gain, gems, gold] = x;
+                Stretch {
+                    price,
+                    from,
+                    gain,
+                    gems,
+                    gold,
+                    ways,
+                    came,
+                    lucky: luck,
+                    ..Default::default()
+                }
+            };
+            let set = mine.0.entry(line.rule).or_default();
+            set.push((line.seed, run.into_iter().map(stretch).collect()));
         }
-        let runs = |(cp, (mut runs, mut most, least)): (i64, Of)| {
-            most.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let set = |mut runs: Vec<(u64, Vec<Stretch>)>| {
             // short ones are first in the file
             runs.sort_by_key(|r| r.0);
             let mut runs: Vec<_> = runs.into_iter().map(|r| r.1).collect();
-            let play = runs.split_off(runs.len() / 2);
-            runs.truncate(some);
-            let by = if play.is_empty() {
-                vec![]
-            } else {
-                vec![Played::new(runs, play)]
-            };
+            let play = runs.split_off(some.min(runs.len() / 2));
+            Played::new(runs, play)
+        };
+        let runs = |(cp, (sets, mut most, least)): (i64, Of)| {
+            most.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let by = sets.into_values().map(set).collect();
             (cp, Runs { by, most, least })
         };
         by.into_iter().map(runs).collect()
@@ -2603,6 +2635,9 @@ pub struct Paid {
     pub gold: f64,
     /// the same mean with the luck taken off (`Luck::pick`)
     pub score: f64,
+    /// By run of gems that could have been played: gold for those and planned after them, luck taken off. The score has
+    /// their mean, so plays that are scored by the same runs share an error (`judged`).
+    pub runs: Vec<f64>,
     /// by the changes of plan, as planned
     pub saved: f64,
     /// After the gems and after every slot: the score so far and what the plan says is still to pay. Where it moves
@@ -2613,6 +2648,29 @@ pub struct Paid {
     pub back: Vec<Back>,
     /// % CP that infusion and gems left to the sure upgrades
     pub left: f64,
+}
+
+/// Mean score of some plays and its error: that of the plays, and that of the runs of gems they share.
+pub fn judged(plays: &[Paid]) -> (f64, f64) {
+    let of = |v: &[f64]| {
+        let n = v.len() as f64;
+        let mean = v.iter().sum::<f64>() / n;
+        let var = v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n;
+        (mean, var / (n - 1.0).max(1.0))
+    };
+    let (mean, alone) = of(&plays.iter().map(|p| p.score).collect::<Vec<_>>());
+    let runs = by_run(plays);
+    let shared = if runs.is_empty() { 0.0 } else { of(&runs).1 };
+    (mean, (alone + shared).sqrt())
+}
+
+/// `Paid::runs`, the mean over plays; a play without gems counts as 0
+pub fn by_run(plays: &[Paid]) -> Vec<f64> {
+    let mut all = vec![0.0; plays.iter().map(|p| p.runs.len()).max().unwrap_or(0)];
+    for p in plays {
+        (all.iter_mut().zip(&p.runs)).for_each(|(a, x)| *a += x / plays.len() as f64);
+    }
+    all
 }
 
 /// Going back once: to which slot in the order they were worked at, or the gems after them; infusions, % CP it gave, and
@@ -2814,7 +2872,14 @@ fn spend(
                 let go = |run: &[Stretch]| runs.go_on(run, &left, &stage.after, need, 0.0);
                 if let Some(k) = luck.nth(runs.play.len()) {
                     let ((gold, gain, off), n) = go(&runs.play[k]);
-                    luck.off += dot(take, off);
+                    // The mean over all runs, from here to what is to pay after the gems, instead of what this one comes to.
+                    let each = runs.play.iter().map(|r| {
+                        let (gold, gain, off) = go(r).0;
+                        gold - dot(take, off) + stage.after.at(need - gain)
+                    });
+                    seen.runs = each.collect();
+                    let mean = seen.runs.iter().sum::<f64>() / seen.runs.len() as f64;
+                    luck.off += dot(take, off) + seen.runs[k] - mean;
                     bought = Some((set, k, gain, n));
                     luck.done.extend((0..n).map(|_| Act::Run(set)));
                     (gold, gain)

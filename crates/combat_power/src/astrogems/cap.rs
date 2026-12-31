@@ -300,6 +300,13 @@ impl Cap {
         [0, 1].map(|h| self.sides[h].best(&own[h]).1)
     }
 
+    /// The plane at a price of CP: willpower and gold by points of the cores of a side, and gold for a level of each effect.
+    pub fn plane(&self, side: usize, price: f64) -> (Vec<(u32, [f64; 21])>, [f64; 3]) {
+        let (s, by) = (&self.sides[side], price / self.g);
+        let cores = s.cores.iter().map(|c| (c.0, c.1.map(|x| x * by)));
+        (cores.collect(), s.effect.map(|x| x * by))
+    }
+
     /// gold that a gem on a side is worth in the end, at most
     pub fn worth(&self, side: usize, r: &Rates, g: &Gem) -> f64 {
         self.sides[side].worth(r, g).max(0.0)

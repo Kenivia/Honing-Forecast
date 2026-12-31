@@ -137,7 +137,15 @@ pub fn gains(pack: &packer::Pack) -> Gains {
     })
 }
 
+/// The first ways of a book serve nearly as well as all (`gem_score thin` puts them there).
+const FEW: usize = 200;
+
 impl Book {
+    /// what is enough for prices, which take thousands of looks at the book
+    pub fn few(&self) -> Book {
+        Book(self.0.iter().take(FEW).cloned().collect())
+    }
+
     pub fn of(&self, base: usize, rarity: usize) -> impl Iterator<Item = (usize, &Way)> {
         let all = self.0.iter().enumerate();
         all.filter(move |(_, w)| w.base == base && w.rarity == rarity)

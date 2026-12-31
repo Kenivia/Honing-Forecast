@@ -4,15 +4,20 @@
 //! the mean gold, with good and with senseless guesses, and must not be with slightly wrong chances.
 //! `again <runs file> <plays>`: the planner's plays done again act by act on the same luck: the same gold and there.
 //! `compare <runs file> <plays>`: whole plays of all of them; with an empty file no astrogems are bought.
+//! `gems <price> <plays>`: gems bought one by one in the game against the planner's runs, by every rule.
 //! `EVERY=4` for a part of the cases, `ONLY=greedy,random` for some policies, `CP` for one account.
 use hf_cp::accounts::Account;
-use hf_cp::game::{Game, Guess, Owned, Paid, coins, scores};
+use hf_cp::astrogems::run::{Buyer, RULES};
+use hf_cp::astrogems::ways::Book;
+use hf_cp::astrogems::{Core, buy};
+use hf_cp::game::{Act, Game, Guess, Owned, Paid, coins, scores};
 use hf_cp::gate::{Need, Rule, Runs, Sure, Within, infused, slots};
 use hf_cp::luck::{Luck, Spoil, every};
-use hf_cp::policies::{Again, SIMPLE, play, simple};
+use hf_cp::policies::{Again, Gems, Policy, SIMPLE, play, simple};
 use hf_cp::system::{Market, Stock};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
+use rayon::prelude::*;
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -119,7 +124,7 @@ fn small(file: &str) {
                         done &= every(limit, spoil, one, |q, paid: Paid, _| {
                             mean[0] += q;
                             mean[1] += q * paid.gold;
-                            mean[2] += q * paid.score(&[1.0; 5]);
+                            mean[2] += q * paid.score(&[1.0; hf_cp::game::LUCKS]);
                             ways += 1;
                             start.elapsed().as_secs_f64() < most
                         });
@@ -245,10 +250,91 @@ fn whole(file: &str, count: u64, again: bool) {
     });
 }
 
+/// Gems bought one by one in the game as the planner's runs buy them, until 1% CP costs `price`: gold less what the CP is
+/// worth at that price, by the game, by its score, and by the runs, each with its error.
+fn gems(price: f64, plays: u64) {
+    let market = Market::korea();
+    let book = Book::read(concat!(
+        env!("HF_ROOT"),
+        "/research/combat-power-gate/results/ways.bin"
+    ));
+    for a in accounts() {
+        let c = &a.character;
+        let (wearer, cores, worn) = buy::worn(c);
+        if cores.iter().all(|x| *x == Core::NONE)
+            || std::env::var("CP").is_ok_and(|x| x.parse() != Ok(c.cp.round()))
+        {
+            continue;
+        }
+        let mut buyer = Buyer::new(&wearer, cores, &worn, buy::prices(&market), &book);
+        for rule in RULES {
+            buyer.rule = rule;
+            let mean = |v: &[f64]| {
+                let n = v.len() as f64;
+                let m = v.iter().sum::<f64>() / n;
+                (
+                    m,
+                    (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n / (n - 1.0)).sqrt(),
+                )
+            };
+            let runs: Vec<f64> = (0..plays)
+                .into_par_iter()
+                .map(|k| {
+                    buyer
+                        .run(&worn, price, k, &[])
+                        .iter()
+                        .map(|s| s.gold - price * s.gain)
+                        .sum()
+                })
+                .collect();
+            let none = Runs::default();
+            let play_one = |k: u64| {
+                let game = Game::new(
+                    c,
+                    Owned::default(),
+                    &market,
+                    &none,
+                    1e3,
+                    Guess::Price(price),
+                );
+                let mut game = game.buying(&buyer);
+                let start = game.need();
+                let paid = play(&mut game, &mut Gems::new(price, Nothing), Luck::new(1, k));
+                let worth = price * (start - game.need());
+                (
+                    Paid {
+                        gold: paid.gold - worth,
+                        ..paid
+                    },
+                    paid.gold,
+                )
+            };
+            let all: Vec<(Paid, f64)> = (0..plays).into_par_iter().map(play_one).collect();
+            let paid: Vec<Paid> = all.iter().map(|x| x.0).collect();
+            let raw: Vec<f64> = paid.iter().map(|p| p.gold).collect();
+            let gold: Vec<f64> = all.iter().map(|x| x.1).collect();
+            println!(
+                "{}",
+                json!({"cp": c.cp.round(), "rule": format!("{rule:?}"), "paid": mean(&gold), "net by the runs": mean(&runs), "net in the game": mean(&raw), "score": mean(&scores(&paid))})
+            );
+        }
+    }
+}
+
+/// gives up
+struct Nothing;
+
+impl Policy for Nothing {
+    fn act(&mut self, _: &Game) -> Option<Act> {
+        None
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match &*args[0] {
         "every" => small(&args[1]),
+        "gems" => gems(args[1].parse().unwrap(), args[2].parse().unwrap()),
         mode => whole(&args[1], args[2].parse().unwrap(), mode == "again"),
     }
 }

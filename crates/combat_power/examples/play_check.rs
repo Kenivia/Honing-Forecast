@@ -6,14 +6,18 @@
 //! planning again. The plays are set beforehand: stopping by time favours cases of short plays, so of cheap ones.
 //! `error <runs file>`: how much the luck of the gem runs leaves in a plan: the same accounts planned by either half of them.
 use hf_cp::accounts::Account;
+use hf_cp::astrogems::run::Own;
+use hf_cp::astrogems::ways::Book;
+use hf_cp::character::Character;
 use hf_cp::gate::*;
 use hf_cp::luck::{Luck, Spoil, every};
 use hf_cp::system::{Market, Stock};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use serde_json::json;
-use std::sync::Mutex;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 fn work(count: usize, job: impl Fn(usize) + Sync) {
@@ -155,6 +159,29 @@ fn small(file: &str) {
     });
 }
 
+/// Runs of gems for an account: from a file, or `MADE=512`: made for the character as it is, so many to play.
+fn runs_for(gems: &HashMap<i64, Runs>, cp: f64, c: &Character, market: &Market) -> Runs {
+    let Ok(play) = std::env::var("MADE") else {
+        return gems.get(&(cp.round() as i64)).cloned().unwrap_or_default();
+    };
+    static BOOK: LazyLock<Book> = LazyLock::new(|| {
+        let file = concat!(
+            env!("HF_ROOT"),
+            "/research/combat-power-gate/results/ways.bin"
+        );
+        Book::read(&std::env::var("BOOK").unwrap_or(file.to_string()))
+    });
+    Runs::made(
+        c,
+        market,
+        &BOOK,
+        Own::default(),
+        play.parse().unwrap(),
+        (5e6, 10.0),
+        cp as u64,
+    )
+}
+
 fn noise(file: &str, count: u64) {
     let only = |k: &str, v: &str| std::env::var(k).map_or(true, |x| x == v);
     let accounts: Vec<Account> = Account::read().into_iter().filter(|a| !a.held).collect();
@@ -184,10 +211,9 @@ fn noise(file: &str, count: u64) {
         let mut rng = StdRng::seed_from_u64(a as u64);
         let c = infused(&accounts[a].character, &market, 1e6, &mut rng);
         let stock = owned(&accounts[a], part);
-        let runs = gems
-            .get(&(accounts[a].character.cp.round() as i64))
-            .cloned()
-            .unwrap_or_default();
+        let t = Instant::now();
+        let runs = runs_for(&gems, accounts[a].character.cp, &c, &market);
+        let making = t.elapsed().as_secs_f64();
         let mut slots = slots(&c, &market, true);
         // honing by groups has a plan of its own
         let sure = Sure::new(&c, &market, &stock, 6, 8.0);
@@ -209,23 +235,27 @@ fn noise(file: &str, count: u64) {
                 let (rule, with) = (&rules[by], with[by]);
                 let planned = rule.gold(need, &mut slots, with);
                 let mut plays = vec![];
+                let mut all = vec![];
                 let mut along = vec![];
                 let mut back = vec![];
                 for k in 0..count {
                     let luck = &mut Luck::new(case, k);
                     let p = play(&c, rule, &mut slots, with, need, again, luck);
                     plays.push([p.gold, p.score, p.saved]);
-                    along.push(p.along);
-                    back.push(p.back);
+                    along.push(p.along.clone());
+                    back.push(p.back.clone());
+                    all.push(p);
                 }
+                let runs: Vec<f64> = by_run(&all).iter().map(|x| x.round()).collect();
                 rows.push(json!({"need": need, "way": name, "planned": planned,
-                    "seconds": t.elapsed().as_secs_f64(), "plays": plays, "along": along, "back": back}));
+                    "seconds": t.elapsed().as_secs_f64(), "plays": plays, "judged": judged(&all), "runs": runs,
+                    "along": along, "back": back}));
             }
         }
         let _lock = out.lock().unwrap();
         println!(
             "{}",
-            json!({"cp": accounts[a].character.cp, "owned": part, "rows": rows})
+            json!({"cp": accounts[a].character.cp, "owned": part, "making": making, "rows": rows})
         );
     });
 }

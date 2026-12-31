@@ -1,6 +1,6 @@
 //! Everything together on the test accounts that are not held out (research/combat-power-gate/README.md).
-//! `gate runs <plays> <most>`: plays buying astrogems up to a price, for all else to use: json lines on stdout; half are
-//! planned by, half played; `FROM=256` adds to those there are. `gate caps` adds the most that gems can save: append it to the same file.
+//! `gate runs <plays> <most>`: buys astrogems up to a price, for all else to use: json lines on stdout; by every rule, so many
+//! runs to be played and `PLANNED` to plan by; `BOOK`: by another book. `gate caps` adds the most that gems can save: append it to the same file.
 //! `gate least` adds the least that gains by gems cost, a curve for each of `TARGETS`: append it too.
 //! `gate coins <runs file> <parts> <plays>`: growth coins split by the rule and in every way of so many parts.
 //! `gate stocks <runs file> <rounds> <plays>`: over a wide range of owned stock, what is really paid with it counted
@@ -10,7 +10,7 @@
 use hf_cp::accounts::Account;
 use hf_cp::astrogems::buy::{self, worn};
 use hf_cp::astrogems::least;
-use hf_cp::astrogems::run::{ASKED, Buyer, Stretch};
+use hf_cp::astrogems::run::{Buyer, Own, Stretch};
 use hf_cp::astrogems::ways::Book;
 use hf_cp::astrogems::{Core, Gem, Wearer};
 use hf_cp::bound::Bounds;
@@ -62,10 +62,11 @@ type Worn = (Wearer, [Core; 6], [Vec<Gem>; 2]);
 
 /// accounts with a core, and who buys gems for each
 fn with_buyers<T>(then: impl FnOnce(&[(Account, Worn)], &[Buyer]) -> T) -> T {
-    let book = Book::read(concat!(
+    let file = concat!(
         env!("HF_ROOT"),
         "/research/combat-power-gate/results/ways.bin"
-    ));
+    );
+    let book = Book::read(&std::env::var("BOOK").unwrap_or(file.to_string()));
     let prices = buy::prices(&Market::korea());
     let all = accounts().into_iter().map(|a| {
         let worn = worn(&a.character);
@@ -80,23 +81,16 @@ fn with_buyers<T>(then: impl FnOnce(&[(Account, Worn)], &[Buyer]) -> T) -> T {
     then(&all, &buyers)
 }
 
-fn runs(plays: usize, most: f64) {
-    let from: usize = std::env::var("FROM").map_or(0, |x| x.parse().unwrap());
+fn runs(plays: u64, most: f64) {
     with_buyers(|all, buyers| {
-        let out = Mutex::new(());
-        work(all.len() * plays, |i| {
-            let (a, seed) = (i % all.len(), from + i / all.len());
-            let t = Instant::now();
-            let luck = 1_000_000 * key(all[a].0.character.cp) as u64 + seed as u64;
-            let mut run = buyers[a].run(&all[a].1.2, most, luck, &ASKED);
-            // no target is that far
-            run.retain(|s| s.from < GEMS_FAR);
+        for ((a, (_, _, worn)), buyer) in all.iter().zip(buyers) {
+            let cp = a.character.cp;
+            let sets = buyer.played(worn, Own::default(), most, (PLANNED, plays), key(cp) as u64);
             let short = |x: f64, by: f64| (x * by).round() / by;
             let of = |s: &Stretch| {
                 let of = |w: &(f64, f64)| [short(w.0, 1e6), short(w.1, 1e5)];
-                let few = s.merged();
-                let ways: Vec<_> = few.ways.iter().map(of).collect();
-                let luck: Vec<f64> = s.luck().iter().map(|x| short(*x, 1.0)).collect();
+                let ways: Vec<_> = s.ways.iter().map(of).collect();
+                let luck: Vec<f64> = s.lucky.iter().map(|x| short(*x, 1.0)).collect();
                 let gold = [
                     short(s.price, 1.0),
                     s.from,
@@ -104,15 +98,18 @@ fn runs(plays: usize, most: f64) {
                     short(s.gems, 1e3),
                     short(s.gold, 1.0),
                 ];
-                json!([gold, few.came, ways, luck])
+                json!([gold, s.came, ways, luck])
             };
-            let run: Vec<_> = run.iter().map(of).collect();
-            let _lock = out.lock().unwrap();
-            println!(
-                "{}",
-                json!({"cp": all[a].0.character.cp, "seed": seed, "seconds": t.elapsed().as_secs_f64(), "run": run})
-            );
-        });
+            for (rule, set) in sets.iter().enumerate() {
+                for (seed, run) in set.iter().flatten().enumerate() {
+                    let run: Vec<_> = run.iter().map(of).collect();
+                    println!(
+                        "{}",
+                        json!({"cp": cp, "rule": rule, "seed": seed, "run": run})
+                    );
+                }
+            }
+        }
     });
 }
 
@@ -291,14 +288,13 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
             let [streaks, upgrades, taps] =
                 [Within::Streak, Within::Never, Within::Tap].map(|w| go(&by_sets, (6, w)));
             let ignored = go(&without, (0, Within::Never));
-            let first = |v: &[Paid]| v.iter().map(|x| x.score).collect::<Vec<f64>>();
             let saved = |v: &[Paid]| mean(&v.iter().map(|x| x.saved).collect::<Vec<f64>>());
             let by = (&with.sure, &runs, &market, &stock);
             let planned = with.rule.gold(need, &mut slots, by);
             paid.push(json!({"need": need, "bound": least.by_price(need).0, "planned": planned,
-                "paid": mean(&first(&counted)), "by streaks": mean(&first(&streaks)), "by upgrades": mean(&first(&upgrades)), "by taps": mean(&first(&taps)),
+                "paid": judged(&counted), "by streaks": judged(&streaks), "by upgrades": judged(&upgrades), "by taps": judged(&taps),
                 "saved": saved(&counted), "saved by upgrades": saved(&upgrades), "saved by taps": saved(&taps),
-                "ignored": mean(&first(&ignored))}));
+                "ignored": judged(&ignored)}));
         }
         let _lock = out.lock().unwrap();
         println!(
@@ -457,12 +453,10 @@ fn coins(file: &str, parts: usize, plays: usize) {
                     let one = |k| {
                         let luck = &mut Luck::new((i as u64) << 8 | needs[n] as u64, k);
                         let again = (6, Within::Groups);
-                        play(&c, &rule, &mut slots, with, needs[n], again, luck).score
+                        play(&c, &rule, &mut slots, with, needs[n], again, luck)
                     };
-                    let gold: Vec<f64> = (0..plays as u64).map(one).collect();
-                    let mean = gold.iter().sum::<f64>() / plays as f64;
-                    let var = gold.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / plays as f64;
-                    paid.push((mean, (var / (plays as f64 - 1.0)).sqrt()));
+                    let all: Vec<Paid> = (0..plays as u64).map(one).collect();
+                    paid.push(judged(&all));
                 }
             }
             of.push(json!({"need": needs[n], "none": none[n], "rule": gold[n], "one": one, "best": best.0[n],
@@ -483,7 +477,7 @@ fn main() {
     let t = Instant::now();
     let number = |i: usize| args[i].parse::<f64>().unwrap();
     match &*args[0] {
-        "runs" => runs(number(1) as usize, number(2)),
+        "runs" => runs(number(1) as u64, number(2)),
         "caps" => caps(),
         "least" => least_curves(),
         "coins" => coins(&args[1], number(2) as usize, number(3) as usize),

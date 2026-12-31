@@ -4,6 +4,8 @@
 use crate::accounts::{Account, Uncut};
 use crate::astrogems::cut::Cutting;
 use crate::astrogems::packer::Pack;
+use crate::astrogems::run::{Buyer, Held};
+use crate::astrogems::ways::{BOUGHT, start_of, types};
 use crate::astrogems::{Core, Gem, Wearer, buy};
 use crate::character::{Character, TREASURES};
 use crate::cp::Part;
@@ -53,6 +55,11 @@ pub enum Act {
     Polish(&'static str),
     /// a polishing line, for a tuning stone
     Tune(usize),
+    /// Buys one uncut astrogem for a side and cuts it by a way in the book, which says its kind. Thrown away if it adds nothing,
+    /// or if asked for kept as a spare, if it is better than those there are. Its cutting costs what it does on average.
+    Buy(usize, usize, bool),
+    /// cuts an owned one so, not begun yet
+    Cut(usize, usize, bool),
     /// buys an uncut astrogem and opens it: side, base cost, rarity
     Uncut(usize, usize, usize),
     /// draws the options of an uncut astrogem
@@ -167,8 +174,10 @@ pub struct State {
     lots: [Lots; HONED],
     /// controllers that can still be bought
     pub for_sale: [usize; 2],
-    /// finished astrogems, by side
+    /// finished astrogems, by side; with a buyer only those worn and a few spares
     pub grid: [Vec<Gem>; 2],
+    /// how often it changed
+    pub changed: usize,
     /// what the grid gives
     grid_part: Part,
     /// % CP gained by gems cut one by one
@@ -193,12 +202,14 @@ pub enum Guess {
 }
 
 /// kinds of luck, each taken off by itself
-pub const LUCKS: usize = 5;
+pub const LUCKS: usize = 6;
 const TAPS: usize = 0;
 const MATERIALS: usize = 1;
 const PHASE: usize = 2;
 const LINES: usize = 3;
 const GEMS: usize = 4;
+/// of a gem, by its price in the end: it can be worth more than it adds now, or be replaced soon
+const GEMS_END: usize = 5;
 
 /// what a play came to
 #[derive(Clone, Copy, Debug)]
@@ -235,6 +246,9 @@ pub struct Game<'a> {
     guess: Guess,
     luck: Luck,
     off: [f64; LUCKS],
+    /// who buys and cuts gems by the book, and the grid at the start and now, as it sees them
+    buyer: Option<&'a Buyer<'a>>,
+    held: [Option<Rc<Held<'a>>>; 2],
     levels: RefCell<HashMap<(usize, usize, usize), Level>>,
     worths: RefCell<[Option<Worths>; 8]>,
 }
@@ -300,6 +314,7 @@ impl<'a> Game<'a> {
             lots: market.lots.clone(),
             for_sale: [A_WEEK; 2],
             grid,
+            changed: 0,
             grid_part: c.grid(),
             cut: 0.0,
             run: None,
@@ -319,14 +334,97 @@ impl<'a> Game<'a> {
             guess,
             luck: Luck::new(0, 0),
             off: [0.0; LUCKS],
+            buyer: None,
+            held: [None, None],
             levels: Default::default(),
             worths: Default::default(),
+        }
+    }
+
+    /// So that gems can be bought and cut by the book. The buyer has to be of this character: it packs the grid by what
+    /// the character had at the start, which is hardly another than by what it has now.
+    pub fn buying(mut self, buyer: &'a Buyer<'a>) -> Game<'a> {
+        let pack = Pack::new(buyer.wearer, &buyer.cores, &self.start.grid);
+        let held = Rc::new(buyer.held(&self.start.grid, pack, self.price()));
+        self.buyer = Some(buyer);
+        self.held = [Some(held.clone()), Some(held)];
+        self
+    }
+
+    /// gems as the buyer has them now, and it
+    pub fn gems(&self) -> Option<(&'a Buyer<'a>, &Held<'a>)> {
+        self.buyer.zip(self.held[1].as_deref())
+    }
+
+    /// gold that the guess has the next 1% CP at
+    fn price(&self) -> f64 {
+        let next = self.need().clamp(1e-3, 1.0);
+        ((self.to_pay(0.0) - self.to_pay(next)) / next).max(1.0)
+    }
+
+    /// Puts a gem into the grid, if that is any better.
+    fn put(&mut self, side: usize, gem: Gem) {
+        self.state.changed += 1;
+        self.state.grid[side].push(gem);
+        let part = if let Some((buyer, held)) = self.gems() {
+            let pack = held.pack.near(&self.state.grid);
+            let held = buyer.held(&self.state.grid, pack, self.price());
+            let part = held.pack.part();
+            self.state.grid = held.gems.clone();
+            self.held[1] = Some(Rc::new(held));
+            part
+        } else {
+            let s = &self.state;
+            let wearer = Wearer::new(self.role, s.total - s.grid_part, self.orb);
+            Pack::new(&wearer, &self.cores, &s.grid).part()
+        };
+        // nobody puts on a worse one
+        let more = part - self.state.grid_part;
+        let gain = self.gain(more);
+        if gain > 0.0 {
+            self.state.total += more;
+            self.state.grid_part += more;
+            self.state.cut += gain;
+        }
+    }
+
+    /// One gem cut by a way, from these start effects or as bought.
+    fn cut_by(&mut self, side: usize, way: usize, start: usize, spares: bool) {
+        let (buyer, held) = self.gems().unwrap();
+        let w = &buyer.book.0[way];
+        let (law, gains) = (&w.law[start], &held.gains[side][w.base]);
+        let gems = &types(w.base).gems;
+        let price = self.price();
+        let cap = buyer.cap(price);
+        let rates = cap.rates(&held.gems);
+        let least = buyer.least_spare(held, side, cap, &rates[side]);
+        let use_of = |i: &usize| {
+            law[*i] > 0.0
+                && (gains[*i] > 0.0 || spares && cap.price(side, &rates[side], &gems[*i]) > least)
+        };
+        // from no use to the best, so that the same luck is about as good whatever the grid
+        let mut kept: Vec<usize> = (0..law.len()).filter(use_of).collect();
+        kept.sort_by(|a, b| gains[*a].total_cmp(&gains[*b]));
+        let mut p: Vec<f64> = kept.iter().map(|i| law[*i] as f64).collect();
+        p.insert(0, (1.0 - p.iter().sum::<f64>()).max(0.0));
+        let none = self.to_pay(0.0);
+        let pay = kept.iter().map(|i| self.to_pay(gains[*i] as f64));
+        let now: Vec<f64> = std::iter::once(none).chain(pay).collect();
+        let worth = |i: &usize| -cap.worth(side, &rates[side], &gems[*i]) * price / cap.g;
+        let end: Vec<f64> = std::iter::once(0.0).chain(kept.iter().map(worth)).collect();
+        self.state.gold += w.gold[start];
+        let x = self.ask(204);
+        let came = self.draw(GEMS, x, &p, &now);
+        self.off[GEMS_END] += self.luck.lucky(&p, &end, came);
+        if came > 0 {
+            self.put(side, gems[kept[came - 1]]);
         }
     }
 
     /// the same from the start with other luck
     pub fn again(&mut self, luck: Luck) {
         (self.state, self.luck, self.off) = (self.start.clone(), luck, [0.0; LUCKS]);
+        self.held[1] = self.held[0].clone();
     }
 
     pub fn ln_cp(&self, part: Part) -> f64 {
@@ -502,6 +600,17 @@ impl<'a> Game<'a> {
                 let line = &s.lines[*i];
                 own.stones[stone_kind(&line.slot)] > 0 && !polishing::is_best(line)
             }
+            Act::Buy(side, way, _) => {
+                let way = self.buyer.and_then(|b| b.book.0.get(*way).map(|w| (b, w)));
+                s.run.is_none()
+                    && way.is_some_and(|(b, w)| b.prices[*side][w.base][w.rarity].is_finite())
+            }
+            Act::Cut(i, way, _) => {
+                let way = self.buyer.and_then(|b| b.book.0.get(*way));
+                cut(i).zip(way).is_some_and(|(c, w)| {
+                    !c.begun() && c.drawn == 0 && (c.base, c.rarity) == (w.base, w.rarity)
+                })
+            }
             Act::Uncut(side, base, rarity) => {
                 s.run.is_none() && buy::prices(self.market)[*side][*base][*rarity].is_finite()
             }
@@ -518,8 +627,8 @@ impl<'a> Game<'a> {
         }
     }
 
-    /// everything that can be done now, but for juice, where only none and all are named, and buying uncut astrogems,
-    /// which no policy chooses yet
+    /// everything that can be done now, but for juice, where only none and all are named, and buying astrogems or cutting
+    /// them by the book, which are too many
     pub fn options(&self) -> Vec<Act> {
         let s = &self.state;
         let mut all: Vec<Act> = vec![];
@@ -679,6 +788,16 @@ impl<'a> Game<'a> {
                 self.state.gold += polishing::reroll_gold(&line.slot);
                 self.line(&line.slot, line.place, Some(i));
             }
+            Act::Buy(side, way, spares) => {
+                let buyer = self.buyer.unwrap();
+                let w = &buyer.book.0[way];
+                self.state.gold += buyer.prices[side][w.base][w.rarity];
+                self.cut_by(side, way, BOUGHT, spares);
+            }
+            Act::Cut(i, way, spares) => {
+                let c = self.state.owned.uncut.remove(i);
+                self.cut_by(c.side, way, start_of(c.effects), spares);
+            }
             Act::Uncut(side, base, rarity) => {
                 self.state.gold += buy::prices(self.market)[side][base][rarity];
                 // any two of the four effects
@@ -711,18 +830,7 @@ impl<'a> Game<'a> {
             }
             Act::Finish(i) => {
                 let c = self.state.owned.uncut.remove(i);
-                let s = &mut self.state;
-                s.grid[c.side].push(c.finished());
-                let wearer = Wearer::new(self.role, s.total - s.grid_part, self.orb);
-                let pack = Pack::new(&wearer, &self.cores, &s.grid);
-                // nobody puts on a worse one
-                let more = pack.part() - s.grid_part;
-                let gain = self.gain(more);
-                if gain > 0.0 {
-                    self.state.total += more;
-                    self.state.grid_part += more;
-                    self.state.cut += gain;
-                }
+                self.put(c.side, c.finished());
             }
             Act::Run(rule) => self.run(rule),
         }
@@ -1007,7 +1115,8 @@ pub fn fitted(plays: &[Paid]) -> [f64; LUCKS] {
 pub fn scores(plays: &[Paid]) -> Vec<f64> {
     let half = |h: usize| -> Vec<Paid> { plays.iter().skip(h).step_by(2).copied().collect() };
     let take = match plays.len() < 40 {
-        true => [[1.0; LUCKS]; 2],
+        // the two of a gem tell much the same: one of them
+        true => [std::array::from_fn(|k| (k != GEMS_END) as u8 as f64); 2],
         false => [fitted(&half(1)), fitted(&half(0))],
     };
     (plays.iter().enumerate())
@@ -1018,10 +1127,13 @@ pub fn scores(plays: &[Paid]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::astrogems::cap::Cap;
     use crate::astrogems::cut::{Cutter, gem_at};
+    use crate::astrogems::ways::{Book, Way};
     use crate::gate::{Rule, Slot, Within, infused};
     use crate::infusion::Keep;
-    use crate::policies::{Again, Cheapest, Greedy, Mistaken, Policy, mean, play};
+    use crate::luck::{Spoil, every};
+    use crate::policies::{Again, Cheapest, Gems, Greedy, Mistaken, Policy, mean, play};
     use rand::SeedableRng;
     use rand::rngs::StdRng;
 
@@ -1103,6 +1215,81 @@ mod tests {
         }
         // but for runs played beforehand, and buying uncut astrogems
         assert_eq!(seen.len(), 16, "{seen:?}");
+    }
+
+    /// Buying and cutting gems by a made-up book of few outcomes, every way it can go: the mean score is the mean gold,
+    /// with either luck of a gem taken off, by good guesses and senseless ones, and not by wrong chances.
+    #[test]
+    fn bought_gems_are_scored_right() {
+        let (market, runs) = (Market::korea(), Runs::default());
+        let a = account(3590.0);
+        let mut book = Book::default();
+        for base in 0..2 {
+            let gems = &types(base).gems;
+            // two gems of some use and one hardly of any, in a fifth of the tries each
+            let is = |g: &Gem, pt: u32, sum: u32| {
+                g.req == 4 + base as u32 && g.pt == pt && g.st.iter().sum::<u32>() == sum
+            };
+            let at = |pt, sum| gems.iter().position(|g| is(g, pt, sum)).unwrap();
+            let mut law = vec![0.0; gems.len()];
+            [at(5, 9), at(5, 5), at(3, 2)]
+                .iter()
+                .for_each(|i| law[*i] = 0.2);
+            book.0.push(Way {
+                base,
+                rarity: 0,
+                law: std::array::from_fn(|_| law.clone()),
+                gold: [5000.0; 5],
+            });
+        }
+        let mut prices = [[[f64::INFINITY; 3]; 3]; 2];
+        prices
+            .iter_mut()
+            .for_each(|p| (p[0][0], p[1][0]) = (2e4, 3e4));
+        let (wearer, cores, worn) = buy::worn(&a.character);
+        let buyer = Buyer {
+            wearer: &wearer,
+            cores,
+            prices,
+            book: &book,
+            caps: std::sync::Arc::new(vec![Cap::new(&wearer, &cores, &worn, &prices, &book, 1e6)]),
+            far: 60.0,
+            few: std::sync::Arc::new(book.few()),
+            found: std::sync::Arc::new(crate::astrogems::plan::Found::new(&book.few())),
+            rule: crate::astrogems::run::Rule::Now,
+        };
+        let owned = Owned {
+            uncut: vec![Cutting::new(0, 1, 0, [0, 2])],
+            ..Owned::default()
+        };
+        let guess = Guess::Price(1e6);
+        let mut game = Game::new(&a.character, owned, &market, &runs, 6.0, guess).buying(&buyer);
+        for (spoil, fair) in [
+            (Spoil::No, true),
+            (Spoil::Guess, true),
+            (Spoil::Chance, false),
+        ] {
+            let one = |luck: &mut Luck| {
+                let mine = std::mem::replace(luck, Luck::new(0, 0));
+                let paid = play(&mut game, &mut Gems::new(1e7, Cheapest), mine);
+                game.swap(luck);
+                paid
+            };
+            let (mut p, mut gold, mut off, mut ways, mut spread) =
+                (0.0, 0.0, [0.0; 2], 0, [0.0; 2]);
+            every(5, spoil, one, |q, paid: Paid, _| {
+                (p, gold, ways) = (p + q, gold + q * paid.gold, ways + 1);
+                for (k, kind) in [GEMS, GEMS_END].into_iter().enumerate() {
+                    off[k] += q * paid.off[kind];
+                    spread[k] += q * paid.off[kind].abs();
+                }
+                true
+            });
+            println!("{spoil:?}: {ways} ways, {gold:.0} gold, luck {off:.1?} of {spread:.0?}");
+            assert!((p - 1.0).abs() < 1e-9 && ways > 100 && gold > 1e5);
+            assert!(spread.iter().all(|x| *x > 1e3));
+            assert_eq!(off.iter().all(|x| x.abs() < 1e-6 * gold), fair);
+        }
     }
 
     /// honing the cheapest level without juice until it is enough costs what those levels do on average
