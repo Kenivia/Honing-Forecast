@@ -16,8 +16,24 @@ From Overture up, at the last gate. Books and Sidereal Energy come with the free
 | Sidereal Energy | 0.001 to 0.04%, not in Solo or Matching, Overture Normal or Belgardin |
 
 - The relic books are the item ids the market sells. Korea's Part 2: 10% in every Belgardin mode, in Serca Master, Nightmare and with companions from Hard, and in Cathedral Master; 5% in the other modes of these three; **no relic books in older raids**.
-- No honing material in a raid has a chance.
+- No honing material in a raid has a chance, but the last gate's honing book is a draw of one of two, metallurgy or tailoring, without weights (Act 2 Hard and all from Act 3 up; `income.py` leaves such pools out).
 - vairgrys.fyi has nothing we can't read: every gate of both its pages matches the client (133 NA, 86 Korean), except a quest item and a 0 gold row it leaves out, and how Argos' accessories are listed (silver in Korea, which it adds to the rest). It takes the rows of a pool as given too, without odds. It counts the title item once.
+
+## Ark Grid cores
+
+Raids from Act 4 up give cores at every gate with the free clear, and as many again in the bonus chest. **Raids do not all share one distribution:** each core is a draw of one of three smart drops (`DropBase.SmartDropIndex`), whose `SmartDrop` row names a pool for a success and one for a failure. The client has the pools, not the rates. **The rates are Korea's** (page 아크그리드 코어, 2026-12-23, with the same three draws and pools); the West's are taken to be the same (the user).
+
+| Draw | Where (West) | Epic | Legendary | Relic | Ancient | Sure |
+| --- | --- | --- | --- | --- | --- | --- |
+| A, 9240 | Act 4, Kazeros and Serca Normal and Solo, Horizon 1 | 66.9% | 30.03% | 3% | 0.07% | legendary or better after 6 epics in a row |
+| B, 9241 | Act 4, Kazeros and Serca Hard, Serca Nightmare, Horizon 2 and 3, Belgardin Normal and Solo | | 90% | 9% | 1% | relic or better after 29 legendaries in a row |
+| C, 9246 | Belgardin Hard and Nightmare | | 84% | 14% | 2% | ancient after 69 others in a row |
+
+- **In the long run, the sure ones counted in:** A 64.8 / 31.9 / 3.19 / 0.074%, B 89.6 / 9.4 / 1.04%, C 83.4 / 13.9 / 2.64%. What a streak is counted over (character or roster, bonus chests or not) is not known.
+- **Recorded in the West,** 103 cores of 27 gates and 6 bonus chests: B 74 legendary and 4 relic, C 21 and 4. C fits. B is low, 4 relic or better where 8.2 are expected (as few or fewer comes up about 1 in 20 times): to be looked at again with more cores.
+- **Chests with the same draws:** Ancient - Epic Core Chest and the 1,710 event chest (A), Ancient - Legendary Core Chest and the 1,720 and 1,730 event chests (B).
+- **Crafted core chests** (Order or Chaos Sun, Moon, Star Core Chest I to VI): 95% relic, 5% ancient in Korea.
+- An item id's last digit is the core's rarity, 3 epic to 6 ancient.
 
 ## Guardian Raids
 
@@ -55,6 +71,8 @@ One draw (rested: two). Named by no table. The averages are the community's:
 | Rift 1730 | 16 (16) | 1,409 (1,348) | 40,772 (42,447) | 212,557 (211,350) |
 | 1750 | 20 (21) | 1,569 (1,537) | 54,563 (52,297) | 218,379 (232,565) |
 | 1770 | 26 (27) | 1,948 (1,891) | 60,230 (63,747) | 225,086 (232,871) |
+
+  The stones are one pool without weights: 1 destruction to 3 guardian (178 of 721 recorded drops; Tylobic and LoaGuard the same in the rift).
 
   Also 1.25 cards, 0.07 legendary or relic books, 0.143 Fate Embers, and astrogems: 1.4 at 1700, 2.6 from 1720.
 - **Sand of Trial and cube tickets** are smart drops of the grade 5 set (9105 to 9108 tickets, 9109 sand) with `Ratio` 0: the client hides their rate. One sand in 8 runs (48 such monsters); the community has 0.2 a run. Chaos content has no gems any more.
@@ -104,9 +122,15 @@ Levels 1 to 3 are `ClassifyIndex` 10044010, 10044020, 10044030.
 - **Where the game publishes odds, the chest says so:** `RandomBoxBase.ComponentDescProbability` is set (106 random chests in the West, 123 in Korea; mostly sold for money). The raid exchange chests and the crafted Astrogem Random Chest have it empty.
 - **Official pages:** Korea's, `https://m-lostark.game.onstove.com/Probability/<name>`, 34 pages, copies in `ignored/part2_kr/txt/p_*.txt`. The West's one page (`https://www.playlostark.com/en-us/forward-link?id=odds`) has gems, cards, rapport and skins, no honing materials or astrogems.
 - **The one honing chest with odds, Dark (Thaemine Extreme, page 이벤트 제작):** destruction, guardian, shards, leapstones 19.8864% each; lava and glacier 8.5227% each; metallurgy 0.5682%, tailoring 2.8409%. So the plain materials are even among themselves, and so are the breaths. A hint that the raid chests are even too, no more.
-- **Astrogem chests by grade** (page 젬 상자): in each of order and chaos 30 / 15 / 5%, uncommon to epic 80 / 15 / 5%. Whether the crafted Astrogem Random Chest uses these is not known.
+- **Astrogem chests** (page 젬 상자): by type 30 / 15 / 5% in each of order (Stability, Solidity, Immutability) and chaos (Corrosion, Distortion, Destruction), whatever the rarity; uncommon to epic 80 / 15 / 5%, rare to epic 90 / 10%. **Dropped astrogems have the same types:** 102 of chaos runs and guardians were 33 / 11 / 6 and 32 / 16 / 4 (chi² 1.9 on 5 degrees of freedom; even odds 47.5). Whether the crafted Astrogem Random Chest uses these is not known.
 - No player's test of the raid chests was found (Inven's cost table assumes even odds). About 200 openings would show an outcome of 25% to within 6 points.
 - `DropEntity.DisplayRatio` holds shown odds of a few lucky boxes (3 in the West) and of new content in Korea.
+
+## Probably uneven
+
+To be looked at again with more data; counts of 2026-12-30.
+
+- **Honing support chests** (lava or glacier breath): the user thinks most are not even. Too few openings to tell, lava / glacier: Specter's pouch 2 / 5, Agonizing pouch 4 / 2, Tier 4 Breath Chest 1 / 5.
 
 ## Not in the client
 

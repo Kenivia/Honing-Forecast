@@ -10,7 +10,7 @@ What raid tokens, Clear Medals and event coins buy, in the West's client (2026-1
 | --- | --- | --- | --- |
 | Horizon Cathedral | Deni, Karmel ("Abyssal Dungeon Craft Workshop") | pack 52327000 | only its 3 material chests; cores and astrogems moved to the Ark Grid NPC and cost no shards |
 | Shadow raids: Serca and Belgardin | Tene, Ebris ("Shadow Raid Workshop") | pack 52800010 | the same, without Fragmented Agony Thorns |
-| Kazeros Extreme | Nunet | pack 40000000 | leftover rows |
+| Kazeros Extreme | Nunet | pack 40000000 | leftover rows: the raids are off, the coins expired 2026-11-25 |
 | Ark Grid | Fisher, Nestor, Karil | pack 67500000 | also has the Cathedral's core and astrogem offers |
 | Older Kazeros raids (Keystone, Karma, Horn, Globe), Behemoth | city NPCs | `Shop` 52325000, 52326000 | no NPC sells them; the looks moved to the Clear Medal shop |
 | Clear Medal | Growth Boost button | `DirectShop` 90000 | `DirectShop` 3000 |
@@ -36,7 +36,7 @@ Bound gold pays. Limits are once per character. Level 1 / 2 / 3 gives 10 / 30 / 
 | Tailoring, the same choice, **3 chests** | 10 | | | none |
 | 2,000 crystallized destruction, 4,000 crystallized guardian, 60 great leapstones, 22,500 shards | 60 | | 1730 | none |
 
-Random cores are 1 in 6 each (Korea's odds page). Everything is character bound.
+Random cores are 1 in 6 each (Korea's odds page); the crafted core chests I to VI are relic or ancient (`Drop tables.md`, "Ark Grid cores"). Everything is character bound.
 
 ## Serca (Agony Thorn)
 

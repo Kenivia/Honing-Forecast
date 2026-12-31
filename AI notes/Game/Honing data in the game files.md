@@ -21,7 +21,7 @@ The base tables hold undiscounted costs; the JSON has the discounted ones.
 - T4 normal honing gold in the base table is higher than the JSON's for the low levels (equal from +19). The JSON's number is in `WelcomeBoostEnhance`, which `ItemQualityOption.WelcomeBoostId` points at and which repeats every cost of the level.
 - **The rates are not discounted**: `WelcomeBoostEnhance`'s `LevelUpSuccessRateBonus` and `LevelUpFailureBonusMultiply` are 0 and 1 at every T4 level, so the generator takes the base table's T4 rates.
 - T4 advanced honing stages 1 and 2 are undiscounted in the base table (Guardian Stones, shards). `ItemAmplificationBoost` has discount rates per material and `ItemAmplificationBase` names boost ids, but which row gives the JSON's numbers was not traced.
-- Rows are gated by `ClassifyType`/`ClassifyIndex`, and the client tables alone do not say which gates are open. With no event running there is nothing to check the `EVENT_*` rows against.
+- Rows are gated by `ClassifyType`/`ClassifyIndex`, and `RegionMatrix` says which are open (`Game/Client map.md`, "Is it live?"; not yet used on the discounts here). With no event running there is nothing to check the `EVENT_*` rows against.
 
 Until that is understood, generating T4's costs from the game would get the permanent discounts wrong. Serca has no `WelcomeBoostId`, and its game numbers are the JSON's.
 

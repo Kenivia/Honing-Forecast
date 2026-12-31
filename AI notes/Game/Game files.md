@@ -101,7 +101,7 @@ Every table has `PrimaryKey` and `SecondaryKey`; text columns hold keys into `Ga
 - **The source is `EFGameMsg_Enums.xml`** (`decrypted/data1/Common/StringData`, both clients): 2,053 enums, 22,239 named values. The names are the developers' English, plain enough to read (`weekly`, `permanent`, `on_pickup`, `extreme_hard`).
 - **Which column uses which enum is stored nowhere.** Mostly it is `<table><column>` or `<column>`; `KNOWN` in `enums.py` has the others. A `?` in the output is a guess by name.
 - **UI text of a value:** `GameMsg` key `tip.name.enum_<enum>_<value>`. The key is there for nearly all, a text for only a tenth.
-- **`ClassifyType` is `contentsmasktype`:** what kind of content switches the row on (21 event, 42 reward, 35 cash shop, 19 item, 39 stronghold). What a `ClassifyIndex` stands for, and whether it is on, is not in the client.
+- **`ClassifyType` is `contentsmasktype`:** what kind of content switches the row on (21 event, 42 reward, 35 cash shop, 19 item, 39 stronghold). Whether a `ClassifyIndex` is on, by region: `RegionMatrix` (`Game/Client map.md`, "Is it live?"). What it stands for is not in the client.
 - **Money has two numberings:** `moneytype` in drops and items (1 is silver, though named `gold`; 2 `trade_gold` is gold), `shopbartertype` in shops (3 item, 7 gold, 14 free).
 - `ErrorDef_filtered.enc` beside it is not decrypted.
 
