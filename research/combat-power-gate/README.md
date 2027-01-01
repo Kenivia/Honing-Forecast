@@ -14,6 +14,7 @@ Reach a target combat power (CP) for the least gold on average, for a DPS or a s
   - **Owned astrogems,** free or for gold to cut, are part of the plan ("Owned astrogems").
   - **Bought astrogems from any starting grid,** bare to perfect: three rules without learned numbers, the best for a target taken; a book of cuts and a packer that serve all of them ("Buying astrogems"). Until 2026-12-31 one rule and a book made on the test accounts, up to twice too dear on weak grids.
   - **Owned stock has to be counted,** cores as part of the state. Honing with owned materials is played by tables of its own, which saves 0.5% over replanning by streaks on average, 1 to 2% where the materials about cover the need, up to 15% on single accounts, more where juice is dear ("Honing with owned materials").
+  - **Owned scrolls, books, manuals and skill gems** need four simple rules and no state of their own ("Owned things bought whole"). Not wired into a player's input yet.
   - **All this at other prices too:** those of 2026-12-25 and four shuffled sets ("Other prices").
 - **Every figure with bought gems made before 2026-12-31** is by the old rule and book. On the test accounts little changes ("Buying astrogems"), on weaker grids a lot.
 - **Tables of 2026-12-27** ("Owned materials", "Other prices", and "How far from the best" without gems) are by the planner of then, which tried orders out by plays and chose between two ways to buy gems. The present one is simpler and about 0.5% dearer in all: 0.4% for the order, 0.1% for the gems.
@@ -35,7 +36,7 @@ Reach a target combat power (CP) for the least gold on average, for a DPS or a s
 
 - **DPS and supports,** and only systems with data, filled in as well as it allows.
 - **Counted as upgrades:** honing, skill gems, relic engraving books at market price, astrogems (uncut ones can be bought), infusion, accessory scrolls, and polishing as far as owned gear copies and tuning stones go (they can't be bought).
-- **Left out:** engraving slot levels, base attack from companions, seal scrolls (can't be bought), infusion controllers.
+- **Left out:** base attack from companions, infusion controllers. Engraving slot levels and seal scrolls can't be bought either, but count where owned ("Owned things bought whole").
 - **Every scroll of a grade holds the same.**
 - **Silver isn't counted.**
 - **Korean market prices, held constant for now,** tests also with shuffled ones. The cheapest listing, however many are bought: only gem listings could run thin, and there pheons are nearly the whole cost (user, 2026-12-24).
@@ -78,11 +79,11 @@ Honing by tables, 200 plays: `CP=1979,3590,5003,7550,11227,13195 ONLY=21 GROWN=1
    - **8c. Owned astrogems are cut at one of four prices of CP,** each a set of runs of its own, the best one taken ("Owned astrogems"). Cutting each against what is really still to pay is known to be better at small targets.
    - **8d. Three rules for buying gems, the best for a target taken** ("Buying astrogems"). With one core solved exactly 3 to 5% of what gems save is left at 1M to 3M a %. On whole weak grids a plan can still be some percent too dear, as no rule knows the target.
    - **8e. The search doesn't know of several prices** ("Several prices for a material"). Costs, tables, plays and the bound count them right, but what is looked for is as it was for free stock: prices tried go down to a thousandth of the market's even where nothing is free, and are tuned by use over the whole stock, not up to each rise. "Owned stones" of the honing that goes first are all those under the market's price, listed ones too. And the tables follow the whole stock in 8 or 16 steps, so many listed units make them coarse. Not measured rigorously: with "enough" to sell at 95%, plans that see it paid 1% more at +4% than plans that count only the free part, within what 10 plays an account can tell.
-   - **8f. Infusion cores have one price,** free until they run out, then the market's (`Slot::over_cores`, `Seen::work`, `measure::infused`, `PARTS` in `bound.rs`). `Market::lots` holds honing materials only, so that none can be given by mistake. To be taken up again: several prices for every system, skill gems, books, scrolls and uncut astrogems too.
+   - **8f. Infusion cores have one price,** free until they run out, then the market's (`Slot::over_cores`, `Seen::work`, `measure::infused`, `PARTS` in `bound.rs`). `Market::lots` holds honing materials only, so that none can be given by mistake. Skill gems and books can have several prices (`Market::items`), scrolls an owned one each. To be taken up again: cores and uncut astrogems.
 
 **Gaps in the model of the game:**
 
-9. **Not modelled.** By the planner: reset tickets for astrogems, infusion controllers, owned scrolls (seal scrolls among them), engraving slot levels, polishing; `game.rs` has them all ("The game apart from the policies"). By neither: Esther weapons in CP (known, not built in) and their polishing, Consecration (not released), cards below a full set, companions, character levels but 70.
+9. **Not modelled.** By the planner: reset tickets for astrogems, infusion controllers, polishing; of owned scrolls, books, manuals and skill gems it has what is needed, but no entry for them ("Owned things bought whole"). `game.rs` has them all but owned books, loose skill gems and fusing ("The game apart from the policies"). By neither: Esther weapons in CP (known, not built in) and their polishing, Consecration (not released), cards below a full set, companions, character levels but 70.
    - **9a. Three rules of polishing,** by neither: spare ancient copies dismantled for a tuning stone each (`game.rs` takes them as worthless), special ancient gear (+3 / 6 / 10% of a piece's base effect, passed on by using it as a copy; in CP it lands in the leftover attack %), and a drop of a better grade worn at once, which skips the steps between. `tables.json`, `polishing`. All small next to the rest.
    - **9b. Astrogem fusion and crafting from shards,** by neither (user, 2026-12-26: noted, for later, with the choice of gems). Three gems make one: uncut or finished ones, never mixed, whatever their kind and rarity; odds in the client (`ArkGridGemFusionTable`, `...MaterialFusionTable`, `...FusionLevelPointTable`) and on the official page (`ignored/part2_kr/txt/p_젬_가공_젬_융합.txt`). How a fused gem's points split over its four options and what fusing costs were not looked up. A dismantled gem gives shards: 2 uncut or legendary, 15 relic, 50 ancient; they buy random gems, at a price not looked up. So finished gems nobody wears are worth a little, and the planner throws them away.
 10. **Coins and chests** are partly covered ("Growth coins"): the split is made by `gate coins` only, plans take plain stock. No other chest is defined. The rate of loose Destiny Shards is assumed (3 per 1,000); what karma and quality give is not known in full, and the test accounts own none of it, though it may be the most.
@@ -217,7 +218,7 @@ In `crates/combat_power/src/`, for both roles; `cargo test --release -p hf-cp` c
 - **`luck.rs`**: every random step of a play, with its luck taken off ("Judging a policy").
 - **`chests.rs`**: growth coins and selection chests (below).
 - **`infusion.rs`**: one slot, exactly, against a `Rest` (below).
-- **`purchases.rs`**: skill gems (a jump of several levels is one purchase, as each sale costs 5%) and relic books; `frontier` is the exact cheapest set for every gain.
+- **`purchases.rs`**: skill gems (a jump of several levels is one purchase, as each sale costs 5%; fused ones with `Items::fuse`) and relic books; `frontier` is the exact cheapest set for every gain, with what is owned or listed cheaper (`Market::items`). `raise_slots`: manuals.
 - **`polishing.rs`**: rerolls of opened lines with owned tuning stones (four kinds: weapon with vambrace, armour, treasure, accessory), and the worth of a step with an owned copy.
   - Rule: each line is solved exactly with a price per stone, set again after every reroll so that expected use fits what is left. Up to 1% under the exact best on 2-3 lines; not known for all lines of a kind (5-11% under a loose bound on 10).
   - Steps are cheap: 15k gold for 0.33% CP on weapon power pieces, 4.5k for about 0.1% on others, plus the line. So take every one there is a copy for.
@@ -736,6 +737,50 @@ To redo, with `gate` = `cargo run --release -p hf-cp --example gate --`, times o
 - `gate runs 256 5e6 > results/runs.jsonl` (by all three rules, 256 to play and 64 to plan by; 36 minutes on 16 threads), then `gate caps >> results/runs.jsonl` (8 minutes on 16) and `gate least >> results/runs.jsonl` (16 minutes). First, and again for new prices; needs `results/ways.bin` ("Buying astrogems"). The file there now has the caps and least costs of 2026-12-26, which still hold; `runs_2026-12-28.jsonl` is the one before, by the old rule and book. `MADE=512 play_check noise` makes the runs on the spot instead
 - `gate stocks`: "Owned materials"
 - The first test's `orders.jsonl` was made by a mode that is gone; `summary_orders.py` still reads it.
+
+### Owned things bought whole
+
+2027-01-01. Accessory and seal scrolls, relic books, engraving manuals and skill gems, bound or for sale: how closely a plan has to know of them. `items.rs`, all 40 accounts, as the transfer left them and infused to 1M a % CP, no astrogems bought.
+
+**What there can be.** Scrolls don't renew (`AI notes/Game/Part 2 update.md`), and a slot takes one: so at most five accessory scrolls and a seal scroll are of use to a character, each of any grade. Books 0 to 20 of each engraving, skill gems of any level. Manuals are bound and can't be bought; a slot costs 1,770 and a day brings a handful, so 0 to some hundred, 8,850 at most.
+
+**Four rules are enough, and none needs a state of its own:**
+
+1. **A bound scroll goes on at once if it adds CP, manuals are used at once** (`purchases::raise_slots`, exact), then it is planned. Solved exactly for one slot and one free scroll (`LATE=1`, 12,240 cases): that is as good as holding it back until it is best used, 0.2% off at worst. Of two slots that could take one scroll, the one it adds most to.
+2. **Books and skill gems go into the cost of a step** (`frontier`), not in at once: three books owned make the next step cost two. Which worn gem a bound one replaces is a choice too, as the old one is sold.
+3. **What can be sold counts at 95% of its price,** which is what not using it brings: as `Lots`, the free ones and listings of several prices along with it. For a scroll the 35 pheons (71k gold) fall away, which is most of a cheap one's price.
+4. **A skill gem is bought, or fused with the one worn,** whichever is cheaper, with listings of several prices (`gems_cost`, exact but for over 33 gems of a level; checked by brute force). None is ever worn lower than before.
+
+What it saves to count them, in % of the gold at +1 / 4 / 8% CP (by plans; with nothing owned 148k / 927k / 2.74M as transferred, 371k / 2.18M / 5.56M infused):
+
+| Owned | As transferred | Infused to 1M |
+| --- | --- | --- |
+| 100 manuals | 63 / 22 / 12% | 64 / 20 / 11% |
+| 300 | 100 / 56 / 33% | 100 / 54 / 30% |
+| 5 bound books of each engraving | 34 / 23 / 12% | 31 / 16 / 8% |
+| 20 | 36 / 34 / 28% | 33 / 25 / 20% |
+| Bound accessory scrolls, all five of grade 3 | 98 / 93 / 81% | 99 / 90 / 55% |
+| Grade 4 | 64 / 64 / 41% | 5 / 1 / 0% |
+| Grade 5 | 60 / 34 / 12% | 0 |
+| A seal scroll of grade 11 | 60 / 58 / 47% | 65 / 58 / 36% |
+| Grade 15 | 35 / 29 / 17% | 18 / 6 / 4% |
+| 11 bound skill gems of level 8 | 71 / 18 / 9% | 31 / 9 / 5% |
+| For sale: five scrolls of grade 3 | 0 / 0 / 0.6% | 0 / 0.3 / 0.9% |
+| Grade 4 | 2 / 3 / 4% | 0.6 / 0.2 / 0.1% |
+| Grade 5 | 30 / 19 / 7% | 0 |
+| 20 books of each | 0 / 0.1 / 0.3% | 0.6 / 0.6 / 0.5% |
+| 11 skill gems of level 7 or 10, 3 of 9 | 0.1 to 0.3% | 0.1 to 0.3% |
+
+- **Using bound books at once** costs nothing with whole steps (5, 20), 3 to 9% more with 3 of each, 60% in the worst case, and 0 to 2.5% with 8.
+- **Few good bound skill gems** put over the lowest worn ones cost up to several times the gold that the best place does.
+- **For bound scrolls and manuals the table is by rule 1 alone.** That the rule is right is from the exact solution of a slot, and as manuals are good for nothing else.
+
+- **Skill gems among the sure upgrades** (`SURE=1`), by what the planner doesn't know: fusing 1.1 to 2.6% of all gold, 10% at worst (9.4M for a gem of level 12 in place of one of 11, 8.1M fused); that worn ones are bound 0.1 to 3%, 48% at worst; that listings get dearer by 2% with each one bought under 0.1%, by 10% up to 0.7%. At their price, half and a quarter of it, infused. At today's prices only 5 to 11 of 40 plans buy any.
+- **By plays** (32 each, 10 accounts) the differences are the same: books within 0.2%, scrolls on accounts that buy astrogems within 0.3%.
+- **Don't give the slot solver a free scroll:** it takes scrolls for unlimited, so it uses one again and again and hardly ever ends (`Slot::new` refuses).
+- **Open:** skill gems are shared by the roster, so selling one that a bound one replaces takes it from the other characters too. Here that counts as plain gold. Silver for engraving slots (8.85M a slot) isn't counted.
+
+To redo: `GROWN=1e6 cargo run --release -p hf-cp --example items -- <empty file> > <file>` (6 to 10 minutes on 16 threads; `CP`, `ONLY=books`, `PLAYS=32`), `python -X utf8 summary_items.py <file>`. `LATE=1` and `SURE=1` take a second.
 
 ### Judging a policy
 

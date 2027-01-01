@@ -6,7 +6,7 @@ What there is, how good it is and every gap by number: `README.md`, "State and g
 
 The user decides what to run and when; nothing starts, Avon least of all, without their go. Report after each round. Long runs: one job a thread, longest first, after a smoke test on the user's PC.
 
-1. **Owned scrolls, relic books and skill gems as inputs** of their systems, like owned stones, cores and gems are now. Only `game.rs` has them. Not decided.
+1. **Owned scrolls, relic books, manuals and skill gems as inputs** of a plan. Measured 2027-01-01 (README, "Owned things bought whole"): bound ones are used before the plan, the rest is a matter of prices, and nothing needs a state of its own. `purchases.rs` and `Market::items` have what it takes; `game.rs` lacks owned books, loose skill gems, fusing and scrolls that can be sold. Going on is not decided.
 2. **What each simplification costs** ("Everything together", its mode is gone and its table is old, gap 2), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
 3. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
 

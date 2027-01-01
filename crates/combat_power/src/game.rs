@@ -268,17 +268,6 @@ fn treasure(slot: usize) -> bool {
     TREASURES.contains(&SLOTS[slot])
 }
 
-/// phase and lines of a scroll
-fn scroll(slot: usize, grade: usize) -> Option<(usize, [Line; 3])> {
-    let all = match SLOTS[slot] {
-        "relic" => return None,
-        "seal" => &TABLES.scrolls.seal,
-        _ => &TABLES.scrolls.accessory,
-    };
-    let s = all.iter().find(|s| s.grade == grade)?;
-    Some((s.phase, s.lines))
-}
-
 impl<'a> Game<'a> {
     /// to `need` % CP more than the character has
     pub fn new(
@@ -530,7 +519,7 @@ impl<'a> Game<'a> {
 
     /// gold of a scroll, and % CP it would add; none where it is neither owned nor sold
     pub fn scroll(&self, slot: usize, grade: usize) -> Option<(f64, f64)> {
-        let (phase, lines) = scroll(slot, grade)?;
+        let (phase, lines) = parts::scroll(SLOTS[slot], grade)?;
         let kind = scroll_kind(slot);
         let gold = match self.state.owned.scrolls.contains(&(kind, grade)) {
             true => 0.0,
@@ -738,7 +727,7 @@ impl<'a> Game<'a> {
                     mine.remove(i);
                 }
                 // what is rolled and not saved stays
-                let (phase, lines) = scroll(k, grade).unwrap();
+                let (phase, lines) = parts::scroll(SLOTS[k], grade).unwrap();
                 self.reslot(k, |s| (s.phase, s.xp, s.saved) = (phase, 0, lines));
             }
             Act::Gems(to) => {

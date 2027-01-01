@@ -118,6 +118,17 @@ pub fn gem(level: usize) -> Part {
     }
 }
 
+/// phase and lines of a scroll, if a slot takes any of that grade
+pub fn scroll(slot: &str, grade: usize) -> Option<(usize, [Line; 3])> {
+    let all = match slot {
+        "relic" => return None,
+        "seal" => &TABLES.scrolls.seal,
+        _ => &TABLES.scrolls.accessory,
+    };
+    let s = all.iter().find(|s| s.grade == grade)?;
+    Some((s.phase, s.lines))
+}
+
 /// an engraving by its Korean name: its relic step 0-4 (5 books each) and its slot's level 0-7
 pub fn engraving(role: Role, name: &str, step: usize, slot: usize) -> Part {
     match WEIGHTS.engraving.of(role).get(name) {

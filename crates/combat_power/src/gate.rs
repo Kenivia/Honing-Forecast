@@ -1501,7 +1501,13 @@ impl Slot {
         };
         let sold = sold.filter(|_| scrolls);
         let others = c.total() - own;
-        let full = Chain::slot(treasure, sold, market, others, c.orb(), &Rest::Price(0.0));
+        let mut full = Chain::slot(treasure, sold, market, others, c.orb(), &Rest::Price(0.0));
+        let mine = market.items.scrolls.iter().filter(|x| x.0 == name);
+        full.scrolls.extend(mine.map(|(_, grade, price)| {
+            assert!(*price > 0.0, "a free scroll is used before all else");
+            let (phase, lines) = parts::scroll(name, *grade).unwrap();
+            (*price, phase - 1, SETS.of(&lines))
+        }));
         let (mut chain, bin) = full.coarse(width);
         let now = chain.worth[phase - 1][bin[set]];
         (chain.worth.iter_mut().flatten()).for_each(|w| *w = 100.0 * (*w - now));

@@ -79,9 +79,29 @@ pub fn runs_out(lots: &[(f64, f64)], left: f64, tap: f64, used: f64) -> bool {
     tap > 0.0 && rises(0.0, lots, left).any(|(units, _)| units >= tap && units - used < tap)
 }
 
+/// Owned things that are bought whole, and what using one costs: nothing if it is bound, what it would sell for if it can be
+/// sold. Listings under the market's price go the same way.
+#[derive(Clone, Default)]
+pub struct Items {
+    /// books by engraving, those read towards the next step too
+    pub books: HashMap<String, Lots>,
+    /// A slot, a scroll's grade and its price; for two slots that could take it, one of them. Only those that can be sold: a free
+    /// one goes into the character before all else (the solver would use it again and again).
+    pub scrolls: Vec<(&'static str, usize, f64)>,
+    /// skill gems not worn, by level: bound, which can't be fused or sold, and tradable
+    pub gems: [[usize; 2]; 12],
+    /// worn skill gems are bound
+    pub bound: bool,
+    /// listings of skill gems
+    pub listed: [Lots; 12],
+    /// skill gems may be fused
+    pub fuse: bool,
+}
+
 /// prices to buy at, by the keys of prices.json
 #[derive(Clone)]
 pub struct Market {
+    pub items: Items,
     /// of what is over any stock
     pub materials: Amounts,
     /// by material of honing, what of a stock isn't free
@@ -104,6 +124,7 @@ impl Market {
         };
         let pheon = 0.085 * PRICES.crystals;
         Market {
+            items: Items::default(),
             pheon,
             lots: Default::default(),
             materials: MATERIALS.map(|m| PRICES.materials[m].price),

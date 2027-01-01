@@ -169,6 +169,21 @@ impl Character {
         self.now(before - old + self.gems());
     }
 
+    /// the same with other slot levels and relic steps of engravings
+    pub fn engrave(&mut self, to: impl FnOnce(&mut Vec<(String, usize, usize)>)) {
+        let before = self.total();
+        let role = self.role();
+        let all = |c: &Character| -> Part {
+            let of = |(name, slot, step): &(String, usize, usize)| {
+                parts::engraving(role, name, *step, *slot)
+            };
+            c.engravings.iter().map(of).sum()
+        };
+        let old = all(self);
+        to(&mut self.engravings);
+        self.now(before - old + all(self));
+    }
+
     fn now(&mut self, total: Part) {
         self.base_attack = total.base_attack();
         self.cp = total.cp(self.orb());
