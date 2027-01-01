@@ -28,7 +28,7 @@ pub const TREASURE_CORE: usize = 6;
 /// pheons to buy an uncut astrogem (epic, rare, uncommon) and an accessory scroll: the client's ItemTradeCharge.
 /// Nothing else here has a fee.
 pub const GEM_PHEONS: [f64; 3] = [12.0, 6.0, 3.0];
-const SCROLL_PHEONS: f64 = 35.0;
+pub const SCROLL_PHEONS: f64 = 35.0;
 
 /// one number per material
 pub type Amounts = [f64; MATERIALS.len()];
@@ -79,29 +79,26 @@ pub fn runs_out(lots: &[(f64, f64)], left: f64, tap: f64, used: f64) -> bool {
     tap > 0.0 && rises(0.0, lots, left).any(|(units, _)| units >= tap && units - used < tap)
 }
 
-/// Owned things that are bought whole, and what using one costs: nothing if it is bound, what it would sell for if it can be
-/// sold. Listings under the market's price go the same way.
-#[derive(Clone, Default)]
-pub struct Items {
-    /// books by engraving, those read towards the next step too
+/// Things bought whole that cost less than the market's price: owned ones at what they would sell for, or nothing if they are
+/// bound (`items.rs`), and listings.
+#[derive(Clone, Debug, Default)]
+pub struct Whole {
+    /// books by engraving
     pub books: HashMap<String, Lots>,
-    /// A slot, a scroll's grade and its price; for two slots that could take it, one of them. Only those that can be sold: a free
-    /// one goes into the character before all else (the solver would use it again and again).
+    /// a slot, a scroll's grade and its price
     pub scrolls: Vec<(&'static str, usize, f64)>,
-    /// skill gems not worn, by level: bound, which can't be fused or sold, and tradable
-    pub gems: [[usize; 2]; 12],
-    /// worn skill gems are bound
-    pub bound: bool,
-    /// listings of skill gems
+    /// by level, skill gems that are owned and not worn, and listings (`skill_gems.rs`)
+    pub gems: [usize; 12],
     pub listed: [Lots; 12],
-    /// skill gems may be fused
-    pub fuse: bool,
+    /// how many of those worn are bound, and bound ones to be had: owned for nothing, or bought if the player wants that
+    pub worn_bound: [usize; 12],
+    pub bound: [Lots; 12],
 }
 
 /// prices to buy at, by the keys of prices.json
 #[derive(Clone)]
 pub struct Market {
-    pub items: Items,
+    pub whole: Whole,
     /// of what is over any stock
     pub materials: Amounts,
     /// by material of honing, what of a stock isn't free
@@ -124,7 +121,7 @@ impl Market {
         };
         let pheon = 0.085 * PRICES.crystals;
         Market {
-            items: Items::default(),
+            whole: Whole::default(),
             pheon,
             lots: Default::default(),
             materials: MATERIALS.map(|m| PRICES.materials[m].price),

@@ -321,25 +321,6 @@ impl Chain {
     }
 }
 
-impl Solved<'_> {
-    /// the value of a state if this much could be had instead at any time, once
-    pub fn or_once(&self, w: f64, (phase, count, set): (usize, usize, usize)) -> f64 {
-        let mut with = Solved {
-            chain: self.chain,
-            keep: self.keep,
-            first: self.first.clone(),
-            order: self.order.clone(),
-            at: self.at.clone(),
-            values: self.values.clone(),
-            w: self.w.max(w),
-            scroll: 0,
-            passes: 0,
-        };
-        with.backward();
-        with.value(phase, count, set)
-    }
-}
-
 /// the highest and where it is
 fn best(values: impl Iterator<Item = f64>) -> (f64, usize) {
     values.enumerate().fold(
@@ -875,76 +856,6 @@ mod tests {
         assert!((found - by_hand).abs() < 1e-12, "{found} {by_hand}");
         for (s, lines) in SETS.lines.iter().enumerate() {
             assert_eq!(SETS.of(&[lines[2], lines[0], lines[1]]), s);
-        }
-    }
-
-    /// one free scroll that can be held back, against value iteration with it and without
-    #[test]
-    fn one_scroll_once() {
-        let worth = [
-            [0.0, 1.0, 2.0, 5.0],
-            [1.0, 2.6, 3.0, 7.0],
-            [2.0, 5.0, 4.0, 10.0],
-        ];
-        let prob = [0.5, 0.25, 0.2, 0.05];
-        let rise = vec![(3, 0.2), (4, 0.1)];
-        for (gold, to) in [
-            (10.0, (1, 2)),
-            (100.0, (0, 2)),
-            (100.0, (1, 1)),
-            (1000.0, (1, 3)),
-        ] {
-            let stop = worth.iter().map(|p| p.iter().map(|w| gold * w).collect());
-            let chain = Chain {
-                cost: 40.0,
-                rise: rise.clone(),
-                prob: prob.to_vec(),
-                stop: stop.collect(),
-                worth: worth.iter().map(|w| w.to_vec()).collect(),
-                scrolls: vec![],
-            };
-            // by set, place (phases one after the other) and whether the scroll is left
-            let phase = [0, 0, 0, 1, 1, 1, 1, 2];
-            let mut v = [[[0.0f64; 4]; 8]; 2];
-            for _ in 0..3000 {
-                for left in 0..2 {
-                    for at in 0..8 {
-                        for set in 0..4 {
-                            let p: usize = phase[at];
-                            let reach = |to: usize| -> f64 {
-                                let best = |new: usize| v[left][to][set].max(v[left][to][new]);
-                                (0..4).map(|new| prob[new] * best(new)).sum()
-                            };
-                            let up = phase.iter().position(|x| *x == p + 1);
-                            let on = match up {
-                                None => reach(at),
-                                Some(up) if up == at + 1 => reach(up),
-                                Some(up) => {
-                                    rise[p].1 * reach(up) + (1.0 - rise[p].1) * reach(at + 1)
-                                }
-                            };
-                            let used = phase.iter().position(|x| *x == to.0).unwrap();
-                            let scroll = if left == 1 { v[0][used][to.1] } else { 0.0 };
-                            let best = (gold * worth[p][set]).max(on - 40.0).max(scroll);
-                            v[left][at][set] = best;
-                        }
-                    }
-                }
-            }
-            let solved = chain.solve(Keep::Best);
-            let with = solved.value(to.0 + 1, 0, to.1);
-            for (at, set) in (0..8).flat_map(|a| (0..4).map(move |s| (a, s))) {
-                let p = phase[at];
-                let count = at - phase.iter().position(|x| *x == p).unwrap();
-                let held = solved.or_once(with, (p + 1, count, set));
-                let off = (held - v[1][at][set]).abs()
-                    + (solved.value(p + 1, count, set) - v[0][at][set]).abs();
-                assert!(
-                    off < 1e-6,
-                    "{gold} {to:?} {at} {set}: {held} {:?}",
-                    v[1][at][set]
-                );
-            }
         }
     }
 

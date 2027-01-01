@@ -1,7 +1,10 @@
 //! Plans for targets of any size. `far <runs file> <plays> <targets>`, targets as CP (`5000`), `+4` % or `raid` and `reward`; `CP=1979`
-//! takes one account, `OWNED=western` a stock of its own (none by default), `GROWN=1e6` infuses it first.
+//! takes one account, `OWNED=western` a stock of its own (none by default), `GROWN=1e6` infuses it first. `ITEMS=<file>`: owned scrolls,
+//! books, manuals and skill gems, as `Items` in json: {"manuals": 300, "scrolls": [["ring", 4, false]], "books": {"원한": [3, 0]},
+//! "buy_bound": true}.
 use hf_cp::accounts::Account;
 use hf_cp::gate::*;
+use hf_cp::items::Items;
 use hf_cp::luck::Luck;
 use hf_cp::system::{Market, Stock};
 use rand::SeedableRng;
@@ -31,9 +34,14 @@ fn main() {
         let stock = std::env::var("OWNED").map_or(Stock::default(), |n| {
             a.stocks.iter().find(|s| s.name == n).unwrap().stock()
         });
+        let (start, mut market) = (c.cp, market.clone());
+        if let Ok(file) = std::env::var("ITEMS") {
+            let items: Items = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+            (c, market) = items.used(&c, &market);
+        }
         let from = |cp: f64| 100.0 * (cp / c.cp).ln();
         let target = match (to.strip_prefix('+'), to.parse()) {
-            (Some(x), _) => x.parse().unwrap(),
+            (Some(x), _) => from(start * (x.parse::<f64>().unwrap() / 100.0).exp()),
             (_, Ok(cp)) => from(cp),
             _ => (a.targets.iter().find(|t| t.name == **to)).map_or(0.0, |t| from(t.cp)),
         };

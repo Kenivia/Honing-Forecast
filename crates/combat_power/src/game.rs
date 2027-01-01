@@ -16,8 +16,9 @@ use crate::luck::Luck;
 use crate::parts::{self, Kind, Line};
 use crate::polishing::{self, CopyStep, Opened, STONES, lines_part, stone_kind};
 use crate::purchases;
+use crate::skill_gems;
 use crate::system::{
-    ACCESSORY_CORE, Amounts, FUSION, HONED, Lots, Market, Stock, TREASURE_CORE, cut, spent,
+    ACCESSORY_CORE, Amounts, FUSION, HONED, Lots, Market, Stock, TREASURE_CORE, Whole, cut, spent,
 };
 use crate::tables::{Role, TABLES};
 use std::cell::RefCell;
@@ -172,6 +173,8 @@ pub struct State {
     pub owned: Owned,
     /// what of the stock isn't free, as the market's
     lots: [Lots; HONED],
+    /// things bought whole under the market's price, as the market's
+    pub whole: Whole,
     /// controllers that can still be bought
     pub for_sale: [usize; 2],
     /// finished astrogems, by side; with a buyer only those worn and a few spares
@@ -301,6 +304,7 @@ impl<'a> Game<'a> {
             steps: polishing::steps(c),
             owned,
             lots: market.lots.clone(),
+            whole: market.whole.clone(),
             for_sale: [A_WEEK; 2],
             grid,
             changed: 0,
@@ -521,9 +525,13 @@ impl<'a> Game<'a> {
     pub fn scroll(&self, slot: usize, grade: usize) -> Option<(f64, f64)> {
         let (phase, lines) = parts::scroll(SLOTS[slot], grade)?;
         let kind = scroll_kind(slot);
-        let gold = match self.state.owned.scrolls.contains(&(kind, grade)) {
-            true => 0.0,
-            false => self.market.scrolls.get(kind)?[grade - 1],
+        let mine = |x: &&(&str, usize, f64)| (x.0, x.1) == (SLOTS[slot], grade);
+        let gold = if self.state.owned.scrolls.contains(&(kind, grade)) {
+            0.0
+        } else if let Some(x) = self.state.whole.scrolls.iter().find(mine) {
+            x.2
+        } else {
+            self.market.scrolls.get(kind)?[grade - 1]
         };
         let new = parts::infusion(treasure(slot), phase, &lines);
         Some((gold, self.gain(new - self.part_of(slot))))
@@ -534,22 +542,39 @@ impl<'a> Game<'a> {
         let s = &self.state;
         let mut all = vec![];
         for k in 0..s.gems.len() {
-            // of gems alike the last, so that levels stay in order
-            if s.gems[k] < 12 && s.gems.get(k + 1) != Some(&s.gems[k]) {
+            // one of those alike: a level up, or to one that is owned
+            if s.gems.get(k + 1) == Some(&s.gems[k]) {
+                continue;
+            }
+            for l in s.gems[k] + 1..=12 {
+                if l > s.gems[k] + 1 && s.whole.gems[l - 1] == 0 && s.whole.bound[l - 1].is_empty()
+                {
+                    continue;
+                }
                 let mut to = s.gems.clone();
-                to[k] += 1;
-                let gold = purchases::gems_cost(self.market, &s.gems, &to);
-                let part = purchases::gem(to[k]) - purchases::gem(s.gems[k]);
+                to[k] = l;
+                to.sort();
+                let prices = (&self.market.gems, &s.whole);
+                let gold = skill_gems::cost(prices, &s.gems, &to);
+                let part = purchases::gem(l) - purchases::gem(s.gems[k]);
                 all.push((Act::Gems(std::array::from_fn(|i| to[i] as u8)), gold, part));
             }
         }
         for (k, (name, level, step)) in s.engravings.iter().enumerate() {
-            if let Some(price) = self.market.books.get(name).filter(|_| *step < 4) {
+            let gold = self.book_gold(k);
+            if *step < 4 && gold.is_finite() {
                 let at = |s| parts::engraving(self.role, name, s, *level);
-                all.push((Act::Book(k), 5.0 * price, at(step + 1) - at(*step)));
+                all.push((Act::Book(k), gold, at(step + 1) - at(*step)));
             }
         }
         all
+    }
+
+    /// of the next step of an engraving; infinite if there aren't enough books
+    fn book_gold(&self, k: usize) -> f64 {
+        let (name, none) = (&self.state.engravings[k].0, vec![]);
+        let lots = self.state.whole.books.get(name).unwrap_or(&none);
+        purchases::books_cost(self.market.books.get(name), lots, 5)
     }
 
     fn controller_gold(&self, t: usize) -> f64 {
@@ -571,9 +596,7 @@ impl<'a> Game<'a> {
             Act::Save(k) => s.slots[*k].rolled.is_some(),
             Act::Scroll(k, grade) => self.scroll(*k, *grade).is_some(),
             Act::Gems(to) => to.is_sorted() && to[10] <= 12 && s.gems.len() == 11,
-            Act::Book(k) => {
-                s.engravings[*k].2 < 4 && self.market.books.contains_key(&s.engravings[*k].0)
-            }
+            Act::Book(k) => s.engravings[*k].2 < 4 && self.book_gold(*k).is_finite(),
             Act::Manual(k) => {
                 let costs = TABLES.engraving_slots.cost_to_level_1_to_7.manuals;
                 (costs.get(s.engravings[*k].1)).is_some_and(|n| own.manuals >= *n)
@@ -725,6 +748,9 @@ impl<'a> Game<'a> {
                 let mine = &mut self.state.owned.scrolls;
                 if let Some(i) = mine.iter().position(|x| *x == (scroll_kind(k), grade)) {
                     mine.remove(i);
+                } else {
+                    let used = |x: &(&str, usize, f64)| (x.0, x.1) == (SLOTS[k], grade);
+                    self.state.whole.scrolls.retain(|x| !used(x));
                 }
                 // what is rolled and not saved stays
                 let (phase, lines) = parts::scroll(SLOTS[k], grade).unwrap();
@@ -732,14 +758,19 @@ impl<'a> Game<'a> {
             }
             Act::Gems(to) => {
                 let to = to.map(|x| x as usize).to_vec();
-                self.state.gold += purchases::gems_cost(self.market, &self.state.gems, &to);
+                let s = &mut self.state;
+                s.gold += skill_gems::change(&self.market.gems, &mut s.whole, &s.gems, &to);
                 let all = |g: &[usize]| g.iter().map(|l| purchases::gem(*l)).sum::<Part>();
                 self.add_sure(all(&to) - all(&self.state.gems));
                 self.state.gems = to;
             }
             Act::Book(k) => {
                 let (name, level, step) = self.state.engravings[k].clone();
-                self.state.gold += 5.0 * self.market.books[&name];
+                self.state.gold += self.book_gold(k);
+                if let Some(lots) = self.state.whole.books.get_mut(&name) {
+                    let units: f64 = lots.iter().map(|lot| lot.0).sum();
+                    cut(lots, (units - 5.0).max(0.0));
+                }
                 let at = |s| parts::engraving(self.role, &name, s, level);
                 self.add_sure(at(step + 1) - at(step));
                 self.state.engravings[k].2 += 1;
@@ -1121,6 +1152,7 @@ mod tests {
     use crate::astrogems::ways::{Book, Way};
     use crate::gate::{Rule, Slot, Within, infused};
     use crate::infusion::Keep;
+    use crate::items::Items;
     use crate::luck::{Spoil, every};
     use crate::policies::{Again, Cheapest, Gems, Greedy, Mistaken, Policy, mean, play};
     use rand::SeedableRng;
@@ -1140,6 +1172,34 @@ mod tests {
             manuals: 2000,
             scrolls: vec![("seal", 12), ("bracelet", 5), ("ring", 4)],
             ..Owned::of(a, a.stocks[0].stock())
+        }
+    }
+
+    /// scrolls, books, manuals and skill gems, some bound and some for sale
+    fn things(c: &Character) -> Items {
+        let books = c.engravings.iter().enumerate();
+        Items {
+            scrolls: [
+                ("ring", 5, true),
+                ("earring", 5, true),
+                ("necklace", 5, true),
+                ("seal", 9, false),
+                ("ring", 6, false),
+            ]
+            .map(|(kind, grade, sold)| (kind.to_string(), grade, sold))
+            .to_vec(),
+            books: books.map(|(i, e)| (e.0.clone(), [3 * i, 4])).collect(),
+            manuals: 250,
+            gems: [0, 0, 0, 0, 0, 0, 3, 3, 1, 1, 0, 0],
+            bound_gems: [0, 0, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0],
+            buy_bound: true,
+            worn_bound: std::array::from_fn(|l| {
+                purchases::worn(c)
+                    .iter()
+                    .filter(|x| **x == l + 1)
+                    .count()
+                    .min(2)
+            }),
         }
     }
 
@@ -1168,6 +1228,8 @@ mod tests {
                 a.character.slots.values_mut().for_each(|s| s.0 = 1800);
             }
             let owned = rich(&a);
+            let (c, market) = things(&a.character).used(&a.character, &market);
+            a.character = c;
             let copies = |s: &State| s.owned.copies.values().sum::<usize>();
             let mut game = Game::new(&a.character, owned, &market, &runs, 1e3, Guess::Price(1e6));
             let sum = |s: &State, role: Role| -> Part {
@@ -1495,6 +1557,50 @@ mod tests {
                 assert!((paid.gold / first.gold - 1.0).abs() < 1e-9);
             }
         }
+        // things bought whole too, where skill gems are cheap enough to be bought
+        let mut cheap = korea.clone();
+        cheap.gems.iter_mut().for_each(|p| *p *= 0.2);
+        cheap.whole.listed[8] = vec![(3.0, 0.9 * cheap.gems[8])];
+        let mut seen = [false; 3];
+        for (cp, infusing) in [(5003.0, 1e6), (3590.0, 0.0), (1602.0, 0.0)] {
+            let a = account(cp);
+            let rng = &mut StdRng::seed_from_u64(1);
+            let c = infused(&a.character, &korea, infusing, rng);
+            let (c, market) = things(&c).used(&c, &cheap);
+            let sure = Sure::new(&c, &market, &stock, 4, 8.0).tabled(&c, &market, &stock, 4);
+            let mut slots = crate::gate::slots(&c, &market, true);
+            let with = (&sure, &runs, &market, &stock);
+            let rule = Rule::new(&c, &mut slots, with);
+            let owned = Owned {
+                stock,
+                ..Owned::default()
+            };
+            let mut game = Game::new(&c, owned, &market, &runs, 6.0, Guess::sure(&sure));
+            for k in 0..8 {
+                let within =
+                    [Within::Never, Within::Streak, Within::Tap, Within::Groups][k as usize % 4];
+                let again = (4 * (within != Within::Never) as usize, within);
+                let mut luck = Luck::new(5, k);
+                let first = crate::gate::play(&c, &rule, &mut slots, with, 6.0, again, &mut luck);
+                let paid = play(&mut game, &mut Again(luck.done.iter()), Luck::new(5, k));
+                assert!(paid.reached && paid.acts == luck.done.len());
+                assert!(
+                    (paid.gold / first.gold - 1.0).abs() < 1e-9,
+                    "{cp} {k}: {} {}",
+                    paid.gold,
+                    first.gold
+                );
+                for act in &luck.done {
+                    match act {
+                        Act::Gems(_) => seen[0] = true,
+                        Act::Book(_) => seen[1] = true,
+                        Act::Scroll(..) => seen[2] = true,
+                        _ => (),
+                    }
+                }
+            }
+        }
+        assert!(seen.iter().all(|x| *x), "{seen:?}");
         let market = korea;
         // and what no policy gets to is said to have failed
         let mut far = Game::new(

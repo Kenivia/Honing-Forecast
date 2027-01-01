@@ -176,6 +176,8 @@ pub struct Sure {
     pub blind: Need,
     pub honing: Vec<Honing>,
     pub purchases: Vec<Plan>,
+    /// skill gems worn and engravings' steps before any of them
+    worn: (Vec<usize>, Vec<usize>),
     pub tried: Vec<Amounts>,
 }
 
@@ -558,6 +560,10 @@ impl Sure {
             blind: Need(vec![f64::INFINITY; n], vec![]),
             honing: vec![],
             purchases,
+            worn: (
+                purchases::worn(c),
+                c.engravings.iter().map(|e| e.2).collect(),
+            ),
             tried: vec![],
         };
         let place = |need: f64| ((need / STEP) as usize).max(1);
@@ -812,11 +818,11 @@ impl Sure {
 
     /// what is bought with the `i`th set of purchases
     fn log(&self, i: usize, done: &mut Vec<Act>) {
-        let (none, to) = (&self.purchases[0], &self.purchases[i]);
-        if to.gems != none.gems {
+        let ((gems, books), to) = (&self.worn, &self.purchases[i]);
+        if to.gems != *gems {
             done.push(Act::Gems(std::array::from_fn(|k| to.gems[k] as u8)));
         }
-        for (k, (a, b)) in none.books.iter().zip(&to.books).enumerate() {
+        for (k, (a, b)) in books.iter().zip(&to.books).enumerate() {
             done.extend((*a..*b).map(|_| Act::Book(k)));
         }
     }
@@ -1502,12 +1508,9 @@ impl Slot {
         let sold = sold.filter(|_| scrolls);
         let others = c.total() - own;
         let mut full = Chain::slot(treasure, sold, market, others, c.orb(), &Rest::Price(0.0));
-        let mine = market.items.scrolls.iter().filter(|x| x.0 == name);
-        full.scrolls.extend(mine.map(|(_, grade, price)| {
-            assert!(*price > 0.0, "a free scroll is used before all else");
-            let (phase, lines) = parts::scroll(name, *grade).unwrap();
-            (*price, phase - 1, SETS.of(&lines))
-        }));
+        for (_, grade, price) in market.whole.scrolls.iter().filter(|x| x.0 == name) {
+            full.scrolls[grade - 1].0 = *price;
+        }
         let (mut chain, bin) = full.coarse(width);
         let now = chain.worth[phase - 1][bin[set]];
         (chain.worth.iter_mut().flatten()).for_each(|w| *w = 100.0 * (*w - now));

@@ -162,10 +162,11 @@ impl Character {
         self.now(before - old + self.grid());
     }
 
-    /// the same with other skill gems
-    pub fn wear_gems(&mut self, level: impl FnMut(&mut usize)) {
+    /// The same with other skill gems, 0 for none; CP doesn't ask which slot they are in.
+    pub fn wear_gems(&mut self, levels: Vec<usize>) {
         let (before, old) = (self.total(), self.gems());
-        (self.damage_gems.iter_mut().chain(&mut self.cooldown_gems)).for_each(level);
+        self.damage_gems = levels.into_iter().filter(|l| *l > 0).collect();
+        self.cooldown_gems = vec![];
         self.now(before - old + self.gems());
     }
 

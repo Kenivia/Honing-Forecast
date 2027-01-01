@@ -432,7 +432,9 @@ fn made(cases: usize, plays: u64) {
         let mut c = base.character.clone();
         c.wear_grid(&alike[rng.random_range(0..alike.len())].character);
         let level = rng.random_range(4.0..10.0);
-        c.wear_gems(|l| *l = (level + rng.random_range(-1.0..=1.0f64)).round() as usize);
+        let mut near = |_: &usize| (level + rng.random_range(-1.0..=1.0f64)).round() as usize;
+        let worn = c.damage_gems.iter().chain(&c.cooldown_gems);
+        c.wear_gems(worn.map(&mut near).collect());
         let far = rng.random_range(0.0..24.0f64);
         for p in PIECES {
             c.hone(

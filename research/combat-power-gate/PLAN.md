@@ -6,13 +6,12 @@ What there is, how good it is and every gap by number: `README.md`, "State and g
 
 The user decides what to run and when; nothing starts, Avon least of all, without their go. Report after each round. Long runs: one job a thread, longest first, after a smoke test on the user's PC.
 
-1. **Owned scrolls, relic books, manuals and skill gems as inputs** of a plan. Measured 2027-01-01 (README, "Owned things bought whole"): bound ones are used before the plan, the rest is a matter of prices, and nothing needs a state of its own. `purchases.rs` and `Market::items` have what it takes; `game.rs` lacks owned books, loose skill gems, fusing and scrolls that can be sold. Going on is not decided.
-2. **What each simplification costs** ("Everything together", its mode is gone and its table is old, gap 2), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
-3. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
+1. **What each simplification costs** ("Everything together", its mode is gone and its table is old, gap 2), with the two roles apart and worst cases first. The held-out accounts once at the very end (gap 4).
+2. **`../combat-power-main/`** after that. The scorer and all systems carry over; a hard budget needs its own planner.
 
 Settled, don't take up again without a new reason: going back, and anything about slots, scrolls or sure upgrades with nothing owned (2% at most is left, proved: "How far from the best"). So is the order of play, which one rule works out from measurements. What was tried for the order and for buying gems, and didn't help, is in their sections.
 
-Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets, owned scrolls, manuals and polishing; policies that choose which gems to buy (`Act::Buy`, scored since 2026-12-31), with fusion and crafting from shards (gap 9b).
+Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets and polishing; policies that choose which gems to buy (`Act::Buy`, scored since 2026-12-31), with fusion and crafting from shards (gap 9b).
 
 Smaller, if they turn out to matter: a rule for gems that knows the target (gap 8d), owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows that some honing is done early (gap 7).
 
@@ -26,6 +25,7 @@ Smaller, if they turn out to matter: a rule for gems that knows the target (gap 
 - **Luck only in the cost** (honing, purchases): sure sets. **Luck in the gain** (infusion, astrogems): turns one curve into the one before it.
 - **Every random step of a play goes through `Luck::pick`,** or the score is wrong. After adding one, run `play_check every`.
 - **What the planner does it also notes** (`Luck::done`), so that `game.rs` can play it again: `policies again` after any change to a play, it must come to the same gold. A new rule of the game goes into `game.rs` first.
+- **Owned scrolls, books, manuals and skill gems** go through `Items::used` before anything is planned: it gives the character and the market to plan with (README, "Owned things bought whole").
 - **Owned stock** is used first and worth nothing left over. Honing materials may have several prices, for what could be sold and for listings (`Market::with`, README "Several prices for a material").
 - **Gems are bought by three rules,** a set of runs each, and the plan takes the cheapest for its target ("Buying astrogems"). Owned ones are cut first, in the same run ("Owned astrogems").
 - **Which system is next is worked out,** not listed ("In which order", `order.rs`): the one with the most luck for its flexibility, asked again after each. A fixed order (relic and seal, gems, accessories, all honing last) is only 0.2 to 0.3% dearer today, but would have to be checked again whenever the game changes. A play goes back to what it left where that saves gold, which is hardly ever ("Going back").
@@ -38,6 +38,8 @@ Proved about the game's own rules, at any prices (Propositions 15 and 16): with 
 
 ## Decided (user)
 
+- **Skill gems go by four rules** (2027-01-01; README, "Owned things bought whole"): the best owned are worn, gold stays in gems, a bound one can only be worn, and bound ones are bought only if the player turns that on, in full.
+- **Manuals and bound scrolls are used at once,** by a fixed rule (2027-01-01).
 - **Heuristics have to hold for every starting grid,** bare to almost perfect, or be split by how strong it is; typical players are not enough (2026-12-31).
 - **The mean comes first,** the spread of gold matters little (2026-12-31).
 - **General before good on our accounts** (2026-12-28): made-up stock, progress, prices and systems to test on, few or no learned constants, no goal for how near the best. How long it takes matters only for production.
