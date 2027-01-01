@@ -17,6 +17,7 @@ use crate::parts::{self, Kind, Line};
 use crate::polishing::{self, CopyStep, Opened, STONES, lines_part, stone_kind};
 use crate::purchases;
 use crate::skill_gems;
+use crate::sources::Sources;
 use crate::system::{
     ACCESSORY_CORE, Amounts, FUSION, HONED, Lots, Market, Stock, TREASURE_CORE, Whole, cut, spent,
 };
@@ -50,8 +51,8 @@ pub enum Act {
     Book(usize),
     /// a level of an engraving's slot, for manuals
     Manual(usize),
-    /// one of the owned chests or coins, and which of its options, so many times
-    Open(usize, usize, usize),
+    /// takes one of the ways of `Owned::sources` so many times
+    Open(usize, usize),
     /// a piece by name, with an owned copy
     Polish(&'static str),
     /// a polishing line, for a tuning stone
@@ -90,34 +91,11 @@ pub struct Infused {
     pub rolled: Option<Rolled>,
 }
 
-/// Coins, or chests of a kind: how many, and what they can be turned into: price, material, amount.
-#[derive(Clone, Debug)]
-pub struct Chest {
-    pub count: usize,
-    pub options: Vec<(usize, usize, f64)>,
-}
-
-/// Growth coins at the coin shop's rates.
-pub fn coins(second: bool, count: usize) -> Chest {
-    use crate::system::{ARMOUR_STONE, WEAPON_STONE};
-    let options = match second {
-        false => vec![
-            (10, WEAPON_STONE, 3.0),
-            (10, ARMOUR_STONE, 30.0),
-            (20, FUSION, 1.0),
-            (125, ACCESSORY_CORE, 1.0),
-            (375, TREASURE_CORE, 1.0),
-        ],
-        true => vec![(50, ACCESSORY_CORE, 1.0), (150, TREASURE_CORE, 1.0)],
-    };
-    Chest { count, options }
-}
-
 /// What is owned at the start beside the character. Free to use and worth nothing left over.
 #[derive(Clone, Default)]
 pub struct Owned {
     pub stock: Stock,
-    pub chests: Vec<Chest>,
+    pub sources: Sources,
     /// tuning stones, as `STONES`
     pub stones: [usize; 4],
     /// unpolished copies by piece
@@ -173,6 +151,8 @@ pub struct State {
     pub owned: Owned,
     /// what of the stock isn't free, as the market's
     lots: [Lots; HONED],
+    /// materials used so far, owned or bought
+    pub used: Amounts,
     /// things bought whole under the market's price, as the market's
     pub whole: Whole,
     /// controllers that can still be bought
@@ -304,6 +284,7 @@ impl<'a> Game<'a> {
             steps: polishing::steps(c),
             owned,
             lots: market.lots.clone(),
+            used: Amounts::default(),
             whole: market.whole.clone(),
             for_sale: [A_WEEK; 2],
             grid,
@@ -601,9 +582,7 @@ impl<'a> Game<'a> {
                 let costs = TABLES.engraving_slots.cost_to_level_1_to_7.manuals;
                 (costs.get(s.engravings[*k].1)).is_some_and(|n| own.manuals >= *n)
             }
-            Act::Open(c, option, times) => {
-                own.chests[*c].options[*option].0 * times <= own.chests[*c].count
-            }
+            Act::Open(way, times) => *times <= own.sources.most(*way, &own.sources.limits),
             Act::Polish(name) => {
                 own.copies.get(*name).is_some_and(|n| *n > 0)
                     && s.steps.iter().any(|x| x.slot == *name)
@@ -654,9 +633,7 @@ impl<'a> Game<'a> {
         }
         all.extend(self.sold().into_iter().map(|x| x.0));
         all.extend((0..s.engravings.len()).map(Act::Manual));
-        for (c, chest) in s.owned.chests.iter().enumerate() {
-            all.extend((0..chest.options.len()).map(|o| Act::Open(c, o, 1)));
-        }
+        all.extend((0..s.owned.sources.ways.len()).map(|w| Act::Open(w, 1)));
         all.extend(STONES.into_iter().flatten().map(|name| Act::Polish(name)));
         all.extend((0..s.lines.len()).map(Act::Tune));
         let cut = [
@@ -709,6 +686,7 @@ impl<'a> Game<'a> {
         };
         s.gold += gold + (0..used.len()).map(paid).sum::<f64>();
         s.owned.stock = s.owned.stock.less(used);
+        (s.used.iter_mut().zip(used)).for_each(|(a, b)| *a += b);
     }
 
     fn add_sure(&mut self, more: Part) {
@@ -783,14 +761,26 @@ impl<'a> Game<'a> {
                 self.add_sure(at(level + 1) - at(level));
                 self.state.engravings[k].1 += 1;
             }
-            Act::Open(c, option, times) => {
-                let own = &mut self.state.owned;
-                let (price, material, amount) = own.chests[c].options[option];
-                own.chests[c].count -= price * times;
-                let had = &mut own.stock.0[material];
-                // free ones, before what is left of the lots
-                (self.state.lots.get_mut(material)).map(|lots| cut(lots, *had));
-                *had += amount * times as f64;
+            Act::Open(way, times) => {
+                let own = self.state.owned.sources.ways[way].clone();
+                let s = &mut self.state;
+                s.gold += own.gold * times as f64;
+                (own.draws.iter()).for_each(|(l, n)| s.owned.sources.limits[*l] -= n * times);
+                for (m, amount) in own.gives.iter().enumerate().filter(|x| *x.1 > 0.0) {
+                    let had = &mut s.owned.stock.0[m];
+                    // free ones, before what is left of the lots
+                    (s.lots.get_mut(m)).map(|lots| cut(lots, *had));
+                    *had += amount * times as f64;
+                }
+                own.items.give(times, &mut s.whole, self.market);
+                s.owned.manuals += times * own.items.manuals;
+                for (kind, grade, sold) in &own.items.scrolls {
+                    assert!(!sold, "a scroll that is for sale has a slot of its own");
+                    let kind = ["seal", "necklace", "earring", "ring", "bracelet"]
+                        .into_iter()
+                        .find(|k| k == kind);
+                    (s.owned.scrolls).extend((0..times).map(|_| (kind.unwrap(), *grade)));
+                }
             }
             Act::Polish(name) => {
                 *self.state.owned.copies.get_mut(name).unwrap() -= 1;
@@ -811,7 +801,7 @@ impl<'a> Game<'a> {
             Act::Buy(side, way, spares) => {
                 let buyer = self.buyer.unwrap();
                 let w = &buyer.book.0[way];
-                self.state.gold += buyer.prices[side][w.base][w.rarity];
+                self.uncut(buyer.prices[side][w.base][w.rarity], w.rarity);
                 self.cut_by(side, way, BOUGHT, spares);
             }
             Act::Cut(i, way, spares) => {
@@ -819,7 +809,7 @@ impl<'a> Game<'a> {
                 self.cut_by(c.side, way, start_of(c.effects), spares);
             }
             Act::Uncut(side, base, rarity) => {
-                self.state.gold += buy::prices(self.market)[side][base][rarity];
+                self.uncut(buy::prices(self.market)[side][base][rarity], rarity);
                 // any two of the four effects
                 let x = self.ask(200);
                 let k = self.draw(GEMS, x, &[1.0 / 6.0; 6], &[0.0; 6]);
@@ -854,6 +844,18 @@ impl<'a> Game<'a> {
             }
             Act::Run(rule) => self.run(rule),
         }
+    }
+
+    /// pays for an uncut astrogem that is this much on the market
+    fn uncut(&mut self, price: f64, rarity: usize) {
+        let epics = &mut self.state.whole.epics;
+        let left: f64 = epics.iter().map(|lot| lot.0).sum();
+        if rarity > 0 {
+            self.state.gold += price;
+            return;
+        }
+        self.state.gold += spent(price, epics, left, 1.0);
+        cut(epics, (left - 1.0).max(0.0));
     }
 
     fn tap(&mut self, i: usize, juice: usize) {
@@ -1155,8 +1157,9 @@ mod tests {
     use crate::items::Items;
     use crate::luck::{Spoil, every};
     use crate::policies::{Again, Cheapest, Gems, Greedy, Mistaken, Policy, mean, play};
-    use rand::SeedableRng;
+    use crate::sources::Way as Source;
     use rand::rngs::StdRng;
+    use rand::{Rng, SeedableRng};
 
     fn account(cp: f64) -> Account {
         let mut all = Account::read().into_iter();
@@ -1165,8 +1168,11 @@ mod tests {
 
     /// something of everything
     fn rich(a: &Account) -> Owned {
+        let mut sources = Sources::default();
+        sources.coins(false, 2000);
+        sources.coins(true, 900);
         Owned {
-            chests: vec![coins(false, 2000), coins(true, 900)],
+            sources,
             resets: 3,
             controllers: [6, 6],
             manuals: 2000,
@@ -1200,6 +1206,97 @@ mod tests {
                     .count()
                     .min(2)
             }),
+            ..Items::default()
+        }
+    }
+
+    /// Boxes opened, what is in them used, and the planner's plays after that, all act by act: the same character and the
+    /// same gold as `Sources::open`, `Items::used` and the plays say.
+    #[test]
+    fn opened_by_the_rules() {
+        let (korea, runs) = (Market::korea(), Runs::default());
+        for (cp, seed) in [(5003.0, 1), (3590.0, 2), (1602.0, 3), (2558.0, 4)] {
+            let c = account(cp).character;
+            let mut own = things(&c);
+            own.scrolls.retain(|s| !s.2);
+            let mut market = korea.clone();
+            market.gems.iter_mut().for_each(|p| *p *= 0.2);
+            market.whole.worn_bound = own.worn_bound;
+            let (name, other) = (c.engravings[1].0.clone(), c.engravings[3].0.clone());
+            let item = |items: Items| Source::item(items);
+            let mut sources = Sources::default();
+            sources.add(1, vec![item(own.clone())]);
+            sources.coins(false, 7000);
+            let gem = |l: usize| std::array::from_fn(|i| (i + 1 == l) as usize);
+            let options = vec![
+                item(Items {
+                    books: HashMap::from([(name, [2, 0])]),
+                    ..Items::default()
+                }),
+                item(Items {
+                    books: HashMap::from([(other, [0, 3])]),
+                    manuals: 90,
+                    ..Items::default()
+                }),
+                item(Items {
+                    bound_gems: gem(8),
+                    ..Items::default()
+                }),
+                item(Items {
+                    gems: gem(7),
+                    scrolls: vec![("earring".into(), 4, false)],
+                    ..Items::default()
+                }),
+                Source {
+                    gold: 5e3,
+                    ..Source::of(FUSION, 60.0)
+                },
+            ];
+            sources.add(12, options);
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut times: Vec<usize> = sources
+                .ways
+                .iter()
+                .map(|_| rng.random_range(0..3))
+                .collect();
+            times[0] = 1;
+            assert!(sources.left(&times).is_some());
+            let none = Items {
+                worn_bound: own.worn_bound,
+                ..Items::default()
+            };
+            let (stock, items, gold) = sources.open(&times, &Stock::default(), &none);
+            let (d, after, done) = items.used(&c, &market);
+            let owned = Owned {
+                sources: sources.clone(),
+                ..Owned::default()
+            };
+            let need = 100.0 * (d.cp / c.cp).ln() + 5.0;
+            let guess = || Guess::Price(1e6);
+            let mut game = Game::new(&c, owned, &market, &runs, need, guess());
+            let open = times.iter().enumerate().filter(|x| *x.1 > 0);
+            let first: Vec<Act> = open.map(|(w, n)| Act::Open(w, *n)).chain(done).collect();
+            assert!(first.iter().any(|a| matches!(a, Act::Manual(_))));
+            let sure = Sure::new(&d, &after, &stock, 2, 6.0);
+            let mut slots = crate::gate::slots(&d, &after, true);
+            let with = (&sure, &runs, &after, &stock);
+            let rule = Rule::new(&d, &mut slots, with);
+            for k in 0..4 {
+                let mut luck = Luck::new(9, k);
+                let left = (0, Within::Never);
+                let paid = crate::gate::play(&d, &rule, &mut slots, with, 5.0, left, &mut luck);
+                let all: Vec<Act> = first
+                    .iter()
+                    .copied()
+                    .chain(luck.done.iter().copied())
+                    .collect();
+                let again = play(&mut game, &mut Again(all.iter()), Luck::new(9, k));
+                assert!(again.reached && again.acts == all.len(), "{cp}");
+                let (a, b) = (again.gold, gold + paid.gold);
+                assert!((a / b - 1.0).abs() < 1e-9, "{cp} {k}: {a} {b}");
+            }
+            // no more than there is
+            assert!(!game.legal(&Act::Open(1, 701)) && !game.legal(&Act::Open(0, 1)));
         }
     }
 
@@ -1228,7 +1325,7 @@ mod tests {
                 a.character.slots.values_mut().for_each(|s| s.0 = 1800);
             }
             let owned = rich(&a);
-            let (c, market) = things(&a.character).used(&a.character, &market);
+            let (c, market, _) = things(&a.character).used(&a.character, &market);
             a.character = c;
             let copies = |s: &State| s.owned.copies.values().sum::<usize>();
             let mut game = Game::new(&a.character, owned, &market, &runs, 1e3, Guess::Price(1e6));
@@ -1302,6 +1399,7 @@ mod tests {
             wearer: &wearer,
             cores,
             prices,
+            epics: vec![],
             book: &book,
             caps: std::sync::Arc::new(vec![Cap::new(&wearer, &cores, &worn, &prices, &book, 1e6)]),
             far: 60.0,
@@ -1566,7 +1664,7 @@ mod tests {
             let a = account(cp);
             let rng = &mut StdRng::seed_from_u64(1);
             let c = infused(&a.character, &korea, infusing, rng);
-            let (c, market) = things(&c).used(&c, &cheap);
+            let (c, market, _) = things(&c).used(&c, &cheap);
             let sure = Sure::new(&c, &market, &stock, 4, 8.0).tabled(&c, &market, &stock, 4);
             let mut slots = crate::gate::slots(&c, &market, true);
             let with = (&sure, &runs, &market, &stock);

@@ -93,6 +93,8 @@ pub struct Whole {
     /// how many of those worn are bound, and bound ones to be had: owned for nothing, or bought if the player wants that
     pub worn_bound: [usize; 12],
     pub bound: [Lots; 12],
+    /// uncut epic astrogems of a kind one chooses
+    pub epics: Lots,
 }
 
 /// prices to buy at, by the keys of prices.json

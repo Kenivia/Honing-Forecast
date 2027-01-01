@@ -6,6 +6,7 @@ use super::plan::Found;
 use super::ways::*;
 use super::*;
 use crate::gate::GEMS_FAR;
+use crate::system::{Lots, spent};
 use rand::distr::Distribution;
 use rand::distr::weighted::WeightedIndex;
 use rayon::prelude::*;
@@ -17,6 +18,8 @@ pub struct Buyer<'a> {
     pub wearer: &'a Wearer,
     pub cores: [Core; 6],
     pub prices: Prices,
+    /// epics of any kind under that price
+    pub epics: Lots,
     pub book: &'a Book,
     /// by rising price of CP
     pub caps: Arc<Vec<Cap>>,
@@ -177,6 +180,7 @@ impl<'a> Buyer<'a> {
             wearer,
             cores,
             prices,
+            epics: vec![],
             book,
             caps: Arc::new(caps),
             far: GEMS_FAR,
@@ -342,7 +346,16 @@ impl<'a> Buyer<'a> {
         let (mut gems, mut out, mut first) = (start.clone(), Vec::<Stretch>::new(), None);
         let mut price = self.caps[0].g;
         let mut pack = Pack::new(self.wearer, &self.cores, &gems);
+        // the same with epics at what the next one costs, as long as there are any under the market's price
+        let (mut now, mut left) = (
+            self.clone(),
+            self.epics.iter().map(|lot| lot.0).sum::<f64>(),
+        );
         loop {
+            for (h, b) in [0, 1].into_iter().flat_map(|h| [0, 1, 2].map(|b| (h, b))) {
+                let price = self.prices[h][b][0];
+                now.prices[h][b][0] = spent(price, &self.epics, left, 1.0);
+            }
             let from = 100.0 * (pack.ln_cp() - *first.get_or_insert(pack.ln_cp()));
             if let Some(last) = out.last_mut() {
                 last.gain = from - last.from;
@@ -352,7 +365,7 @@ impl<'a> Buyer<'a> {
             if from >= self.far || idle >= PLACES {
                 return out;
             }
-            let Some(next) = self.next(&gems, pack, price, self.far - from) else {
+            let Some(next) = now.next(&gems, pack, price, self.far - from) else {
                 return out;
             };
             if next.buy.price >= most {
@@ -380,6 +393,13 @@ impl<'a> Buyer<'a> {
                     self.worth(gains, cap, &cap.rates(&gems), *g, part)
                 })
                 .collect();
+            let uncut = match w.rarity {
+                0 => spent(self.prices[h][w.base][0], &self.epics, left, 1.0 / used),
+                _ => self.prices[h][w.base][w.rarity] / used,
+            };
+            if w.rarity == 0 {
+                left = (left - 1.0 / used).max(0.0);
+            }
             let way = |(&i, p): (&usize, &f64)| (p / used, gains[h][w.base][i] as f64);
             let by = |&i: &usize| asked.iter().map(|a| a[h][w.base][i] as f64).collect();
             out.push(Stretch {
@@ -387,7 +407,7 @@ impl<'a> Buyer<'a> {
                 from,
                 gain: 0.0,
                 gems: 1.0 / used,
-                gold: (self.prices[h][w.base][w.rarity] + w.gold[BOUGHT]) / used,
+                gold: uncut + w.gold[BOUGHT] / used,
                 base: w.base,
                 rarity: w.rarity,
                 side: h,

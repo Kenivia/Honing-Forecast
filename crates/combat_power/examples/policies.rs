@@ -10,7 +10,7 @@ use hf_cp::accounts::Account;
 use hf_cp::astrogems::run::{Buyer, RULES};
 use hf_cp::astrogems::ways::Book;
 use hf_cp::astrogems::{Core, buy};
-use hf_cp::game::{Act, Game, Guess, Owned, Paid, coins, scores};
+use hf_cp::game::{Act, Game, Guess, Owned, Paid, scores};
 use hf_cp::gate::{Need, Rule, Runs, Sure, Within, infused, slots};
 use hf_cp::luck::{Luck, Spoil, every};
 use hf_cp::policies::{Again, Gems, Policy, SIMPLE, play, simple};
@@ -99,7 +99,8 @@ fn small(file: &str) {
         for with in [false, true] {
             let mut owned = Owned::of(&all[a], stock);
             if with {
-                owned.chests = vec![coins(false, 500), coins(true, 300)];
+                owned.sources.coins(false, 500);
+                owned.sources.coins(true, 300);
                 (owned.resets, owned.manuals) = (2, 500);
                 owned.controllers = [2, 2];
                 owned.scrolls = vec![("seal", 12), ("bracelet", 5), ("ring", 4)];

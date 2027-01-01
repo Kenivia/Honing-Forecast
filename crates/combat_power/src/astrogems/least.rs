@@ -684,7 +684,7 @@ fn sum(a: &[f32], b: &[f32]) -> f64 {
 
 /// The unknowns that are worth most: `want` each, less half of `pull` times its square, under rows of (unknown, times) at
 /// most so much.
-fn solve(want: &[f64], pull: &[f64], rows: &[(Vec<(usize, f64)>, f64)]) -> Vec<f64> {
+pub(crate) fn solve(want: &[f64], pull: &[f64], rows: &[(Vec<(usize, f64)>, f64)]) -> Vec<f64> {
     use clarabel::algebra::CscMatrix;
     use clarabel::solver::*;
     let count = want.len();

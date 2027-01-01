@@ -119,10 +119,14 @@ fn down((prices, whole): Pool, old: &[usize], level: usize, worn: usize, ways: &
     next
 }
 
-/// the cheapest way and its gold
+/// The cheapest way and its gold; of those alike, what leaves the most to be sold.
 fn cheapest(ways: &[Way]) -> (usize, f64) {
-    let gold = ways.iter().map(|w| w.net.max(0.0) + w.bound).enumerate();
-    gold.min_by(|a, b| a.1.total_cmp(&b.1)).unwrap()
+    let gold = |w: &Way| w.net.max(0.0) + w.bound;
+    let all = ways.iter().enumerate();
+    let (i, w) = all
+        .min_by(|a, b| (gold(a.1).total_cmp(&gold(b.1))).then(a.1.net.total_cmp(&b.1.net)))
+        .unwrap();
+    (i, gold(w))
 }
 
 /// every set that can be worn, gem by gem none lower than those worn now, and what it costs at least

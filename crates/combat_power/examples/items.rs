@@ -200,7 +200,8 @@ fn main() {
                 return;
             }
             let t = Instant::now();
-            let used = items.used(&c, &market);
+            let (d, with, _) = items.used(&c, &market);
+            let used = (d, with);
             let counted = planned(c.cp, &used, runs, plays);
             let free = 100.0 * (used.0.cp / c.cp).ln();
             let _lock = out.lock().unwrap();

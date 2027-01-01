@@ -1,16 +1,17 @@
 //! Owned things that are bought whole: scrolls, relic books, engraving manuals and skill gems. Rules, not plans: they were
 //! measured to lose nothing (research/combat-power-gate/README.md, "Owned things bought whole").
 use crate::character::Character;
+use crate::game::Act;
 use crate::gate::SLOTS;
 use crate::parts;
 use crate::purchases::{self, raise_slots};
 use crate::skill_gems::{self, SOLD};
-use crate::system::{Market, SCROLL_PHEONS, Whole};
+use crate::system::{Lots, Market, SCROLL_PHEONS, Whole};
 use serde::Deserialize;
 use std::collections::HashMap;
 
 /// What a player has of them beside what is worn and read.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Items {
     /// "seal", "necklace", "earring", "ring" or "bracelet", the grade, and whether it can be sold; seals and bracelets never can
@@ -25,6 +26,9 @@ pub struct Items {
     pub worn_bound: [usize; 12],
     /// whether `GOLD_SHOP` may be used
     pub buy_bound: bool,
+    /// uncut epic astrogems of a kind one chooses, and how many of `ARK_BOX` may be bought
+    pub epics: usize,
+    pub boxes: usize,
 }
 
 /// Bound skill gems for gold, as many as one likes: level, price, and from which item level (Korean client, 2026-12-23).
@@ -42,22 +46,76 @@ fn with_scroll(c: &Character, slot: &str, grade: usize) -> Character {
     c
 }
 
+/// The gold shop's ark grid box: its price, epic astrogems of a kind one chooses, and from which item level. The legendary core
+/// in it counts for nothing.
+pub const ARK_BOX: (f64, usize, f64) = (4e4, 3, 1700.0);
+
+/// puts some at a price among the others, the dearest first
+fn put(lots: &mut Lots, count: usize, price: f64) {
+    let i = lots.partition_point(|lot| lot.1 > price);
+    lots.insert(i, (count as f64, price));
+}
+
 impl Items {
+    pub fn is_empty(&self) -> bool {
+        *self == Items::default()
+    }
+
+    /// so many times something else with it, but for what may be bought
+    pub fn add(&mut self, more: &Items, times: usize) {
+        (0..times).for_each(|_| self.scrolls.extend(more.scrolls.iter().cloned()));
+        for (name, n) in &more.books {
+            let all = self.books.entry(name.clone()).or_default();
+            (0..2).for_each(|i| all[i] += times * n[i]);
+        }
+        self.manuals += times * more.manuals;
+        for l in 0..12 {
+            self.gems[l] += times * more.gems[l];
+            self.bound_gems[l] += times * more.bound_gems[l];
+        }
+        self.epics += times * more.epics;
+    }
+
+    /// Put with what is left of owned things in the middle of a play, but for manuals and scrolls.
+    pub fn give(&self, times: usize, whole: &mut Whole, market: &Market) {
+        for l in 0..12 {
+            whole.gems[l] += times * self.gems[l];
+            if self.bound_gems[l] > 0 {
+                put(&mut whole.bound[l], times * self.bound_gems[l], 0.0);
+            }
+        }
+        for (name, [bound, sold]) in &self.books {
+            let lots = whole.books.entry(name.clone()).or_default();
+            let price = SOLD * market.books.get(name).copied().unwrap_or(0.0);
+            put(lots, times * sold, price);
+            put(lots, times * bound, 0.0);
+        }
+        if self.epics > 0 {
+            put(&mut whole.epics, times * self.epics, 0.0);
+        }
+    }
+
     /// The character and the market to plan with. Manuals, bound scrolls that add CP and bound books that fill a step are used
     /// at once, and the best skill gems put on. The rest is on the market at what using it costs: nothing, or what it would
-    /// sell for; skill gems by rules of their own (`skill_gems.rs`).
-    pub fn used(&self, c: &Character, market: &Market) -> (Character, Market) {
-        let (mut c, mut market) = (c.clone(), market.clone());
+    /// sell for; skill gems by rules of their own (`skill_gems.rs`). Also what is done at once.
+    pub fn used(&self, c: &Character, market: &Market) -> (Character, Market, Vec<Act>) {
+        let (mut c, mut market, mut done) = (c.clone(), market.clone(), vec![]);
+        let slots: Vec<usize> = c.engravings.iter().map(|e| e.1).collect();
         raise_slots(&mut c, self.manuals);
+        for (k, (e, from)) in c.engravings.iter().zip(slots).enumerate() {
+            done.extend((from..e.1).map(|_| Act::Manual(k)));
+        }
         let mut scrolls: Vec<_> = self.scrolls.iter().collect();
         scrolls.sort_by_key(|s| s.1);
         let (sold, bound): (Vec<_>, Vec<_>) =
             (scrolls.into_iter()).partition(|s| s.2 && market.scrolls.contains_key(&s.0));
         for (kind, grade, _) in bound {
-            let all = takes(kind).map(|slot| with_scroll(&c, slot, *grade));
-            let best = all.max_by(|a, b| a.cp.total_cmp(&b.cp)).unwrap();
+            let all = takes(kind).map(|slot| (with_scroll(&c, slot, *grade), slot));
+            let (best, slot) = all.max_by(|a, b| a.0.cp.total_cmp(&b.0.cp)).unwrap();
             if best.cp > c.cp {
                 c = best;
+                let slot = SLOTS.iter().position(|s| *s == slot).unwrap();
+                done.push(Act::Scroll(slot, *grade));
             }
         }
         let mut whole = Whole {
@@ -71,7 +129,17 @@ impl Items {
                 whole.bound[level - 1].insert(0, (skill_gems::SLOTS as f64, price));
             }
         }
-        c.wear_gems(skill_gems::wear_best(&mut whole, &purchases::worn(&c)));
+        if self.boxes > 0 && c.ilvl >= ARK_BOX.2 {
+            let each = ARK_BOX.0 / ARK_BOX.1 as f64;
+            put(&mut whole.epics, self.boxes * ARK_BOX.1, each);
+        }
+        put(&mut whole.epics, self.epics, 0.0);
+        let worn = purchases::worn(&c);
+        let gems = skill_gems::wear_best(&mut whole, &worn);
+        if gems != worn {
+            done.push(Act::Gems(std::array::from_fn(|i| gems[i] as u8)));
+        }
+        c.wear_gems(gems);
         for (kind, grade, _) in sold {
             // a slot each, those first that it adds most to
             let free = |slot: &&str| !whole.scrolls.iter().any(|x| (x.0, x.1) == (*slot, *grade));
@@ -84,10 +152,11 @@ impl Items {
             whole.scrolls.push((slot, *grade, SOLD * listed.max(1.0)));
         }
         c.engrave(|worn| {
-            for (name, _, step) in worn {
+            for (k, (name, _, step)) in worn.iter_mut().enumerate() {
                 let [bound, sold] = self.books.get(name).copied().unwrap_or_default();
                 let read = (bound / 5).min(4 - *step);
                 *step += read;
+                done.extend((0..read).map(|_| Act::Book(k)));
                 let price = SOLD * market.books.get(name).copied().unwrap_or(0.0);
                 let lots = vec![(sold as f64, price), ((bound - 5 * read) as f64, 0.0)];
                 let all = whole.books.entry(name.clone()).or_default();
@@ -96,7 +165,7 @@ impl Items {
             }
         });
         market.whole = whole;
-        (c, market)
+        (c, market, done)
     }
 }
 
@@ -138,7 +207,7 @@ mod tests {
                 books: HashMap::from([(name.clone(), [8, 1])]),
                 ..Items::default()
             };
-            let (d, whole) = items.used(&c, &market);
+            let (d, whole, _) = items.used(&c, &market);
             let read = 1.min(4 - step);
             assert_eq!(d.engravings[0].2, step + read);
             let lots = &whole.whole.books[&name];
@@ -156,7 +225,7 @@ mod tests {
             scrolls: vec![("ring".into(), 4, true); 3],
             ..Items::default()
         };
-        let (d, with) = items.used(&c, &market);
+        let (d, with, _) = items.used(&c, &market);
         assert_eq!(d.cp, c.total().cp(c.orb()));
         let mut slots: Vec<_> = with.whole.scrolls.iter().map(|s| (s.0, s.1)).collect();
         slots.sort();

@@ -1,8 +1,8 @@
 //! Everything together on the test accounts that are not held out (research/combat-power-gate/README.md).
 //! `gate runs <plays> <most>`: buys astrogems up to a price, for all else to use: json lines on stdout; by every rule, so many
-//! runs to be played and `PLANNED` to plan by; `BOOK`: by another book. `gate caps` adds the most that gems can save: append it to the same file.
+//! runs to be played and `PLANNED` to plan by; `BOOK`: by another book; `BOXES`: with so many of the gold shop's
+//! ark grid boxes. `gate caps` adds the most that gems can save: append it to the same file.
 //! `gate least` adds the least that gains by gems cost, a curve for each of `TARGETS`: append it too.
-//! `gate coins <runs file> <parts> <plays>`: growth coins split by the rule and in every way of so many parts.
 //! `gate stocks <runs file> <rounds> <plays>`: over a wide range of owned stock, what is really paid with it counted
 //! and with it ignored, and a bound under both. `EVERY=20` takes every 20th case from `FIRST` on,
 //! `ONLY=2,3` some stocks of `sweep`, `GROWN=1e6` one way of infusing.
@@ -15,8 +15,9 @@ use hf_cp::astrogems::ways::Book;
 use hf_cp::astrogems::{Core, Gem, Wearer};
 use hf_cp::bound::Bounds;
 use hf_cp::gate::*;
+use hf_cp::items::Items;
 use hf_cp::luck::Luck;
-use hf_cp::system::{ACCESSORY_CORE, Amounts, HONED, Market, Stock};
+use hf_cp::system::{ACCESSORY_CORE, Market, Stock};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
@@ -75,8 +76,18 @@ fn with_buyers<T>(then: impl FnOnce(&[(Account, Worn)], &[Buyer]) -> T) -> T {
     let all: Vec<_> = all
         .filter(|a| a.1.1.iter().any(|c| *c != Core::NONE))
         .collect();
+    let boxes = std::env::var("BOXES").map_or(0, |x| x.parse().unwrap());
     let buyers: Vec<Buyer> = (all.par_iter())
-        .map(|(_, (wearer, cores, gems))| Buyer::new(wearer, *cores, gems, prices, &book))
+        .map(|(a, (wearer, cores, gems))| {
+            let items = Items {
+                boxes,
+                ..Items::default()
+            };
+            let market = items.used(&a.character, &Market::korea()).1;
+            let mut buyer = Buyer::new(wearer, *cores, gems, prices, &book);
+            buyer.epics = market.whole.epics;
+            buyer
+        })
         .collect();
     then(&all, &buyers)
 }
@@ -306,172 +317,6 @@ fn stocks(file: &str, rounds: usize, plays: usize) {
     });
 }
 
-/// Growth coins (`COIN=2` for the second kind) on top of some stocks of `sweep`, split by the rule (`chests.rs`),
-/// against every split into so many parts, by what the plans cost; with `plays`, the first kept split is played
-/// too. Size 0 is what the account's own state gives.
-fn coins(file: &str, parts: usize, plays: usize) {
-    use hf_cp::chests::*;
-    let accounts = accounts();
-    let market = Market::korea();
-    let (each, chest) = match std::env::var("COIN").as_deref() {
-        Ok("2") => COIN_2,
-        _ => COIN_1,
-    };
-    let gems = Runs::read(file);
-    // nothing, balanced 0.3, 1 and 3, the two real ones
-    let sizes = [0.0, 3e3, 3e4, 1e5];
-    // the states' own coins are of the first kind
-    let own = each == COIN_1.0;
-    let mut jobs: Vec<(usize, usize, f64)> = vec![];
-    for s in [21, 22, 0, 1, 5, 9] {
-        for coins in sizes.iter().filter(|x| (own && s > 20) || **x > 0.0) {
-            jobs.extend((0..accounts.len()).map(|a| (s, a, *coins)));
-        }
-    }
-    if let Ok(x) = std::env::var("EVERY") {
-        let first = std::env::var("FIRST").map_or(0, |x| x.parse().unwrap());
-        jobs = (jobs.into_iter().skip(first))
-            .step_by(x.parse().unwrap())
-            .collect();
-    }
-    if let Ok(x) = std::env::var("CP") {
-        let cp: Vec<i64> = x.split(',').map(|c| c.parse().unwrap()).collect();
-        jobs.retain(|j| cp.contains(&(accounts[j.1].character.cp.round() as i64)));
-    }
-    let out = Mutex::new(());
-    work(jobs.len(), |i| {
-        let (s, a, mut coins) = jobs[i];
-        let account = &accounts[a];
-        let t = Instant::now();
-        let mut rng = StdRng::seed_from_u64(a as u64);
-        let c = infused(&account.character, &market, 1e6, &mut rng);
-        let (shape, size, own) = sweep(account, 100 + a as u64).swap_remove(s);
-        if coins == 0.0 {
-            coins = account
-                .stocks
-                .iter()
-                .find(|x| x.name == shape)
-                .unwrap()
-                .coins;
-        }
-        let count = (coins / each).floor();
-        let runs = gems
-            .get(&key(account.character.cp))
-            .cloned()
-            .unwrap_or_default();
-        let mut slots = slots(&c, &market, true);
-        let start = PIECES.map(|p| c.slots[p].1 as u8);
-        let needs = [1.0, 4.0, 8.0];
-        let by = |sure: &Sure| -> Vec<Amounts> {
-            needs.iter().flat_map(|n| sure.prices(*n, 2)).collect()
-        };
-        // honing is planned once for splits that differ in cores only
-        let mut sures: Vec<(Stock, Sure)> = vec![];
-        let mut planned = |split: &Split, sures: &mut Vec<(Stock, Sure)>| -> ([f64; 3], usize) {
-            let stock = opened(&own, &chest, split);
-            let mut honed = stock;
-            honed.0[HONED..].fill(0.0);
-            let k = sures
-                .iter()
-                .position(|x| x.0.0 == honed.0)
-                .unwrap_or_else(|| {
-                    // more stock is never dearer once the prices of the plans without coins are looked at too
-                    let also = sures.first().map_or(vec![], |x| by(&x.1));
-                    sures.push((honed, Sure::more(&c, &market, &honed, 6, 8.0, &also)));
-                    sures.len() - 1
-                });
-            // one order for all, so that they differ by the split alone
-            let rule = Rule::fixed(&[Turn::Slots(true), Turn::Gems, Turn::Slots(false)], &stock);
-            let with = (&sures[k].1, &runs, &market, &stock);
-            let now = needs.map(|need| rule.gold(need, &mut slots, with));
-            (now, k)
-        };
-        let (none, first) = planned(&Split::default(), &mut sures);
-        let mut tried: Vec<(Split, [f64; 3], usize)> = vec![];
-        let mut from = vec![first; 3];
-        // what honing uses if it brings a part of the need; once more by the plans with the coins
-        for _ in 0..2 {
-            let mut uses = vec![];
-            for (need, k) in needs.iter().zip(&from) {
-                uses.extend(
-                    [0.25, 0.5, 0.75, 1.0].map(|part| sures[*k].1.uses(start, need * part)),
-                );
-            }
-            for split in splits(count, &chest, &own, &uses, &market.materials) {
-                let same = |x: &Split| (0..7).all(|m| (x[m] - split[m]).abs() <= 0.02 * count);
-                if !tried.iter().any(|t| same(&t.0)) {
-                    let (gold, k) = planned(&split, &mut sures);
-                    tried.push((split, gold, k));
-                }
-            }
-            from = (0..3)
-                .map(|n| {
-                    tried
-                        .iter()
-                        .min_by(|a, b| a.1[n].total_cmp(&b.1[n]))
-                        .unwrap()
-                        .2
-                })
-                .collect();
-        }
-        let rule = t.elapsed().as_secs_f64();
-        let mut best = (none, [Split::default(); 3]);
-        for split in every(count, &chest, parts) {
-            let gold = planned(&split, &mut sures).0;
-            for n in 0..3 {
-                if gold[n] < best.0[n] {
-                    (best.0[n], best.1[n]) = (gold[n], split);
-                }
-            }
-        }
-        let mut of = vec![];
-        for n in 0..3 {
-            let (split, gold, _) = *tried
-                .iter()
-                .min_by(|a, b| a.1[n].total_cmp(&b.1[n]))
-                .unwrap();
-            // all for the option worth most on the market
-            let naive =
-                |m: usize| Split::from(std::array::from_fn(|k| if k == m { count } else { 0.0 }));
-            let most = (0..chest.len())
-                .max_by(|a, b| {
-                    let worth = |m: usize| chest[m] * market.materials[m];
-                    worth(*a).total_cmp(&worth(*b))
-                })
-                .unwrap();
-            let one = planned(&naive(most), &mut sures).0[n];
-            let mut paid = vec![];
-            if plays > 0 {
-                for split in [Split::default(), split] {
-                    let stock = opened(&own, &chest, &split);
-                    let k = planned(&split, &mut sures).1;
-                    let sure = Sure::more(&c, &market, &stock, 6, 8.0, &by(&sures[k].1));
-                    let sure = sure.tabled(&c, &market, &stock, 6);
-                    let mut slots = self::slots(&c, &market, true);
-                    let with = (&sure, &runs, &market, &stock);
-                    let rule = Rule::new(&c, &mut slots, with);
-                    let one = |k| {
-                        let luck = &mut Luck::new((i as u64) << 8 | needs[n] as u64, k);
-                        let again = (6, Within::Groups);
-                        play(&c, &rule, &mut slots, with, needs[n], again, luck)
-                    };
-                    let all: Vec<Paid> = (0..plays as u64).map(one).collect();
-                    paid.push(judged(&all));
-                }
-            }
-            of.push(json!({"need": needs[n], "none": none[n], "rule": gold[n], "one": one, "best": best.0[n],
-                "split": split, "best split": best.1[n], "paid": paid}));
-        }
-        let _lock = out.lock().unwrap();
-        println!(
-            "{}",
-            json!({"cp": account.character.cp, "role": format!("{:?}", c.role()), "shape": shape, "size": size,
-                "coins": coins, "planned": of, "tried": tried.len(), "rule seconds": rule,
-                "seconds": t.elapsed().as_secs_f64()})
-        );
-    });
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let t = Instant::now();
@@ -480,7 +325,6 @@ fn main() {
         "runs" => runs(number(1) as u64, number(2)),
         "caps" => caps(),
         "least" => least_curves(),
-        "coins" => coins(&args[1], number(2) as usize, number(3) as usize),
         _ => stocks(&args[1], number(2) as usize, number(3) as usize),
     }
     eprintln!("{:.0?}", t.elapsed());

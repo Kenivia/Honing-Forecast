@@ -163,6 +163,32 @@ impl Wearer {
             (score.exp() + self.orb).ln()
         }
     }
+
+    /// ln CP with the best gems there can be in these cores. No gem beats the perfect one of its base cost, so only how
+    /// many of each a core takes is open.
+    pub fn most(&self, cores: &[Core; 6]) -> f64 {
+        let mut all = vec![([0; 3], [0.0; 6])];
+        for core in cores {
+            let fits = |n: &[u32; 3]| {
+                n.iter().sum::<u32>() <= 4 && 3 * n[0] + 4 * n[1] + 5 * n[2] <= core.energy
+            };
+            let sets = (0..125).map(|i| [i / 25, i / 5 % 5, i % 5]).filter(fits);
+            let sets: Vec<[u32; 3]> = sets.collect();
+            all = (all.iter())
+                .flat_map(|(levels, sum)| {
+                    sets.iter().map(move |[a, b, c]| {
+                        let more = [a + b, a + c, b + c];
+                        let levels = std::array::from_fn(|s| levels[s] + 5 * more[s]);
+                        (levels, add(*sum, core.stats[5 * (a + b + c) as usize]))
+                    })
+                })
+                .collect();
+            all.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            all.dedup();
+        }
+        let scores = all.iter().map(|x| self.score(self.total(x.1, x.0)));
+        self.with_orb(scores.fold(f64::NEG_INFINITY, f64::max))
+    }
 }
 
 // ---------- gem generation: cut every turn, no rerolls (cut_dp.py "simple" player) ----------
@@ -355,6 +381,27 @@ pub(crate) mod tests {
         }
         println!("DPS {} support {}", seen[0], seen[1]);
         assert!(seen[0] > 0 && seen[1] > 0);
+    }
+
+    /// The best grid there is: that of the packer from more perfect gems than fit, and over any it makes of others.
+    #[test]
+    fn most_is_the_best_grid() {
+        for (role, grade) in [(Role::Dps, 3), (Role::Support, 2), (Role::Dps, 0)] {
+            let w = wearer(role);
+            let all = cores(&w, grade);
+            assert!(Pack::new(&w, &all, &account(&w, &all, 60, 1)).ln_cp() <= w.most(&all));
+            // one core a side
+            let few = [0, 1, 2, 3, 4, 5].map(|c| if c % 3 == 0 { all[c] } else { Core::NONE });
+            let st = [[5, 5, 0], [5, 0, 5], [0, 5, 5]];
+            let perfect = |i: usize| Gem {
+                req: 3 + i as u32 / 4,
+                pt: 5,
+                st: st[i / 4],
+            };
+            let gems = [0, 1].map(|_| (0..12).map(perfect).collect());
+            let off = Pack::new(&w, &few, &gems).ln_cp() - w.most(&few);
+            assert!(off.abs() < 1e-12, "{role:?} {grade}: {off}");
+        }
     }
 
     /// a packed grid's `Part` is its nodes' and cores' summed, and its CP the score
