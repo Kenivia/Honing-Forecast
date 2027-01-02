@@ -9,6 +9,7 @@ use hf_cp::astrogems::run::Own;
 use hf_cp::astrogems::ways::Book;
 use hf_cp::character::Character;
 use hf_cp::gate::*;
+use hf_cp::groups;
 use hf_cp::items::Items;
 use hf_cp::luck::Luck;
 use hf_cp::sources::{Closed, Player, Sources};
@@ -107,6 +108,9 @@ fn main() {
                 row["planned"] = json!(p.gold + closed.as_ref().map_or(0.0, |b| b.gold()));
                 row["kept"] = json!(score(&mut p, (0, Within::Never)));
                 row["kept seconds"] = json!(t.elapsed().as_secs_f64() - planning);
+                if groups::owned(&stock) {
+                    row["tables"] = json!(score(&mut p, (6, Within::Groups)));
+                }
                 if std::env::var("STREAKS").is_ok() {
                     row["streaks"] = json!(score(&mut p, (6, Within::Streak)));
                 }

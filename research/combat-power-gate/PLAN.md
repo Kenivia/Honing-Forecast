@@ -13,7 +13,7 @@ Settled, don't take up again without a new reason: going back, and anything abou
 
 Possible now that the game has them (`game.rs`), not decided: a planner that uses controllers, reset tickets and polishing; policies that choose which gems to buy (`Act::Buy`, scored since 2026-12-31), with fusion and crafting from shards (gap 9b).
 
-Smaller, if they turn out to matter: a rule for gems that knows the target (gap 8d), owned gems cut against what is really still to pay (gap 8c, a known gain at small targets), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows that some honing is done early (gap 7).
+Smaller, if they turn out to matter: a rule for gems that knows the target (gap 8d), several prices for infusion cores and a selling price for owned uncut gems (gap 8f, 1 to 2% at most), finer steps for many owned cores (gap 5b, planning 5 times as long), groups of near lines split at big steps (gap 6), a plan that knows that some honing is done early (gap 7).
 
 **Nearer bounds still** (gap 5; `../theory/README.md`, "Known gaps" 1 and 2): for gems on weak grids, buying as a walk to what a gain costs at least (tried on single targets: 10 to 15% higher); for honing, guesses that depend on the stock left too.
 

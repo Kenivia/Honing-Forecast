@@ -2653,26 +2653,33 @@ pub fn plan_to(
             "{goal:.0} CP is too near the most there is, {most:.0}, or the runs of gems end too early: plays never end or fall short"
         ))
     };
-    let mut gave = vec![Part::default(); SLOTS.len()];
+    // by slot, and the slots as they are worked at
+    let mut gave = [Part::default(); SLOTS.len()];
+    let mut order: Vec<usize> = (0..SLOTS.len()).collect();
     let mut again = 0;
     loop {
-        let on = |k: usize| {
+        let on = |before: &[usize]| {
             let mut c = c.clone();
-            c.more = gave[..k].iter().copied().sum();
+            c.more = before.iter().map(|k| gave[*k]).sum();
             c
         };
-        let sure = Sure::new(&on(SLOTS.len()), market, stock, rounds, target);
+        let all = on(&order);
+        let sure = Sure::new(&all, market, stock, rounds, target);
+        let sure = sure.tabled(&all, market, stock, rounds);
         let mut slots: Vec<Slot> = (SLOTS.iter().enumerate())
-            .map(|(k, name)| Slot::new(&on(k), name, market, true, WIDTH))
+            .map(|(k, name)| {
+                let before = order.split(|o| *o == k).next().unwrap();
+                Slot::new(&on(before), name, market, true, WIDTH)
+            })
             .collect();
         let with = (&sure, runs, market, stock);
-        let rule = Rule::new(&on(SLOTS.len()), &mut slots, with);
+        let rule = Rule::new(&all, &mut slots, with);
         let gold = rule.gold(target, &mut slots, with);
         if !gold.is_finite() {
             return near();
         }
         again += 1;
-        let mut sum = vec![Part::default(); SLOTS.len()];
+        let mut sum = [Part::default(); SLOTS.len()];
         let close = again > AGAIN && goal > CLOSE.0 * most;
         for k in 0..if close { CLOSE.1 } else { SHOWN } {
             let luck = &mut Luck::new(u64::MAX, k);
@@ -2692,7 +2699,12 @@ pub fn plan_to(
                 gold,
             });
         }
-        gave = sum.iter().map(|s| *s * (1.0 / SHOWN as f64)).collect();
+        gave = sum.map(|s| s * (1.0 / SHOWN as f64));
+        let turns = rule.order(&rule.turns(), target);
+        let of = |t: Turn| {
+            (0..SLOTS.len()).filter(move |k| t == Turn::Slots(Character::treasure(SLOTS[*k])))
+        };
+        order = turns.into_iter().flat_map(of).collect();
     }
 }
 
@@ -2731,8 +2743,8 @@ pub struct Paid {
     /// After the gems and after every slot: the score so far and what the plan says is still to pay. Where it moves
     /// on average, the plan is wrong about that turn.
     pub along: Vec<(&'static str, f64)>,
-    /// by slot worked at, what it gave
-    pub gave: Vec<Part>,
+    /// by `SLOTS`, what each gave
+    pub gave: [Part; SLOTS.len()],
     pub back: Vec<Back>,
     /// % CP that infusion and gems left to the sure upgrades
     pub left: f64,
@@ -3025,7 +3037,7 @@ fn spend(
                 market,
                 luck,
             );
-            seen.gave.push(now - before);
+            seen.gave[i] += now - before;
             worked.push(one);
             let then = Here {
                 worth: vec![],
@@ -3079,7 +3091,7 @@ fn spend(
                 market,
                 luck,
             );
-            seen.gave[k] += now - before;
+            seen.gave[one.slot] += now - before;
             n = one.n - n;
         } else {
             let (rule, k, from, at) = bought.unwrap();
@@ -3484,6 +3496,25 @@ mod tests {
             let se = (var / 400.0).sqrt();
             println!("{need}: planned {plan:.0}, paid {mean:.0} +- {se:.0}");
             assert!((mean - plan).abs() < 4.0 * se + 0.02 * plan);
+        }
+    }
+
+    /// What slots gave is told by slot, whichever are worked at first.
+    #[test]
+    fn gains_are_by_slot() {
+        let (c, market) = (account(1979.0).character, Market::korea());
+        let (stock, runs) = (Stock::default(), Runs::default());
+        let sure = Sure::new(&c, &market, &stock, 2, 8.0);
+        let mut slots = slots(&c, &market, true);
+        for treasure in [true, false] {
+            let rule = Rule::fixed(&[Turn::Slots(treasure)], &stock);
+            let (with, kept) = ((&sure, &runs, &market, &stock), (0, Within::Never));
+            let gave = play(&c, &rule, &mut slots, with, 8.0, kept, &mut Luck::new(1, 0)).gave;
+            let gains = |k: usize| (c.total() + gave[k]).cp(c.orb()) > c.total().cp(c.orb());
+            assert!((0..SLOTS.len()).any(gains));
+            let mut others =
+                (0..SLOTS.len()).filter(|k| Character::treasure(SLOTS[*k]) != treasure);
+            assert!(!others.any(gains));
         }
     }
 

@@ -13,8 +13,12 @@ From Overture up, at the last gate. Books and Sidereal Energy come with the free
 | Relic book, one of 43 | 5%: Act 3 Hard, Act 4, Kazeros, Serca, Horizon Cathedral, Belgardin Matching and Normal. 10%: Belgardin Hard and Nightmare |
 | Legendary or relic book, relic share unknown | 5%: Act 1 and 2 Solo and Normal, Act 3 Solo and Normal. 10%: Act 1 and 2 Hard, Overture |
 | Legendary card, epic card, the boss's card | 5%, 7.5%, 5% (Horizon Cathedral: two legendary rolls and no boss card; Overture Solo 3%, 3.75%, 3%) |
-| Sidereal Energy | 0.001 to 0.04%, not in Solo or Matching, Overture Normal or Belgardin |
+| Sidereal Energy | 0.001 to 0.04%, by raid below |
 
+- **Sidereal Energy** (66150010, tradable, one at a time; an independent roll with no pity or item level condition in its row), in %, Normal / Hard (Cathedral by level): Behemoth 0.001, Overture none / 0.001, Act 1 0.001 / 0.002, Act 2 0.002 / 0.004, Act 3 0.004 / 0.01, Act 4 0.01 / 0.02, Denouement 0.02 / 0.04, Serca 0.01 / 0.02 and Nightmare 0.04, Cathedral 0.004 / 0.01 / 0.02. None in Solo, Matching or bonus chests. The codex (`ItemDictionaryAcquisition`) names Belgardin, but the West's Belgardin has no row. The same since 2026-10-19.
+  - Also past the 3 gold raids and on characters that earn no gold (inferred): the texts exclude only the gold (`sys.common.enterui_goldreward_group_info`), and the gold count (`ZoneEpicGate.GoldRewardGroupId`) is apart from the raid's own weekly reward (`PeriodRewardEnter`). A repeat clear in the same week has no roll.
+  - Korea's Part 2 has it in the every-clear reward, and only in Cathedral (0.001 / 0.005, Master 0.01), Serca (0.001 / 0.005, Master 0.01, Nightmare 0.02) and Belgardin (0.001 / 0.01, Master 0.02, Nightmare 0.04). Older raids keep drop rows that no stage names.
+  - The sure way: the bound one (66150110) for 1,000 Clear Medals, no limit, from 1490.
 - The relic books are the item ids the market sells. Korea's Part 2: 10% in every Belgardin mode, in Serca Master, Nightmare and with companions from Hard, and in Cathedral Master; 5% in the other modes of these three; **no relic books in older raids**.
 - No honing material in a raid has a chance, but the last gate's honing book is a draw of one of two, metallurgy or tailoring, without weights (Act 2 Hard and all from Act 3 up; `income.py` leaves such pools out).
 - vairgrys.fyi has nothing we can't read: every gate of both its pages matches the client (133 NA, 86 Korean), except a quest item and a 0 gold row it leaves out, and how Argos' accessories are listed (silver in Korea, which it adds to the rest). It takes the rows of a pool as given too, without odds. It counts the title item once.

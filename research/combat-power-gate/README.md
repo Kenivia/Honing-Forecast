@@ -72,15 +72,15 @@ Honing by tables, 200 plays: `CP=1979,3590,5003,7550,11227,13195 ONLY=21 GROWN=1
 **Gaps in the planner:**
 
 5. **How far from the best** is known to 2% only with nothing owned and no gems bought ("How far from the best"). With materials owned 4 to 10% are open at +4% and 3 to 8% at +8%; with gems bought and nothing owned 4 and 3% by our rules, 8 and 5% by any. Much of that is the bound's own looseness. For bought gems alone the best of our rules gets 98% of the best at 1M a % in an exact game with two real cores ("Buying astrogems"): under 1% of a whole plan, as gems save about 14% of one.
-   - **5b. With 10 times the cores and more the plan's figure is too dear,** by 2 to 10%: it follows cores in too few steps ("Owned materials"). What is paid is not touched.
+   - **5b. With 10 times the cores and more the plan's figure is too dear,** by 2 to 10% pooled and up to 17% on one account (11,227 CP at +8%, 30 times the cores): it follows cores in too few steps ("Owned materials"). What is paid is not touched.
 6. **Just short of a big step:** about 2% of plays at +4% still pay over 5% of the plan more at the last slot (0.24% of the plan on average, 0.56 before). The plan prices near sets of lines as one group.
 7. **No plan knows that some honing is done early** ("In which order"), so there the plan is as much too dear as that saves. The plan made anew after it doesn't know that honing is played by tables, as the first one does (`Sure::tabled`).
 8. **Going back to slots and gems** is part of a play ("Going back"), but no plan knows of it.
    - **8b. Next to the most CP there is, a plan can still pass where a play in a hundred ends short:** the last plan is checked by 64 plays there (over 0.8 of the most), 12 elsewhere. Seen at 1 in 128 for 6,326 CP at +70%.
-   - **8c. Owned astrogems are cut at one of four prices of CP,** each a set of runs of its own, the best one taken ("Owned astrogems"). Cutting each against what is really still to pay is known to be better at small targets.
+   - **8c. Owned astrogems are cut at one of four prices of CP,** each a set of runs of its own, the best one taken ("Owned astrogems"). Hardly a gap: cutting each against what is really still to pay, one gem ahead, is no better pooled, though over 2% cheaper on a few accounts.
    - **8d. Three rules for buying gems, the best for a target taken** ("Buying astrogems"). With one core solved exactly 3 to 5% of what gems save is left at 1M to 3M a %. On whole weak grids a plan can still be some percent too dear, as no rule knows the target.
    - **8e. The search doesn't know of several prices** ("Several prices for a material"). Costs, tables, plays and the bound count them right, but what is looked for is as it was for free stock: prices tried go down to a thousandth of the market's even where nothing is free, and are tuned by use over the whole stock, not up to each rise. "Owned stones" of the honing that goes first are all those under the market's price, listed ones too. And the tables follow the whole stock in 8 or 16 steps, so many listed units make them coarse. Not measured rigorously: with "enough" to sell at 95%, plans that see it paid 1% more at +4% than plans that count only the free part, within what 10 plays an account can tell.
-   - **8f. Infusion cores have one price,** free until they run out, then the market's (`Slot::over_cores`, `Seen::work`, `measure::infused`, `PARTS` in `bound.rs`). `Market::lots` holds honing materials only, so that none can be given by mistake. Skill gems and books can have several prices (`Market::whole`), scrolls an owned one each. To be taken up again: cores and uncut astrogems.
+   - **8f. Infusion cores have one price,** free until they run out, then the market's (`Slot::over_cores`, `Seen::work`, `measure::infused`, `PARTS` in `bound.rs`). `Market::lots` holds honing materials only, so that none can be given by mistake. Skill gems and books can have several prices (`Market::whole`), scrolls an owned one each. To be taken up again: cores and uncut astrogems. The most there is to gain for who leaves out cores that would sell at 95%: 0.9 / 1.6 / 1.5% at +1 / 4 / 8%, 4% on one account (every core 5% cheaper, 40 accounts infused to 1M, nothing owned, no gems bought). What counting them as free loses isn't measured. Of owned uncut gems only epics have a selling price that matters, 4k to 12k.
    - **8g. Gem runs that end before the target:** one of the runs planned by is enough for `plan_to` to refuse a target that is only dear. Runs to the target don't ("Large targets"). Those of `results/runs.jsonl` end at 5M a % CP, so use them for usual targets only.
 
 **Gaps in the model of the game:**
@@ -374,7 +374,7 @@ To redo, with `buy` = `cargo run --release -p hf-cp --example astrogem_buy --`; 
 - The book, with `score` = `cargo run --release -p hf-cp --example gem_score --`: `score learn <book> <to> 10 2` (2 minutes a round on 16 threads; it goes on from the book there is), `ALL=1 MOST=2000 score thin <books in one file> results/ways.bin <tables>..` (seconds; without `ALL` judged on half of the tables; those of the present book are `results/ways_tables.bin`). Not in git, and everything about gems needs it; again only after a change of the cutting odds
 - The ladder: `ONLY="Dps epic,account" score cost results/ways.bin 48` (json lines; `sets` are the three rules, `gold` the one picked), `score time results/ways.bin`
 - `buy cap 1e6 48`; `buy prices 32` (`F` times the listings, `PHEON`, `ONLY=epic`); `buy stock 1e6`
-- `cargo run --release -p hf-cp --example gem_small -- 1 3e5 1e6 3e6` (cores, then gold a % CP; a minute and a half for one core, an hour and a quarter for three at one price on 8 threads)
+- `BOOK=research/combat-power-gate/results/ways.bin cargo run --release -p hf-cp --example gem_small -- 1 3e5 1e6 3e6` (cores, then gold a % CP; a minute and a half for one core, an hour and a quarter for three at one price on 8 threads)
 - For other prices set `PRICES` to another `prices.json`; everything in `hf-cp` then uses it. Other data is read at build time, `ways.bin` from `HF_ROOT` at run time: to run on another machine build with `HF_ROOT=../../..` (from the source files) and start it three folders below the one that holds `research/`; `HF_ROOT=.` doesn't build
 
 ## Everything together
@@ -515,7 +515,20 @@ To redo, with `order` = `cargo run --release -p hf-cp --example order --`; 48-co
 **What it needs beyond a usual plan:**
 
 - **Slots don't add up over much CP:** lines of all slots are one sum. All eight at their best give 4 to 11% CP less than one by one. So each slot is planned on the character as the slots before it leave it on average, and honing and purchases on the character as all do. Found by playing the plan 12 times and planning again, twice. Added up as usual, a plan is 7% too cheap at +93% and 19% at +126%.
+  - What a slot gave is kept by slot (`Paid::gave`), and "before it" goes by the order of play that the rule gives.
+  - These plays hone by the first plan, not by tables, for time. In 16 of 190 cases the slots then give over 0.3% CP more or less than by tables, 1.6 at most. Trial plays by tables saved 0.12 ±0.09% on those 16, for minutes of planning each: not worth it.
 - **What is bought last is checked against the real CP** (`Sure::finish`).
+- **Honing by tables** where honing materials are owned, as for usual targets (`Sure::tabled`; `far` prints `tables` beside `kept`). Less gold than by the first plan, and how much too dear the plan is (2027-01-02; 20 accounts infused to 1M, no gems bought, 8 plays on the same luck):
+
+  | Target | Western stock | Rich Western stock | Plan against paid by tables |
+  | --- | --- | --- | --- |
+  | +4% | 2.9 ±1.3% | 5.9 ±0.3% | +0.9 / +3.7% |
+  | +8% | 1.7 ±0.1% | 2.9 ±0.3% | +0.9 / +2.2% |
+  | +15% | 0.7 ±0.1% | 1.3 ±0.2% | +0.2 / +0.4% |
+  | +30% | 0.1% | 0.3 ±0.1% | +0.7 / +0.8% |
+  | +50% | 0 | 0 | +0.6 / +0.6% |
+
+  Up to 16% on one account, clearly dearer in none of 190, none short of the target. The larger the target the less the stock matters, and a play takes up to 6 s instead of 0.1. Planning takes 1.2 to 2.7 times as long (42 to 89 s of a thread at +15%, three accounts), as all three plans ask the tables. `Sources::choose` still compares its plans without tables.
 - **A play can go back** to slots and gems ("Going back").
 - **Curves end at the target.** Asking past the end panics; a slot left worse than it came counts as impossible.
 
@@ -550,7 +563,7 @@ To redo, with `order` = `cargo run --release -p hf-cp --example order --`; 48-co
 
 Limits: astrogem cores and their grades stay as they are, which a new class would gain by playing; so do engraving slots. So for a new class these figures are too dear, and its "can't be reached" may be wrong.
 
-To redo: `cargo run --release -p hf-cp --example far -- <runs file> 24 5000 +30 raid reward` (`CP`, `OWNED=western`, `GROWN`, `STREAKS`; an empty file buys no gems, `made` instead of a file makes the runs for each target, a minute or two of 8 threads). `kept` is score, its error, gold and how many plays ended short. The runs: `gate runs 256 2e7` and the nine accounts again as under "Owned materials"; 50 minutes of a 48-core node, then 15 to 45 minutes for `far`.
+To redo: `cargo run --release -p hf-cp --example far -- <runs file> 24 5000 +30 raid reward` (`CP`, `OWNED=western`, `GROWN`, `STREAKS`; with a stock `tables` is honing by tables, `kept` the first plan; an empty file buys no gems, `made` instead of a file makes the runs for each target, a minute or two of 8 threads). `kept` is score, its error, gold and how many plays ended short. The runs: `gate runs 256 2e7` and the nine accounts again as under "Owned materials"; 50 minutes of a 48-core node, then 15 to 45 minutes for `far`.
 
 ### Going back
 
@@ -731,7 +744,7 @@ Every owned gem that isn't worn counts as unopened: type and rarity only, 6 type
 
 - **They move the order of play.** Keeping the order that is best without them was dearer by 1.6% at +1% with 60 gems and stones for the need, 10% on the worst account; 0 to 0.3% at larger targets or with 12 gems. The rule ("In which order") sees them, as they are in what it measures: with owned gems it begins with astrogems in 51% (63% with 40 gems and more) of made-up players, without in 12%.
 - Cutting 60 gems costs 9k to 166k and gives 0.6 to 1.35% CP, at 30k to 4M a %. Past 300k a % little is added. So free ones count most where CP is cheap.
-- **Cutting each against what is really still to pay** saved 4 to 6 points more at +1% with 60 gems, and the same at +4 and +8% (gap 8c).
+- **Cutting each against what is really still to pay is no better than the four prices** (2027-01-01; 34 accounts infused to 1M, nothing else owned, none bought after, 48 runs; a test that is not in the repo). One gem ahead, 60 gems save 28.8% at +1% against 29.8, 14.8 against 15.0 at +4% and 9.4 against 9.6 at +8%. Taking whichever is cheaper saves 0.5% of the gold at most, over 2% for 4 of 34 accounts at +1%. The 4 to 6 points that it once saved were against one price for the whole pile.
 - **One fixed price for all is bad:** at 1.5M a %, 60 gems made +1% dearer by up to 48 to 119%.
 - **Don't join a run bought without them at the gain they gave,** as was done until 2026-12-28: 30 to 80k an account too rosy where the grid isn't weak.
 
